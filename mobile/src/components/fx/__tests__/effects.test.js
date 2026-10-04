@@ -1,8 +1,13 @@
 import React from 'react';
+import { Image, StyleSheet, Text } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 const mockAnimations = [];
+const mockSharedValues = [];
+let mockReduceMotion = false;
+let mockEquipped = 'celeb.shooting-star';
+const mockViewport = { width: 360, height: 800, scale: 1, fontScale: 1 };
 const mockCancelAnimation = jest.fn();
 const mockTheme = {
   current: {
@@ -25,25 +30,24 @@ jest.mock('react-native-reanimated', () => {
     cancelAnimation: (...args) => mockCancelAnimation(...args),
     runOnJS: (callback) => callback,
     useAnimatedStyle: (factory) => factory(),
-    useReducedMotion: () => false,
-    useSharedValue: (initial) => ReactActual.useRef({ value: initial }).current,
+    useReducedMotion: () => mockReduceMotion,
+    useSharedValue: (initial) => {
+      const value = ReactActual.useRef({ value: initial }).current;
+      if (!mockSharedValues.includes(value)) mockSharedValues.push(value);
+      return value;
+    },
     withTiming: (toValue, config, callback) => {
       mockAnimations.push({ toValue, config, callback });
       return toValue;
     },
   };
 });
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-jest.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ me: { equipments: {} } }) }));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockViewport }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 24 }) }));
+jest.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ me: { equipments: { CELEBRATION: mockEquipped } } }) }));
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme.current }));
-jest.mock('../../../celebration/registry', () => ({
-  celebrationFor: () => ({ img: { uri: 'sprite' } }),
-}));
-jest.mock('../../../celebration/motions', () => ({
-  TOTAL_MS: 3000,
-  buildParticles: () => [],
-}));
 
+const { TOTAL_MS } = require('../../../celebration/motions');
 const { CelebrationOverlay } = require('../CelebrationOverlay');
 const { CoinToast } = require('../CoinToast');
 const { PixelBurst } = require('../PixelBurst');
@@ -54,6 +58,9 @@ describe('완료 효과 수명', () => {
     jest.clearAllTimers();
     jest.clearAllMocks();
     mockAnimations.length = 0;
+    mockSharedValues.length = 0;
+    mockReduceMotion = false;
+    mockEquipped = 'celeb.shooting-star';
   });
 
   afterEach(() => {
@@ -63,7 +70,7 @@ describe('완료 효과 수명', () => {
 
   it.each([
     ['코인 토스트', CoinToast, { coins: 5, taskTitle: '완료 일', duration: 2500 }],
-    ['전체 완주', CelebrationOverlay, { duration: 3000 }],
+    ['전체 완주', CelebrationOverlay, { duration: TOTAL_MS }],
   ])('%s는 callback 교체로 타이머를 재시작하지 않고 종료 시 최신 callback만 호출한다', (_name, Component, props) => {
     const first = jest.fn();
     const latest = jest.fn();
@@ -167,5 +174,71 @@ describe('완료 효과 수명', () => {
     act(() => { callbacks.forEach((callback) => callback(true)); });
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(mockCancelAnimation).toHaveBeenCalled();
+  });
+});
+
+describe('하트 축하 렌더링', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    mockAnimations.length = 0;
+    mockSharedValues.length = 0;
+    mockReduceMotion = false;
+    mockEquipped = 'celeb.shooting-star';
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it.each([undefined, 'celeb.shooting-star'])('장착/미리보기(%s)는 안전 영역 높이에 하트를 배치하고 1.7초 동안 위로 올린다', (codeOverride) => {
+    const onDone = jest.fn();
+    let tree;
+    if (codeOverride) mockEquipped = 'celeb.meteor-shower';
+    act(() => { tree = create(<CelebrationOverlay codeOverride={codeOverride} onDone={onDone} />); });
+    expect(tree.root.findAllByType('AnimatedImage')).toHaveLength(14);
+    expect(mockAnimations).toHaveLength(1);
+    expect(mockAnimations[0].config.duration).toBe(2300);
+    const at = (elapsed) => {
+      mockSharedValues[0].value = elapsed / TOTAL_MS;
+      act(() => { tree.update(<CelebrationOverlay codeOverride={codeOverride} onDone={onDone} />); });
+      return tree.root.findAllByType('AnimatedImage').map(p => StyleSheet.flatten(p.props.style));
+    };
+    const initial = at(0);
+    expect(initial[0].top).toBeCloseTo(776 * 0.39);
+    expect(initial[3].top).toBeCloseTo(776 * 0.69);
+    expect(initial[0].opacity).toBe(0);
+    expect(initial[1].opacity).toBe(0);
+    const mid = at(850);
+    expect(mid[0].opacity).toBe(1);
+    expect(mid[0].transform.find(t => 'translateY' in t).translateY).toBeLessThan(0);
+    expect(mid[0].transform.find(t => 'translateX' in t).translateX).toBeLessThan(0);
+    expect(mid[1].transform.find(t => 'translateX' in t).translateX).toBeGreaterThan(0);
+    const end = at(1700);
+    expect(end[0].opacity).toBe(0);
+    expect(end[0].transform).toEqual(expect.arrayContaining([{ translateY: -135 }, { translateX: -18 }]));
+    act(() => { jest.advanceTimersByTime(2299); });
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => { jest.advanceTimersByTime(1); });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('모션 감소에서는 정적인 하트 3개와 배너만 표시하고 종료 타이머를 정리한다', () => {
+    mockReduceMotion = true;
+    const onDone = jest.fn();
+    let tree;
+    act(() => { tree = create(<CelebrationOverlay onDone={onDone} />); });
+    expect(tree.root.findAllByType('AnimatedImage')).toHaveLength(0);
+    const hearts = tree.root.findAllByType(Image);
+    expect(hearts).toHaveLength(3);
+    hearts.forEach(heart => expect(heart.props.source).toBe(require('../../../../assets/shop/sticker_heart.png')));
+    expect(tree.root.findByType(Text).props.children).toBe('오늘 할 일 완주!');
+    act(() => tree.unmount());
+    expect(jest.getTimerCount()).toBe(0);
+    act(() => { jest.advanceTimersByTime(TOTAL_MS); });
+    expect(onDone).not.toHaveBeenCalled();
   });
 });

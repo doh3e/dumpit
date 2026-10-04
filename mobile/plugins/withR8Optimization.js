@@ -2,6 +2,7 @@ const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugin
 
 const AUTH_VERSION_KEY = 'googlePlayServicesAuthVersion';
 const AUTH_VERSION = '21.5.1';
+const OPTIMIZED_RESOURCE_SHRINKING_KEY = 'android.r8.optimizedResourceShrinking';
 
 function findBlock(contents, name, from = 0, to = contents.length) {
   const match = new RegExp(`\\b${name}\\s*\\{`, 'g');
@@ -24,7 +25,9 @@ function findBlock(contents, name, from = 0, to = contents.length) {
 module.exports = function withR8Optimization(config) {
   const configWithAuthVersion = withGradleProperties(config, (gradleConfig) => {
     gradleConfig.modResults = gradleConfig.modResults.filter(
-      (property) => property.type !== 'property' || property.key !== AUTH_VERSION_KEY,
+      (property) =>
+        property.type !== 'property' ||
+        (property.key !== AUTH_VERSION_KEY && property.key !== OPTIMIZED_RESOURCE_SHRINKING_KEY),
     );
     // Google 2026-02-18 notes: play-services-auth 21.5.1 fixes ProGuard build/runtime failures.
     // https://developers.google.com/android/guides/releases#february_18_2026
@@ -32,6 +35,13 @@ module.exports = function withR8Optimization(config) {
       type: 'property',
       key: AUTH_VERSION_KEY,
       value: AUTH_VERSION,
+    });
+    // AGP 8.12/8.13 require an explicit opt-in for integrated code and resource shrinking.
+    // https://developer.android.com/topic/performance/app-optimization/enable-app-optimization
+    gradleConfig.modResults.push({
+      type: 'property',
+      key: OPTIMIZED_RESOURCE_SHRINKING_KEY,
+      value: 'true',
     });
     return gradleConfig;
   });

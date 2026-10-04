@@ -2,7 +2,7 @@
  *  motion 생략 = 'launch'(기본 발사 연출). motion·parts는 motions.ts의 빌더가 소비.
  *  img는 대표 스프라이트 — 상점 카드·reduceMotion 폴백에 쓴다. */
 
-export type MotionKind = 'launch' | 'meteor' | 'petal' | 'sprout' | 'burst' | 'bonfire' | 'fireworks';
+export type MotionKind = 'launch' | 'hearts' | 'meteor' | 'petal' | 'sprout' | 'burst' | 'bonfire' | 'fireworks';
 
 export type CelebrationParts = {
   sparks?: number[];
@@ -28,7 +28,7 @@ export type CelebrationSprite = {
 
 export const CELEBRATION_SPRITES: Record<string, CelebrationSprite> = {
   default: { name: '기본 로켓', img: require('../../assets/shop/celeb_rocket_default.png') },
-  'celeb.shooting-star': { name: '별똥별', img: require('../../assets/shop/celeb_shooting_star.png') },
+  'celeb.shooting-star': { name: '하트 축하', img: require('../../assets/shop/sticker_heart.png'), motion: 'hearts' },
   'celeb.ufo': { name: 'UFO', img: require('../../assets/shop/celeb_ufo.png') },
   'celeb.golden-rocket': { name: '황금 로켓', img: require('../../assets/shop/celeb_golden_rocket.png') },
   'celeb.fireworks': {

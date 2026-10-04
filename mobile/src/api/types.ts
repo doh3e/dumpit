@@ -183,6 +183,8 @@ export type NoticePage = {
   totalElements: number;
 };
 
+export type CatalogVariant = { code: string; name: string };
+
 export type CatalogItem = {
   code: string;
   type: 'THEME' | 'STICKER';
@@ -193,6 +195,8 @@ export type CatalogItem = {
   tier: 'COLOR' | 'CONCEPT';
   owned: boolean;
   equipped: boolean;
+  variants?: CatalogVariant[];
+  selectedVariant?: string | null;
 };
 
 export type CatalogResponse = { coinBalance: number; items: CatalogItem[] };

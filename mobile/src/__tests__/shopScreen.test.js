@@ -1,7 +1,7 @@
 const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Alert, ScrollView, StyleSheet, Text, View } = require('react-native');
+const { Alert, Linking, ScrollView, StyleSheet, Text, View } = require('react-native');
 
 const mockEquipItem = jest.fn();
 const mockPurchaseItem = jest.fn();
@@ -11,6 +11,7 @@ const mockRefreshAuth = jest.fn();
 const mockToast = { error: jest.fn(), show: jest.fn() };
 
 let mockCatalog;
+let mockMyScreen = false;
 let mockRefreshMe;
 let mockHarness;
 let mockWindowWidth = 320;
@@ -38,7 +39,7 @@ jest.mock('../api/client', () => ({
   getApiErrorMessage: (error, fallback) => error?.message ?? fallback,
 }));
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: mockCatalog, isLoading: false }),
+  useQuery: () => ({ data: mockMyScreen ? undefined : mockCatalog, isLoading: false }),
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
 jest.mock('../components/retro/ToastProvider', () => ({
@@ -46,10 +47,29 @@ jest.mock('../components/retro/ToastProvider', () => ({
 }));
 jest.mock('../widget/mirror', () => ({ mirrorTheme: jest.fn() }));
 jest.mock('../components/fx/CelebrationOverlay', () => ({ CelebrationOverlay: () => null }));
-jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useFocusEffect: () => {} }));
+jest.mock('../components/settings/AiMemoryCard', () => ({ AiMemoryCard: () => null }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => mockInsets,
 }));
+
+jest.mock('../components/shop/PetVariantSheet', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return { PetVariantSheet: React.forwardRef(function PetVariantSheet(props, ref) {
+    React.useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: () => props.onDismiss() }));
+    return <View testID="pet-sheet" {...props} />;
+  }) };
+});
+jest.mock('../shop/petSprites', () => ({
+  isPetStation: (code) => ['station.cat', 'station.dog', 'station.hamster', 'station.squirrel'].includes(code),
+  petSpriteFor: (code, variant, action = 'idle') => code?.startsWith('station.') ? { name: `${code}:${variant ?? 'default'}:${action}`, img: 1 } : undefined,
+}));
+jest.mock('../components/shop/PixelSprite', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return { PixelSprite: (props) => <View testID="sprite" {...props} /> };
+});
 
 const { RetroCard } = require('../components/retro/RetroCard');
 const { ThemeProvider, useSkinPreview } = require('../theme/ThemeProvider');
@@ -57,6 +77,7 @@ const { BG_SKINS, CHROME_SKINS } = require('../theme/skins');
 const { palettes } = require('../theme/tokens');
 const { useTheme } = require('../theme/useTheme');
 const ShopScreen = require('../../app/shop').default;
+const MyScreen = require('../../app/(tabs)/my').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -215,6 +236,7 @@ async function unmount(tree) {
 }
 
 beforeEach(() => {
+  mockMyScreen = false;
   mockCatalog = { coinBalance: 100, items: ITEMS.map((item) => ({ ...item })) };
   mockRefreshMe = NO_AUTH_UPDATE;
   mockWindowWidth = 320;
@@ -512,6 +534,236 @@ describe('상점 mutation 경계', () => {
     await act(async () => equipGate.resolve());
     expect(mockRefreshAuth).not.toHaveBeenCalled();
     expect(themeState(tree).preview).toBeNull();
+    await unmount(tree);
+  });
+});
+
+const PET = {
+  code: 'station.cat', type: 'THEME', slot: 'STATION', name: '고양이',
+  description: '고양이 정거장', price: 1600, tier: 'CONCEPT', owned: true, equipped: true,
+  variants: [{ code: 'ginger', name: '치즈 고양이' }, { code: 'black', name: '검정 고양이' }],
+  selectedVariant: 'ginger',
+};
+const PET_ACCOUNT = { ...ACCOUNT_A, equipments: { ...ACCOUNT_A.equipments, STATION: PET.code }, equipmentVariants: { STATION: 'ginger' } };
+
+
+function petSheet(tree) { return tree.root.findByProps({ testID: 'pet-sheet' }); }
+function petCardSprite(tree) { return itemCard(tree, '고양이').findByProps({ testID: 'sprite' }).props.sprite.name; }
+async function renderPets(overrides = {}, account = PET_ACCOUNT) {
+  mockCatalog = { coinBalance: 3000, items: [{ ...PET, ...overrides }] };
+  const tree = await renderShop(account);
+  await chooseTab(tree, '정거장');
+  return tree;
+}
+async function selectPet(tree, variant) { await act(async () => petSheet(tree).props.onSelect(variant)); }
+async function confirmPet(tree) { await act(async () => { void petSheet(tree).props.onConfirm(); await Promise.resolve(); }); }
+
+describe('동물 외형 선택', () => {
+  it('선택은 임시 상태이며 취소하면 저장하거나 테마를 바꾸지 않는다', async () => {
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    expect(petSheet(tree).props.selectedVariant).toBe('ginger');
+    await selectPet(tree, 'black');
+    expect(petCardSprite(tree)).toContain(':ginger:');
+    await act(async () => petSheet(tree).props.onDismiss());
+    expect(mockEquipItem).not.toHaveBeenCalled();
+    expect(mockPurchaseItem).not.toHaveBeenCalled();
+    expect(themeState(tree).preview).toBeNull();
+    await preview(tree, '고양이');
+    expect(petSheet(tree).props.selectedVariant).toBe('ginger');
+    await unmount(tree);
+  });
+
+  it('장착중 외형 변경은 재구매 없이 equip만 호출하고 같은 code의 새 외형을 표시한다', async () => {
+    const tree = await renderPets();
+    await press(itemAction(tree, '고양이', '외형 변경'));
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    expect(mockEquipItem).toHaveBeenCalledWith('station.cat', 'black');
+    expect(mockPurchaseItem).not.toHaveBeenCalled();
+    expect(petCardSprite(tree)).toContain(':black:');
+    expect(mockRefreshAuth).toHaveBeenCalledTimes(1);
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(1);
+    await unmount(tree);
+  });
+
+  it('외형 저장 실패는 저장된 외형을 보존하고 시트에서 다시 시도할 수 있다', async () => {
+    mockEquipItem.mockRejectedValueOnce(new Error('장착 실패'));
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    expect(petCardSprite(tree)).toContain(':ginger:');
+    expect(petSheet(tree).props.selectedVariant).toBe('black');
+    expect(petSheet(tree).props.busy).toBe(false);
+    expect(mockToast.error).toHaveBeenCalledWith('장착 실패');
+    await unmount(tree);
+  });
+
+  it('미보유는 외형 선택 확인 뒤 기존 구매 Alert에서 선택값을 전달한다', async () => {
+    const tree = await renderPets({ owned: false, equipped: false, selectedVariant: null });
+    await press(itemAction(tree, '고양이', '1600'));
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    expect(mockPurchaseItem).not.toHaveBeenCalled();
+    const purchase = Alert.alert.mock.calls.at(-1)[2].find((entry) => entry.text === '구매');
+    await act(async () => purchase.onPress());
+    expect(mockPurchaseItem).toHaveBeenCalledWith('station.cat', 'black');
+    expect(mockEquipItem).not.toHaveBeenCalled();
+    await unmount(tree);
+  });
+
+  it('장착중 기존 해제 기능을 유지한다', async () => {
+    const tree = await renderPets();
+    await press(itemAction(tree, '고양이', '해제'));
+    expect(mockUnequipSlot).toHaveBeenCalledWith('STATION');
+    await unmount(tree);
+  });
+
+  it('카탈로그 외형이 없으면 일치하는 장착 외형을, 없으면 종 기본값을 선택한다', async () => {
+    const tree = await renderPets({ selectedVariant: null }, { ...PET_ACCOUNT, equipmentVariants: { STATION: 'black' } });
+    await preview(tree, '고양이');
+    expect(petSheet(tree).props.selectedVariant).toBe('black');
+    await act(async () => petSheet(tree).props.onDismiss());
+    await act(async () => mockHarness.current.setMe(ACCOUNT_A));
+    await preview(tree, '고양이');
+    expect(petSheet(tree).props.selectedVariant).toBe('ginger');
+    await unmount(tree);
+  });
+
+  it('계정 A→B→A 전환 후 오래된 구매 확인은 요청하지 않는다', async () => {
+    const tree = await renderPets({ owned: false, equipped: false });
+    await preview(tree, '고양이');
+    await confirmPet(tree);
+    const purchase = Alert.alert.mock.calls.at(-1)[2].find((entry) => entry.text === '구매');
+    await act(async () => mockHarness.current.setMe(ACCOUNT_B));
+    await act(async () => mockHarness.current.setMe(PET_ACCOUNT));
+    await act(async () => purchase.onPress());
+    expect(mockPurchaseItem).not.toHaveBeenCalled();
+    await unmount(tree);
+  });
+
+  it('계정 변경 중 늦은 저장 응답은 새 계정의 외형과 auth를 바꾸지 않는다', async () => {
+    const gate = deferred();
+    mockEquipItem.mockReturnValueOnce(gate.promise);
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    await act(async () => mockHarness.current.setMe(ACCOUNT_B));
+    expect(tree.root.findAllByProps({ testID: 'pet-sheet' })).toHaveLength(0);
+    await act(async () => gate.resolve());
+    expect(mockRefreshAuth).not.toHaveBeenCalled();
+    expect(petCardSprite(tree)).toContain(':ginger:');
+    await unmount(tree);
+  });
+
+  it('이전 시트 닫힘 이벤트는 빠르게 다시 연 시트의 선택을 지우지 않는다', async () => {
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    const oldDismiss = petSheet(tree).props.onDismiss;
+    await act(async () => oldDismiss());
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    await act(async () => oldDismiss());
+    expect(petSheet(tree).props.selectedVariant).toBe('black');
+    await unmount(tree);
+  });
+
+  it.each(['auth 먼저', 'catalog 먼저'])('%s 갱신과 늦은 응답은 성공한 외형을 되돌리지 않는다', async (order) => {
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    const nextMe = { ...PET_ACCOUNT, equipmentVariants: { STATION: 'black' } };
+    if (order === 'auth 먼저') await act(async () => mockHarness.current.setMe(nextMe));
+    else {
+      mockCatalog = { ...mockCatalog, items: [{ ...PET, selectedVariant: 'black' }] };
+      await act(async () => tree.update(<Harness ref={mockHarness} initialMe={PET_ACCOUNT} />));
+    }
+    expect(petCardSprite(tree)).toContain(':black:');
+    await preview(tree, '고양이');
+    expect(petSheet(tree).props.selectedVariant).toBe('black');
+    await unmount(tree);
+  });
+
+  it('성공 외형을 auth와 catalog가 모두 확인하면 후속 catalog 외형을 표시한다', async () => {
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    await act(async () => mockHarness.current.setMe({ ...PET_ACCOUNT, equipmentVariants: { STATION: 'black' } }));
+    mockCatalog = { ...mockCatalog, items: [{ ...PET, selectedVariant: 'black' }] };
+    await act(async () => tree.update(<Harness ref={mockHarness} initialMe={PET_ACCOUNT} />));
+    expect(petCardSprite(tree)).toContain(':black:');
+    mockCatalog = { ...mockCatalog, items: [{ ...PET, selectedVariant: 'ginger' }] };
+    await act(async () => tree.update(<Harness ref={mockHarness} initialMe={PET_ACCOUNT} />));
+    expect(petCardSprite(tree)).toContain(':ginger:');
+    await unmount(tree);
+  });
+});
+
+
+describe('동물 선택 후속 경계', () => {
+  it('취소하거나 새로 연 뒤 이전 시트의 늦은 확인은 저장하지 않는다', async () => {
+    const tree = await renderPets();
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    const oldConfirm = petSheet(tree).props.onConfirm;
+    await act(async () => petSheet(tree).props.onDismiss());
+    await act(async () => oldConfirm());
+    expect(mockEquipItem).not.toHaveBeenCalled();
+    await preview(tree, '고양이');
+    await act(async () => oldConfirm());
+    expect(mockEquipItem).not.toHaveBeenCalled();
+    await unmount(tree);
+  });
+
+  it('구매 성공 후 catalog가 늦어도 다시 연 시트는 재구매하지 않는다', async () => {
+    const tree = await renderPets({ owned: false, equipped: false });
+    await preview(tree, '고양이');
+    await selectPet(tree, 'black');
+    await confirmPet(tree);
+    await act(async () => Alert.alert.mock.calls.at(-1)[2].find((entry) => entry.text === '구매').onPress());
+    await preview(tree, '고양이');
+    expect(petSheet(tree).props.item.owned).toBe(true);
+    await confirmPet(tree);
+    expect(mockPurchaseItem).toHaveBeenCalledTimes(1);
+    expect(mockEquipItem).toHaveBeenCalledWith('station.cat', 'black');
+    await unmount(tree);
+  });
+
+  it('토끼와 다람쥐, 구형 catalog의 동물은 외형 없는 기존 구매 요청을 유지한다', async () => {
+    const tree = await renderPets({ code: 'station.hamster', name: '토끼', variants: undefined, price: 1000, owned: false, equipped: false });
+    await press(itemAction(tree, '토끼', '1000'));
+    await act(async () => Alert.alert.mock.calls.at(-1)[2].find((entry) => entry.text === '구매').onPress());
+    expect(mockPurchaseItem).toHaveBeenCalledWith('station.hamster');
+    expect(tree.root.findAllByProps({ testID: 'pet-sheet' })).toHaveLength(0);
+    await unmount(tree);
+  });
+
+  it('출처는 배포된 동물과 아이콘 라이선스 URL로 연결한다', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const tree = await renderShop();
+    for (const [label, url] of [['동물 이미지 출처', 'https://dumpit.kr/licenses/pet-stations.txt'], ['아이콘 출처', 'https://dumpit.kr/licenses/icons-essential.txt']]) {
+      const link = tree.root.find((node) => node.type !== View && node.props.accessibilityRole === 'link' && node.props.accessibilityLabel === label && typeof node.props.onPress === 'function');
+      await press(link);
+      expect(open).toHaveBeenCalledWith(url);
+    }
+    await unmount(tree);
+  });
+
+  it('마이페이지는 같은 상품 code의 auth 외형 변경을 96dp로 복원한다', async () => {
+    mockMyScreen = true;
+    let tree;
+    const renderMy = (variant) => <mockAuthContext.Provider value={{ me: { ...PET_ACCOUNT, equipmentVariants: { STATION: variant } }, refresh: mockRefreshAuth }}><ThemeProvider><MyScreen /></ThemeProvider></mockAuthContext.Provider>;
+    await act(async () => { tree = create(renderMy('ginger')); });
+    let sprite = tree.root.findByProps({ testID: 'sprite' });
+    expect(sprite.props.size).toBe(96);
+    expect(sprite.props.sprite.name).toBe('station.cat:ginger:idle');
+    await act(async () => tree.update(renderMy('black')));
+    sprite = tree.root.findByProps({ testID: 'sprite' });
+    expect(sprite.props.sprite.name).toBe('station.cat:black:idle');
     await unmount(tree);
   });
 });

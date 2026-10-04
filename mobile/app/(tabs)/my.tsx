@@ -17,6 +17,7 @@ import { useContentFrame } from '../../src/layout/useContentFrame';
 import { PixelSprite } from '../../src/components/shop/PixelSprite';
 import { categoryBars, formatFocusTotal, heatLevel, heatmapWeeks } from '../../src/my/stats';
 import { keys } from '../../src/query/keys';
+import { petSpriteFor } from '../../src/shop/petSprites';
 import { STATION_SPRITES, spriteFor } from '../../src/shop/spriteRegistry';
 import { PRIVACY_URL, TERMS_URL } from '../../src/legal/links';
 import { getCategory } from '../../src/tasks/constants';
@@ -124,7 +125,7 @@ export default function MyScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.stationRow}>
-          <PixelSprite sprite={spriteFor(STATION_SPRITES, me?.equipments?.STATION)} size={96} />
+          <PixelSprite sprite={petSpriteFor(me?.equipments?.STATION ?? '', me?.equipmentVariants?.STATION) ?? spriteFor(STATION_SPRITES, me?.equipments?.STATION)} size={96} />
         </View>
 
         <RetroCard appearance="refined" style={styles.card}>

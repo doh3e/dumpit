@@ -1,6 +1,8 @@
+import { petSpriteFor } from './petSprites';
+
 /** 웹 frontend/src/shop/registry.js의 PLANET/STATION 이식 — 웹 registry.js와 동기화 필수.
  *  frames/fps 메타가 있으면 가로 프레임 시트 — PixelSprite가 스텝 재생. */
-export type SpriteEntry = { name: string; img: number; frames?: number; fps?: number };
+export type SpriteEntry = { name: string; img: number; frames?: number; fps?: number; cell?: number; box?: readonly [number, number, number, number] };
 
 export const PLANET_SPRITES: Record<string, SpriteEntry> = {
   default: { name: '기본 행성', img: require('../../assets/shop/planet_default.png') },
@@ -29,9 +31,10 @@ export const STATION_SPRITES: Record<string, SpriteEntry> = {
   'station.galaxy': { name: '은하수 전망대', img: require('../../assets/shop/station_galaxy.png') },
   'station.wood': { name: '원목 오두막', img: require('../../assets/shop/station_wood.png') },
   'station.candy': { name: '과자집', img: require('../../assets/shop/station_candy.png') },
-  'station.dog': { name: '강아지', img: require('../../assets/shop/station_dog.png'), frames: 8, fps: 5 },
-  'station.cat': { name: '고양이', img: require('../../assets/shop/station_cat.png'), frames: 8, fps: 5 },
-  'station.hamster': { name: '햄스터', img: require('../../assets/shop/station_hamster.png'), frames: 8, fps: 5 },
+  'station.dog': petSpriteFor('station.dog')!,
+  'station.cat': petSpriteFor('station.cat')!,
+  'station.hamster': petSpriteFor('station.hamster')!,
+  'station.squirrel': petSpriteFor('station.squirrel')!,
 };
 
 export function spriteFor(registry: Record<string, SpriteEntry>, code: string | undefined | null): SpriteEntry {

@@ -1,6 +1,7 @@
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../src/api/client';
 import { equipItem, fetchCatalog, purchaseItem, unequipSlot } from '../src/api/shop';
@@ -16,9 +17,11 @@ import { RetroButton } from '../src/components/retro/RetroButton';
 import { RetroCard } from '../src/components/retro/RetroCard';
 import { useToast } from '../src/components/retro/ToastProvider';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
+import { PetVariantSheet } from '../src/components/shop/PetVariantSheet';
 import { PixelSprite } from '../src/components/shop/PixelSprite';
 import { keys } from '../src/query/keys';
 import { useContentFrame } from '../src/layout/useContentFrame';
+import { isPetStation, petSpriteFor } from '../src/shop/petSprites';
 import { PLANET_SPRITES, STATION_SPRITES } from '../src/shop/spriteRegistry';
 import { STICKER_SPRITES } from '../src/tasks/stickers';
 import { useSkinPreview } from '../src/theme/ThemeProvider';
@@ -58,7 +61,9 @@ function swatchesFor(item: CatalogItem, scheme: 'light' | 'dark'): string[] | nu
   return null;
 }
 
-function ItemPreview({ item, scheme }: { item: CatalogItem; scheme: 'light' | 'dark' }) {
+function ItemPreview({ item, scheme, variant }: { item: CatalogItem; scheme: 'light' | 'dark'; variant?: string }) {
+  const pet = petSpriteFor(item.code, variant);
+  if (pet) return <PixelSprite sprite={pet} size={44} />;
   if (item.slot === 'PLANET' && PLANET_SPRITES[item.code]) {
     return <PixelSprite sprite={PLANET_SPRITES[item.code]} size={44} />;
   }
@@ -86,6 +91,13 @@ function ItemPreview({ item, scheme }: { item: CatalogItem; scheme: 'light' | 'd
 
 /** 테마 미리보기를 지원하는 슬롯 — 화면 전체가 즉시 바뀐다 */
 const PREVIEWABLE = new Set(['BACKGROUND', 'CHROME', 'POMODORO']);
+
+type PetSelection = { id: number; code: string; variant: string; accountKey: string; accountRevision: number };
+type SavedPet = { variant: string; accountKey: string };
+
+function hasPetVariants(item: CatalogItem): boolean {
+  return isPetStation(item.code) && (item.variants?.length ?? 0) > 1;
+}
 
 type EquipmentAcknowledgement = {
   mutationId: number;
@@ -118,6 +130,10 @@ export default function ShopScreen() {
   const [tab, setTab] = useState<TabKey>('BACKGROUND');
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
+  const [petSelection, setPetSelection] = useState<PetSelection | null>(null);
+  const [savedPets, setSavedPets] = useState<Record<string, SavedPet>>({});
+  const petSheetRef = useRef<BottomSheetModal>(null);
+  const petSessionRef = useRef(0);
   const mountedRef = useRef(true);
   const mutationInFlightRef = useRef(false);
   const mutationSequenceRef = useRef(0);
@@ -150,6 +166,9 @@ export default function ShopScreen() {
     const key = me?.email ?? null;
     if (accountRef.current.key !== key) {
       accountRef.current = { key, revision: accountRef.current.revision + 1 };
+      petSessionRef.current += 1;
+      setPetSelection(null);
+      setSavedPets({});
     }
     actualEquipmentsRef.current = me?.equipments ?? {};
     const acknowledgement = acknowledgementRef.current;
@@ -178,8 +197,25 @@ export default function ShopScreen() {
     };
   }, [cancelAcknowledgement, updatePreview]);
 
+  const petSessionId = petSelection?.id;
+  useEffect(() => {
+    if (petSessionId !== undefined) petSheetRef.current?.present();
+  }, [petSessionId]);
+
+  // 두 서버 응답이 성공한 외형을 모두 확인할 때까지 늦은 응답의 표시 역전을 막는다.
+  const confirmedCodes = Object.entries(savedPets).filter(([code, saved]) => {
+    const item = catalog.data?.items.find((entry) => entry.code === code);
+    return item?.owned && item.selectedVariant === saved.variant
+      && me?.equipments.STATION === code && me.equipmentVariants?.STATION === saved.variant;
+  }).map(([code]) => code);
+  if (confirmedCodes.length > 0) {
+    const next = { ...savedPets };
+    for (const code of confirmedCodes) delete next[code];
+    setSavedPets(next);
+  }
+
   const items = useMemo(() => {
-    const all = catalog.data?.items ?? [];
+    const all = (catalog.data?.items ?? []).map((item) => savedPets[item.code] ? { ...item, owned: true } : item);
     const filtered = tab === 'STICKER'
       ? all.filter((i) => i.type === 'STICKER')
       : all.filter((i) => i.slot === tab);
@@ -190,7 +226,7 @@ export default function ShopScreen() {
       if (a.price !== b.price) return a.price - b.price;
       return a.name.localeCompare(b.name, 'ko');
     });
-  }, [catalog.data, tab]);
+  }, [catalog.data, savedPets, tab]);
 
   const coin = catalog.data?.coinBalance ?? 0;
   const runMutation = async ({
@@ -268,18 +304,33 @@ export default function ShopScreen() {
     }
   };
 
-  const confirmPurchase = (item: CatalogItem) => {
+  const rememberPet = (item: CatalogItem, variant?: string) => {
+    if (!variant) return;
+    const account = accountRef.current;
+    if (!account.key) return;
+    const accountKey = account.key;
+    setSavedPets((current) => ({ ...current, [item.code]: { variant, accountKey } }));
+  };
+
+  const confirmPurchase = (item: CatalogItem, variant?: string) => {
+    const account = accountRef.current;
+    const session = petSessionRef.current;
     Alert.alert('구매', `"${item.name}"을(를) ${item.price}코인에 구매할까요?`, [
       { text: '취소', style: 'cancel' },
       {
         text: '구매',
         onPress: async () => {
+          if (!mountedRef.current || accountRef.current.key !== account.key
+            || accountRef.current.revision !== account.revision || petSessionRef.current !== session) return;
           await runMutation({
             item,
-            operation: () => purchaseItem(item.code),
+            operation: () => variant === undefined ? purchaseItem(item.code) : purchaseItem(item.code, variant),
             expectedCode: item.type === 'THEME' ? item.code : null,
             errorMessage: '구매에 실패했어요.',
-            onSuccess: () => toast.show(`구매 완료! ${item.type === 'THEME' ? '바로 장착했어요.' : ''}`),
+            onSuccess: () => {
+              rememberPet(item, variant);
+              toast.show(`구매 완료! ${item.type === 'THEME' ? '바로 장착했어요.' : ''}`);
+            },
           });
         },
       },
@@ -295,8 +346,59 @@ export default function ShopScreen() {
     });
   };
 
+  const petVariant = (item: CatalogItem) => {
+    const saved = savedPets[item.code];
+    if (saved && saved.accountKey === me?.email) return saved.variant;
+    const candidate = item.selectedVariant
+      ?? (me?.equipments.STATION === item.code ? me.equipmentVariants?.STATION : undefined);
+    if (candidate && item.variants?.some((entry) => entry.code === candidate)) return candidate;
+    return item.code === 'station.dog' ? 'golden-retriever' : 'ginger';
+  };
+
+  const openPet = (item: CatalogItem) => {
+    const account = accountRef.current;
+    if (!account.key || mutationInFlightRef.current) return;
+    setPetSelection({ id: ++petSessionRef.current, code: item.code, variant: petVariant(item), accountKey: account.key, accountRevision: account.revision });
+  };
+
+  const dismissPet = (id: number) => {
+    if (petSessionRef.current !== id) return;
+    petSessionRef.current += 1;
+    setPetSelection((current) => current?.id === id ? null : current);
+  };
+
+  const selectedPetItem = petSelection
+    ? items.find((item) => item.code === petSelection.code) ?? null : null;
+  const confirmPet = async () => {
+    if (!petSelection || !selectedPetItem || mutationInFlightRef.current
+      || !mountedRef.current || petSelection.id !== petSessionRef.current) return;
+    const selection = petSelection;
+    const account = accountRef.current;
+    if (account.key !== selection.accountKey || account.revision !== selection.accountRevision) return;
+    if (!selectedPetItem.variants?.some((entry) => entry.code === selection.variant)) return;
+    if (!selectedPetItem.owned) {
+      dismissPet(selection.id);
+      confirmPurchase(selectedPetItem, selection.variant);
+      return;
+    }
+    await runMutation({
+      item: selectedPetItem,
+      operation: () => equipItem(selectedPetItem.code, selection.variant),
+      expectedCode: selectedPetItem.code,
+      errorMessage: '외형을 바꾸지 못했어요.',
+      onSuccess: () => {
+        rememberPet(selectedPetItem, selection.variant);
+        dismissPet(selection.id);
+      },
+    });
+  };
+
   /** 카드를 누르면 미리보기 — 테마는 화면 전체에 임시 적용, 축하는 연출 재생 */
   const onPreview = (item: CatalogItem) => {
+    if (hasPetVariants(item)) {
+      openPet(item);
+      return;
+    }
     if (item.slot === 'CELEBRATION') {
       setPlaying(item.code);
       return;
@@ -348,7 +450,7 @@ export default function ShopScreen() {
                 { backgroundColor: colors.chip, borderColor: pressed ? colors.fg : isPreviewed ? colors.accent2 : colors.line },
               ]}
             >
-              <ItemPreview item={item} scheme={scheme} />
+              <ItemPreview item={item} scheme={scheme} variant={petVariant(item)} />
             </Pressable>
             <View style={styles.itemText}>
               <View style={styles.itemTitleRow}>
@@ -364,21 +466,22 @@ export default function ShopScreen() {
               </Text>
             </View>
             <View style={styles.itemAction}>
+              {hasPetVariants(item) && item.equipped && <RetroButton appearance="refined" label="해제" size="sm" variant="ghost" onPress={() => toggleEquip(item)} disabled={busyCode !== null} />}
               {!item.owned ? (
                 <RetroButton appearance="refined"
                   label={String(item.price)}
                   icon={<CoinIcon size={12} />}
                   size="sm"
-                  onPress={() => confirmPurchase(item)}
+                  onPress={() => hasPetVariants(item) ? openPet(item) : confirmPurchase(item)}
                   busy={busyCode === item.code}
                   disabled={busyCode !== null || coin < item.price}
                 />
               ) : item.type === 'THEME' ? (
                 <RetroButton appearance="refined"
-                  label={item.equipped ? '해제' : '장착'}
+                  label={hasPetVariants(item) && item.equipped ? '외형 변경' : item.equipped ? '해제' : '장착'}
                   size="sm"
                   variant={item.equipped ? 'ghost' : 'focus'}
-                  onPress={() => toggleEquip(item)}
+                  onPress={() => hasPetVariants(item) ? openPet(item) : toggleEquip(item)}
                   busy={busyCode === item.code}
                   disabled={busyCode !== null}
                 />
@@ -389,6 +492,13 @@ export default function ShopScreen() {
           </RetroCard>
           );
         })}
+        <View style={styles.credits}>
+          {[{ label: '동물 이미지 출처', url: 'https://dumpit.kr/licenses/pet-stations.txt' }, { label: '아이콘 출처', url: 'https://dumpit.kr/licenses/icons-essential.txt' }].map(({ label, url }) => (
+            <Pressable key={url} accessibilityRole="link" accessibilityLabel={label} onPress={() => { void Linking.openURL(url).catch(() => toast.error('출처 링크를 열지 못했어요.')); }} style={styles.creditLink}>
+              <Text style={[styles.notice, { color: colors.sub, fontFamily: fonts.body, textDecorationLine: 'underline' }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         {items.length === 0 && !catalog.isLoading && (
           <Text style={[styles.notice, { color: colors.sub, fontFamily: fonts.body }]}>이 슬롯엔 아이템이 없어요.</Text>
         )}
@@ -405,6 +515,20 @@ export default function ShopScreen() {
         </View>
       )}
 
+      {petSelection && selectedPetItem && <PetVariantSheet
+        key={petSelection.id}
+        ref={petSheetRef}
+        item={selectedPetItem}
+        selectedVariant={petSelection.variant}
+        coinBalance={coin}
+        busy={busyCode !== null}
+        onSelect={(variant) => {
+          if (mutationInFlightRef.current) return;
+          setPetSelection((current) => current?.id === petSelection.id ? { ...current, variant } : current);
+        }}
+        onConfirm={confirmPet}
+        onDismiss={() => dismissPet(petSelection.id)}
+      />}
       {playing && <CelebrationOverlay codeOverride={playing} onDone={() => setPlaying(null)} />}
     </View>
   );
@@ -424,7 +548,9 @@ const styles = StyleSheet.create({
   itemTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   itemName: { fontSize: 14, flexShrink: 1 },
   itemDesc: { fontSize: 11, lineHeight: 15 },
-  itemAction: { alignItems: 'flex-end' },
+  itemAction: { alignItems: 'flex-end', gap: 6 },
+  credits: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
+  creditLink: { minHeight: 48, justifyContent: 'center' },
   ownedText: { fontSize: 11 },
   swatchWrap: { flexDirection: 'row', gap: 3 },
   swatch: { width: 11, height: 30, borderRadius: 2 },
