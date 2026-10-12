@@ -2,7 +2,7 @@ import { petSpriteFor } from './petSprites';
 
 /** 웹 frontend/src/shop/registry.js의 PLANET/STATION 이식 — 웹 registry.js와 동기화 필수.
  *  frames/fps 메타가 있으면 가로 프레임 시트 — PixelSprite가 스텝 재생. */
-export type SpriteEntry = { name: string; img: number; frames?: number; fps?: number; cell?: number; box?: readonly [number, number, number, number] };
+export type SpriteEntry = { name: string; img: number; frameImages?: readonly number[]; frames?: number; fps?: number; cell?: number; box?: readonly [number, number, number, number] };
 
 export const PLANET_SPRITES: Record<string, SpriteEntry> = {
   default: { name: '기본 행성', img: require('../../assets/shop/planet_default.png') },

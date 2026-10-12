@@ -1,5 +1,7 @@
 import { isPetStation, petSpriteFor } from '../petSprites';
 import { PLANET_SPRITES, STATION_SPRITES, spriteFor } from '../spriteRegistry';
+import gallery from '../../../assets/shop/pets/gallery.json';
+import { PET_FRAMES } from '../petFrames';
 
 describe('동물 정거장 외형', () => {
   it.each([
@@ -66,5 +68,30 @@ describe('동물 정거장 외형', () => {
     expect(spriteFor(STATION_SPRITES, 'station.dog')).toEqual(petSpriteFor('station.dog'));
     expect(spriteFor(STATION_SPRITES, 'station.hamster')).toEqual(petSpriteFor('station.hamster'));
     expect(spriteFor(STATION_SPRITES, 'station.squirrel')).toEqual(petSpriteFor('station.squirrel'));
+  });
+
+  it('14종의 28동작은 원본 좌표와 5fps를 보존하며 해당 파생 프레임을 반환한다', () => {
+    const variants: Record<string, [string, string | null]> = {
+      C1: ['station.cat', 'ginger'], C2: ['station.cat', 'black'], C3: ['station.cat', 'gray'],
+      C4: ['station.cat', 'brown'], C5: ['station.cat', 'white'], C6: ['station.cat', 'gray-tabby'],
+      D1: ['station.dog', 'golden-retriever'], D2: ['station.dog', 'akita'], D3: ['station.dog', 'great-dane'],
+      D4: ['station.dog', 'schnauzer'], D5: ['station.dog', 'saint-bernard'], D6: ['station.dog', 'siberian-husky'],
+      S1: ['station.hamster', null], S2: ['station.squirrel', null],
+    };
+    for (const pet of gallery) {
+      for (const action of ['idle', 'action'] as const) {
+        const [code, variant] = variants[pet.id];
+        const sprite = petSpriteFor(code, variant, action)!;
+        const expected = PET_FRAMES[pet[action].file];
+        expect(sprite.frameImages).toBe(expected);
+        expect(sprite.frameImages).toHaveLength(pet[action].frames);
+        expect(sprite.img).toBe(expected[0]);
+        expect(sprite).toEqual(expect.objectContaining({
+          cell: pet[action].cell, box: pet[action].box, frames: pet[action].frames, fps: 5,
+        }));
+      }
+    }
+    expect(spriteFor(PLANET_SPRITES, 'planet.whale').frameImages).toBeUndefined();
+    expect(spriteFor(STATION_SPRITES, 'station.mint').frameImages).toBeUndefined();
   });
 });

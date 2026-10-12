@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, create } from 'react-test-renderer';
-import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Image, PixelRatio, StyleSheet, View } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { PixelSprite } from '../PixelSprite';
 
@@ -28,6 +28,26 @@ function clip(tree) {
 
 function translation(tree) {
   return strip(tree).transform?.find((value) => 'translateX' in value)?.translateX || 0;
+}
+
+function visibleImage(tree) {
+  return tree.root.findAllByType(Image)
+    .find((node) => StyleSheet.flatten(node.props.style).opacity !== 0);
+}
+
+function loadFrame(tree, source) {
+  const image = tree.root.findAllByType(Image).find((node) => node.props.source === source);
+  act(() => image.props.onLoad());
+}
+
+function imageFor(tree, source) {
+  return tree.root.findAllByType(Image).find((node) => node.props.source === source);
+}
+
+function failFrame(tree, source) {
+  const image = imageFor(tree, source);
+  expect(image.props.onError).toEqual(expect.any(Function));
+  act(() => image.props.onError({ nativeEvent: { error: 'decode failed' } }));
 }
 
 beforeEach(() => {
@@ -162,5 +182,220 @@ describe('PixelSprite 모션 감소 수명', () => {
     trees = [];
     expect(jest.getTimerCount()).toBe(0);
     expect(removeListener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PixelSprite 파생 동물 프레임', () => {
+  const cropped = { ...cat, frames: 3, frameImages: [201, 202, 203] };
+
+  it.each([[44, 42, 28], [48, 42, 28], [96, 84, 56]])('%ddp에서 원본 bbox 표시 크기를 유지하며 크롭된 이미지 하나를 표시한다', async (size, width, height) => {
+    const tree = await render(cropped, size);
+    expect(visibleImage(tree).props.source).toBe(201);
+    const image = visibleImage(tree);
+    expect(StyleSheet.flatten(image.props.style)).toEqual(expect.objectContaining({ width, height }));
+    expect(image.props.resizeMethod).toBe('none');
+    expect(image.props.fadeDuration).toBe(0);
+    expect(image.props.resizeMode).toBe('stretch');
+    expect(StyleSheet.flatten(image.props.style).transform).toBeUndefined();
+    expect(clip(tree)).toEqual(expect.objectContaining({ width, height }));
+    expect(tree.root.findAllByType(View).some((node) => node.props.accessibilityLabel === cat.name)).toBe(true);
+  });
+
+  it('다음 이미지 로드 전에는 현재 이미지를 유지하고 5fps로 마지막 프레임 이후 처음으로 돌아간다', async () => {
+    const tree = await render(cropped);
+    expect(visibleImage(tree).props.source).toBe(201);
+    const first = visibleImage(tree);
+    act(() => jest.advanceTimersByTime(200));
+    expect(visibleImage(tree).props.source).toBe(201);
+    expect(visibleImage(tree)).toBe(first);
+    expect(tree.root.findAllByType(Image)).toHaveLength(2);
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(202);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 203);
+    expect(visibleImage(tree).props.source).toBe(203);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 201);
+    expect(visibleImage(tree).props.source).toBe(201);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it.each([2, 3, 4, 5, 10])('%s개의 크롭된 프레임은 마지막 이미지 이후 첫 이미지로 순환한다', async (frames) => {
+    const frameImages = Array.from({ length: frames }, (_, index) => 501 + index);
+    const tree = await render({ ...cropped, frames, frameImages });
+    for (const source of frameImages.slice(1)) {
+      act(() => jest.advanceTimersByTime(200));
+      loadFrame(tree, source);
+      expect(visibleImage(tree).props.source).toBe(source);
+    }
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 501);
+    expect(visibleImage(tree).props.source).toBe(501);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it('늦게 도착한 이전 프레임 로드가 더 최근 프레임을 덮어쓰지 않는다', async () => {
+    const tree = await render(cropped);
+    expect(visibleImage(tree).props.source).toBe(201);
+    act(() => jest.advanceTimersByTime(200));
+    const lateLoad = tree.root.findAllByType(Image).find((node) => node.props.source === 202).props.onLoad;
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 203);
+    act(() => lateLoad());
+    expect(visibleImage(tree).props.source).toBe(203);
+  });
+
+  it('다음 차례를 지나서 로드된 프레임은 다음 순환에서 다시 로드하지 않고 표시한다', async () => {
+    const tree = await render({ ...cropped, frames: 2, frameImages: [201, 202] });
+    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(201);
+    act(() => jest.advanceTimersByTime(200));
+    expect(visibleImage(tree).props.source).toBe(202);
+  });
+
+  it('같은 이미지가 다시 요청돼도 이전에 제거된 이미지의 로드 이벤트는 무시한다', async () => {
+    const tree = await render(cropped);
+    act(() => jest.advanceTimersByTime(200));
+    const oldLoad = tree.root.findAllByType(Image).find((node) => node.props.source === 202).props.onLoad;
+    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(200));
+    act(() => oldLoad());
+    expect(visibleImage(tree).props.source).toBe(201);
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(202);
+  });
+
+  it('숨은 프레임 로드 실패는 현재 이미지를 보존하고 다음 차례에 한 번 다시 요청한다', async () => {
+    const tree = await render({ ...cropped, frames: 2, frameImages: [201, 202] });
+    loadFrame(tree, 201);
+    const first = visibleImage(tree);
+    act(() => jest.advanceTimersByTime(200));
+    const failed = imageFor(tree, 202);
+    failFrame(tree, 202);
+    expect(visibleImage(tree)).toBe(first);
+    expect(imageFor(tree, 202)).toBe(failed);
+    expect(jest.getTimerCount()).toBe(1);
+    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(200));
+    expect(imageFor(tree, 202)).not.toBe(failed);
+    expect(visibleImage(tree).props.source).toBe(201);
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(202);
+  });
+
+  it('첫 프레임 로드 실패 뒤에도 다른 프레임을 표시하고 첫 프레임의 다음 차례에 복구한다', async () => {
+    const tree = await render({ ...cropped, frames: 2, frameImages: [201, 202] });
+    const failed = imageFor(tree, 201);
+    failFrame(tree, 201);
+    expect(imageFor(tree, 201)).toBe(failed);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(202);
+    act(() => jest.advanceTimersByTime(200));
+    expect(imageFor(tree, 201)).not.toBe(failed);
+    expect(visibleImage(tree).props.source).toBe(202);
+    loadFrame(tree, 201);
+    expect(visibleImage(tree).props.source).toBe(201);
+  });
+
+  it('동일 소스를 다시 요청한 뒤 이전 요청의 늦은 오류는 새 이미지에 영향을 주지 않는다', async () => {
+    const tree = await render(cropped);
+    loadFrame(tree, 201);
+    act(() => jest.advanceTimersByTime(200));
+    const oldError = imageFor(tree, 202).props.onError;
+    expect(oldError).toEqual(expect.any(Function));
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 203);
+    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(200));
+    const next = imageFor(tree, 202);
+    act(() => oldError({ nativeEvent: { error: 'late error' } }));
+    expect(imageFor(tree, 202)).toBe(next);
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(202);
+  });
+
+  it('성공한 이미지의 늦은 오류는 이미 로드된 프레임을 무효화하지 않는다', async () => {
+    const tree = await render({ ...cropped, frames: 2, frameImages: [201, 202] });
+    loadFrame(tree, 201);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 202);
+    const loaded = visibleImage(tree);
+    failFrame(tree, 202);
+    act(() => jest.advanceTimersByTime(200));
+    act(() => jest.advanceTimersByTime(200));
+    expect(visibleImage(tree)).toBe(loaded);
+    expect(visibleImage(tree).props.source).toBe(202);
+  });
+
+  it.each([1.25, 2.625, 2.75])('DPR%s에서도 기존44/48/96dp bbox를 유지하며 스트립 이동으로 픽셀을 다시 보간하지 않는다', async (dpr) => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(dpr);
+    for (const [size, width, height] of [[44, 42, 28], [48, 42, 28], [96, 84, 56]]) {
+      const tree = await render(cropped, size);
+      expect(clip(tree)).toEqual(expect.objectContaining({ width, height }));
+      expect(StyleSheet.flatten(visibleImage(tree).props.style)).toEqual(expect.objectContaining({ width, height }));
+      expect(StyleSheet.flatten(visibleImage(tree).props.style).transform).toBeUndefined();
+    }
+    const large = await render({ ...cropped, cell: 100, box: [31, 33, 77, 67] }, 44);
+    expect(clip(large).width).toBe(44);
+    expect(clip(large).height).toBeCloseTo(32.521739);
+  });
+
+  it('첫 img와 프레임 수가 같아도 프레임 배열 교체 시 0번부터 시작한다', async () => {
+    const tree = await render(cropped);
+    expect(visibleImage(tree).props.source).toBe(201);
+    act(() => jest.advanceTimersByTime(400));
+    loadFrame(tree, 203);
+    const lateLoad = visibleImage(tree).props.onLoad;
+    await act(async () => { tree.update(<PixelSprite sprite={{ ...cropped, frameImages: [301, 302, 303] }} size={44} />); });
+    expect(visibleImage(tree).props.source).toBe(301);
+    act(() => lateLoad());
+    expect(visibleImage(tree).props.source).toBe(301);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 302);
+    expect(visibleImage(tree).props.source).toBe(302);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it('프레임 수가 줄어드는 동작 교체 시 새 첫 프레임을 표시한다', async () => {
+    const tree = await render(cropped);
+    expect(visibleImage(tree).props.source).toBe(201);
+    act(() => jest.advanceTimersByTime(400));
+    loadFrame(tree, 203);
+    await act(async () => { tree.update(<PixelSprite sprite={{ ...cropped, frames: 2, frameImages: [401, 402] }} size={44} />); });
+    expect(visibleImage(tree).props.source).toBe(401);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 402);
+    expect(visibleImage(tree).props.source).toBe(402);
+  });
+
+  it('모션 감소 전환은 미완료 로드를 폐기하고 첫 프레임과 타이머 수명을 보존한다', async () => {
+    const tree = await render(cropped);
+    expect(visibleImage(tree).props.source).toBe(201);
+    act(() => jest.advanceTimersByTime(200));
+    const lateLoad = tree.root.findAllByType(Image).find((node) => node.props.source === 202).props.onLoad;
+    act(() => motionChanged(true));
+    act(() => lateLoad());
+    expect(visibleImage(tree).props.source).toBe(201);
+    expect(jest.getTimerCount()).toBe(0);
+    act(() => motionChanged(false));
+    expect(visibleImage(tree).props.source).toBe(201);
+    act(() => jest.advanceTimersByTime(200));
+    loadFrame(tree, 202);
+    expect(visibleImage(tree).props.source).toBe(202);
+    act(() => tree.unmount());
+    trees = [];
+    expect(jest.getTimerCount()).toBe(0);
+    expect(removeListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('기존 스트립과 정적 이미지에는 생성 프레임용 디코드 옵션을 적용하지 않는다', async () => {
+    const tree = await render(cat);
+    expect(tree.root.findByType(Image).props.resizeMethod).toBeUndefined();
+    const planet = await render({ name: '행성', img: 99 });
+    expect(planet.root.findByType(Image).props.resizeMethod).toBeUndefined();
   });
 });
