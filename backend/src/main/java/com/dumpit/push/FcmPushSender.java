@@ -31,8 +31,17 @@ public class FcmPushSender implements PushSender {
                     || e.getMessagingErrorCode() == MessagingErrorCode.INVALID_ARGUMENT) {
                 return SendResult.INVALID_TOKEN;
             }
-            log.warn("FCM 발송 실패: {}", e.getMessagingErrorCode(), e);
+            log.warn("FCM 발송 실패: code={}, http={}, token=...{}",
+                    e.getMessagingErrorCode(), httpStatus(e), tokenTail(token), e);
             return SendResult.ERROR;
         }
+    }
+
+    private static String httpStatus(FirebaseMessagingException e) {
+        return e.getHttpResponse() == null ? "none" : String.valueOf(e.getHttpResponse().getStatusCode());
+    }
+
+    private static String tokenTail(String token) {
+        return token.length() <= 6 ? "***" : token.substring(token.length() - 6);
     }
 }
