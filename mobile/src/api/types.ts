@@ -183,7 +183,6 @@ export type NoticePage = {
   totalElements: number;
 };
 
-
 export type CatalogItem = {
   code: string;
   type: 'THEME' | 'STICKER';

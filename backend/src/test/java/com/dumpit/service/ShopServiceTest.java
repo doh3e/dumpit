@@ -115,7 +115,7 @@ class ShopServiceTest {
     @Test
     void 장착은_보유_아이템만() {
         User user = userWithCoins(0);
-        when(purchaseRepository.findByUserAndItemCode(user, "bg.ocean")).thenReturn(Optional.empty());
+        when(purchaseRepository.existsByUserAndItemCode(user, "bg.ocean")).thenReturn(false);
 
         assertThatThrownBy(() -> shopService.equip(EMAIL, "bg.ocean"))
                 .isInstanceOf(BadRequestException.class);
@@ -126,8 +126,7 @@ class ShopServiceTest {
     void 장착은_같은_슬롯을_교체한다() {
         User user = userWithCoins(0);
         UserEquipment equipment = UserEquipment.of(user, "BACKGROUND", "bg.lavender");
-        when(purchaseRepository.findByUserAndItemCode(user, "bg.ocean"))
-                .thenReturn(Optional.of(UserPurchase.of(user, "bg.ocean", 200)));
+        when(purchaseRepository.existsByUserAndItemCode(user, "bg.ocean")).thenReturn(true);
         when(equipmentRepository.findByUserAndSlot(user, "BACKGROUND")).thenReturn(Optional.of(equipment));
 
         shopService.equip(EMAIL, "bg.ocean");

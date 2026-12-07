@@ -45,10 +45,16 @@ class V14RemoveStationRefundMigrationTest extends ApiIntegrationTestBase {
     @Test
     void refundsStationPurchasesAndDeletesStationRows() throws Exception {
         seedUserA();
+        jdbcTemplate.update("UPDATE users SET coin_balance = 50 WHERE user_id = ?", userB.getUserId());
+        purchase(userB.getUserId(), "station.wood", 600);
 
         runMigration();
 
         assertThat(balance(userA.getUserId())).isEqualTo(1300);
+        assertThat(balance(userB.getUserId())).isEqualTo(650);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM user_purchases WHERE user_id = ? AND item_code LIKE 'station.%'",
+                Integer.class, userB.getUserId())).isEqualTo(0);
         List<String> purchases = jdbcTemplate.queryForList(
                 "SELECT item_code FROM user_purchases WHERE user_id = ?", String.class, userA.getUserId());
         assertThat(purchases).containsExactly("planet.moon");

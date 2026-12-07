@@ -76,8 +76,9 @@ public class ShopService {
         if (item.type() != ShopItem.ItemType.THEME) {
             throw new BadRequestException("장착할 수 없는 아이템입니다.");
         }
-        purchaseRepository.findByUserAndItemCode(user, code)
-                .orElseThrow(() -> new BadRequestException("보유하지 않은 아이템입니다."));
+        if (!purchaseRepository.existsByUserAndItemCode(user, code)) {
+            throw new BadRequestException("보유하지 않은 아이템입니다.");
+        }
         upsertEquipment(user, item);
     }
 

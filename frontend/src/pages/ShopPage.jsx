@@ -269,7 +269,7 @@ function PurchaseConfirmModal({ item, coinBalance, submitting, error, onConfirm,
   )
 }
 
-// 행성은 상점 화면에 렌더 위치가 없어(대시보드/마이페이지) 확대 모달로 미리보기
+// 행성은 상점 화면에 렌더 위치가 없어(대시보드) 확대 모달로 미리보기
 function SpritePreviewModal({ item, onClose }) {
   if (!item) return null
   const sprite = spriteFor(SPRITE_MAP_BY_SLOT[item.slot] || {}, item.code)
