@@ -1,10 +1,11 @@
 import { Image, type ImageStyle, type StyleProp } from 'react-native';
+import { PixelVectorIcon } from './PixelVectorIcon';
 
 /**
  * UI 도트 아이콘 — 이모지 대체(도트 통일 Phase A, 2026-08-11).
  * 마스터는 frontend gen_ui_icons.py가 만드는 100×100(20×20 도트 ×5 NEAREST) PNG를
  * 그대로 복사한다(assets/icons/). 5배 정수 마스터라 축소 표시에도 도트가 뭉개지지 않는다
- * (CoinIcon과 동일 접근). token·gear는 웹 크롬 아이콘 마스터(번개·톱니) 공유본.
+ * (CoinIcon과 동일 접근). gear/clock은 웹 원본 SVG 도형을 PixelVectorIcon으로 표시한다.
  */
 const ICONS = {
   sparkle: require('../../../assets/icons/ui_sparkle.png'),
@@ -24,7 +25,6 @@ const ICONS = {
   document: require('../../../assets/icons/ui_document.png'),
   lock: require('../../../assets/icons/ui_lock.png'),
   token: require('../../../assets/icons/ui_token.png'),
-  gear: require('../../../assets/icons/ui_gear.png'),
   // 위젯 컬러 토마토 스프라이트 1프레임 재사용 (128×128, w_i_tomato_c_f1)
   tomato: require('../../../assets/icons/ui_tomato.png'),
   moon: require('../../../assets/icons/ui_moon.png'),
@@ -53,10 +53,9 @@ const ICONS = {
   chart: require('../../../assets/icons/ui_chart.png'),
   palette: require('../../../assets/icons/ui_palette.png'),
   bell: require('../../../assets/icons/ui_bell.png'),
-  clock: require('../../../assets/icons/ui_clock.png'),
 } as const;
 
-export type PixelIconName = keyof typeof ICONS;
+export type PixelIconName = keyof typeof ICONS | 'gear' | 'clock';
 
 type Props = {
   name: PixelIconName;
@@ -67,6 +66,9 @@ type Props = {
 
 /** 장식용 — 의미는 항상 곁의 라벨/accessibilityLabel이 전달한다 */
 export function PixelIcon({ name, size = 16, style }: Props) {
+  if (name === 'gear' || name === 'clock') {
+    return <PixelVectorIcon name={name} size={size} style={style} />;
+  }
   return (
     <Image
       source={ICONS[name]}

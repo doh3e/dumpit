@@ -148,6 +148,7 @@ test('Google Play Services Auth 버전 속성이 없으면 R8 호환 버전을 �
 
   expect(result.gradleProperties).toEqual([
     { type: 'property', key: 'googlePlayServicesAuthVersion', value: '21.5.1' },
+    { type: 'property', key: 'android.r8.optimizedResourceShrinking', value: 'true' },
   ]);
   expect(withGradleProperties).toHaveBeenCalledTimes(1);
 });
@@ -174,7 +175,55 @@ test('stale·중복 Auth override만 하나로 정리하고 unrelated 속성과 
     { type: 'property', key: 'org.gradle.jvmargs', value: '-Xmx4g' },
     { type: 'comment', value: 'keep this comment' },
     { type: 'property', key: 'googlePlayServicesAuthVersion', value: '21.5.1' },
+    { type: 'property', key: 'android.r8.optimizedResourceShrinking', value: 'true' },
   ]);
   expect(second.gradleProperties).toEqual(first.gradleProperties);
   expect(second.modResults.contents).toBe(first.modResults.contents);
+});
+
+test('통합 리소스 축소 속성이 없으면 활성화한다', () => {
+  const source = `android {
+    buildTypes {
+        release {
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}`;
+
+  const result = runConfig(source);
+
+  expect(result.gradleProperties).toContainEqual({
+    type: 'property',
+    key: 'android.r8.optimizedResourceShrinking',
+    value: 'true',
+  });
+});
+
+test('통합 리소스 축소의 중복 false 속성을 교체하고 무관한 속성과 재실행 결과를 보존한다', () => {
+  const source = `android {
+    buildTypes {
+        release {
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}`;
+  const properties = [
+    { type: 'property', key: 'org.gradle.jvmargs', value: '-Xmx4g' },
+    { type: 'property', key: 'android.r8.optimizedResourceShrinking', value: 'false' },
+    { type: 'comment', value: 'keep this comment' },
+    { type: 'property', key: 'android.r8.optimizedResourceShrinking', value: 'false' },
+    { type: 'property', key: 'googlePlayServicesAuthVersion', value: '21.5.1' },
+  ];
+
+  const first = runConfig(source, 'groovy', properties);
+  const second = runConfig(first.modResults.contents, 'groovy', first.gradleProperties);
+
+  expect(first.gradleProperties).toEqual([
+    { type: 'property', key: 'org.gradle.jvmargs', value: '-Xmx4g' },
+    { type: 'comment', value: 'keep this comment' },
+    { type: 'property', key: 'googlePlayServicesAuthVersion', value: '21.5.1' },
+    { type: 'property', key: 'android.r8.optimizedResourceShrinking', value: 'true' },
+  ]);
+  expect(second.gradleProperties).toEqual(first.gradleProperties);
+  expect(second.modResults.contents).toBe(source);
 });

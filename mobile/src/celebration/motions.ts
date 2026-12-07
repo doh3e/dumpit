@@ -12,7 +12,7 @@ import type { CelebrationSprite, MotionKind } from './registry';
 export const TOTAL_MS = 2300;
 
 export type ParticleKind =
-  | 'rocketUp'
+  | 'rocketUp' | 'heartRise'
   | 'meteor' | 'meteorBig' | 'star'
   | 'petal'
   | 'sprout' | 'sparkle'
@@ -51,6 +51,19 @@ function launch(sprite: CelebrationSprite, vp: Viewport, rand: Rand): Particle[]
     size: 36 + rand() * 44,
     delay: rand() * 700,
     centered: true,
+  }));
+}
+
+function hearts(sprite: CelebrationSprite, vp: Viewport): Particle[] {
+  return Array.from({ length: 14 }, (_, i) => ({
+    key: 'heart-' + i,
+    src: sprite.img,
+    kind: 'heartRise' as const,
+    left: (i % 2 === 0 ? 8 + (i * 3) % 25 : 68 + (i * 3) % 25) * vp.width / 100,
+    top: (39 + (i % 4) * 10) * vp.height / 100,
+    size: 16 + (i % 3) * 8,
+    delay: (i % 4) * 120,
+    drift: i % 2 === 0 ? -18 : 18,
   }));
 }
 
@@ -266,7 +279,7 @@ function fireworks(sprite: CelebrationSprite, vp: Viewport, rand: Rand): Particl
 }
 
 const BUILDERS: Record<MotionKind, (s: CelebrationSprite, vp: Viewport, r: Rand) => Particle[]> = {
-  launch, meteor, petal, sprout, burst, bonfire, fireworks,
+  launch, hearts, meteor, petal, sprout, burst, bonfire, fireworks,
 };
 
 export function buildParticles(

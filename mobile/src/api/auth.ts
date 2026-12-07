@@ -7,6 +7,7 @@ export type MeResponse = {
   picture: string | null;
   coins: number;
   isAdmin: boolean;
+  equipmentVariants?: Record<string, string>;
   equipments: Record<string, string>;   // slot → 장착 아이템 코드 (서버가 항상 내려줌)
 };
 

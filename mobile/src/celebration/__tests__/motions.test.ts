@@ -14,7 +14,7 @@ function seeded(seed = 1): () => number {
 
 // 모션별 지속시간(ms) — CelebrationOverlay의 키프레임과 맞춰야 한다
 const DURATIONS: Record<string, number> = {
-  rocketUp: 1400, meteor: 1150, meteorBig: 650, star: 1800, sparkle: 900,
+  heartRise: 1700, rocketUp: 1400, meteor: 1150, meteorBig: 650, star: 1800, sparkle: 900,
   petal: 1900, sprout: 500, candy: 1500, ember: 1600,
   glow: 0, flame: 0, flameAlt: 0,
   fwRocket: 500, fwFlash: 320, fwBloom: 500, fwBloomLate: 650, fwSpark: 1050,
@@ -40,6 +40,7 @@ describe('celebrationFor', () => {
 
 describe('buildParticles', () => {
   const cases: [string, number][] = [
+    ['celeb.shooting-star', 14],
     ['default', 6],              // launch
     ['celeb.meteor-shower', 16],
     ['celeb.petal-wind', 12],
@@ -107,5 +108,34 @@ describe('buildParticles', () => {
     const parts = buildParticles(celebrationFor('celeb.bonfire'), VP, seeded());
     expect(parts[0].kind).toBe('glow');
     expect(parts[1].kind).toBe('flame');
+  });
+});
+
+describe('하트 축하', () => {
+  it('기존 상품 코드로 하트 스티커와 전용 모션을 사용한다', () => {
+    expect(celebrationFor('celeb.shooting-star')).toEqual({
+      name: '하트 축하',
+      img: require('../../../assets/shop/sticker_heart.png'),
+      motion: 'hearts',
+    });
+  });
+
+  it.each([1, 7, 42])('시드 %i와 무관하게 배너 양옆과 위쪽에 14개를 배치한다', (seed) => {
+    const vp = { width: 360, height: 800 };
+    const parts = buildParticles(celebrationFor('celeb.shooting-star'), vp, seeded(seed));
+    expect(parts).toHaveLength(14);
+    expect(Math.min(...parts.map(p => p.top!))).toBeCloseTo(312);
+    expect(Math.max(...parts.map(p => p.top!))).toBeCloseTo(552);
+    parts.forEach((p, i) => {
+      const leftPercent = i % 2 === 0 ? 8 + (i * 3) % 25 : 68 + (i * 3) % 25;
+      expect(p.kind).toBe('heartRise');
+      expect(p.left).toBeCloseTo(vp.width * leftPercent / 100);
+      expect(p.top).toBeCloseTo(vp.height * (39 + (i % 4) * 10) / 100);
+      expect(p.bottom).toBeUndefined();
+      expect(p.size).toBe(16 + (i % 3) * 8);
+      expect(p.delay).toBe((i % 4) * 120);
+      expect(p.drift).toBe(i % 2 === 0 ? -18 : 18);
+      expect(p.delay + 1700).toBeLessThanOrEqual(TOTAL_MS);
+    });
   });
 });

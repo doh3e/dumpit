@@ -149,6 +149,18 @@ function particleStyle(p: Particle, elapsed: number, vh: number) {
         transform: [{ translateY: -t * 1.3 * vh }],
       };
     }
+    case 'heartRise': {
+      const t = Math.min(local / 1700, 1);
+      const eased = 1 - (1 - t) * (1 - t);
+      return {
+        opacity: track(t, [0, 0.15, 0.75, 1], [0, 1, 1, 0]),
+        transform: [
+          { translateX: (p.drift ?? 0) * eased },
+          { translateY: lerp(12, -135, eased) },
+          { scale: lerp(0.8, 1.05, eased) },
+        ],
+      };
+    }
     case 'meteor': {
       const t = Math.min(local / 1150, 1);
       return {

@@ -7,13 +7,13 @@ export async function fetchCatalog(): Promise<CatalogResponse> {
 }
 
 /** THEME는 구매 시 서버가 자동 장착 */
-export async function purchaseItem(code: string): Promise<{ message: string; remainingCoins: number; equipped: boolean }> {
-  const res = await api.post('/shop/purchase', { code });
+export async function purchaseItem(code: string, variant?: string): Promise<{ message: string; remainingCoins: number; equipped: boolean }> {
+  const res = await api.post('/shop/purchase', variant === undefined ? { code } : { code, variant });
   return res.data;
 }
 
-export async function equipItem(code: string): Promise<void> {
-  await api.put('/shop/equip', { code });
+export async function equipItem(code: string, variant?: string): Promise<void> {
+  await api.put('/shop/equip', variant === undefined ? { code } : { code, variant });
 }
 
 export async function unequipSlot(slot: string): Promise<void> {
