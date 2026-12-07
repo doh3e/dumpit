@@ -36,7 +36,7 @@ const SLOT_SECTIONS = [
   { slot: 'CELEBRATION', title: '완료 축하' },
 ]
 
-// 카탈로그 45종을 한 화면에 다 펼치면 스크롤이 지나치게 길다 — 섹션별 탭 분리
+// 카탈로그 52종을 한 화면에 다 펼치면 스크롤이 지나치게 길다 — 섹션별 탭 분리
 const SHOP_TABS = [
   ...SLOT_SECTIONS.map(({ slot, title }) => ({ id: slot, label: title })),
   { id: 'STICKER', label: '스티커' },
