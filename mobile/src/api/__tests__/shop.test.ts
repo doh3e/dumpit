@@ -10,16 +10,10 @@ beforeEach(() => {
   mockedApi.put.mockResolvedValue({});
 });
 
-it('선택한 외형을 구매와 장착 요청에 전달한다', async () => {
-  await purchaseItem('station.cat', 'black');
-  await equipItem('station.dog', 'akita');
-  expect(mockedApi.post).toHaveBeenCalledWith('/shop/purchase', { code: 'station.cat', variant: 'black' });
-  expect(mockedApi.put).toHaveBeenCalledWith('/shop/equip', { code: 'station.dog', variant: 'akita' });
-});
-
-it('외형을 생략한 요청은 기존 code 본문만 보낸다', async () => {
-  await purchaseItem('station.hamster');
-  await equipItem('station.mint');
-  expect(mockedApi.post).toHaveBeenCalledWith('/shop/purchase', { code: 'station.hamster' });
-  expect(mockedApi.put).toHaveBeenCalledWith('/shop/equip', { code: 'station.mint' });
+it('구매와 장착 요청 본문은 code뿐이다', async () => {
+  // 추가 인자가 있어도 본문에 실리지 않아야 한다
+  await (purchaseItem as (...args: unknown[]) => Promise<unknown>)('bg.ocean', 'extra');
+  await (equipItem as (...args: unknown[]) => Promise<unknown>)('bg.rose', 'extra');
+  expect(mockedApi.post).toHaveBeenCalledWith('/shop/purchase', { code: 'bg.ocean' });
+  expect(mockedApi.put).toHaveBeenCalledWith('/shop/equip', { code: 'bg.rose' });
 });
