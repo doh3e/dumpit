@@ -36,15 +36,6 @@ import celebBonfireA from '../assets/shop/celeb_bonfire_a.png'
 import celebBonfireB from '../assets/shop/celeb_bonfire_b.png'
 import celebEmber from '../assets/shop/celeb_ember.png'
 import celebFireGlow from '../assets/shop/celeb_fire_glow.png'
-import stationDefault from '../assets/shop/station_default.png'
-import stationMint from '../assets/shop/station_mint.png'
-import stationMoonbase from '../assets/shop/station_moonbase.png'
-import stationMothership from '../assets/shop/station_mothership.png'
-import stationSprout from '../assets/shop/station_sprout.png'
-import stationGalaxy from '../assets/shop/station_galaxy.png'
-import stationWood from '../assets/shop/station_wood.png'
-import stationCandy from '../assets/shop/station_candy.png'
-import { petSpriteFor } from './petSprites'
 import stickerHeart from '../assets/shop/sticker_heart.png'
 import stickerImportant from '../assets/shop/sticker_important.png'
 import stickerStar from '../assets/shop/sticker_star.png'
@@ -110,21 +101,6 @@ export const CELEBRATION_SPRITES = {
   },
 }
 
-export const STATION_SPRITES = {
-  default: { name: '기본 위성', img: stationDefault },
-  'station.mint': { name: '민트 정거장', img: stationMint },
-  'station.moonbase': { name: '달 기지', img: stationMoonbase },
-  'station.mothership': { name: '모선', img: stationMothership },
-  'station.sprout': { name: '새싹 온실', img: stationSprout },
-  'station.galaxy': { name: '은하수 전망대', img: stationGalaxy },
-  'station.wood': { name: '원목 오두막', img: stationWood },
-  'station.candy': { name: '과자집', img: stationCandy },
-  'station.dog': petSpriteFor('station.dog'),
-  'station.cat': petSpriteFor('station.cat'),
-  'station.hamster': petSpriteFor('station.hamster'),
-  'station.squirrel': petSpriteFor('station.squirrel'),
-}
-
 export const STICKER_SPRITES = {
   'sticker.heart': { name: '하트', img: stickerHeart },
   'sticker.important': { name: '중요!', img: stickerImportant },
@@ -138,8 +114,4 @@ export const STICKER_SPRITES = {
 
 export function spriteFor(map, code) {
   return map[code] ?? map.default
-}
-
-export function stationSpriteFor(code, variant, action = 'idle') {
-  return petSpriteFor(code, variant, action) ?? spriteFor(STATION_SPRITES, code)
 }

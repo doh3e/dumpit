@@ -183,20 +183,16 @@ export type NoticePage = {
   totalElements: number;
 };
 
-export type CatalogVariant = { code: string; name: string };
-
 export type CatalogItem = {
   code: string;
   type: 'THEME' | 'STICKER';
-  slot: string | null;   // BACKGROUND | CHROME | POMODORO | PLANET | CELEBRATION | STATION (STICKER는 null)
+  slot: string | null;   // BACKGROUND | CHROME | POMODORO | PLANET | CELEBRATION (STICKER는 null)
   name: string;
   description: string;
   price: number;
   tier: 'COLOR' | 'CONCEPT';
   owned: boolean;
   equipped: boolean;
-  variants?: CatalogVariant[];
-  selectedVariant?: string | null;
 };
 
 export type CatalogResponse = { coinBalance: number; items: CatalogItem[] };

@@ -1,8 +1,6 @@
-import { petSpriteFor } from './petSprites';
-
-/** 웹 frontend/src/shop/registry.js의 PLANET/STATION 이식 — 웹 registry.js와 동기화 필수.
+/** 웹 frontend/src/shop/registry.js의 PLANET 이식 — 웹 registry.js와 동기화 필수.
  *  frames/fps 메타가 있으면 가로 프레임 시트 — PixelSprite가 스텝 재생. */
-export type SpriteEntry = { name: string; img: number; frameImages?: readonly number[]; frames?: number; fps?: number; cell?: number; box?: readonly [number, number, number, number] };
+export type SpriteEntry = { name: string; img: number; frames?: number; fps?: number };
 
 export const PLANET_SPRITES: Record<string, SpriteEntry> = {
   default: { name: '기본 행성', img: require('../../assets/shop/planet_default.png') },
@@ -20,21 +18,6 @@ export const PLANET_SPRITES: Record<string, SpriteEntry> = {
   'planet.whale': { name: '우주 고래', img: require('../../assets/shop/planet_whale.png'), frames: 8, fps: 5 },
   'planet.sun': { name: '태양', img: require('../../assets/shop/planet_sun.png'), frames: 8, fps: 5 },
   'planet.blackhole': { name: '블랙홀', img: require('../../assets/shop/planet_blackhole.png'), frames: 8, fps: 5 },
-};
-
-export const STATION_SPRITES: Record<string, SpriteEntry> = {
-  default: { name: '기본 위성', img: require('../../assets/shop/station_default.png') },
-  'station.mint': { name: '민트 정거장', img: require('../../assets/shop/station_mint.png') },
-  'station.moonbase': { name: '달 기지', img: require('../../assets/shop/station_moonbase.png') },
-  'station.mothership': { name: '모선', img: require('../../assets/shop/station_mothership.png') },
-  'station.sprout': { name: '새싹 온실', img: require('../../assets/shop/station_sprout.png') },
-  'station.galaxy': { name: '은하수 전망대', img: require('../../assets/shop/station_galaxy.png') },
-  'station.wood': { name: '원목 오두막', img: require('../../assets/shop/station_wood.png') },
-  'station.candy': { name: '과자집', img: require('../../assets/shop/station_candy.png') },
-  'station.dog': petSpriteFor('station.dog')!,
-  'station.cat': petSpriteFor('station.cat')!,
-  'station.hamster': petSpriteFor('station.hamster')!,
-  'station.squirrel': petSpriteFor('station.squirrel')!,
 };
 
 export function spriteFor(registry: Record<string, SpriteEntry>, code: string | undefined | null): SpriteEntry {

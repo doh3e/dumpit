@@ -46,8 +46,7 @@ class AuthProfileApiTest extends ApiIntegrationTestBase {
                 .andExpect(jsonPath("$.coins").value(0))
                 .andExpect(jsonPath("$.isAdmin").value(false))
                 .andExpect(jsonPath("$.equipments").isMap())
-                .andExpect(jsonPath("$.equipmentVariants").isMap())
-                .andExpect(jsonPath("$.equipmentVariants.STATION").doesNotExist());
+                .andExpect(jsonPath("$.equipmentVariants").doesNotExist());
     }
 
     @Test

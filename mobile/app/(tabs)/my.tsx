@@ -14,11 +14,8 @@ import { RetroCard } from '../../src/components/retro/RetroCard';
 import { useToast } from '../../src/components/retro/ToastProvider';
 import { AiMemoryCard } from '../../src/components/settings/AiMemoryCard';
 import { useContentFrame } from '../../src/layout/useContentFrame';
-import { PixelSprite } from '../../src/components/shop/PixelSprite';
 import { categoryBars, formatFocusTotal, heatLevel, heatmapWeeks } from '../../src/my/stats';
 import { keys } from '../../src/query/keys';
-import { petSpriteFor } from '../../src/shop/petSprites';
-import { STATION_SPRITES, spriteFor } from '../../src/shop/spriteRegistry';
 import { PRIVACY_URL, TERMS_URL } from '../../src/legal/links';
 import { getCategory } from '../../src/tasks/constants';
 import { formatDeadline, toLocalDateString } from '../../src/tasks/dates';
@@ -124,10 +121,6 @@ export default function MyScreen() {
         contentContainerStyle={[styles.body, frame, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.stationRow}>
-          <PixelSprite sprite={petSpriteFor(me?.equipments?.STATION ?? '', me?.equipmentVariants?.STATION) ?? spriteFor(STATION_SPRITES, me?.equipments?.STATION)} size={96} />
-        </View>
-
         <RetroCard appearance="refined" style={styles.card}>
           <View style={styles.profileRow}>
             {p?.picture ? (
@@ -304,7 +297,6 @@ export default function MyScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: 16, gap: 14 },
-  stationRow: { alignItems: 'center' },
   card: { gap: 10 },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 52, height: 52, borderRadius: 10 },

@@ -595,7 +595,6 @@ body {
   to { transform: translateX(var(--sprite-travel)); }
 }
 
-/* ---- 마이페이지 우주정거장 픽셀아트 ---- */
 /* ---- 별빛 로그 (마이페이지 히트맵) — 완료량을 별 밝기로 ---- */
 .star-log-0 { background: var(--chip); border-color: transparent; }
 .star-log-1 { background: color-mix(in srgb, var(--starlight) 35%, var(--chip)); border-color: transparent; }
