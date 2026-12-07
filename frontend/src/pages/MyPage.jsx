@@ -4,7 +4,6 @@ import api, { getApiErrorMessage } from '../services/api'
 import { clearDraft } from '../services/brainDumpDraft'
 import { saveUserSettings } from '../services/userSettings'
 import { iconProps } from '../assets/icons'
-import PixelStation from '../components/PixelStation'
 import Dialog from '../components/Dialog'
 import { useAuth } from '../hooks/useAuth'
 import useReducedMotion from '../hooks/useReducedMotion'
@@ -60,7 +59,6 @@ const formatFocusTotal = (minutes) => {
   return rest > 0 ? `${h}시간 ${rest}분` : `${h}시간`
 }
 
-// 정거장 모듈 — 테마 라벨과 기능 라벨 병기
 const STAT_CARDS = (stats) => [
   { theme: '수거한 생각', label: '완료한 태스크', value: stats.totalDone, bg: 'bg-primary', text: 'text-on-accent' },
   { theme: '집중 관제', label: '뽀모도로 집중', value: `${stats.pomodoroTotalSessions ?? 0}회`, sub: `누적 ${formatFocusTotal(stats.pomodoroTotalMinutes)}`, bg: 'bg-secondary', text: 'text-on-accent' },
@@ -333,9 +331,6 @@ export default function MyPage() {
 
       <h1 className="page-refined-heading">마이페이지</h1>
 
-      {/* 나의 우주정거장 — 프로필이 도킹된 느낌 */}
-      <PixelStation />
-
       <div className="surface-refined flex items-start gap-4 p-5">
         {profile?.picture ? (
           <img
@@ -435,10 +430,10 @@ export default function MyPage() {
         )}
       </div>
 
-      {/* Stats horizontal slider — 정거장 모듈 */}
+      {/* Stats horizontal slider */}
       {statCards.length > 0 && (
         <div>
-          <p className="label-retro mx-1 mb-2">정거장 모듈 · 통계</p>
+          <p className="label-retro mx-1 mb-2">통계</p>
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- 통계 카드의 group 의미를 유지하면서 포인터 드래그와 좌우 화살표 스크롤을 함께 제공한다. */}
           <div tabIndex={0}
             ref={sliderDrag.ref}

@@ -1,7 +1,7 @@
 # gen_celebs.py — 완료축하 파티클 도트 생성기 (6~24px)
 # 사용: python gen_celebs.py                    → frontend/src/assets/shop/에 PNG 저장
 #       python gen_celebs.py --preview OUT.png  → 미리보기 시트만 저장 (8배 확대, 검수용)
-# 스타일: 외곽선 없음, 좌상단 광원, 톤 2~4개, 투명 배경 (gen_stations.py 규약과 동일)
+# 스타일: 외곽선 없음, 좌상단 광원, 톤 2~4개, 투명 배경 (스프라이트 공통 규약)
 import argparse
 import math
 from pathlib import Path

@@ -1,7 +1,7 @@
 # gen_stickers.py — 상점 스티커 16×16 도트 생성기 (8종 전체 자체 제작)
 # 사용: python gen_stickers.py                    → frontend/src/assets/shop/에 PNG 저장
 #       python gen_stickers.py --preview OUT.png  → 미리보기 시트만 저장 (8배 확대, 검수용)
-# 스타일: 외곽선 없음, 좌상단 광원, 투명 배경 (gen_stations.py 규약과 동일)
+# 스타일: 외곽선 없음, 좌상단 광원, 투명 배경 (스프라이트 공통 규약)
 # 세트 통일 규칙(2026-07-22): 꽉 찬 실루엣 + 공통 셰이딩 — 좌상단 광원 대각 그라데이션
 # (light→base→dark, 경계 체커 디더) 위에 가장자리 한 톤 보정(위·왼쪽 밝게, 아래·오른쪽
 # 어둡게) + 좌상단 글린트 2px. 획 굵기 3px, 본체 12~14px, 스티커별 계열색 1벌(4톤).
@@ -90,7 +90,7 @@ def pixmap(img, rows, ox, oy, color):
 
 
 def shade(img, palette):
-    """세트 공통 셰이딩 — 좌상단 광원 (행성·정거장 sphere_shade와 같은 계열).
+    """세트 공통 셰이딩 — 좌상단 광원 (행성 sphere_shade와 같은 계열).
     ① 실루엣 바운딩 대각 진행도로 light→base→dark 그라데이션 (경계는 체커 디더)
     ② 가장자리 보정: 위/왼쪽 접경은 한 톤 밝게, 아래/오른쪽 접경은 한 톤 어둡게
     ③ 좌상단(광원쪽) 글린트 2px"""

@@ -4,18 +4,14 @@ import { iconProps } from '../assets/icons'
 import { useAuth } from '../hooks/useAuth'
 import RocketLaunch from '../components/RocketLaunch'
 import PixelSprite from '../components/PixelSprite'
-import PetVariantDialog from '../components/PetVariantDialog'
-import { isPetStation } from '../shop/petSprites'
 import Dialog from '../components/Dialog'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { applySkinsTransient, applyCachedSkins } from '../shop/applySkins'
 import {
   PLANET_SPRITES,
   CELEBRATION_SPRITES,
-  STATION_SPRITES,
   STICKER_SPRITES,
   spriteFor,
-  stationSpriteFor,
 } from '../shop/registry'
 
 const PREVIEW_TOKENS = {
@@ -38,7 +34,6 @@ const SLOT_SECTIONS = [
   { slot: 'POMODORO', title: '뽀모도로' },
   { slot: 'PLANET', title: '행성' },
   { slot: 'CELEBRATION', title: '완료 축하' },
-  { slot: 'STATION', title: '우주정거장' },
 ]
 
 // 카탈로그 45종을 한 화면에 다 펼치면 스크롤이 지나치게 길다 — 섹션별 탭 분리
@@ -50,7 +45,6 @@ const SHOP_TABS = [
 const SPRITE_MAP_BY_SLOT = {
   PLANET: PLANET_SPRITES,
   CELEBRATION: CELEBRATION_SPRITES,
-  STATION: STATION_SPRITES,
 }
 
 function TierBadge({ tier }) {
@@ -100,9 +94,7 @@ function ItemPreview({ item, theme }) {
     return <SwatchPreview code={item.code} theme={theme} />
   }
   const map = item.type === 'STICKER' ? STICKER_SPRITES : SPRITE_MAP_BY_SLOT[item.slot]
-  const sprite = item.slot === 'STATION'
-    ? stationSpriteFor(item.code, item.selectedVariant)
-    : spriteFor(map || {}, item.code)
+  const sprite = spriteFor(map || {}, item.code)
   if (!sprite) return null
   return <PixelSprite sprite={sprite} className="w-10 h-10 object-contain flex-shrink-0" />
 }
@@ -157,13 +149,13 @@ function ShopItemCard({ item, theme, coinBalance, busyCode, onBuyClick, onEquip,
               {previews?.[item.slot] === item.code ? '미리보기 취소' : '미리보기'}
             </button>
           )}
-          {['PLANET', 'STATION'].includes(item.slot) && onSpritePreview && (
+          {item.slot === 'PLANET' && onSpritePreview && (
             <button
               type="button"
               onClick={() => onSpritePreview(item)}
               className="btn-refined btn-refined-text !px-2 text-[0.6875rem] text-sub"
             >
-              {item.variants?.length > 0 && item.owned ? '외형 변경' : '미리보기'}
+              미리보기
             </button>
           )}
         </div>
@@ -250,12 +242,6 @@ function PurchaseConfirmModal({ item, coinBalance, submitting, error, onConfirm,
         <span className="font-dungeon" style={{ color: 'var(--danger-text)' }}>{item.price}</span>코인으로 구매할까요?
       </p>
       <p className="mt-1 text-xs font-semibold text-sub">구매 후 잔액 {remaining}코인</p>
-      {item.variants?.length > 0 && (
-        <p className="mt-2 text-xs font-semibold text-sub">
-          {item.variants.length}종 모두 포함 · 언제든 변경 가능
-          <br />처음 만날 친구: {item.variants.find(v => v.code === item.selectedVariant)?.name ?? item.variants[0].name}
-        </p>
-      )}
 
       {error && (
         <p role="alert" className="mt-3 text-xs font-bold" style={{ color: 'var(--danger-text)' }}>{error}</p>
@@ -283,7 +269,7 @@ function PurchaseConfirmModal({ item, coinBalance, submitting, error, onConfirm,
   )
 }
 
-// 행성·우주정거장은 상점 화면에 렌더 위치가 없어(대시보드/마이페이지) 확대 모달로 미리보기
+// 행성은 상점 화면에 렌더 위치가 없어(대시보드/마이페이지) 확대 모달로 미리보기
 function SpritePreviewModal({ item, onClose }) {
   if (!item) return null
   const sprite = spriteFor(SPRITE_MAP_BY_SLOT[item.slot] || {}, item.code)
@@ -370,11 +356,6 @@ export default function ShopPage() {
 
   const handleBuyClick = (item) => {
     setConfirmError(null)
-    if (item.variants?.length > 0) {
-      setActionError(null)
-      setSpritePreviewItem(item)
-      return
-    }
     setConfirmItem(item)
   }
 
@@ -383,10 +364,7 @@ export default function ShopPage() {
     setConfirmSubmitting(true)
     setConfirmError(null)
     try {
-      await api.post('/shop/purchase', {
-        code: confirmItem.code,
-        ...(confirmItem.variants?.length > 0 ? { variant: confirmItem.selectedVariant ?? confirmItem.variants[0].code } : {}),
-      })
+      await api.post('/shop/purchase', { code: confirmItem.code })
       setConfirmItem(null)
       await afterAction()
     } catch (err) {
@@ -396,16 +374,11 @@ export default function ShopPage() {
     }
   }
 
-  const handleEquip = async (item, variant) => {
-    if (item.variants?.length > 0 && variant === undefined) {
-      setActionError(null)
-      setSpritePreviewItem(item)
-      return
-    }
+  const handleEquip = async (item) => {
     setBusyCode(item.code)
     setActionError(null)
     try {
-      await api.put('/shop/equip', { code: item.code, ...(variant === undefined ? {} : { variant }) })
+      await api.put('/shop/equip', { code: item.code })
       await afterAction()
       clearSlotPreview(item.slot)
       setSpritePreviewItem(null)
@@ -586,11 +559,6 @@ export default function ShopPage() {
         <a href={`${import.meta.env.BASE_URL}licenses/icons-essential.txt`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
           Crusenho (CC BY 4.0) · 출처와 변경 사항
         </a>
-        <br />
-        동물 정거장:{' '}
-        <a href={`${import.meta.env.BASE_URL}licenses/pet-stations.txt`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-          LuizMelo · Duckhive (CC0) · 출처
-        </a>
       </p>
 
       {Object.keys(previews).length > 0 && (
@@ -614,18 +582,7 @@ export default function ShopPage() {
         </div>
       )}
 
-      {spritePreviewItem && isPetStation(spritePreviewItem.code) ? (
-        <PetVariantDialog
-          key={spritePreviewItem.code}
-          item={spritePreviewItem}
-          coinBalance={coinBalance}
-          busy={busyCode === spritePreviewItem.code}
-          error={actionError}
-          onClose={() => { setSpritePreviewItem(null); setActionError(null) }}
-          onBuy={(item) => { setSpritePreviewItem(null); setConfirmError(null); setConfirmItem(item) }}
-          onEquip={handleEquip}
-        />
-      ) : <SpritePreviewModal item={spritePreviewItem} onClose={() => setSpritePreviewItem(null)} />}
+      <SpritePreviewModal item={spritePreviewItem} onClose={() => setSpritePreviewItem(null)} />
 
       <PurchaseConfirmModal
         item={confirmItem}

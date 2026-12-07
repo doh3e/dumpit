@@ -26,7 +26,7 @@ vi.mock('../services/api', async (importOriginal) => {
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
     refreshCoins: mocks.refreshCoins,
-    user: { email: 'tester@example.com' },
+    user: { email: 'tester@example.com', equipments: { STATION: 'station.dog' } },
   }),
 }))
 
@@ -171,6 +171,12 @@ describe('MyPage', () => {
     fireEvent.pointerDown(slider, { clientX: 100, pointerId: 1 })
     fireEvent.pointerMove(slider, { clientX: 130, pointerId: 1 })
     expect(slider.scrollLeft).toBe(-10)
+  })
+
+  it('장착 기록에 정거장이 남아 있어도 정거장 문구 없이 통계 제목을 보여준다', async () => {
+    renderPage()
+    expect(await screen.findByText('통계')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('정거장')
   })
 
   it('회원 탈퇴 확인을 refined Dialog와 파괴적 버튼으로 표시한다', async () => {
