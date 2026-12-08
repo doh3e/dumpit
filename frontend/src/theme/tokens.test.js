@@ -141,17 +141,11 @@ describe('고대비 모드', () => {
     expectText(hc.sub, dark.card, 7, 'hc dark sub')
     expectText(hc.line, dark.card, 3, 'hc dark line')
   })
-  it('다크 고대비 위험 글자·경계는 기존 다크 의미색을 재사용하고 모든 스킨 card에서 4.5:1 이상이다', () => {
-    expect(
-      declarationsFor('[data-theme="dark"][data-contrast="high"]')['--danger-text'],
-    ).toBe('var(--danger)')
-
-    const palettes = [
-      ['default', dark],
-      ...SKINS.map((skin) => [skin, blocks.get(`[data-skin-bg="${skin}"][data-theme="dark"]`)]),
-    ]
-    for (const [name, palette] of palettes) {
-      expectText(palette.danger ?? dark.danger, palette.card, 4.5, `${name} hc danger-text/card`)
+  it('다크 고대비 위험 글자는 다크 위험 글자와 같다', () => {
+    for (const background of BACKGROUNDS) {
+      const normal = resolvePalette({ background, theme: 'dark' }).resolve('danger-text')
+      const high = resolvePalette({ background, theme: 'dark', contrast: 'high' }).resolve('danger-text')
+      expect(high, `${background}/dark/high danger-text`).toBe(normal)
     }
   })
   it('다크 스킨 + 고대비: 스킨 블록이 덮은 edge를 되돌리는 블록이 있다', () => {
@@ -341,6 +335,32 @@ describe('실제 cascade 기반 버튼·마감 대비', () => {
         }
       }
     }
+  })
+
+  it('위험 글자가 실제 bg/card/chip 표면에서 4.5:1 이상, 라이트 고대비 bg/card는 7:1 이상', () => {
+    const failures = []
+    for (const background of BACKGROUNDS) {
+      for (const theme of THEMES) {
+        for (const contrast of CONTRASTS) {
+          const { resolve } = resolvePalette({ background, theme, contrast })
+          for (const surface of ['bg', 'card', 'chip']) {
+            const min = theme === 'light' && contrast === 'high' && surface !== 'chip' ? 7 : 4.5
+            const ratio = contrastRatio(resolve('danger-text'), resolve(surface))
+            if (ratio < min) {
+              failures.push(`${background}/${theme}/${contrast} danger-text/${surface}=${ratio.toFixed(2)} < ${min}`)
+            }
+          }
+        }
+      }
+    }
+
+    expect(failures).toEqual([])
+  })
+
+  it('위험 글자 값이 설계 표와 같다', () => {
+    expect(root['danger-text']).toBe('#9E3E32')
+    expect(dark['danger-text']).toBe('#EA9585')
+    expect(blocks.get(':root[data-contrast="high"]')['danger-text']).toBe('#803229')
   })
 })
 

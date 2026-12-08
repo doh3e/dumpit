@@ -260,6 +260,35 @@ describe('composeTheme 고대비', () => {
       }
     }
   });
+  it('8 배경 × 라이트/다크 × 일반/고대비에서 dangerText가 bg·card·chip 위 4.5 이상, 라이트 고대비 bg·card는 7 이상', () => {
+    const failures: string[] = [];
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const hc of [false, true]) {
+          const c = composeTheme(scheme, background ? { BACKGROUND: background } : null, { highContrast: hc }).colors;
+          for (const surface of ['bg', 'card', 'chip'] as const) {
+            const min = scheme === 'light' && hc && surface !== 'chip' ? 7 : 4.5;
+            const ratio = contrastRatio(c.dangerText, c[surface]);
+            if (ratio < min) {
+              failures.push(`${background ?? 'default'}/${scheme}/${hc ? 'high' : 'normal'} dangerText/${surface}=${ratio.toFixed(2)} < ${min}`);
+            }
+          }
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+  it('dangerText 값이 웹 --danger-text와 같고 다크 고대비는 다크 값을 유지한다', () => {
+    expect(palettes.light.dangerText).toBe('#9E3E32');
+    expect(palettes.dark.dangerText).toBe('#EA9585');
+    expect(highContrast.light.dangerText).toBe('#803229');
+    for (const background of BACKGROUNDS) {
+      const skins = background ? { BACKGROUND: background } : null;
+      expect(composeTheme('dark', skins, { highContrast: true }).colors.dangerText)
+        .toBe(composeTheme('dark', skins).colors.dangerText);
+    }
+  });
   it('스킨 7종 라이트 고대비: 글자 토큰이 합성된 bg·card 위에서 7 이상', () => {
     const keys = Object.keys(BG_SKINS) as SkinKey[];
     expect(keys).toHaveLength(7);

@@ -39,7 +39,7 @@
      스킨 블록마다 accent-text·accent-fill·accent-soft·on-accent-soft를 반드시 함께 정의할 것 */
   --accent-text:#B53528; --accent-fill:#D13F30;
   --accent-soft:#F8DFD6; --on-accent-soft:#B53528;
-  --warn-text:#805014; --danger-text:#AF4538;
+  --warn-text:#805014; --danger-text:#9E3E32;
   /* 앰버·골드 채움 위 글자 — 라이트는 본문색, 다크는 어두운 갈색(다크 fg는 밝아서 골드 위 1.6:1) */
   --on-warn:#33271E;
   --focus-w:2px;
@@ -60,7 +60,7 @@
   --danger:#E57B67;
   --accent-text:#F29F68; --accent-fill:#F09355;
   --accent-soft:#563C46; --on-accent-soft:#F29F68;
-  --warn-text:#E9B44C; --danger-text:#E57B67;
+  --warn-text:#E9B44C; --danger-text:#EA9585;
   --on-warn:#241E14;
   --warn:#E9B44C; --starlight:#E9B44C;
   --pomo-ring:#413966; --pomo-soft:#1F1B2E;
@@ -79,7 +79,8 @@
   --fg:#FFFFFF; --sub:#C9C2D2; --line:#8479B4; --edge:#000000;
   --accent-text:#F2A16B; --accent-fill:#F2A16B;
   --warn-text:var(--warn);
-  --danger-text:var(--danger);
+  /* 위 라이트 고대비 값을 덮어 다크 위험 글자로 되돌린다 — 다크 블록 --danger-text와 같은 값 */
+  --danger-text:#EA9585;
   --focus-w:3px;
 }
 

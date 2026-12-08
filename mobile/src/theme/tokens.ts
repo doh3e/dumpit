@@ -24,7 +24,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     shadowHero: '#EBC0AC', shadowSm: '#DCC5A0',
     warn: '#D98E2B', starlight: '#E9B44C',
     accentText: '#B53528', accentFill: '#D13F30', accentSoft: '#F8DFD6', onAccentSoft: '#B53528',
-    warnText: '#8C5A19', dangerText: '#AF4538', subOnChip: '#5F5445', onWarn: '#33271E',
+    warnText: '#8C5A19', dangerText: '#9E3E32', subOnChip: '#5F5445', onWarn: '#33271E',
     chromeBg: '#FFFDF6', chromeLine: '#E0D2B6',
   },
   dark: {
@@ -35,7 +35,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     warn: '#E9B44C', starlight: '#E9B44C',
     accentText: '#F29F68', accentFill: '#F09355', accentSoft: '#563C46', onAccentSoft: '#F29F68',
     // subOnChip은 더 밝은 다크 chip에서도 정적 보조 글자 대비를 유지한다.
-    warnText: '#E9B44C', dangerText: '#E57B67', subOnChip: '#B5ABC0', onWarn: '#241E14',
+    warnText: '#E9B44C', dangerText: '#EA9585', subOnChip: '#B5ABC0', onWarn: '#241E14',
     chromeBg: '#2B2442', chromeLine: '#413966',
   },
 };
