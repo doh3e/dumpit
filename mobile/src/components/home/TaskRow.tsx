@@ -24,12 +24,15 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
   const { colors, fonts } = useTheme();
   const done = task.status === 'DONE';
   const category = getCategory(task.category);
+  // 레거시 category=ROUTINE 태스크는 카테고리 칩이 이미 '루틴'이라 뱃지를 생략한다
+  const showRoutineBadge = !!task.routineId && task.category !== 'ROUTINE';
   const coins = calcCompletionCoins(task);
   const deadlineLabel = formatDeadline(task.deadline);
   // 행이 accessible이면 자식 텍스트는 따로 읽히지 않는다
   const a11yParts = [
     task.title,
     child ? '서브 태스크' : null,
+    showRoutineBadge ? '루틴' : null,
     overdue ? '마감 지남' : null,
     task.status === 'IN_PROGRESS' ? '진행 중' : null,
     deadlineLabel ? `마감 ${deadlineLabel}` : null,
@@ -75,6 +78,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
       >
         <View style={styles.titleRow}>
           {child && <RetroBadge text="↳ 서브" tone="soft" />}
+          {showRoutineBadge && <RetroBadge text="루틴" tone="sub" icon={<PixelIcon name="loop" size={10} />} />}
           {overdue && <RetroBadge text="마감 지남" tone="accent" />}
           {task.status === 'IN_PROGRESS' && <RetroBadge text="진행 중" tone="soft" />}
           {task.stickerCode && STICKER_SPRITES[task.stickerCode] && (

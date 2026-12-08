@@ -70,7 +70,7 @@ public class OpenAiServiceImpl implements OpenAiService {
         String prompt = """
             You are the priority analysis engine for the Dumpit task management app.
             Analyze the task and return only valid JSON in this shape:
-            {"score": 0.0_to_1.0, "category": "WORK|STUDY|APPOINTMENT|CHORE|ROUTINE|HEALTH|HOBBY|OTHER", "reason": "short explanation"}
+            {"score": 0.0_to_1.0, "category": "WORK|STUDY|APPOINTMENT|CHORE|HEALTH|HOBBY|OTHER", "reason": "short explanation"}
 
             Scoring guidance:
             - score measures IMPORTANCE only: likely impact, consequences of not doing it, and how essential it is to the user's life or obligations.
@@ -83,7 +83,6 @@ public class OpenAiServiceImpl implements OpenAiService {
             - STUDY: class, exam prep, homework, certification study
             - APPOINTMENT: meetings, reservations, interviews, fixed-time commitments
             - CHORE: cleaning, shopping, errands, home maintenance
-            - ROUTINE: recurring habits and repeated personal upkeep
             - HEALTH: exercise, hospital visits, medication, wellness
             - HOBBY: games, entertainment, leisure, social fun
             - OTHER: anything not clearly matching the above
@@ -257,7 +256,7 @@ public class OpenAiServiceImpl implements OpenAiService {
             - Split large or vague thoughts into practical tasks.
             - Use null or omit meaningfully impossible values, but keep valid JSON.
             - priorityScore must be between 0.0 and 1.0.
-            - category must be one of WORK, STUDY, APPOINTMENT, CHORE, ROUTINE, HEALTH, HOBBY, OTHER.
+            - category must be one of WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER.
             - Focus on tasks that a user can actually execute.
             - All title and description fields MUST be written in Korean (한국어).
 
@@ -321,7 +320,7 @@ public class OpenAiServiceImpl implements OpenAiService {
             TITLE AND CONTENT RULES:
             - Titles must reuse the user's own key words as much as possible. Do not paraphrase into stiff or formal language; only trim particles and filler. (제목 최대 50자)
             - content should faithfully summarize the relevant portion of the input using the user's wording (최대 200자). Never invent details that are not in the input. If the input fragment is already short, content may repeat it as-is or be an empty string.
-            - category must be one of: WORK, STUDY, APPOINTMENT, CHORE, ROUTINE, HEALTH, HOBBY, OTHER
+            - category must be one of: WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER
             - Children inherit the parent's category unless clearly different.
             - Always include "children" field, using an empty array [] when there are no children.
             - All title and content fields MUST be written in Korean (한국어).
@@ -412,7 +411,7 @@ public class OpenAiServiceImpl implements OpenAiService {
                 "properties", Map.of(
                         "score", Map.of("type", "number"),
                         "category", Map.of("type", "string",
-                                "enum", List.of("WORK", "STUDY", "APPOINTMENT", "CHORE", "ROUTINE", "HEALTH", "HOBBY", "OTHER")),
+                                "enum", List.of("WORK", "STUDY", "APPOINTMENT", "CHORE", "HEALTH", "HOBBY", "OTHER")),
                         "reason", Map.of("type", "string")
                 )
         );
@@ -480,10 +479,12 @@ public class OpenAiServiceImpl implements OpenAiService {
         return Math.max(1, Math.min(1_440, value));
     }
 
-    private String safeCategory(String raw) {
+    // ROUTINE enum 값은 레거시 호환용으로만 남아 있어 AI 결과로는 받지 않는다(루틴 카테고리는 사용자가 고른다).
+    static String safeCategory(String raw) {
         if (raw == null || raw.isBlank()) return "OTHER";
         try {
-            return com.dumpit.entity.Task.Category.valueOf(raw.trim().toUpperCase()).name();
+            com.dumpit.entity.Task.Category category = com.dumpit.entity.Task.Category.valueOf(raw.trim().toUpperCase());
+            return category == com.dumpit.entity.Task.Category.ROUTINE ? "OTHER" : category.name();
         } catch (IllegalArgumentException ex) {
             return "OTHER";
         }

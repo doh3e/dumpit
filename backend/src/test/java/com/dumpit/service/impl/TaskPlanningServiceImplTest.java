@@ -8,9 +8,11 @@ import com.dumpit.service.TaskService;
 import com.dumpit.service.UserSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -98,7 +100,8 @@ class TaskPlanningServiceImplTest {
     @Test
     void 시작시간만_있는_루틴은_그_시간대에_지금_진행_중으로_뜬다() {
         LocalDateTime now = LocalDateTime.of(2026, 7, 8, 7, 5);
-        Task t = task("아침약 먹기", Task.Category.ROUTINE);
+        Task t = task("아침약 먹기", Task.Category.HEALTH);
+        ReflectionTestUtils.setField(t, "routineId", UUID.randomUUID());
         t.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
         t.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 0));
         givenTasks(t);
@@ -227,5 +230,43 @@ class TaskPlanningServiceImplTest {
 
         assertThat(planningService.getPlanning(EMAIL, LocalDateTime.of(2026, 7, 8, 12, 0))
                 .nowSuggestion().type()).isEqualTo("SLEEP");
+    }
+
+    @Test
+    void 루틴_태스크는_원래_카테고리와_무관하게_루틴_가중치를_받는다() {
+        LocalDateTime now = LocalDateTime.of(2026, 7, 8, 7, 5);
+        Task routine = task("루틴 업무", Task.Category.WORK);
+        routine.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
+        routine.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 0));
+        ReflectionTestUtils.setField(routine, "routineId", UUID.randomUUID());
+        Task plain = task("일반 업무", Task.Category.WORK);
+        plain.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
+        plain.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 0));
+        givenTasks(routine, plain);
+
+        var recs = planningService.getPlanning(EMAIL, now).focusRecommendations();
+
+        int routineScore = recs.stream().filter(r -> r.task().title().equals("루틴 업무")).findFirst().orElseThrow().score();
+        int plainScore = recs.stream().filter(r -> r.task().title().equals("일반 업무")).findFirst().orElseThrow().score();
+        assertThat(plainScore - routineScore).isEqualTo(28);
+    }
+
+    @Test
+    void 약속_카테고리_루틴_태스크는_30분이_아닌_10분_창으로_추천된다() {
+        LocalDateTime now = LocalDateTime.of(2026, 7, 8, 7, 0);
+        Task routine = task("루틴 약속", Task.Category.APPOINTMENT);
+        ReflectionTestUtils.setField(routine, "routineId", UUID.randomUUID());
+        routine.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
+        routine.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 20));
+        Task appointment = task("일반 약속", Task.Category.APPOINTMENT);
+        appointment.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
+        appointment.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 20));
+        givenTasks(routine, appointment);
+
+        var titles = planningService.getPlanning(EMAIL, now).focusRecommendations().stream()
+                .map(r -> r.task().title())
+                .toList();
+
+        assertThat(titles).contains("일반 약속").doesNotContain("루틴 약속");
     }
 }

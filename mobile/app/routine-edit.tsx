@@ -17,6 +17,8 @@ import {
   buildRoutinePayload, emptyRoutineForm, formFromRoutine, validateRoutineForm,
   type RoutineFormState,
 } from '../src/routines/payload';
+import { categoryChangePrompt } from '../src/routines/categoryChange';
+import { TASK_CATEGORIES } from '../src/tasks/constants';
 import { MONTHLY_ORDINALS, WEEK_DAYS } from '../src/routines/repeatSummary';
 import { parseDate, toLocalDateString } from '../src/tasks/dates';
 import { useTheme } from '../src/theme/useTheme';
@@ -96,12 +98,28 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
       toast.error(error);
       return;
     }
-    save.mutate(
-      { payload: buildRoutinePayload(form), routineId: editing?.routineId },
-      {
-        onSuccess: () => router.back(),
-        onError: (e) => toast.error(getApiErrorMessage(e, '루틴을 저장하지 못했어요.')),
-      },
+    const doSave = (applyCategoryToPast?: boolean) =>
+      save.mutate(
+        { payload: buildRoutinePayload(form, applyCategoryToPast), routineId: editing?.routineId },
+        {
+          onSuccess: () => router.back(),
+          onError: (e) => toast.error(getApiErrorMessage(e, '루틴을 저장하지 못했어요.')),
+        },
+      );
+    const prompt = categoryChangePrompt(editing?.category, form.category, Boolean(editing));
+    if (!prompt) {
+      doSave();
+      return;
+    }
+    // 바깥 탭·뒤로가기로 닫으면 저장하지 않는다(선택 없이 저장되는 것 방지)
+    Alert.alert(
+      prompt.title,
+      prompt.message,
+      [
+        { text: '아니오', onPress: () => doSave(false) },
+        { text: '예', onPress: () => doSave(true) },
+      ],
+      { cancelable: true },
     );
   };
 
@@ -154,6 +172,19 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
             style={[styles.input, styles.multiline, { borderColor: colors.line, backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.body }]}
             accessibilityLabel="루틴 메모"
           />
+          {sectionTitle('카테고리 *')}
+          <View style={styles.chipRow}>
+            {TASK_CATEGORIES.map((c) => (
+              <Chip
+                appearance="refined"
+                key={c.value}
+                label={c.label}
+                icon={<PixelIcon name={c.icon} size={12} />}
+                selected={form.category === c.value}
+                onPress={() => patch({ category: c.value })}
+              />
+            ))}
+          </View>
         </RetroCard>
 
         <RetroCard appearance="refined" style={styles.card}>

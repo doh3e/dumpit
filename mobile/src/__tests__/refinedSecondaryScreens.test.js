@@ -81,7 +81,7 @@ beforeEach(() => {
     enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1], daysOfMonth: [], monthlyWeekOrdinal: null,
     monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
     routineEndTime: null, startDate: '2026-09-12', endDate: null, lastGeneratedDate: null,
-    nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null,
+    nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'HEALTH',
   }], refetch: jest.fn(() => Promise.resolve()) };
   mockMutate.mockReset();
   mockPush.mockReset();
@@ -107,7 +107,7 @@ describe('루틴 화면의 refined 목록 표면', () => {
       enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1], daysOfMonth: [], monthlyWeekOrdinal: null,
       monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
       routineEndTime: null, startDate: '2026-09-12', endDate: null, lastGeneratedDate: null,
-      nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null,
+      nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'HEALTH',
     };
     tree = await render(<RoutineScreen />);
     const card = tree.root.findByType(RetroCard);

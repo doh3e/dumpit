@@ -911,4 +911,44 @@ describe('뽀모도로 일반 조작', () => {
     expect(mockStartSession).toHaveBeenCalledWith(expect.objectContaining({ focusMin: 25 }), null);
     await act(async () => tree.unmount());
   });
+
+  describe('태스크 상세 카테고리 잠금', () => {
+    const base = {
+      taskId: 'task-cat', title: '카테고리', description: '', deadline: null, startTime: null,
+      estimatedMinutes: null, category: 'OTHER', userPriorityScore: null, aiPriorityScore: 0.5,
+      isLocked: false, stickerCode: null, parentTaskId: null, routineId: null,
+    };
+    const open = async (overrides) => {
+      const ref = React.createRef();
+      const tree = await render(<TaskDetailSheet ref={ref} />);
+      await act(async () => ref.current.present({ ...base, ...overrides }));
+      return tree;
+    };
+    const allText = (tree) => tree.root.findAll((n) => n.type === Text).map((n) => [].concat(n.props.children).join(''));
+
+    it('루틴 태스크는 카테고리 칩 없이 읽기 전용으로 보이고 category를 보내지 않는다', async () => {
+      const tree = await open({ routineId: 'r1', category: 'HEALTH' });
+      const texts = allText(tree);
+      expect(texts).toContain('루틴 태스크의 카테고리는 루틴에서 바꿀 수 있어요.');
+      expect(texts.some((t) => t.includes('건강'))).toBe(true);
+      expect(tree.root.findAll((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '업무')).toHaveLength(0);
+      await act(async () => control(tree, '저장').props.onPress());
+      expect(mockPatchTask.mock.calls[0][1]).not.toHaveProperty('category');
+      await act(async () => tree.unmount());
+    });
+
+    it('일반 태스크는 category를 보낸다', async () => {
+      const tree = await open({ category: 'STUDY' });
+      await act(async () => control(tree, '저장').props.onPress());
+      expect(mockPatchTask.mock.calls[0][1].category).toBe('STUDY');
+      await act(async () => tree.unmount());
+    });
+
+    it('레거시 ROUTINE 일반 태스크는 OTHER로 바꿔 보내지 않는다', async () => {
+      const tree = await open({ category: 'ROUTINE' });
+      await act(async () => control(tree, '저장').props.onPress());
+      expect(mockPatchTask.mock.calls[0][1]).not.toHaveProperty('category');
+      await act(async () => tree.unmount());
+    });
+  });
 });

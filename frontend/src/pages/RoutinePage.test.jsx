@@ -1,8 +1,8 @@
 /* @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import RoutinePage from './RoutinePage'
 
 const mocks = vi.hoisted(() => ({
@@ -32,7 +32,15 @@ const routine = {
   routineEndTime: '07:00:00',
   startDate: '2026-09-12',
   endDate: null,
+  category: 'WORK',
 }
+
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+  }
+})
 
 describe('RoutinePage', () => {
   beforeEach(() => {
@@ -98,10 +106,12 @@ describe('RoutinePage', () => {
     fireEvent.change(screen.getByLabelText('종료 시간', { selector: 'input' }), { target: { value: '09:00' } })
     fireEvent.change(screen.getByLabelText('시작일'), { target: { value: '2026-09-15' } })
     fireEvent.change(screen.getByLabelText('종료일'), { target: { value: '2026-10-15' } })
+    fireEvent.click(screen.getByRole('button', { name: '건강', exact: true }))
     fireEvent.click(screen.getByRole('button', { name: '추가', exact: true }))
 
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/routines', expect.objectContaining({
       name: '주간 정리',
+      category: 'HEALTH',
       repeatType: 'WEEKLY',
       daysOfWeek: [1],
       createTime: '08:00',
@@ -128,5 +138,77 @@ describe('RoutinePage', () => {
     expect(firstWeek).toHaveClass('btn-refined')
     expect(firstWeek).toHaveAttribute('aria-pressed', 'true')
     expect(firstWeek.parentElement).toHaveClass('flex', 'flex-wrap')
+  })
+
+  it('카테고리를 고르지 않으면 추가 버튼이 비활성이다', async () => {
+    mocks.get.mockResolvedValue({ data: [] })
+    render(<RoutinePage />)
+    await screen.findByText('아직 루틴이 없어요')
+
+    fireEvent.change(screen.getByRole('textbox', { name: '루틴명 *' }), { target: { value: '주간 정리' } })
+    expect(screen.getByRole('button', { name: '추가', exact: true })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: '루틴', exact: true })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '건강', exact: true }))
+    expect(screen.getByRole('button', { name: '추가', exact: true })).toBeEnabled()
+  })
+
+  it('목록 행에 루틴 카테고리 칩을 보여준다', async () => {
+    render(<RoutinePage />)
+    const row = await screen.findByRole('button', { name: /아침 스트레칭/ })
+    expect(within(row).getByText('업무')).toBeInTheDocument()
+  })
+
+  async function editAndSave(routineData, pickLabel) {
+    mocks.get.mockResolvedValue({ data: [routineData] })
+    render(<RoutinePage />)
+    fireEvent.click(await screen.findByRole('button', { name: /아침 스트레칭/ }))
+    if (pickLabel) fireEvent.click(screen.getByRole('button', { name: pickLabel, exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: '수정', exact: true }))
+  }
+
+  it('카테고리를 바꿔 저장하면 확인 창이 뜨고 예는 applyCategoryToPast true', async () => {
+    await editAndSave(routine, '건강')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('이전에 실행했던 루틴의 카테고리도 수정할까요?')).toBeInTheDocument()
+    expect(within(dialog).getByText('업무 → 건강')).toBeInTheDocument()
+    expect(mocks.patch).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: '예' }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith('/routines/7', expect.objectContaining({
+      category: 'HEALTH',
+      applyCategoryToPast: true,
+    })))
+  })
+
+  it('아니오는 applyCategoryToPast false', async () => {
+    await editAndSave(routine, '건강')
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '아니오' }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith('/routines/7', expect.objectContaining({
+      category: 'HEALTH',
+      applyCategoryToPast: false,
+    })))
+  })
+
+  it('확인 창을 선택 없이 닫으면 저장하지 않는다', async () => {
+    await editAndSave(routine, '건강')
+    const dialog = await screen.findByRole('dialog')
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mocks.patch).not.toHaveBeenCalled()
+  })
+
+  it('카테고리를 바꾸지 않으면 확인 창 없이 저장한다', async () => {
+    await editAndSave(routine, null)
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith('/routines/7', expect.objectContaining({
+      category: 'WORK',
+      applyCategoryToPast: false,
+    })))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('미분류 루틴은 예전 라벨을 루틴으로 표시한다', async () => {
+    await editAndSave({ ...routine, category: null }, '건강')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('루틴 → 건강')).toBeInTheDocument()
   })
 })

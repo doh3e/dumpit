@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
-import { CATEGORIES, getCategory } from '../constants/categories'
+import { TASK_CATEGORIES, getCategory } from '../constants/categories'
 import AiUsageBadge from '../components/AiUsageBadge'
 import MarkdownEditor from '../components/MarkdownEditor'
 import StickerPicker from '../components/StickerPicker'
@@ -113,7 +113,7 @@ function StickerBadge({ stickerCode }) {
 function CategoryPills({ value, onChange, compact = false, iconOnly = false }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {CATEGORIES.map((category) => {
+      {TASK_CATEGORIES.map((category) => {
         const isSelected = value === category.value
         return (
           <div key={category.value} className={iconOnly ? 'relative group' : ''}>

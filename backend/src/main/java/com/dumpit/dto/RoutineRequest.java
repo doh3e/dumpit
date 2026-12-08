@@ -1,6 +1,7 @@
 package com.dumpit.dto;
 
 import com.dumpit.entity.Routine;
+import com.dumpit.entity.Task;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -23,5 +24,7 @@ public record RoutineRequest(
         LocalTime routineStartTime,
         LocalTime routineEndTime,
         @NotNull LocalDate startDate,
-        LocalDate endDate
+        LocalDate endDate,
+        Task.Category category,
+        Boolean applyCategoryToPast
 ) {}

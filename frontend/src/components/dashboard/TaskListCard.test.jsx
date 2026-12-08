@@ -38,6 +38,36 @@ const filterSections = {
 }
 
 describe('TaskListCard', () => {
+  it('루틴 태스크는 실제 카테고리 칩과 루틴 뱃지를 함께 보이고 일반 태스크는 뱃지가 없다', () => {
+    const routineSections = {
+      ...sections,
+      today: [
+        { ...task, taskId: 21, title: '아침 운동', category: 'HEALTH', routineId: 5 },
+        { ...task, taskId: 22, title: '일반 일' },
+      ],
+    }
+    render(
+      <MemoryRouter>
+        <TaskListCard sections={routineSections} onToggle={vi.fn()} onEdit={vi.fn()} onStickerChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByText('건강')).toHaveLength(1)
+    expect(screen.getAllByText('루틴')).toHaveLength(1)
+  })
+
+  it('레거시 ROUTINE 카테고리 루틴 태스크는 루틴을 칩으로만 한 번 보인다', () => {
+    const legacySections = {
+      ...sections,
+      today: [{ ...task, taskId: 23, title: '옛 루틴', category: 'ROUTINE', routineId: 6 }],
+    }
+    render(
+      <MemoryRouter>
+        <TaskListCard sections={legacySections} onToggle={vi.fn()} onEdit={vi.fn()} onStickerChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByText('루틴')).toHaveLength(1)
+  })
+
   it('선택 탭과 완료 영역의 상태를 접근 가능하게 노출한다', () => {
     render(
       <MemoryRouter>

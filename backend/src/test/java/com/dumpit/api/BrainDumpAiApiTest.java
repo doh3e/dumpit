@@ -121,6 +121,22 @@ class BrainDumpAiApiTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void 확정_category_ROUTINE은_OTHER로_저장된다() throws Exception {
+        BrainDump dump = seedDump(userA, "원문");
+
+        mockMvc.perform(post("/brain-dump/" + dump.getDumpId() + "/confirm").with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of(
+                                "tasks", List.of(Map.of("title", "스트레칭", "category", "ROUTINE"))))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[0].category").value("OTHER"));
+
+        List<Task> stored = taskRepository.findByUserOrderByPriority(userA);
+        assertThat(stored).hasSize(1);
+        assertThat(stored.get(0).getCategory()).isEqualTo(Task.Category.OTHER);
+    }
+
+    @Test
     void 확정_미인증이면_401_한글() throws Exception {
         BrainDump dump = seedDump(userA, "원문");
         MvcResult result = mockMvc.perform(post("/brain-dump/" + dump.getDumpId() + "/confirm")

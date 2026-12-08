@@ -11,6 +11,7 @@ import { RetroButton } from '../retro/RetroButton';
 import { RetroCard } from '../retro/RetroCard';
 import { useToast } from '../retro/ToastProvider';
 import { PixelIcon } from '../common/PixelIcon';
+import { getCategory } from '../../tasks/constants';
 
 function nextRunLabel(nextRunAt: string | null): string | null {
   const d = parseDate(nextRunAt);
@@ -72,9 +73,12 @@ export function RoutineListCard() {
               >
                 {r.name}
               </Text>
-              <Text style={[styles.meta, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                {repeatSummary(r)} · {timeSummary(r)}
-              </Text>
+              <View style={styles.metaRow}>
+                {r.category && <PixelIcon name={getCategory(r.category).icon} size={12} />}
+                <Text style={[styles.meta, { color: colors.sub, fontFamily: fonts.chrome }]}>
+                  {r.category ? `${getCategory(r.category).label} · ` : ''}{repeatSummary(r)} · {timeSummary(r)}
+                </Text>
+              </View>
               {next && (
                 <Text style={[styles.meta, { color: colors.accentText, fontFamily: fonts.chrome }]}>{next}</Text>
               )}
@@ -104,5 +108,6 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, gap: 3 },
   name: { fontSize: 15 },
-  meta: { fontSize: 11 },
+  meta: { fontSize: 11, flexShrink: 1 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

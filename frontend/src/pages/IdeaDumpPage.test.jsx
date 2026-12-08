@@ -137,6 +137,16 @@ describe('IdeaDumpPage', () => {
     await waitFor(() => expect(screen.getByRole('textbox', { name: '아이디어 제목' })).toHaveValue('두 번째 아이디어 갱신'))
   })
 
+  it('새 아이디어 카테고리 선택지에 루틴이 없다', async () => {
+    renderPage()
+    await screen.findByRole('textbox', { name: '아이디어 제목' })
+    fireEvent.click(screen.getByRole('button', { name: '새 아이디어', exact: true }))
+    const titleInput = screen.getByRole('textbox', { name: '제목', exact: true })
+    const form = within(titleInput.closest('.space-y-3'))
+    expect(form.getByRole('button', { name: '기타', exact: true })).toBeInTheDocument()
+    expect(form.queryByRole('button', { name: '루틴', exact: true })).not.toBeInTheDocument()
+  })
+
   it('새 아이디어 모드가 커밋된 뒤 제목에 초점을 주고 생성 항목을 선택한다', async () => {
     mocks.post.mockImplementation(async (url) => {
       if (url !== '/ideas') throw new Error(`예상하지 못한 POST ${url}`)

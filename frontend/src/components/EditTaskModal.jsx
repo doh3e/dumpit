@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
-import { CATEGORIES } from '../constants/categories'
+import { TASK_CATEGORIES, getCategory } from '../constants/categories'
 import Dialog from './Dialog'
 import SubtaskProposalModal from './SubtaskProposalModal'
 import AiUsageBadge from './AiUsageBadge'
@@ -11,8 +11,6 @@ import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { effectivePriority } from '../utils/priority'
 import { buildPriorityPatch } from '../utils/priorityPatch'
 import { iconProps } from '../assets/icons'
-
-const TASK_CATEGORIES = CATEGORIES.filter((category) => category.value !== 'ROUTINE')
 
 function formatDateTimeInput(d) {
   const pad = (value) => String(value).padStart(2, '0')
@@ -46,6 +44,7 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
     task.userPriorityScore ?? task.aiPriorityScore ?? 0.5
   )
   const [category, setCategory] = useState(task.category || 'OTHER')
+  const lockedCategory = getCategory(task.category)
   const isUserOverridden = task.userPriorityScore != null
   // 슬라이더를 실제로 움직였을 때만 지정값을 저장한다 — 저장만으로 자동 조정이 꺼지는 함정 방지
   const [priorityDirty, setPriorityDirty] = useState(false)
@@ -86,7 +85,8 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
         deadline: effectiveDeadline || null,
         noDeadline: deadlineMode === 'NONE',
         estimatedMinutes: useEstimatedMinutes && estimatedMinutes ? parseInt(estimatedMinutes) : null,
-        category,
+        // 루틴 태스크의 카테고리는 서버가 무시하므로 보내지 않는다
+        ...(task.routineId ? {} : { category }),
         startTime: useStartTime ? (startTime || null) : null,
         ...buildPriorityPatch(priorityDirty, clearOverride, priorityScore),
       }
@@ -210,22 +210,32 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
 
         <div>
           <span className="block text-xs font-bold text-sub mb-1">카테고리</span>
-          <div className="flex flex-wrap gap-1.5">
-            {TASK_CATEGORIES.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                onClick={() => setCategory(c.value)}
-                aria-pressed={category === c.value}
-                className={`btn-refined !rounded-full !px-3 text-xs ${category === c.value ? 'btn-refined-selected' : ''}`}
-              >
-                <span className="inline-flex items-center gap-1">
-                  <img {...iconProps(c.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
-                  {c.label}
-                </span>
-              </button>
-            ))}
-          </div>
+          {task.routineId ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full border ${lockedCategory.color}`}>
+                <img {...iconProps(lockedCategory.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
+                {lockedCategory.label}
+              </span>
+              <span className="text-xs text-sub">루틴 태스크의 카테고리는 루틴에서 바꿀 수 있어요.</span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {TASK_CATEGORIES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setCategory(c.value)}
+                  aria-pressed={category === c.value}
+                  className={`btn-refined !rounded-full !px-3 text-xs ${category === c.value ? 'btn-refined-selected' : ''}`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <img {...iconProps(c.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
+                    {c.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div>

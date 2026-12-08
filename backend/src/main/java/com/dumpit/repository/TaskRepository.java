@@ -65,6 +65,47 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     """)
     void clearRoutineReference(@Param("routineId") UUID routineId);
 
+    // 루틴 카테고리 과거 전파 — 삭제된 회차도 루틴 기록 집계에 쓰이므로 deletedAt 조건을 두지 않는다.
+    // 벌크 UPDATE 후 영속성 컨텍스트를 비우므로(clearAutomatically) 호출 전 미반영 변경은 먼저 flush한다.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE Task t
+        SET t.category = :to
+        WHERE t.routine.routineId = :routineId
+          AND t.category = :from
+    """)
+    int updateCategoryForRoutine(@Param("routineId") UUID routineId,
+                                 @Param("from") Task.Category from,
+                                 @Param("to") Task.Category to);
+
+    interface RoutineOccurrenceView {
+        UUID getRoutineId();
+        Task.Status getStatus();
+        LocalDateTime getDeletedAt();
+        LocalDateTime getDeadline();
+        LocalDate getRoutineScheduledDate();
+        LocalDateTime getCreatedAt();
+    }
+
+    // 루틴 성공률 집계용 — 삭제된 회차도 성공(완료 후 삭제)·실패(미완료 삭제)로 집계하므로 t.deletedAt 조건을 두지 않는다.
+    @Query("""
+        SELECT t.routineId AS routineId, t.status AS status, t.deletedAt AS deletedAt,
+               t.deadline AS deadline, t.routineScheduledDate AS routineScheduledDate, t.createdAt AS createdAt
+        FROM Task t JOIN t.routine r
+        WHERE t.user = :user
+          AND r.deletedAt IS NULL
+    """)
+    List<RoutineOccurrenceView> findOccurrencesOfActiveRoutines(@Param("user") User user);
+
+    // 루틴 총 완수 — 기간·태스크 삭제·루틴 삭제와 무관한 전체 누적
+    @Query("""
+        SELECT COUNT(t) FROM Task t
+        WHERE t.user = :user
+          AND t.routineId IS NOT NULL
+          AND t.status = 'DONE'
+    """)
+    long countAllRoutineCompletions(@Param("user") User user);
+
     @Query("""
         SELECT t FROM Task t
         WHERE t.user = :user

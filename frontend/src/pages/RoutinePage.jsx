@@ -1,6 +1,9 @@
 ﻿import { useEffect, useId, useMemo, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
 import { parseDate } from '../utils/dates'
+import Dialog from '../components/Dialog'
+import { TASK_CATEGORIES, getCategory } from '../constants/categories'
+import { iconProps } from '../assets/icons'
 
 const WEEK_DAYS = [
   { value: 1, label: '월' },
@@ -23,6 +26,7 @@ const MONTHLY_ORDINALS = [
 const EMPTY_FORM = {
   name: '',
   description: '',
+  category: '',
   enabled: true,
   repeatType: 'DAILY',
   daysOfWeek: [],
@@ -86,6 +90,7 @@ export default function RoutinePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [pendingCategoryChange, setPendingCategoryChange] = useState(null)
 
   const sortedRoutines = useMemo(
     () => [...routines].sort((a, b) => Number(b.enabled) - Number(a.enabled)),
@@ -112,6 +117,7 @@ export default function RoutinePage() {
     setForm({
       name: routine.name || '',
       description: routine.description || '',
+      category: routine.category || '',
       enabled: Boolean(routine.enabled),
       repeatType: routine.repeatType || 'DAILY',
       daysOfWeek: routine.daysOfWeek || [],
@@ -132,6 +138,7 @@ export default function RoutinePage() {
   const buildPayload = () => ({
     name: form.name.trim(),
     description: form.description.trim() || null,
+    category: form.category,
     enabled: form.enabled,
     repeatType: form.repeatType,
     daysOfWeek: form.repeatType === 'WEEKLY' ? form.daysOfWeek : [],
@@ -146,19 +153,12 @@ export default function RoutinePage() {
     endDate: form.endDate || null,
   })
 
-  const saveRoutine = async (event) => {
-    event.preventDefault()
-    if (!form.name.trim() || saving) return
-    if (form.hasStartTime && form.hasEndTime && form.endTime <= form.startTime) {
-      setError('종료 시간은 시작 시간 이후로 설정해주세요.')
-      return
-    }
-
+  const persistRoutine = async (applyCategoryToPast) => {
     setSaving(true)
     setError(null)
 
     try {
-      if (editingId) await api.patch(`/routines/${editingId}`, buildPayload())
+      if (editingId) await api.patch(`/routines/${editingId}`, { ...buildPayload(), applyCategoryToPast })
       else await api.post('/routines', buildPayload())
       resetForm()
       fetchRoutines()
@@ -167,6 +167,34 @@ export default function RoutinePage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const saveRoutine = async (event) => {
+    event.preventDefault()
+    if (!form.name.trim() || saving) return
+    if (!form.category) {
+      setError('카테고리를 골라주세요.')
+      return
+    }
+    if (form.hasStartTime && form.hasEndTime && form.endTime <= form.startTime) {
+      setError('종료 시간은 시작 시간 이후로 설정해주세요.')
+      return
+    }
+
+    if (editingId) {
+      // 미분류(null) 루틴은 과거 태스크가 레거시 ROUTINE 라벨이라 확인 창에서도 '루틴'으로 보여준다(getCategory 폴백).
+      const previous = routines.find((r) => r.routineId === editingId)?.category ?? null
+      if (previous !== form.category) {
+        setPendingCategoryChange({ from: previous, to: form.category })
+        return
+      }
+    }
+    await persistRoutine(false)
+  }
+
+  const answerCategoryChange = (applyCategoryToPast) => {
+    setPendingCategoryChange(null)
+    persistRoutine(applyCategoryToPast)
   }
 
   const toggleEnabled = async (routine) => {
@@ -247,6 +275,12 @@ export default function RoutinePage() {
                         }`}>
                           {routine.enabled ? 'ON' : 'OFF'}
                         </span>
+                        {routine.category && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[0.625rem] font-black text-sub">
+                            <img {...iconProps(getCategory(routine.category).icon, 12)} alt="" className="w-3 h-3 object-contain" />
+                            {getCategory(routine.category).label}
+                          </span>
+                        )}
                         <span className="text-[0.625rem] font-black text-sub">{formatRule(routine)}</span>
                         <span className="text-[0.625rem] font-black text-sub">
                           {routine.routineStartTime || routine.createTime
@@ -314,6 +348,26 @@ export default function RoutinePage() {
               maxLength={1000}
               className="input-refined resize-none font-semibold"
             />
+          </div>
+
+          <div>
+            <span className="block text-xs font-bold text-sub mb-1">카테고리 *</span>
+            <div className="flex flex-wrap gap-1.5">
+              {TASK_CATEGORIES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, category: c.value }))}
+                  aria-pressed={form.category === c.value}
+                  className={`btn-refined !rounded-full !px-3 text-xs ${form.category === c.value ? 'btn-refined-selected' : ''}`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <img {...iconProps(c.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
+                    {c.label}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
 
           <label className="flex min-h-[max(44px,2.75rem)] items-center gap-2 px-2 text-sm font-extrabold text-dark">
@@ -508,7 +562,7 @@ export default function RoutinePage() {
           <div className="flex gap-2 pt-2">
             <button
               type="submit"
-              disabled={!form.name.trim() || saving}
+              disabled={!form.name.trim() || !form.category || saving}
               className="btn-refined btn-refined-primary flex-1 text-sm"
             >
               {saving ? '저장 중...' : editingId ? '수정' : '추가'}
@@ -521,6 +575,31 @@ export default function RoutinePage() {
           </div>
         </form>
       </div>
+
+      {pendingCategoryChange && (
+        <Dialog
+          onClose={() => setPendingCategoryChange(null)}
+          title="카테고리 변경"
+          variant="refined"
+          className="w-full max-w-sm p-5"
+        >
+          <h2 className="page-refined-heading text-lg">카테고리 변경</h2>
+          <p className="mt-3 text-sm font-semibold text-sub">
+            이전에 실행했던 루틴의 카테고리도 수정할까요?
+          </p>
+          <p className="mt-1 text-sm font-black text-dark">
+            {getCategory(pendingCategoryChange.from ?? 'ROUTINE').label} → {getCategory(pendingCategoryChange.to).label}
+          </p>
+          <div className="mt-5 flex gap-3">
+            <button type="button" className="btn-refined flex-1 text-sm" onClick={() => answerCategoryChange(false)}>
+              아니오
+            </button>
+            <button type="button" className="btn-refined btn-refined-primary flex-1 text-sm" onClick={() => answerCategoryChange(true)}>
+              예
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   )
 }

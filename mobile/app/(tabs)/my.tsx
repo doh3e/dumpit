@@ -1,11 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../../src/api/client';
-import { fetchOverdueTasks, fetchProfile, fetchStats, patchProfile } from '../../src/api/profile';
+import { fetchOverdueTasks, fetchProfile, fetchRoutineStats, fetchStats, patchProfile } from '../../src/api/profile';
 import { patchTask } from '../../src/api/tasks';
+import type { RoutineStatsPeriod } from '../../src/api/types';
 import { useAuth } from '../../src/auth/AuthContext';
 import { CoinIcon } from '../../src/components/common/CoinIcon';
 import { PixelIcon, type PixelIconName } from '../../src/components/common/PixelIcon';
@@ -13,6 +14,7 @@ import { RetroButton } from '../../src/components/retro/RetroButton';
 import { RetroCard } from '../../src/components/retro/RetroCard';
 import { useToast } from '../../src/components/retro/ToastProvider';
 import { AiMemoryCard } from '../../src/components/settings/AiMemoryCard';
+import { RoutineRecordCard } from '../../src/my/RoutineRecordCard';
 import { useContentFrame } from '../../src/layout/useContentFrame';
 import { categoryBars, formatFocusTotal, heatLevel, heatmapWeeks } from '../../src/my/stats';
 import { keys } from '../../src/query/keys';
@@ -49,11 +51,18 @@ export default function MyScreen() {
   const profile = useQuery({ queryKey: keys.profile, queryFn: fetchProfile });
   const stats = useQuery({ queryKey: keys.stats, queryFn: fetchStats });
   const overdue = useQuery({ queryKey: keys.overdue, queryFn: fetchOverdueTasks });
+  const [routinePeriod, setRoutinePeriod] = useState<RoutineStatsPeriod>('30d');
+  const routineStats = useQuery({
+    queryKey: keys.routineStats(routinePeriod),
+    queryFn: () => fetchRoutineStats(routinePeriod),
+    placeholderData: keepPreviousData,
+  });
 
   useFocusEffect(
     useCallback(() => {
       stats.refetch();
       overdue.refetch();
+      routineStats.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -61,8 +70,8 @@ export default function MyScreen() {
   const [pulling, setPulling] = useState(false);
   const onRefresh = useCallback(() => {
     setPulling(true);
-    Promise.all([profile.refetch(), stats.refetch(), overdue.refetch()]).finally(() => setPulling(false));
-  }, [profile, stats, overdue]);
+    Promise.all([profile.refetch(), stats.refetch(), overdue.refetch(), routineStats.refetch()]).finally(() => setPulling(false));
+  }, [profile, stats, overdue, routineStats]);
 
   // bio 인라인 편집 (uncontrolled)
   const [editingBio, setEditingBio] = useState(false);
@@ -246,6 +255,14 @@ export default function MyScreen() {
             )}
           </>
         )}
+
+        <RoutineRecordCard
+          period={routinePeriod}
+          onPeriodChange={setRoutinePeriod}
+          data={routineStats.data}
+          isPending={routineStats.isPending}
+          isError={routineStats.isError}
+        />
 
         {(overdue.data?.length ?? 0) > 0 && (
           <RetroCard appearance="refined" style={styles.card}>

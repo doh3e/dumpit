@@ -53,6 +53,31 @@ afterEach(() => {
 })
 
 describe('할 일 모달', () => {
+  it('루틴 태스크는 카테고리 버튼 대신 읽기 전용 칩과 안내를 보이고 PATCH에 category를 보내지 않는다', async () => {
+    const task = {
+      taskId: 4, title: '아침 운동', description: '', deadline: '2026-12-31T18:00:00', startTime: null,
+      estimatedMinutes: null, category: 'HEALTH', routineId: 7, aiPriorityScore: 0.5, userPriorityScore: null, isLocked: false,
+    }
+    render(<EditTaskModal task={task} onClose={vi.fn()} onUpdated={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: '업무' })).not.toBeInTheDocument()
+    expect(screen.getByText('건강')).toBeInTheDocument()
+    expect(screen.getByText('루틴 태스크의 카테고리는 루틴에서 바꿀 수 있어요.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalled())
+    expect(mocks.patch.mock.calls[0][1]).not.toHaveProperty('category')
+  })
+
+  it('일반 태스크는 PATCH에 category를 그대로 보낸다', async () => {
+    const task = {
+      taskId: 5, title: '일반', description: '', deadline: '2026-12-31T18:00:00', startTime: null,
+      estimatedMinutes: null, category: 'WORK', aiPriorityScore: 0.5, userPriorityScore: null, isLocked: false,
+    }
+    render(<EditTaskModal task={task} onClose={vi.fn()} onUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalled())
+    expect(mocks.patch.mock.calls[0][1]).toHaveProperty('category', 'WORK')
+  })
+
   it('추가 모달이 refined 표면·입력·선택 상태를 사용하고 기존 payload를 보존한다', async () => {
     const onClose = vi.fn()
     render(<AddTaskModal onClose={onClose} onCreated={vi.fn()} />)

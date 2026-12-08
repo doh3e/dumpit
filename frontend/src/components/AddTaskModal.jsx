@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
-import { CATEGORIES } from '../constants/categories'
+import { TASK_CATEGORIES } from '../constants/categories'
 import Dialog from './Dialog'
 import AiUsageBadge from './AiUsageBadge'
 import { EstimatedMinutesField, TaskDateTimeField } from './TaskTimeInputs'
@@ -8,8 +8,6 @@ import DeadlineModeField from './DeadlineModeField'
 import { getTodayDeadline } from '../utils/deadlineMode'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { iconProps } from '../assets/icons'
-
-const TASK_CATEGORIES = CATEGORIES.filter((category) => category.value !== 'ROUTINE')
 
 function formatDateTimeInput(d) {
   const pad = (value) => String(value).padStart(2, '0')

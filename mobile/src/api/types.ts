@@ -95,6 +95,7 @@ export type RoutineResponse = {
   monthlyWeekOrdinal: number | null;
   monthlyWeekDay: number | null;
   runOnLastDayIfMissing: boolean;
+  category: Category | null;       // null = 미분류(레거시 루틴)
   createTime: string | null;
   routineStartTime: string | null; // 서버가 null이면 createTime 폴백해 내려줌
   routineEndTime: string | null;
@@ -155,6 +156,24 @@ export type StatsResponse = {
   pomodoroTotalMinutes: number;
   pomodoroTotalSessions: number;
   coinBalance: number;
+};
+
+export type RoutineStatsPeriod = '30d' | 'all';
+
+export type RoutineStatsRow = {
+  routineId: string;
+  name: string;
+  category: Category | null;
+  enabled: boolean;
+  succeeded: number;
+  counted: number;
+  successRate: number | null;   // 0~1, 기간 내 회차 0이면 null
+};
+
+export type RoutineStatsResponse = {
+  totalCompleted: number;
+  periodSuccessRate: number | null;
+  routines: RoutineStatsRow[];
 };
 
 export type OverdueTask = {

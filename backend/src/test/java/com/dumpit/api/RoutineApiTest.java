@@ -1,8 +1,11 @@
 package com.dumpit.api;
 
 import com.dumpit.entity.Routine;
+import com.dumpit.entity.Task;
 import com.dumpit.entity.User;
 import com.dumpit.repository.RoutineRepository;
+import com.dumpit.repository.TaskRepository;
+import com.dumpit.service.OpenAiService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -10,11 +13,19 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -25,16 +36,64 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RoutineApiTest extends ApiIntegrationTestBase {
 
     @Autowired private RoutineRepository routineRepository;
+    @Autowired private TaskRepository taskRepository;
 
     // IDOR(V3) 실코드 = 403 — RoutineServiceImpl.findOwnedRoutine이 NotFound(404)를 먼저 걸러낸 뒤
     // 소유권 불일치를 ForbiddenException(403)으로 던진다. Task/Idea 도메인과 동일 순서/코드.
     private static final int IDOR_STATUS = 403;
 
     private Routine seedRoutine(User user, String name) {
+        return seedRoutine(user, name, null);
+    }
+
+    private Routine seedRoutine(User user, String name, Task.Category category) {
         Routine routine = Routine.of(user, name);
         routine.setRepeatType(Routine.RepeatType.DAILY);
         routine.setEnabled(true);
+        routine.setCategory(category);
         return routineRepository.save(routine);
+    }
+
+    private Task seedRoutineTask(Routine routine, Task.Category category, int daysAgo, boolean deleted) {
+        Task task = Task.of(routine.getUser(), routine.getName(), null, null, null);
+        task.setCategory(category);
+        task.setRoutine(routine);
+        task.setRoutineScheduledDate(LocalDate.now().minusDays(daysAgo));
+        if (deleted) task.setDeletedAt(LocalDateTime.now());
+        return taskRepository.save(task);
+    }
+
+    private String categoryOf(Task task) {
+        return jdbcTemplate.queryForObject(
+                "SELECT category FROM tasks WHERE task_id = ?", String.class, task.getTaskId());
+    }
+
+    private String routineCategoryInDb(Routine routine) {
+        return jdbcTemplate.queryForObject(
+                "SELECT category FROM routines WHERE routine_id = ?", String.class, routine.getRoutineId());
+    }
+
+    private List<String> generatedTaskCategories(String routineId) {
+        return jdbcTemplate.queryForList(
+                "SELECT category FROM tasks WHERE routine_id = ?::uuid", String.class, routineId);
+    }
+
+    private String createRoutine(Map<String, Object> body) throws Exception {
+        MvcResult result = mockMvc.perform(post("/routines").with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(body)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .get("routineId").asString();
+    }
+
+    private Map<String, Object> categoryPatchBody(Routine routine, String category, Boolean applyCategoryToPast) {
+        Map<String, Object> body = dailyBody(routine.getName());
+        body.put("startDate", routine.getStartDate().toString());
+        body.put("category", category);
+        if (applyCategoryToPast != null) body.put("applyCategoryToPast", applyCategoryToPast);
+        return body;
     }
 
     private Map<String, Object> dailyBody(String name) {
@@ -93,16 +152,109 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .content(objectMapper.writeValueAsBytes(Map.of("routineStartHour", 22, "routineEndHour", 5))))
                 .andExpect(status().isOk());
 
+        Map<String, Object> body = dailyBody("야행성 루틴");
+        body.put("category", "HEALTH");
         mockMvc.perform(post("/routines").with(asUser(USER_A))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsBytes(dailyBody("야행성 루틴"))))
+                        .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isCreated());
 
         String expected = LocalDate.now().plusDays(1).atTime(5, 0).toString();
         mockMvc.perform(get("/tasks").with(asUser(USER_A)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].category").value("ROUTINE"))
+                .andExpect(jsonPath("$[0].category").value("HEALTH"))
                 .andExpect(jsonPath("$[0].deadline").value(org.hamcrest.Matchers.startsWith(expected)));
+    }
+
+    @Test
+    void 카테고리를_지정해_만든_루틴의_태스크는_그_카테고리를_가진다() throws Exception {
+        Map<String, Object> body = dailyBody("아침 스트레칭");
+        body.put("category", "HEALTH");
+
+        MvcResult result = mockMvc.perform(post("/routines").with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("HEALTH"))
+                .andReturn();
+        String routineId = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .get("routineId").asString();
+
+        assertThat(generatedTaskCategories(routineId)).containsExactly("HEALTH");
+        verify(openAiService, never()).scorePriority(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void 카테고리_없이_만든_루틴은_AI_분류를_저장한다() throws Exception {
+        willReturn(new OpenAiService.PriorityResult(0.5, "STUDY", ""))
+                .given(openAiService).scorePriority(eq("영단어 외우기"), any(), any(), any(), any());
+
+        String routineId = createRoutine(dailyBody("영단어 외우기"));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT category FROM routines WHERE routine_id = ?::uuid", String.class, routineId))
+                .isEqualTo("STUDY");
+        assertThat(generatedTaskCategories(routineId)).containsExactly("STUDY");
+        // 루틴 생성의 보조 분류는 AI 사용량을 기록·차감하지 않는다
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ai_usage_logs", Long.class)).isZero();
+    }
+
+    @Test
+    void 카테고리_없이_만든_루틴의_AI_분류가_실패하면_OTHER() throws Exception {
+        willThrow(new RuntimeException("AI down"))
+                .given(openAiService).scorePriority(any(), any(), any(), any(), any());
+
+        mockMvc.perform(post("/routines").with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(dailyBody("실패 루틴"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("OTHER"));
+    }
+
+    @Test
+    void 카테고리_없이_만든_루틴의_AI_결과가_null이면_OTHER() throws Exception {
+        mockMvc.perform(post("/routines").with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(dailyBody("널 루틴"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("OTHER"));
+    }
+
+    @Test
+    void 카테고리_없이_만든_루틴의_AI가_ROUTINE을_줘도_OTHER() throws Exception {
+        willReturn(new OpenAiService.PriorityResult(0.5, "ROUTINE", ""))
+                .given(openAiService).scorePriority(any(), any(), any(), any(), any());
+
+        String routineId = createRoutine(dailyBody("양치하기"));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT category FROM routines WHERE routine_id = ?::uuid", String.class, routineId))
+                .isEqualTo("OTHER");
+        assertThat(generatedTaskCategories(routineId)).containsExactly("OTHER");
+    }
+
+    @Test
+    void ROUTINE_카테고리_요청은_400() throws Exception {
+        Map<String, Object> createBody = dailyBody("루틴 카테고리");
+        createBody.put("category", "ROUTINE");
+        MvcResult created = mockMvc.perform(post("/routines").with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(createBody)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("루틴은 카테고리로 고를 수 없어요."))
+                .andReturn();
+        assertKoreanError(created);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM routines", Long.class)).isZero();
+
+        Routine routine = seedRoutine(userA, "운동", Task.Category.HEALTH);
+        MvcResult patched = mockMvc.perform(patch("/routines/" + routine.getRoutineId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(categoryPatchBody(routine, "ROUTINE", true))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("루틴은 카테고리로 고를 수 없어요."))
+                .andReturn();
+        assertKoreanError(patched);
+        assertThat(routineCategoryInDb(routine)).isEqualTo("HEALTH");
     }
 
     @Test
@@ -362,6 +514,120 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                 .andExpect(jsonPath("$.error").value("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 합니다."))
                 .andReturn();
         assertKoreanError(result);
+    }
+
+    @Test
+    void 카테고리_없는_PATCH는_기존_카테고리를_유지한다() throws Exception {
+        Routine routine = seedRoutine(userA, "운동", Task.Category.HEALTH);
+        Task past = seedRoutineTask(routine, Task.Category.HEALTH, 1, false);
+
+        Map<String, Object> body = dailyBody("저녁 운동");
+        body.put("startDate", routine.getStartDate().toString());
+
+        mockMvc.perform(patch("/routines/" + routine.getRoutineId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("저녁 운동"))
+                .andExpect(jsonPath("$.category").value("HEALTH"));
+
+        assertThat(routineCategoryInDb(routine)).isEqualTo("HEALTH");
+        assertThat(categoryOf(past)).isEqualTo("HEALTH");
+        verify(openAiService, never()).scorePriority(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void 예를_고르면_예전과_같은_카테고리의_과거_태스크만_바뀐다() throws Exception {
+        Routine routine = seedRoutine(userA, "운동", Task.Category.HEALTH);
+        Task health = seedRoutineTask(routine, Task.Category.HEALTH, 1, false);
+        Task deletedHealth = seedRoutineTask(routine, Task.Category.HEALTH, 2, true);
+        Task work = seedRoutineTask(routine, Task.Category.WORK, 3, false);
+        Routine other = seedRoutine(userA, "다른 루틴", Task.Category.HEALTH);
+        Task otherHealth = seedRoutineTask(other, Task.Category.HEALTH, 1, false);
+
+        Map<String, Object> body = categoryPatchBody(routine, "STUDY", true);
+        body.put("name", "운동 공부");
+
+        mockMvc.perform(patch("/routines/" + routine.getRoutineId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("STUDY"));
+
+        assertThat(categoryOf(health)).isEqualTo("STUDY");
+        assertThat(categoryOf(deletedHealth)).isEqualTo("STUDY");
+        assertThat(categoryOf(work)).isEqualTo("WORK");
+        assertThat(categoryOf(otherHealth)).isEqualTo("HEALTH");
+        Routine reloaded = routineRepository.findById(routine.getRoutineId()).orElseThrow();
+        assertThat(reloaded.getCategory()).isEqualTo(Task.Category.STUDY);
+        assertThat(reloaded.getName()).isEqualTo("운동 공부");
+    }
+
+    @Test
+    void 과거_전파와_함께_바꾼_루틴_필드도_저장된다() throws Exception {
+        // 오늘 회차가 생성되지 않는 수정(비활성화)에서도 벌크 UPDATE 전에 루틴 변경이 flush돼야 한다
+        Routine routine = seedRoutine(userA, "운동", Task.Category.HEALTH);
+        Task health = seedRoutineTask(routine, Task.Category.HEALTH, 1, false);
+
+        Map<String, Object> body = categoryPatchBody(routine, "STUDY", true);
+        body.put("name", "운동 공부");
+        body.put("enabled", false);
+
+        mockMvc.perform(patch("/routines/" + routine.getRoutineId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(body)))
+                .andExpect(status().isOk());
+
+        assertThat(categoryOf(health)).isEqualTo("STUDY");
+        Routine reloaded = routineRepository.findById(routine.getRoutineId()).orElseThrow();
+        assertThat(reloaded.getCategory()).isEqualTo(Task.Category.STUDY);
+        assertThat(reloaded.getName()).isEqualTo("운동 공부");
+        assertThat(reloaded.getEnabled()).isFalse();
+    }
+
+    @Test
+    void 아니오면_과거_태스크는_그대로() throws Exception {
+        Routine routine = seedRoutine(userA, "운동", Task.Category.HEALTH);
+        Task health = seedRoutineTask(routine, Task.Category.HEALTH, 1, false);
+        Task deletedHealth = seedRoutineTask(routine, Task.Category.HEALTH, 2, true);
+        Task work = seedRoutineTask(routine, Task.Category.WORK, 3, false);
+
+        mockMvc.perform(patch("/routines/" + routine.getRoutineId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(categoryPatchBody(routine, "STUDY", false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("STUDY"));
+
+        assertThat(categoryOf(health)).isEqualTo("HEALTH");
+        assertThat(categoryOf(deletedHealth)).isEqualTo("HEALTH");
+        assertThat(categoryOf(work)).isEqualTo("WORK");
+        assertThat(routineCategoryInDb(routine)).isEqualTo("STUDY");
+    }
+
+    @Test
+    void 미분류_루틴을_바꾸면_ROUTINE_태스크가_바뀐다() throws Exception {
+        Routine routine = seedRoutine(userA, "레거시 루틴");
+        Task legacy = seedRoutineTask(routine, Task.Category.ROUTINE, 1, false);
+        Task work = seedRoutineTask(routine, Task.Category.WORK, 2, false);
+
+        mockMvc.perform(patch("/routines/" + routine.getRoutineId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(categoryPatchBody(routine, "HEALTH", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("HEALTH"));
+
+        assertThat(categoryOf(legacy)).isEqualTo("HEALTH");
+        assertThat(categoryOf(work)).isEqualTo("WORK");
+        assertThat(routineCategoryInDb(routine)).isEqualTo("HEALTH");
+    }
+
+    @Test
+    void 미분류_루틴은_category가_null로_응답된다() throws Exception {
+        seedRoutine(userA, "레거시 루틴");
+
+        mockMvc.perform(get("/routines").with(asUser(USER_A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].category").value(org.hamcrest.Matchers.nullValue()));
     }
 
     // ---------- PATCH /routines/{id}/enabled ----------

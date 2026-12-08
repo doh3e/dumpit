@@ -57,6 +57,15 @@ const stats = {
   heatmap: { '2026-09-11': 2, '2026-09-12': 1 },
 }
 
+const routineStats = {
+  totalCompleted: 128,
+  periodSuccessRate: 0.74,
+  routines: [
+    { routineId: 1, name: '아침 스트레칭', category: 'HEALTH', enabled: true, succeeded: 23, counted: 28, successRate: 0.82 },
+    { routineId: 2, name: '새 루틴', category: null, enabled: false, succeeded: 0, counted: 0, successRate: null },
+  ],
+}
+
 function renderPage() {
   return render(
     <MemoryRouter>
@@ -80,6 +89,7 @@ describe('MyPage', () => {
       if (url === '/me/stats') return Promise.resolve({ data: stats })
       if (url === '/tasks/overdue') return Promise.resolve({ data: [] })
       if (url === '/me/settings') return Promise.resolve({ data: { aiMemory: '운동은 오전에 계획해줘.' } })
+      if (url === '/me/routine-stats') return Promise.resolve({ data: routineStats })
       return Promise.reject(new Error(`unexpected GET ${url}`))
     })
     mocks.patch.mockReset().mockImplementation((url, body) => {
@@ -204,5 +214,52 @@ describe('MyPage', () => {
     expect(mocks.clearDraft).toHaveBeenCalledWith('tester@example.com')
     expect(window.alert).toHaveBeenCalledWith('탈퇴했지만 이 기기의 원문 초안을 지우지 못했어요.')
     expect(window.alert.mock.calls.flat().join(' ')).not.toContain('민감한 삭제 오류')
+  })
+
+  it('루틴 기록을 30일 기준으로 보여주고 회차 없는 행은 –, 꺼진 루틴은 흐리게 표시한다', async () => {
+    renderPage()
+    expect(await screen.findByText('루틴 기록')).toBeInTheDocument()
+    expect(mocks.get).toHaveBeenCalledWith('/me/routine-stats', { params: { period: '30d' } })
+    expect(await screen.findByText('총 완수 128회 · 평균 성공률 74%')).toBeInTheDocument()
+    const row = screen.getByText('아침 스트레칭').closest('li')
+    expect(row).toHaveTextContent('건강')
+    expect(row).toHaveTextContent('82%')
+    expect(row).toHaveTextContent('23/28')
+    expect(within(row).getByRole('img', { name: '아침 스트레칭 성공률 82%' })).toBeInTheDocument()
+    expect(row).not.toHaveClass('opacity-60')
+    const off = screen.getByText('새 루틴').closest('li')
+    expect(off).toHaveTextContent('루틴')
+    expect(off).toHaveTextContent('–')
+    expect(off).toHaveClass('opacity-60')
+  })
+
+  it('전체 토글로 기간을 바꿔 다시 요청한다', async () => {
+    renderPage()
+    const all = await screen.findByRole('button', { name: '전체' })
+    expect(screen.getByRole('button', { name: '30일' })).toHaveAttribute('aria-pressed', 'true')
+    expect(all).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(all)
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/me/routine-stats', { params: { period: 'all' } }))
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '30일' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('루틴이 없으면 빈 상태 문구를 보여준다', async () => {
+    const base = mocks.get.getMockImplementation()
+    mocks.get.mockImplementation((url) => (url === '/me/routine-stats'
+      ? Promise.resolve({ data: { totalCompleted: 0, periodSuccessRate: null, routines: [] } })
+      : base(url)))
+    renderPage()
+    expect(await screen.findByText('아직 루틴 기록이 없어요.')).toBeInTheDocument()
+  })
+
+  it('루틴 통계 요청이 실패해도 프로필과 기존 통계는 표시한다', async () => {
+    const base = mocks.get.getMockImplementation()
+    mocks.get.mockImplementation((url) => (url === '/me/routine-stats'
+      ? Promise.reject(new Error('boom'))
+      : base(url)))
+    renderPage()
+    expect(await screen.findByText('우주정리인')).toBeInTheDocument()
+    expect(await screen.findByText('아직 루틴 기록이 없어요.')).toBeInTheDocument()
   })
 })
