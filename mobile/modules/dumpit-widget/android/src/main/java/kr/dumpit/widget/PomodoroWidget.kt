@@ -318,7 +318,7 @@ private fun SessionRing(
     done: Boolean, paused: Boolean, remainingSec: Long, fraction: Float, ringSize: Dp,
 ) {
     val context = LocalContext.current
-    val progressColor = (if (resting) theme.pomo.restText else theme.pomo.focus).toArgb()
+    val progressColor = (if (resting) theme.pomo.restLine else theme.pomo.focus).toArgb()
     val bmp = WidgetRing.bitmap(
         px(context, ringSize), theme.pomo.ring.toArgb(), progressColor, fraction, px(context, 10.dp))
     Box(modifier = GlanceModifier.size(ringSize), contentAlignment = Alignment.Center) {

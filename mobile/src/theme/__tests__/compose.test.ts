@@ -37,7 +37,10 @@ describe('composeTheme', () => {
   it('미장착이면 기본 팔레트 그대로', () => {
     const { colors, pomo, bgPattern, chromeDeco } = composeTheme('light', null);
     expect(colors).toEqual(palettes.light);
-    expect(pomo).toEqual(pomoDefaults.light);
+    expect(pomo).toEqual({
+      focus: palettes.light.accentFill, rest: palettes.light.accentSoft, restText: palettes.light.onAccentSoft,
+      restLine: palettes.light.accentText, ring: pomoDefaults.light.ring, soft: pomoDefaults.light.soft,
+    });
     expect(bgPattern).toBeNull();
     expect(chromeDeco).toBeNull();
   });
@@ -114,6 +117,41 @@ describe('composeTheme', () => {
         const label = `${name ?? 'default'} ${scheme}`;
         expectMin(pomo.restText, pomo.rest, 4.5, `${label} restText/rest`);
         expectMin(onFocus, pomo.focus, 4.5, `${label} onAccent/focus`);
+      }
+    }
+  });
+
+  it('뽀모도로 스킨이 없으면 고대비까지 적용된 현재 테마 색을 따른다 (8 배경 × 라이트/다크 × 일반/고대비)', () => {
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const hc of [false, true]) {
+          const { colors: c, pomo } = composeTheme(
+            scheme, background ? { BACKGROUND: background } : null, { highContrast: hc },
+          );
+          const label = `${background ?? 'default'} ${scheme} ${hc ? 'hc' : 'normal'}`;
+          expect({ label, pomo }).toEqual({
+            label,
+            pomo: {
+              focus: c.accentFill, rest: c.accentSoft, restText: c.onAccentSoft, restLine: c.accentText,
+              ring: pomoDefaults[scheme].ring, soft: pomoDefaults[scheme].soft,
+            },
+          });
+          expectMin(pomo.restText, pomo.rest, 4.5, `${label} restText/rest`);
+          expectMin(pomo.restLine, c.card, 3, `${label} restLine/card`);
+          expectMin(pomo.restLine, c.bg, 3, `${label} restLine/bg`);
+        }
+      }
+    }
+  });
+
+  it('뽀모도로 스킨은 고대비와 무관하게 스킨 값을 쓰고 restLine = restText', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const name of SKIN_KEYS) {
+        const normal = composeTheme(scheme, { POMODORO: `pomo.${name}` }).pomo;
+        const hc = composeTheme(scheme, { POMODORO: `pomo.${name}` }, { highContrast: true }).pomo;
+        expect(normal.focus).toBe(POMO_SKINS[name][scheme].focus);
+        expect(normal.restLine).toBe(normal.restText);
+        expect(hc).toEqual(normal);
       }
     }
   });

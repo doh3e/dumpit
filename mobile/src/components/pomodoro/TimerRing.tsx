@@ -25,8 +25,8 @@ export function TimerRing({ remainingSec, totalSec, phase, long = false }: Props
   const { colors, fonts, pomo } = useTheme();
   const elapsed = totalSec > 0 ? (totalSec - remainingSec) / totalSec : 1;
   const filled = phase === 'DONE' ? DOTS : Math.round(elapsed * DOTS);
-  // POMODORO 스킨 팔레트 — 긴 휴식만 전역 starlight를 유지(스킨엔 대응 색이 없다)
-  const fillColor = phase === 'FOCUS' ? pomo.focus : long ? colors.starlight : pomo.restText;
+  // 뽀모도로 팔레트(스킨 또는 현재 테마) — 긴 휴식만 전역 starlight를 유지(스킨엔 대응 색이 없다)
+  const fillColor = phase === 'FOCUS' ? pomo.focus : long ? colors.starlight : pomo.restLine;
   const label = phase === 'FOCUS' ? '집중' : phase === 'BREAK' ? (long ? '긴 휴식' : '휴식') : '완료';
 
   return (

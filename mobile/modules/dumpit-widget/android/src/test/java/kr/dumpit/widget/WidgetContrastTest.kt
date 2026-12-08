@@ -71,6 +71,33 @@ class WidgetContrastTest {
         }
     }
 
+    @Test
+    fun pomoWithoutSkinFollowsTheme() {
+        for (skin in SKINS) for (dark in listOf(false, true)) {
+            val theme = WidgetTheme.resolve(dark = dark, bgSkin = skin, pomoSkin = null)
+            val p = theme.palette
+            val pomo = theme.pomo
+            val label = "bgSkin=$skin dark=$dark"
+            assertEquals(label, p.accent, pomo.focus)
+            assertEquals(label, p.accentSoft, pomo.rest)
+            assertEquals(label, p.onAccentSoft, pomo.restText)
+            assertEquals(label, p.accentText, pomo.restLine)
+            val textRatio = WidgetContrast.contrastRatio(argb(pomo.restText), argb(pomo.rest))
+            assertTrue("$label restText/rest=$textRatio", textRatio >= 4.5)
+            // 진행 링은 pomo.soft 단색 배경 위에 그려진다
+            val lineRatio = WidgetContrast.contrastRatio(argb(pomo.restLine), argb(pomo.soft))
+            assertTrue("$label restLine/soft=$lineRatio", lineRatio >= 3.0)
+        }
+    }
+
+    @Test
+    fun pomoSkinRestLineIsRestText() {
+        for (pomoSkin in SKINS.filterNotNull()) for (bgSkin in SKINS) for (dark in listOf(false, true)) {
+            val pomo = WidgetTheme.resolve(dark = dark, bgSkin = bgSkin, pomoSkin = pomoSkin).pomo
+            assertEquals("pomoSkin=$pomoSkin bgSkin=$bgSkin dark=$dark", pomo.restText, pomo.restLine)
+        }
+    }
+
     private companion object {
         val SKINS = listOf(null, "ocean", "lavender", "rose", "sprout", "galaxy", "wood", "candy")
 

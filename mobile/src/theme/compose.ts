@@ -72,10 +72,14 @@ export function composeTheme(scheme: Scheme, equipments: Equipments, options: Co
     if (!chromeSkin) colors = { ...colors, chromeLine: hc.line };
   }
 
+  // 스킨이 없으면 고대비까지 적용된 최종 팔레트를 따른다(웹 :root --pomo-*: var(--accent-*)).
   const pomoSkin = pomoKey ? POMO_SKINS[pomoKey][scheme] : null;
   const pomo: PomoColors = pomoSkin
-    ? { ...pomoSkin, ring: pomoSkin.ring ?? pomoDefaults[scheme].ring }
-    : pomoDefaults[scheme];
+    ? { ...pomoSkin, restLine: pomoSkin.restText, ring: pomoSkin.ring ?? pomoDefaults[scheme].ring }
+    : {
+        focus: colors.accentFill, rest: colors.accentSoft, restText: colors.onAccentSoft, restLine: colors.accentText,
+        ring: pomoDefaults[scheme].ring, soft: pomoDefaults[scheme].soft,
+      };
 
   return {
     colors,

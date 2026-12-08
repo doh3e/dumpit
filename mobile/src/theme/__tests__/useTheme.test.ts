@@ -16,17 +16,26 @@ const mocked = jest.requireMock<{
   >;
 }>('react-native/Libraries/Utilities/useColorScheme').default;
 
+// 뽀모도로 스킨이 없으면 테마 색을 따른다 — ring·soft만 고정 기본값
+function themePomo(scheme: 'light' | 'dark') {
+  const p = palettes[scheme];
+  return {
+    focus: p.accentFill, rest: p.accentSoft, restText: p.onAccentSoft, restLine: p.accentText,
+    ring: pomoDefaults[scheme].ring, soft: pomoDefaults[scheme].soft,
+  };
+}
+
 it('dark 스킴이면 dark 팔레트', () => {
   mocked.mockReturnValue('dark');
   expect(useTheme()).toEqual({
-    colors: palettes.dark, pomo: pomoDefaults.dark, fonts, scheme: 'dark', bgPattern: null, chromeDeco: null,
+    colors: palettes.dark, pomo: themePomo('dark'), fonts, scheme: 'dark', bgPattern: null, chromeDeco: null,
   });
 });
 
 it('light 스킴이면 light 팔레트', () => {
   mocked.mockReturnValue('light');
   expect(useTheme()).toEqual({
-    colors: palettes.light, pomo: pomoDefaults.light, fonts, scheme: 'light', bgPattern: null, chromeDeco: null,
+    colors: palettes.light, pomo: themePomo('light'), fonts, scheme: 'light', bgPattern: null, chromeDeco: null,
   });
 });
 

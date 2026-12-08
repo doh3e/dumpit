@@ -53,10 +53,10 @@ export const highContrast: { light: Partial<Palette>; dark: Partial<Palette> } =
   },
 };
 
-/** 뽀모도로는 전역 테마와 독립된 팔레트 — POMODORO 스킨 장착 시에만 바뀐다 (웹 --pomo-* 동일). 집중=fill, 휴식=soft 바탕+text 글자 */
+/** POMODORO 스킨 미장착 시 고정되는 뽀모도로 값(웹 :root --pomo-ring/--pomo-soft). 집중·휴식 색은 composeTheme이 현재 테마에서 파생한다 */
 export const pomoDefaults = {
-  light: { focus: '#D13F30', rest: '#F8DFD6', restText: '#B53528', ring: '#E0D2B6', soft: '#F7EFDF' },
-  dark: { focus: '#F09355', rest: '#563C46', restText: '#F29F68', ring: '#413966', soft: '#1F1B2E' },
+  light: { ring: '#E0D2B6', soft: '#F7EFDF' },
+  dark: { ring: '#413966', soft: '#1F1B2E' },
 };
 
 /** 웹 .btn-retro/.card-retro의 오프셋 하드 섀도. RN 0.76+ boxShadow 사용. */

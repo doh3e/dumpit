@@ -16,7 +16,8 @@ export type SkinKey = 'ocean' | 'lavender' | 'rose' | 'sprout' | 'galaxy' | 'woo
 export type Scheme = 'light' | 'dark';
 
 export type ChromeColors = { chromeBg: string; chromeLine: string };
-export type PomoColors = { focus: string; rest: string; restText: string; ring: string; soft: string };
+/** restLine = 휴식 진행 링·선(웹 --pomo-break-line). 고대비에선 restText가 채움 위 글자(크림)가 되므로 따로 둔다 */
+export type PomoColors = { focus: string; rest: string; restText: string; restLine: string; ring: string; soft: string };
 
 type BgSkin = {
   light: Partial<Palette>;
@@ -30,8 +31,9 @@ type ChromeSkin = {
   /** 사이드바·상단바 장식 타일 */
   deco?: { light: number; dark: number };
 };
-/** ring 생략 시 기본 팔레트의 line을 쓴다 (웹도 candy만 --pomo-ring을 따로 준다) */
-type PomoSkin = { light: Omit<PomoColors, 'ring'> & { ring?: string }; dark: Omit<PomoColors, 'ring'> & { ring?: string } };
+/** ring 생략 시 기본 팔레트의 line을 쓴다 (웹도 candy만 --pomo-ring을 따로 준다). restLine은 composeTheme이 restText로 채운다 */
+type PomoSkinColors = Omit<PomoColors, 'ring' | 'restLine'> & { ring?: string };
+type PomoSkin = { light: PomoSkinColors; dark: PomoSkinColors };
 
 export const BG_SKINS: Record<SkinKey, BgSkin> = {
   ocean: {
