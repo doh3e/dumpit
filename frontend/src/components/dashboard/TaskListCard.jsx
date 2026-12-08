@@ -99,6 +99,12 @@ function TaskRow({ task, overdue = false, onToggle, onEdit, onStickerChange }) {
             <img {...iconProps(cat.icon, 12)} alt="" className="w-3 h-3 object-contain" />
             {cat.label}
           </span>
+          {task.routineId && (
+            <span className="cat-chip cat-routine inline-flex items-center gap-1 text-[0.625rem] font-bold px-2 py-0.5 rounded-full border">
+              <img {...iconProps('routine', 12)} alt="" className="w-3 h-3 object-contain" />
+              루틴
+            </span>
+          )}
           {isChild && (
             <span className="text-[0.625rem] font-bold px-2 py-0.5 bg-chip border border-line rounded-full text-dark">
               ↳ 서브

@@ -52,6 +52,12 @@ function titlesMatching(pattern) {
 }
 
 describe('TaskBoardModal', () => {
+  it('루틴 태스크는 실제 카테고리 칩과 루틴 뱃지를 함께 보이고 일반 태스크는 뱃지가 없다', () => {
+    renderBoard({ today: [{ ...first, category: 'HEALTH', routineId: 5 }, second] })
+    expect(screen.getAllByText('건강')).toHaveLength(1)
+    expect(screen.getAllByText('루틴')).toHaveLength(1)
+  })
+
   it('실제 Dialog 안에서 중요도순과 마감순을 전환하고 선택 상태를 노출한다', () => {
     renderBoard({ today: [second, first] })
 

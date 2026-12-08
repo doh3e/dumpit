@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
-import { TASK_CATEGORIES } from '../constants/categories'
+import { TASK_CATEGORIES, getCategory } from '../constants/categories'
 import Dialog from './Dialog'
 import SubtaskProposalModal from './SubtaskProposalModal'
 import AiUsageBadge from './AiUsageBadge'
@@ -45,6 +45,7 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
     task.userPriorityScore ?? task.aiPriorityScore ?? 0.5
   )
   const [category, setCategory] = useState(task.category || 'OTHER')
+  const lockedCategory = getCategory(task.category)
   const isUserOverridden = task.userPriorityScore != null
   // 슬라이더를 실제로 움직였을 때만 지정값을 저장한다 — 저장만으로 자동 조정이 꺼지는 함정 방지
   const [priorityDirty, setPriorityDirty] = useState(false)
@@ -85,7 +86,8 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
         deadline: effectiveDeadline || null,
         noDeadline: deadlineMode === 'NONE',
         estimatedMinutes: useEstimatedMinutes && estimatedMinutes ? parseInt(estimatedMinutes) : null,
-        category,
+        // 루틴 태스크의 카테고리는 서버가 무시하므로 보내지 않는다
+        ...(task.routineId ? {} : { category }),
         startTime: useStartTime ? (startTime || null) : null,
         ...buildPriorityPatch(priorityDirty, clearOverride, priorityScore),
       }
@@ -209,6 +211,15 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
 
         <div>
           <span className="block text-xs font-bold text-sub mb-1">카테고리</span>
+          {task.routineId ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full border ${lockedCategory.color}`}>
+                <img {...iconProps(lockedCategory.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
+                {lockedCategory.label}
+              </span>
+              <span className="text-xs text-sub">루틴 태스크의 카테고리는 루틴에서 바꿀 수 있어요.</span>
+            </div>
+          ) : (
           <div className="flex flex-wrap gap-1.5">
             {TASK_CATEGORIES.map((c) => (
               <button
@@ -225,6 +236,7 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
               </button>
             ))}
           </div>
+          )}
         </div>
 
         <div>
