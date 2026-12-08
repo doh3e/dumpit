@@ -481,9 +481,15 @@ body {
     line-height: 28px;
     text-align: center;
   }
-  .header-refined-deadline > div > button {
-    min-height: max(44px, 2.75rem);
-    min-width: max(44px, 2.75rem);
+  /* 마감 임박이 있을 때 아바타 모서리에 찍는 네모 표시 */
+  .header-refined-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 10px;
+    height: 10px;
+    background: var(--danger);
+    box-shadow: 0 0 0 2px var(--card);
   }
   .header-refined-popover {
     position: absolute;

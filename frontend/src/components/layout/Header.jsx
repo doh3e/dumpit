@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import DeadlineNudgeMenu from '../DeadlineNudgeMenu'
 import useAiUsage from '../../hooks/useAiUsage'
+import useDeadlineNudges from '../../hooks/useDeadlineNudges'
 import PixelIcon from '../common/PixelIcon'
 import PixelLogo from '../common/PixelLogo'
 
@@ -13,7 +14,7 @@ const AI_COST_ROWS = [
   ['서브태스크 제안', '3점', false],
   ['브레인덤프 분석', '5점', false],
   ['아이디어 분석', '5점', false],
-  ['아이디어 → 태스크 변환', '1점', false],
+  ['아이디어를 태스크로 변환', '1점', false],
   ['그 외 모든 활동', '무료', false],
 ]
 
@@ -25,8 +26,12 @@ export default function Header({ onOpenDrawer }) {
   const resourcesRef = useRef(null)
   const accountMenuId = useId()
   const aiPopoverId = useId()
+  const urgentId = useId()
+  const accountButtonRef = useRef(null)
+  const accountPanelRef = useRef(null)
   const coinPopoverId = useId()
   const { usage, loading } = useAiUsage()
+  const { nudges, urgentCount } = useDeadlineNudges()
 
   // 코인 증가 시 배지 바운스 + 숫자 카운트업 (보상 모션 2)
   const coins = user?.coins ?? 0
@@ -56,16 +61,26 @@ export default function Header({ onOpenDrawer }) {
 
   useEffect(() => {
     if (!menuOpen) return
+    accountPanelRef.current?.querySelector('a[href], button')?.focus()
     const handleClick = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false)
       }
     }
-    const handleKey = (e) => { if (e.key === 'Escape') setMenuOpen(false) }
+    const handleKey = (e) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      accountButtonRef.current?.focus()
+    }
     document.addEventListener('mousedown', handleClick)
     document.addEventListener('keydown', handleKey)
     return () => { document.removeEventListener('mousedown', handleClick); document.removeEventListener('keydown', handleKey) }
   }, [menuOpen])
+
+  const closeMenuToButton = () => {
+    setMenuOpen(false)
+    accountButtonRef.current?.focus()
+  }
 
   useEffect(() => {
     if (!openResource) return
@@ -200,6 +215,8 @@ export default function Header({ onOpenDrawer }) {
               aria-controls={menuOpen ? accountMenuId : undefined}
               aria-expanded={menuOpen}
               aria-label="계정 메뉴"
+              aria-describedby={urgentCount > 0 ? urgentId : undefined}
+              ref={accountButtonRef}
               className="header-refined-account-button px-hit font-bold text-sm text-dark"
             >
               <span className="header-refined-avatar">
@@ -207,26 +224,28 @@ export default function Header({ onOpenDrawer }) {
                   ? <img src={user.picture} alt="" className="w-full h-full object-cover" />
                   : (user?.name?.[0] ?? '?')}
               </span>
+              {urgentCount > 0 && <span aria-hidden="true" className="header-refined-badge" />}
             </button>
+            {urgentCount > 0 && <span id={urgentId} className="sr-only">마감 임박 {urgentCount}개</span>}
 
             {menuOpen && (
               <div id={accountMenuId} className="header-refined-account-menu">
-                <div className="px-pop py-2">
+                <div className="px-pop py-2" ref={accountPanelRef}>
                   <div className="px-3 pb-2 mb-2 border-b border-line">
-                    <DeadlineNudgeMenu variant="mobile-card" />
+                    <DeadlineNudgeMenu variant="mobile-card" nudges={nudges} />
                   </div>
                   <p className="px-4 py-1 text-xs font-bold text-sub truncate">{user?.email}</p>
                   <hr className="my-1 border-line" />
                   <Link
                     to="/mypage"
-                    onClick={() => setMenuOpen(false)}
+                    onClick={closeMenuToButton}
                     className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-bold text-dark hover:bg-chip"
                   >
                     마이페이지
                   </Link>
                   <button
                     type="button"
-                    onClick={() => { setMenuOpen(false); logout() }}
+                    onClick={() => { closeMenuToButton(); logout() }}
                     className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-bold text-dark hover:bg-chip"
                   >
                     로그아웃

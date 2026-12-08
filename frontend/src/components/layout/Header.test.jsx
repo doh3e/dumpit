@@ -11,6 +11,7 @@ import Header from './Header'
 
 let authValue
 let aiUsageValue
+let nudgesValue
 const stylesheet = postcss.parse(readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8'))
 
 function cssDeclarationsFor(selector) {
@@ -34,6 +35,10 @@ vi.mock('../../hooks/useAiUsage', () => ({
   default: () => aiUsageValue,
 }))
 
+vi.mock('../../hooks/useDeadlineNudges', () => ({
+  default: () => nudgesValue,
+}))
+
 vi.mock('../DeadlineNudgeMenu', () => ({
   default: ({ variant = 'pill' }) => (
     <button type="button" data-testid={`deadline-${variant}`}>마감 알림</button>
@@ -54,6 +59,7 @@ describe('Header', () => {
       user: { coins: 420, name: '테스트', email: 'local@example.test' },
       logout: vi.fn(),
     }
+    nudgesValue = { nudges: [], urgentCount: 0 }
     aiUsageValue = {
       usage: { used: 32, remaining: 68, limit: 100 },
       loading: false,
@@ -235,5 +241,66 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /AI 사용량/ })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /보유 코인/ })).toHaveLength(1)
+  })
+
+  it('마감 임박이 있으면 아바타에 네모 표시와 설명이 붙고 이름은 그대로다', () => {
+    nudgesValue = { nudges: [{ taskId: 1 }, { taskId: 2 }], urgentCount: 2 }
+    renderHeader()
+
+    const button = screen.getByRole('button', { name: '계정 메뉴' })
+    const badge = button.querySelector('.header-refined-badge')
+    expect(badge).toHaveAttribute('aria-hidden', 'true')
+    expect(button).toHaveAccessibleDescription('마감 임박 2개')
+  })
+
+  it('마감 임박이 0이면 표시와 설명이 없다', () => {
+    renderHeader()
+
+    const button = screen.getByRole('button', { name: '계정 메뉴' })
+    expect(button.querySelector('.header-refined-badge')).toBeNull()
+    expect(button).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('계정 메뉴를 열면 첫 항목으로 포커스가 가고 Tab 순서는 마감, 마이페이지, 로그아웃이다', () => {
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: '계정 메뉴' })
+    fireEvent.click(trigger)
+
+    const order = [...document.querySelectorAll('.px-pop a[href], .px-pop button')]
+    expect(order.map((el) => el.textContent)).toEqual(['마감 알림', '마이페이지', '로그아웃'])
+    expect(order[0]).toHaveFocus()
+  })
+
+  it('Escape는 메뉴를 닫고 포커스를 계정 메뉴 버튼으로 돌린다', () => {
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: '계정 메뉴' })
+    fireEvent.click(trigger)
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(screen.queryByText('local@example.test')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('항목을 고르면 포커스가 계정 메뉴 버튼으로 돌아간다', () => {
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: '계정 메뉴' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('link', { name: '마이페이지' }))
+
+    expect(screen.queryByText('local@example.test')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('바깥 클릭은 메뉴를 닫되 포커스를 가져오지 않는다', () => {
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: '계정 메뉴' })
+    const other = screen.getByRole('button', { name: '보유 코인 420개' })
+    fireEvent.click(trigger)
+    other.focus()
+    fireEvent.mouseDown(other)
+
+    expect(screen.queryByText('local@example.test')).not.toBeInTheDocument()
+    expect(trigger).not.toHaveFocus()
+    expect(other).toHaveFocus()
   })
 })
