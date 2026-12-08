@@ -7,6 +7,7 @@ import { iconProps } from '../assets/icons'
 import Dialog from '../components/Dialog'
 import { useAuth } from '../hooks/useAuth'
 import useReducedMotion from '../hooks/useReducedMotion'
+import { getCategory } from '../constants/categories'
 
 function useDragScroll() {
   const ref = useRef(null)
@@ -205,6 +206,8 @@ export default function MyPage() {
   const [completingTask, setCompletingTask] = useState(null)
   const [withdrawing, setWithdrawing] = useState(false)
   const [showWithdrawModal, setShowWithdrawModal] = useState(false)
+  const [routinePeriod, setRoutinePeriod] = useState('30d')
+  const [routineStats, setRoutineStats] = useState(null)
   const bioRef = useRef(null)
   const aiMemoryRef = useRef(null)
   const sliderDrag = useDragScroll()
@@ -225,6 +228,15 @@ export default function MyPage() {
       setAiMemoryInput(st.data.aiMemory || '')
     }).catch(() => {}).finally(() => setLoadingProfile(false))
   }, [])
+
+  // 루틴 통계 실패가 프로필·기존 통계 표시를 막지 않도록 초기 로딩과 분리한다.
+  useEffect(() => {
+    let cancelled = false
+    api.get('/me/routine-stats', { params: { period: routinePeriod } })
+      .then((res) => { if (!cancelled) setRoutineStats(res.data) })
+      .catch(() => { if (!cancelled) setRoutineStats(null) })
+    return () => { cancelled = true }
+  }, [routinePeriod])
 
   useEffect(() => {
     if (editingBio && bioRef.current) bioRef.current.focus()
@@ -502,6 +514,59 @@ export default function MyPage() {
           </p>
         ) : (
           <PieChart data={pieData} />
+        )}
+      </div>
+
+      <div className="surface-refined space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <p className="font-galmuri font-bold text-sm text-dark">루틴 기록</p>
+          <div className="flex gap-1.5">
+            {[['30d', '30일'], ['all', '전체']].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={routinePeriod === value}
+                onClick={() => setRoutinePeriod(value)}
+                className={`btn-refined text-xs ${routinePeriod === value ? 'btn-refined-selected' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {!routineStats || routineStats.routines.length === 0 ? (
+          <p className="text-xs font-semibold text-sub py-4 text-center">아직 루틴 기록이 없어요.</p>
+        ) : (
+          <>
+            <p className="text-xs font-bold text-sub">
+              총 완수 {routineStats.totalCompleted}회 · 평균 성공률 {routineStats.periodSuccessRate == null ? '–' : `${Math.round(routineStats.periodSuccessRate * 100)}%`}
+            </p>
+            <ul className="space-y-2">
+              {routineStats.routines.map((r) => {
+                const percent = r.successRate == null ? null : Math.round(r.successRate * 100)
+                return (
+                  <li key={r.routineId} className={`space-y-1 ${r.enabled ? '' : 'opacity-60'}`}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="min-w-0 truncate text-xs font-bold text-dark">
+                        {r.name} <span className="text-sub font-semibold">· {getCategory(r.category ?? 'ROUTINE').label}</span>
+                      </p>
+                      <p className="shrink-0 text-xs font-bold text-dark">
+                        {percent == null ? '–' : `${percent}%`}
+                        {percent != null && <span className="text-sub font-semibold"> {r.succeeded}/{r.counted}</span>}
+                      </p>
+                    </div>
+                    <div
+                      role="img"
+                      aria-label={percent == null ? `${r.name} 성공률 없음` : `${r.name} 성공률 ${percent}%`}
+                      className="h-2 w-full overflow-hidden rounded-full bg-black/10"
+                    >
+                      <div className="h-full bg-primary" style={{ width: `${percent ?? 0}%` }} />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
         )}
       </div>
 
