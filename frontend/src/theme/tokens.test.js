@@ -9,7 +9,7 @@ const stylesheet = postcss.parse(css)
 const root = blocks.get(':root')
 const dark = blocks.get('[data-theme="dark"]')
 const SKINS = ['ocean', 'lavender', 'sprout', 'galaxy', 'rose', 'wood', 'candy']
-const TEXT_TOKENS = ['sub', 'accent-text', 'accent2-text', 'danger-text']
+const TEXT_TOKENS = ['sub', 'accent-text', 'danger-text']
 
 const THEMES = ['light', 'dark']
 const CONTRASTS = ['normal', 'high']
@@ -92,7 +92,6 @@ describe('라이트 기본 팔레트', () => {
   })
   it('크림 글자가 채움 토큰 위에서 4.5:1 이상', () => {
     expectText(root['on-accent'], root['accent-fill'], 4.5, 'on-accent/accent-fill')
-    expectText(root['on-accent'], root['accent2-fill'], 4.5, 'on-accent/accent2-fill')
   })
   it('앰버·골드 채움 위 글자가 4.5:1 이상 (라이트·다크)', () => {
     expectText(root['on-warn'], root.warn, 4.5, 'on-warn/warn')
@@ -110,7 +109,6 @@ describe('다크 기본 팔레트', () => {
   it('글자 토큰이 card 위에서 4.5:1 이상', () => {
     for (const t of TEXT_TOKENS) expectText(dark[t], dark.card, 4.5, `dark ${t}`)
     expectText(dark['on-accent'], dark['accent-fill'], 4.5, 'dark on-accent/accent-fill')
-    expectText(dark['on-accent'], dark['accent2-fill'], 4.5, 'dark on-accent/accent2-fill')
   })
 })
 
@@ -120,9 +118,7 @@ describe('상점 스킨(라이트)', () => {
       const s = blocks.get(`[data-skin-bg="${skin}"]`)
       expect(s, `[data-skin-bg="${skin}"] 블록`).toBeTruthy()
       expectText(s['accent-text'], s.bg, 4.5, `${skin} accent-text`)
-      expectText(s['accent2-text'], s.bg, 4.5, `${skin} accent2-text`)
       expectText(s['on-accent'], s['accent-fill'], 4.5, `${skin} on-accent/accent-fill`)
-      expectText(s['on-accent'], s['accent2-fill'], 4.5, `${skin} on-accent/accent2-fill`)
       expectText(root.sub, s.bg, 4.5, `${skin} sub`)
     })
   }
@@ -135,7 +131,6 @@ describe('고대비 모드', () => {
     expectText(hc.fg, root.bg, 7, 'hc fg')
     expectText(hc.sub, root.bg, 7, 'hc sub')
     expectText(hc['accent-text'], root.bg, 7, 'hc accent-text')
-    expectText(hc['accent2-text'], root.bg, 7, 'hc accent2-text')
     expectText(hc.line, root.bg, 3, 'hc line')
     expectText(root['on-accent'], hc['accent-fill'], 7, 'hc on-accent/accent-fill')
   })
@@ -159,23 +154,107 @@ describe('고대비 모드', () => {
       expectText(palette.danger ?? dark.danger, palette.card, 4.5, `${name} hc danger-text/card`)
     }
   })
-  it('다크 스킨 + 고대비: 스킨 블록이 덮은 line/edge를 되돌리는 블록이 있다', () => {
+  it('다크 스킨 + 고대비: 스킨 블록이 덮은 edge를 되돌리는 블록이 있다', () => {
     const hc = blocks.get('[data-theme="dark"][data-contrast="high"]')
     const skinHc = blocks.get('[data-skin-bg][data-theme="dark"][data-contrast="high"]')
     expect(skinHc, '[data-skin-bg][data-theme="dark"][data-contrast="high"] 블록').toBeTruthy()
-    expect(skinHc.line).toBe(hc.line)
     expect(skinHc.edge).toBe(hc.edge)
   })
 })
 
-describe('포커스 링과 채움 위 글자', () => {
-  it('포커스 링(--accent2-text)이 기본·스킨 bg·card 위에서 3:1 이상', () => {
-    expectText(root['accent2-text'], root.bg, 3, 'ring/bg')
-    expectText(root['accent2-text'], root.card, 3, 'ring/card')
-    for (const skin of SKINS) {
-      const s = blocks.get(`[data-skin-bg="${skin}"]`)
-      expectText(s['accent2-text'], s.bg, 3, `${skin} ring/bg`)
-      expectText(s['accent2-text'], s.card, 3, `${skin} ring/card`)
+describe('한 테마 한 색', () => {
+  it('보조색 토큰이 어디에도 선언·참조되지 않는다', () => {
+    expect(css).not.toMatch(/--accent2/)
+  })
+
+  it('기본 테마 값이 설계 표와 같다', () => {
+    expect(root['accent-fill']).toBe('#D13F30')
+    expect(root['accent-text']).toBe('#B53528')
+    expect(root['accent-soft']).toBe('#F8DFD6')
+    expect(root['on-accent-soft']).toBe('#B53528')
+    expect(dark['accent-fill']).toBe('#F09355')
+    expect(dark['accent-text']).toBe('#F29F68')
+    expect(dark['accent-soft']).toBe('#563C46')
+  })
+
+  it('옅은 바탕 위 글자와 진한 글자가 4.5:1 이상', () => {
+    for (const background of BACKGROUNDS) {
+      for (const theme of THEMES) {
+        const { resolve } = resolvePalette({ background, theme })
+        const context = `${background}/${theme}`
+        expectText(resolve('on-accent-soft'), resolve('accent-soft'), 4.5, `${context} on-accent-soft/accent-soft`)
+        expectText(resolve('accent-text'), resolve('accent-soft'), 4.5, `${context} accent-text/accent-soft`)
+        expectText(resolve('accent-text'), resolve('card'), 4.5, `${context} accent-text/card`)
+        expectText(resolve('accent-text'), resolve('bg'), 4.5, `${context} accent-text/bg`)
+      }
+    }
+  })
+
+  it('고대비: 옅은 바탕은 채움과 같다', () => {
+    for (const background of BACKGROUNDS) {
+      for (const theme of THEMES) {
+        const { resolve } = resolvePalette({ background, theme, contrast: 'high' })
+        const context = `${background}/${theme}`
+        expect(resolve('accent-soft'), `${context} accent-soft`).toBe(resolve('accent-fill'))
+        expect(resolve('on-accent-soft'), `${context} on-accent-soft`).toBe(resolve('on-accent'))
+      }
+    }
+  })
+
+  it('고대비: 대표색 글자·채움 7:1', () => {
+    for (const background of BACKGROUNDS) {
+      for (const theme of THEMES) {
+        const { resolve } = resolvePalette({ background, theme, contrast: 'high' })
+        const context = `${background}/${theme}/high`
+        expectText(resolve('accent-text'), resolve('bg'), 7, `${context} accent-text/bg`)
+        expectText(resolve('accent-text'), resolve('card'), 7, `${context} accent-text/card`)
+        expectText(resolve('on-accent'), resolve('accent-fill'), 7, `${context} on-accent/accent-fill`)
+      }
+    }
+  })
+
+  it('고대비: 테두리는 테마 자기 색으로 3:1', () => {
+    for (const theme of THEMES) {
+      const defaultLine = resolvePalette({ theme, contrast: 'high' }).resolve('line')
+      for (const background of BACKGROUNDS) {
+        const { resolve } = resolvePalette({ background, theme, contrast: 'high' })
+        const context = `${background}/${theme}/high`
+        const line = resolve('line')
+        for (const surface of ['bg', 'card', 'chip']) {
+          expectText(line, resolve(surface), 3, `${context} line/${surface}`)
+        }
+        if (background !== 'default') {
+          expect(['#9E8043', '#7A6FB0', defaultLine], `${context} line`).not.toContain(line)
+        }
+      }
+    }
+  })
+
+  it('포커스 링(--accent-text)이 기본·스킨 bg·card 위에서 3:1 이상', () => {
+    for (const background of BACKGROUNDS) {
+      for (const theme of THEMES) {
+        for (const contrast of CONTRASTS) {
+          const { resolve } = resolvePalette({ background, theme, contrast })
+          const context = `${background}/${theme}/${contrast}`
+          expectText(resolve('accent-text'), resolve('bg'), 3, `${context} ring/bg`)
+          expectText(resolve('accent-text'), resolve('card'), 3, `${context} ring/card`)
+        }
+      }
+    }
+  })
+
+  it('뽀모도로: 집중·휴식 글자 4.5:1, 휴식 = 같은 테마 옅은 바탕', () => {
+    for (const pomodoro of POMODOROS) {
+      for (const theme of THEMES) {
+        const { resolve } = resolvePalette({ background: pomodoro, pomodoro, theme })
+        const context = `${pomodoro}/${theme}`
+        expectText(resolve('on-pomo-focus'), resolve('pomo-focus'), 4.5, `${context} focus`)
+        expectText(resolve('on-pomo-break'), resolve('pomo-break'), 4.5, `${context} break`)
+        expect(resolve('pomo-focus'), `${context} pomo-focus`).toBe(resolve('accent-fill'))
+        expect(resolve('on-pomo-focus'), `${context} on-pomo-focus`).toBe(resolve('on-accent'))
+        expect(resolve('pomo-break'), `${context} pomo-break`).toBe(resolve('accent-soft'))
+        expect(resolve('on-pomo-break'), `${context} on-pomo-break`).toBe(resolve('accent-text'))
+      }
     }
   })
 })
@@ -222,7 +301,6 @@ describe('실제 cascade 기반 버튼·마감 대비', () => {
           expectText(resolve(interactiveForeground), resolve('chip'), 4.5, `${context} hover`)
           expectText(resolve(interactiveForeground), resolve('chip'), 4.5, `${context} active`)
           expectText(resolve('sub'), resolve('card'), 4.5, `${context} focus`)
-          expectText(resolve('accent2-text'), resolve('card'), 3, `${context} focus ring`)
         }
       }
     }
@@ -263,25 +341,6 @@ describe('독립 뽀모도로 채움 전경', () => {
     }
   })
 
-  it('기존 대응 스킨 전경이 4.5:1을 충족하면 그대로 보존한다', () => {
-    for (const pomodoro of POMODOROS) {
-      for (const theme of THEMES) {
-        const { resolve } = resolvePalette({
-          background: pomodoro,
-          pomodoro,
-          theme,
-        })
-        const preferred = resolve('on-accent')
-        for (const phase of ['focus', 'break']) {
-          if (contrastRatio(preferred, resolve(`pomo-${phase}`)) >= 4.5) {
-            expect(resolve(`on-pomo-${phase}`), `${pomodoro}/${theme}/${phase}`)
-              .toBe(preferred)
-          }
-        }
-      }
-    }
-  })
-
   it('8 BG × 8 POMO × light/dark × normal/high에서 채움과 전경이 4.5:1 이상', () => {
     for (const background of BACKGROUNDS) {
       for (const pomodoro of POMODOROS) {
@@ -305,9 +364,7 @@ describe('스킨 + 고대비(라이트)', () => {
       const hc = blocks.get(`[data-skin-bg="${skin}"][data-contrast="high"]`)
       expect(hc, `[data-skin-bg="${skin}"][data-contrast="high"] 블록`).toBeTruthy()
       expectText(hc['accent-text'], s.bg, 7, `${skin} hc accent-text`)
-      expectText(hc['accent2-text'], s.bg, 7, `${skin} hc accent2-text`)
       expectText(s['on-accent'], hc['accent-fill'], 7, `${skin} hc on-accent/accent-fill`)
-      expectText(s['on-accent'], hc['accent2-fill'], 7, `${skin} hc on-accent/accent2-fill`)
     })
   }
 })

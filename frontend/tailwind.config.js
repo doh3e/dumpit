@@ -10,7 +10,6 @@ export default {
         // 덤핏 디자인 토큰 — 라이트/다크 값은 index.css의 CSS 변수 참조
         // 주의: var() 참조라 text-dark/40 같은 알파 수식은 동작하지 않음 → text-sub 사용
         primary:     'var(--accent)',
-        secondary:   'var(--accent2)',
         accent:      'var(--bg)',
         dark:        'var(--fg)',
         card:        'var(--card)',
@@ -22,19 +21,20 @@ export default {
         sub:         'var(--sub)',
         warn:        'var(--warn)',
         'on-accent': 'var(--on-accent)',
+        starlight:   'var(--starlight)',
       },
       // 글자와 채움을 다른 변수로 — text-primary는 글자 토큰, bg-primary는 크림 글자용 채움 토큰,
       // border-primary/ring-primary는 colors의 원색을 그대로 본다
       textColor: {
         primary:   'var(--accent-text)',
-        secondary: 'var(--accent2-text)',
         warn:      'var(--warn-text)',
         danger:    'var(--danger-text)',
         'on-warn': 'var(--on-warn)',
+        'on-primary-soft': 'var(--on-accent-soft)',
       },
       backgroundColor: {
         primary:   'var(--accent-fill)',
-        secondary: 'var(--accent2-fill)',
+        'primary-soft': 'var(--accent-soft)',
       },
       fontFamily: {
         sans: ['"Pretendard Variable"', 'Pretendard', '"Malgun Gothic"', 'system-ui', 'sans-serif'],

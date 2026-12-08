@@ -81,7 +81,7 @@ describe('정돈된 레트로 공통 변형', () => {
       'white-space': 'nowrap',
     })
     expect(ruleFor('.btn-refined-underline[aria-pressed="true"]::after').declarations)
-      .toMatchObject({ background: 'var(--accent2-text)' })
+      .toMatchObject({ background: 'var(--accent-text)' })
   })
 
   it('Dialog의 refined 표면도 기존 패널의 정렬·높이·스크롤 계약을 유지한다', () => {
@@ -142,7 +142,7 @@ describe('정돈된 레트로 공통 변형', () => {
   it('선택 밑줄은 aria-pressed=true에서만 드러난다', () => {
     expect(ruleFor('.btn-refined-underline::after').declarations.background).toBe('transparent')
     expect(ruleFor('.btn-refined-underline[aria-pressed="true"]::after').declarations.background)
-      .toBe('var(--accent2-text)')
+      .toBe('var(--accent-text)')
     let falseUnderlineRule = false
     stylesheet.walkRules((rule) => {
       if (rule.selectors.includes('.btn-refined-underline[aria-pressed="false"]::after')) {
@@ -177,7 +177,7 @@ describe('정돈된 레트로 공통 변형', () => {
   it('포커스와 굵은 글자 접근성 정책을 새 조작에도 적용한다', () => {
     for (const selector of ['.btn-refined:focus-visible', '.input-refined:focus-visible']) {
       expect(ruleFor(selector).declarations).toMatchObject({
-        outline: 'var(--focus-w) solid var(--accent2-text)',
+        outline: 'var(--focus-w) solid var(--accent-text)',
         'outline-offset': '2px',
       })
     }
