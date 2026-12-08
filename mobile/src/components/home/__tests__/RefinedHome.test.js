@@ -730,6 +730,17 @@ describe('할 일 목록 카드', () => {
     await unmount(tree);
   });
 
+  it('레거시 ROUTINE 카테고리 루틴 태스크는 루틴을 카테고리로만 한 번 보인다', async () => {
+    const tree = await render(<TaskRow task={task({ routineId: 'r1', category: 'ROUTINE' })} onToggle={() => {}} onPress={() => {}} />);
+    const detail = tree.root.find(
+      (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityHint === '상세 보기',
+    );
+    const texts = detail.findAll((node) => node.type === Text).map((n) => [].concat(n.props.children).join(''));
+    expect(texts.filter((t) => t.includes('루틴'))).toHaveLength(1);
+    expect(detail.props.accessibilityLabel.match(/루틴/g)).toHaveLength(1);
+    await unmount(tree);
+  });
+
   it('루틴이 아닌 태스크에는 루틴 뱃지가 없다', async () => {
     const tree = await render(<TaskRow task={task({ routineId: null })} onToggle={() => {}} onPress={() => {}} />);
     const detail = tree.root.find(

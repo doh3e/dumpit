@@ -108,6 +108,6 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, gap: 3 },
   name: { fontSize: 15 },
-  meta: { fontSize: 11 },
+  meta: { fontSize: 11, flexShrink: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
