@@ -599,6 +599,9 @@ body {
   .px-dots { border-top: 2px dotted var(--px-dot); }
 
   .px-strip { display: flex; align-items: center; height: 36px; padding: 0 4px; background: var(--chip); }
+  /* 탭 띠 스크롤러 — 44px 높이를 스크롤러가 갖고(.px-hit ::before가 안 잘리게) 36px 띠는 안에서 시각만 맡는다 */
+  .px-scroll-x { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .px-scroll-x::-webkit-scrollbar { display: none; }
   /* .px-tab·.px-btn은 굵기를 직접 찍지 않는다 — 굵은 글자 설정(:root[data-bold-text="1"])이 닿아야 한다.
      비선택 탭 글자는 본문색 — --sub는 --chip 띠 위에서 4.5:1에 못 미친다 */
   .px-tab {

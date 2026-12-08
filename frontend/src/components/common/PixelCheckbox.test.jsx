@@ -34,15 +34,16 @@ describe('PixelCheckbox', () => {
 })
 
 describe('BigCheckButton', () => {
-  it('data-state 전환·그림 48·aria-label', () => {
-    const { rerender, container } = render(<BigCheckButton label="지금 할 일 완료" onClick={() => {}}>완료하기</BigCheckButton>)
-    const btn = screen.getByRole('button', { name: '지금 할 일 완료' })
+  it('data-state 전환·그림 48·이름이 보이는 글자로 시작', () => {
+    const { rerender, container } = render(<BigCheckButton label="지금 할 일" onClick={() => {}}>완료하기</BigCheckButton>)
+    const btn = screen.getByRole('button', { name: '완료하기 지금 할 일' })
     const box = container.querySelector('.px-check-lg')
     expect(box.getAttribute('data-state')).toBe('rest')
     expect(box.parentElement).toBe(btn)
     expect(box.querySelector('svg').getAttribute('width')).toBe('48')
     expect(btn.textContent).toContain('완료하기')
-    rerender(<BigCheckButton label="지금 할 일 완료" done onClick={() => {}}>완료하기</BigCheckButton>)
+    expect(btn.hasAttribute('aria-label')).toBe(false)
+    rerender(<BigCheckButton label="지금 할 일" done onClick={() => {}}>완료하기</BigCheckButton>)
     expect(box.getAttribute('data-state')).toBe('done')
   })
 

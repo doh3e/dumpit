@@ -10,7 +10,7 @@ describe('TabStrip', () => {
   it('선택 탭만 aria-pressed true, 모두 px-hit', () => {
     render(<TabStrip tabs={tabs} value="b" onChange={() => {}} label="목록 보기" />)
     const group = screen.getByRole('group', { name: '목록 보기' })
-    expect(group.classList.contains('px-strip')).toBe(true)
+    expect(group.querySelector('.px-strip')).not.toBeNull()
     const buttons = screen.getAllByRole('button')
     expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
     buttons.forEach((b) => {
@@ -26,11 +26,25 @@ describe('TabStrip', () => {
     expect(onChange).toHaveBeenCalledWith('c')
   })
 
-  it('좁은 폭에서 안에서 가로 스크롤한다', () => {
+  it('스크롤러가 44px, 36px 띠는 그 안', () => {
     render(<TabStrip tabs={tabs} value="a" onChange={() => {}} label="x" />)
-    const group = screen.getByRole('group')
-    expect(group.className).toContain('overflow-x-auto')
-    expect(group.className).toContain('max-w-full')
+    const scroller = screen.getByRole('group')
+    expect(scroller.className).toContain('px-scroll-x')
+    expect(scroller.className).toContain('h-11')
+    expect(scroller.className).toContain('max-w-full')
+    const strip = scroller.querySelector('.px-strip')
+    expect(strip.parentElement).toBe(scroller)
+    expect(strip.className).toContain('w-max')
     expect(screen.getAllByRole('button')[0].className).toContain('shrink-0')
+  })
+
+  it('선택이 바뀌면 선택 탭을 보이는 곳으로 스크롤', () => {
+    const spy = vi.fn()
+    Element.prototype.scrollIntoView = spy
+    const { rerender } = render(<TabStrip tabs={tabs} value="a" onChange={() => {}} label="x" />)
+    expect(spy).not.toHaveBeenCalled()
+    rerender(<TabStrip tabs={tabs} value="c" onChange={() => {}} label="x" />)
+    expect(spy).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+    delete Element.prototype.scrollIntoView
   })
 })
