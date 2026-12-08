@@ -35,6 +35,7 @@ describe('TabStrip', () => {
     const strip = scroller.querySelector('.px-strip')
     expect(strip.parentElement).toBe(scroller)
     expect(strip.className).toContain('w-max')
+    expect(strip.className).toContain('shrink-0')
     expect(screen.getAllByRole('button')[0].className).toContain('shrink-0')
   })
 

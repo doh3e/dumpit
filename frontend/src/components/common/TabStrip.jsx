@@ -20,7 +20,7 @@ export default function TabStrip({ tabs, value, onChange, label }) {
       data-testid="tab-scroller"
       className="px-scroll-x flex h-11 max-w-full min-w-0 items-center"
     >
-      <div className="px-strip w-max min-w-full">
+      <div className="px-strip w-max min-w-full shrink-0">
         {tabs.map((t) => (
           <button
             key={t.id}
