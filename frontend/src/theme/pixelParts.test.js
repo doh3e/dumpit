@@ -1,0 +1,186 @@
+import { readFileSync } from 'node:fs'
+import postcss from 'postcss'
+import { describe, expect, it } from 'vitest'
+import { contrastRatio, parseCssVars } from '../utils/contrast'
+
+const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+const blocks = parseCssVars(css)
+const stylesheet = postcss.parse(css)
+const SKINS = ['ocean', 'lavender', 'sprout', 'galaxy', 'rose', 'wood', 'candy']
+const STEP = (c) => `0 -2px 0 0 ${c}, 0 2px 0 0 ${c}, -2px 0 0 0 ${c}, 2px 0 0 0 ${c}`
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+
+const inMedia = (rule) => rule.parent?.type === 'atrule' && rule.parent.name === 'media'
+
+function declarationsOf(rule) {
+  return Object.fromEntries(
+    rule.nodes.filter((node) => node.type === 'decl').map(({ prop, value }) => [prop, value]),
+  )
+}
+
+function declarationsFor(selector) {
+  const rules = []
+  stylesheet.walkRules((rule) => {
+    if (!inMedia(rule) && rule.selectors.includes(selector)) rules.push(rule)
+  })
+  expect(rules.length, `${selector} 규칙`).toBeGreaterThan(0)
+  return Object.assign({}, ...rules.map(declarationsOf))
+}
+
+function pxRules() {
+  const rules = []
+  stylesheet.walkRules((rule) => {
+    if (rule.selectors.some((selector) => selector.includes('.px-'))) rules.push(rule)
+  })
+  return rules
+}
+
+function hex(rgb) {
+  return `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase()}`
+}
+
+function channels(value) {
+  const h = value.replace('#', '')
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+}
+
+// CSS color-mix(in srgb, a t, b) — build_one_color.py mix와 같은 sRGB 선형 섞기
+function mix(a, b, t) {
+  const [A, B] = [channels(a), channels(b)]
+  return hex(A.map((v, i) => v * t + B[i] * (1 - t)))
+}
+
+describe('도트 계단 테두리', () => {
+  it('계단 테두리는 2px 네 방향 그림자다', () => {
+    const frame = declarationsFor('.px-frame')
+    expect(frame['--px-c']).toBe('var(--px-line)')
+    expect(frame['box-shadow']).toBe(STEP('var(--px-c)'))
+    expect(frame.margin, '.px-frame은 레이아웃을 바꾸지 않는다').toBeUndefined()
+  })
+
+  it('px- 계단은 모두 2px이다', () => {
+    const offenders = pxRules()
+      .flatMap((rule) => rule.nodes.filter((node) => node.type === 'decl' && node.prop === 'box-shadow'))
+      .filter(({ value }) => /(^|[\s,-])3px\b/.test(value))
+      .map((decl) => `${decl.parent.selector}: ${decl.value}`)
+    expect(offenders).toEqual([])
+    expect(declarationsFor('.px-check-lg')['box-shadow'].startsWith(STEP('var(--accent-fill)'))).toBe(true)
+  })
+
+  it('px- 규칙에는 둥근 모서리가 없다', () => {
+    const offenders = pxRules()
+      .filter((rule) => rule.nodes.some((node) => node.type === 'decl' && node.prop === 'border-radius'))
+      .map((rule) => rule.selector)
+    expect(offenders).toEqual([])
+  })
+
+  it('px- 규칙에는 하드코딩 색이 없다', () => {
+    const offenders = pxRules()
+      .flatMap((rule) => rule.nodes.filter((node) => node.type === 'decl'))
+      .filter(({ value }) => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(value))
+      .map((decl) => `${decl.parent.selector} ${decl.prop}: ${decl.value}`)
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('계단 테두리·점선 토큰', () => {
+  it('--px-line은 라이트 --edge, 다크 크림 50%, 다크 고대비 78%다', () => {
+    expect(declarationsFor(':root')['--px-line']).toBe('var(--edge)')
+    expect(declarationsFor('[data-theme="dark"]')['--px-line']).toBe(
+      'color-mix(in srgb, #F2E9D8 50%, var(--card))',
+    )
+    expect(declarationsFor('[data-theme="dark"][data-contrast="high"]')['--px-line']).toBe(
+      'color-mix(in srgb, #F2E9D8 78%, var(--card))',
+    )
+    expect(declarationsFor(':root')['--px-dot']).toBe('color-mix(in srgb, var(--line) 80%, var(--px-line))')
+  })
+
+  it('다크 계단 테두리는 8개 테마 카드 위에서 3:1 이상', () => {
+    const cards = [
+      blocks.get('[data-theme="dark"]').card,
+      ...SKINS.map((skin) => blocks.get(`[data-skin-bg="${skin}"][data-theme="dark"]`).card),
+    ]
+    expect(cards).toEqual(['#2B2442', '#1E3240', '#32294E', '#26351F', '#201D3D', '#3A282E', '#2F2517', '#3A2230'])
+
+    const parseMix = (value) => {
+      const match = /^color-mix\(in srgb, (#[0-9A-F]{6}) (\d+)%, var\(--card\)\)$/i.exec(value)
+      expect(match, value).toBeTruthy()
+      return [match[1], Number(match[2]) / 100]
+    }
+    const modes = {
+      normal: parseMix(declarationsFor('[data-theme="dark"]')['--px-line']),
+      high: parseMix(declarationsFor('[data-theme="dark"][data-contrast="high"]')['--px-line']),
+    }
+    for (const [mode, [cream, t]] of Object.entries(modes)) {
+      for (const card of cards) {
+        const line = mix(cream, card, t)
+        expect(contrastRatio(line, card), `${mode} ${line} on ${card}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+})
+
+describe('도트 부품', () => {
+  it('선택 탭은 옅은 바탕·옅은 바탕 위 글자를 쓴다', () => {
+    expect(declarationsFor('.px-tab[aria-pressed="true"]')).toMatchObject({
+      background: 'var(--accent-soft)',
+      color: 'var(--on-accent-soft)',
+    })
+  })
+
+  it('완료한 큰 체크는 옅은 바탕 위 글자색으로 그린다(고대비에서 바탕이 채움과 같아진다)', () => {
+    expect(declarationsFor('.px-check-lg[data-state="done"]')).toMatchObject({
+      background: 'var(--accent-soft)',
+      color: 'var(--on-accent-soft)',
+    })
+  })
+
+  it('조작 영역 확장은 44px 이상', () => {
+    const hit = declarationsFor('.px-hit::before')
+    expect(hit.width).toBe('max(100%, 44px)')
+    expect(hit.height).toBe('max(100%, 44px)')
+    expect(hit.position).toBe('absolute')
+  })
+
+  it('조작 영역은 부품의 position을 덮지 않는다', () => {
+    expect(declarationsFor(':where(.px-hit)').position).toBe('relative')
+    const positioned = []
+    stylesheet.walkRules((rule) => {
+      if (rule.selectors.includes('.px-hit') && rule.nodes.some((node) => node.prop === 'position')) {
+        positioned.push(rule.selector)
+      }
+    })
+    expect(positioned).toEqual([])
+  })
+
+  it('굵은 글자 설정이 탭·버튼에 닿는다', () => {
+    expect(declarationsFor('.px-tab')['font-weight']).toBeUndefined()
+    expect(declarationsFor('.px-btn')['font-weight']).toBeUndefined()
+    expect(declarationsFor(':root[data-bold-text="1"] .px-tab')['font-weight']).toBe('700')
+    expect(declarationsFor(':root[data-bold-text="1"] .px-btn')).toMatchObject({
+      'font-family': expect.stringMatching(/^'Galmuri11'/),
+      'font-weight': '700',
+    })
+  })
+
+  it('reduced motion에서 px- 전환이 없다', () => {
+    const selectors = new Set()
+    stylesheet.walkAtRules('media', (media) => {
+      if (media.params !== REDUCED_MOTION) return
+      media.walkRules((rule) => {
+        if (declarationsOf(rule).transition === 'none') rule.selectors.forEach((s) => selectors.add(s))
+      })
+    })
+    for (const selector of ['.px-check', '.px-check-lg', '.px-tab']) {
+      expect(selectors.has(selector), selector).toBe(true)
+    }
+  })
+
+  it('@keyframes blink는 하나뿐이다', () => {
+    let count = 0
+    stylesheet.walkAtRules('keyframes', (rule) => {
+      if (rule.params === 'blink') count += 1
+    })
+    expect(count).toBe(1)
+  })
+})

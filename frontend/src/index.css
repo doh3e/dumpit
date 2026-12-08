@@ -56,6 +56,8 @@
   --pomo-focus:var(--accent-fill); --on-pomo-focus:var(--on-accent);
   --pomo-break:var(--accent-soft); --on-pomo-break:var(--on-accent-soft); --pomo-break-line:var(--accent-text);
   --pomo-ring:#E0D2B6; --pomo-soft:#F7EFDF;
+  --px-line:var(--edge);
+  --px-dot:color-mix(in srgb, var(--line) 80%, var(--px-line));
 }
 
 [data-theme="dark"] {
@@ -71,6 +73,8 @@
   --on-warn:#241E14;
   --warn:#E9B44C; --starlight:#E9B44C;
   --pomo-ring:#413966; --pomo-soft:#1F1B2E;
+  /* 다크 --edge는 그림자용 거의 검정이라 계단 테두리는 이 토큰을 쓴다 — var(--card)가 스킨별로 풀린다 */
+  --px-line:color-mix(in srgb, #F2E9D8 50%, var(--card));
 }
 
 /* ---- 사용자 선택: 고대비 — 글자 7:1, 경계선 3:1, 포커스 3px. 라이트 스킨 블록(0,1,0)보다 특이도가 높아 순서와 무관하게 이기고, 같은 특이도인 다크 스킨 블록은 아래 스킨+고대비 블록이 다시 덮는다 ---- */
@@ -88,6 +92,7 @@
   --warn-text:var(--warn);
   /* 위 라이트 고대비 값을 덮어 다크 위험 글자로 되돌린다 — 다크 블록 --danger-text와 같은 값 */
   --danger-text:#EA9585;
+  --px-line:color-mix(in srgb, #F2E9D8 78%, var(--card));
   --focus-w:3px;
 }
 
@@ -95,8 +100,10 @@
 /* Tailwind font-medium/semibold는 요소에 굵기를 직접 찍으므로 body 상속만으로는 굵어지지 않는다 — 명시 굵기 클래스도 함께 덮는다 */
 :root[data-bold-text="1"] :is(body, .font-normal, .font-medium, .font-semibold) { font-weight: 700; }
 :root[data-bold-text="1"] .font-galmuri,
-:root[data-bold-text="1"] .galmuri-semibold { font-weight: 700; text-shadow: none; }
+:root[data-bold-text="1"] .galmuri-semibold,
+:root[data-bold-text="1"] .px-tab { font-weight: 700; text-shadow: none; }
 :root[data-bold-text="1"] .font-dungeon,
+:root[data-bold-text="1"] .px-btn,
 :root[data-bold-text="1"] .btn-retro,
 :root[data-bold-text="1"] .btn-refined,
 :root[data-bold-text="1"] .chip-retro,
@@ -576,6 +583,143 @@ body {
   .gcal-dot { background: #5B84AE; }
   [data-theme="dark"] .gcal-dot { background: #7FA8D0; }
 
+  /* ---- 도트 부품: 계단 테두리는 2px 네 방향 그림자(모서리 한 칸 비움). 둥근 모서리·블러 그림자 금지 ---- */
+  /* 레이아웃을 바꾸지 않도록 margin 없이 그림자만 — 테두리가 이웃 위로 2px 겹친다. 색은 --px-c로 바꾼다 */
+  .px-frame {
+    --px-c: var(--px-line);
+    box-shadow: 0 -2px 0 0 var(--px-c), 0 2px 0 0 var(--px-c), -2px 0 0 0 var(--px-c), 2px 0 0 0 var(--px-c);
+  }
+  .px-pop {
+    background: var(--card);
+    color: var(--fg);
+    margin: 2px;
+    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line),
+      0 6px 0 0 color-mix(in srgb, var(--px-line) 25%, transparent);
+  }
+  .px-dots { border-top: 2px dotted var(--px-dot); }
+
+  .px-strip { display: flex; align-items: center; height: 36px; padding: 0 4px; background: var(--chip); }
+  /* .px-tab·.px-btn은 굵기를 직접 찍지 않는다 — 굵은 글자 설정(:root[data-bold-text="1"])이 닿아야 한다 */
+  .px-tab {
+    position: relative;
+    border: 0;
+    background: transparent;
+    padding: 5px 12px;
+    font-family: 'Galmuri11', 'Pretendard Variable', Pretendard, sans-serif;
+    font-size: .875rem;
+    line-height: 1.3;
+    color: var(--sub);
+    -webkit-font-smoothing: none;
+    transition: opacity 80ms, background-color 80ms;
+  }
+  .px-tab[aria-pressed="true"] { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 700; }
+
+  .px-highlight {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 6px;
+    z-index: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .px-highlight::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: .5625em;
+    height: .75em;
+    z-index: -1;
+    background: color-mix(in srgb, var(--accent) 42%, var(--card));
+    clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+  }
+
+  .px-btn {
+    font-family: 'DungGeunMo', 'Malgun Gothic', monospace;
+    font-size: .875rem;
+    line-height: 1;
+    padding: 8px 14px;
+    margin: 2px;
+    border: 0;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    -webkit-font-smoothing: none;
+    box-shadow: 0 -2px 0 0 var(--accent-fill), 0 2px 0 0 var(--accent-fill), -2px 0 0 0 var(--accent-fill), 2px 0 0 0 var(--accent-fill);
+  }
+  .px-btn:disabled { opacity: .5; }
+
+  /* 특이도 0(:where) — 부품이 정한 position(absolute 궤도 점·핫스팟 등)이 항상 이긴다.
+     ::before를 쓰므로 ::before가 있는 부품(.px-highlight)이나 overflow: hidden 요소에는 붙이지 않는다 */
+  :where(.px-hit) { position: relative; }
+  .px-hit::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  .px-seg { display: flex; gap: 3px; }
+  .px-seg > i { display: block; width: 16px; height: 16px; background: var(--line); }
+  .px-seg > i[data-on] { background: var(--accent-fill); }
+
+  /* 체크 그림은 직계 자식 하나(PixelMark 등) — 상태는 그 자식의 opacity로 그린다 */
+  .px-check {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin: 2px;
+    padding: 0;
+    border: 0;
+    background: var(--card);
+    color: var(--on-accent);
+    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line);
+    transition: opacity 80ms, background-color 80ms;
+  }
+  .px-check > * { opacity: 0; transition: opacity 80ms; }
+  .px-check[aria-checked="true"] {
+    background: var(--accent-fill);
+    box-shadow: 0 -2px 0 0 var(--accent-fill), 0 2px 0 0 var(--accent-fill), -2px 0 0 0 var(--accent-fill), 2px 0 0 0 var(--accent-fill);
+  }
+  .px-check[aria-checked="true"] > * { opacity: 1; }
+  .px-check[aria-checked="false"]:hover { color: var(--accent-fill); }
+  .px-check[aria-checked="false"]:hover > * { opacity: .45; }
+
+  /* 계단 테두리는 여기서도 2px(spec §2-1)이다. 완료 바탕(--accent-soft)은 고대비에서 채움과 같아지므로
+     그림은 --on-accent-soft로 그린다. 라벨까지 감싼 button 안에 상자를 둘 때는 그 button의 hover가 그림을 살린다 */
+  .px-check-lg {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 2px;
+    border: 0;
+    background: var(--card);
+    color: var(--accent-fill);
+    box-shadow: 0 -2px 0 0 var(--accent-fill), 0 2px 0 0 var(--accent-fill), -2px 0 0 0 var(--accent-fill), 2px 0 0 0 var(--accent-fill),
+      0 6px 0 0 color-mix(in srgb, var(--accent-fill) 62%, var(--edge));
+    transition: opacity 80ms, background-color 80ms;
+  }
+  .px-check-lg > * { opacity: .16; transition: opacity 80ms; }
+  .px-check-lg:not([data-state="done"]):not(:disabled):hover > *,
+  button:not(:disabled):hover > .px-check-lg:not([data-state="done"]) > * { opacity: .5; }
+  .px-check-lg[data-state="done"] { background: var(--accent-soft); color: var(--on-accent-soft); }
+  .px-check-lg[data-state="done"] > * { opacity: 1; }
+  .px-check-lg:disabled { opacity: .35; }
+
+  .px-clamp2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: keep-all;
+  }
+
 }
 
 /* ---- 픽셀 행성 궤도 (OrbitProgress) ---- */
@@ -793,6 +937,7 @@ body {
   .celeb-part { animation: none !important; opacity: 0; }
   .celebration-banner { animation: none; opacity: 1; transform: translate(-50%, -50%) scale(1); }
   .coin-bounce, .px-blink { animation: none; }
+  .px-check, .px-check > *, .px-check-lg, .px-check-lg > *, .px-tab { transition: none; }
 }
 
 /* ---- 결과 도착 스태거 (브레인/아이디어 덤프) ---- */
