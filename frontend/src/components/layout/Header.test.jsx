@@ -100,15 +100,23 @@ describe('Header', () => {
   })
 
   it.each([
-    [80, 'text-dark'],
-    [30, 'text-warn'],
-    [5, 'text-danger'],
+    [50, 'text-dark'],
+    [49, 'text-warn'],
+    [20, 'text-warn'],
+    [19, 'text-danger'],
   ])('AI 잔여 %i점 색 단계는 %s', (remaining, cls) => {
     aiUsageValue = { usage: { used: 100 - remaining, remaining, limit: 100 }, loading: false }
     renderHeader()
 
     const ai = screen.getByRole('button', { name: `AI 잔여량 ${remaining} / 100점 안내` })
     expect(within(ai).getByText(`${remaining} / 100`)).toHaveClass(cls)
+  })
+
+  it('AI 사용량 미수신이면 text-sub', () => {
+    aiUsageValue = { usage: null, loading: false }
+    renderHeader()
+
+    expect(screen.getByText('—')).toHaveClass('text-sub')
   })
 
   it('AI 잔여 0점이면 안내 팝업의 숫자가 위험색이다', () => {

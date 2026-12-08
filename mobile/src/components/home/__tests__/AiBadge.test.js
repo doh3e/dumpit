@@ -32,9 +32,10 @@ describe('AiBadge 잔여량 색 단계', () => {
   });
 
   it.each([
-    [80, 'fg'],
-    [30, 'warnText'],
-    [5, 'dangerText'],
+    [50, 'fg'],
+    [49, 'warnText'],
+    [10, 'warnText'],
+    [9, 'dangerText'],
   ])('잔여 %i점은 %s 색', async (remaining, key) => {
     const tree = await renderBadge(remaining);
     const text = tree.root.findAllByType(Text).find((n) => String(n.props.children) === String(remaining));
