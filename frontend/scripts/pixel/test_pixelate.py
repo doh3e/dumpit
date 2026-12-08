@@ -1,0 +1,81 @@
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import gen_pixel_icons
+import pixelate
+
+RUN = re.compile(r"M(\d+) (\d+)h(\d+)v1h-(\d+)z")
+
+
+def svg(body, view=24):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {view} {view}">{body}</svg>'
+
+
+def cells(grid):
+    return {(r, c) for r, row in enumerate(grid) for c, on in enumerate(row) if on}
+
+
+def box(top, left, bottom, right):
+    return {(r, c) for r in range(top, bottom + 1) for c in range(left, right + 1)}
+
+
+class PixelateTest(unittest.TestCase):
+    def test_closed_shape_interior_filled(self):
+        mask = pixelate.mask_of(svg('<path d="M4 4h16v16H4zM5 5v14h14V5z"/>'))
+        self.assertEqual(cells(mask), box(4, 4, 19, 19) - box(5, 5, 18, 18))
+        self.assertEqual(cells(pixelate.interior(mask)), box(5, 5, 18, 18))
+
+    def test_open_shape_no_outside_fill(self):
+        # 왼쪽은 닫힌 상자, 오른쪽은 윗변이 빠진 상자
+        mask = pixelate.mask_of(svg(
+            '<path d="M2 4h8v8H2zM3 5v6h6V5z"/>'
+            '<path d="M14 4h1v7h6V4h1v8h-8z"/>'
+        ))
+        fill = cells(pixelate.interior(mask))
+        self.assertEqual(fill, box(5, 3, 10, 8))
+        self.assertFalse(fill & box(4, 14, 11, 21))
+
+    def test_runs_are_integer(self):
+        for x, y, w in pixelate.runs(pixelate.mask_of(svg('<path d="M3 2h5v1H3z"/>'))):
+            self.assertTrue(all(isinstance(v, int) for v in (x, y, w)))
+        for key, icon in gen_pixel_icons.build_icons().items():
+            for d in (icon["line"], icon["fill"]):
+                if d is None:
+                    continue
+                self.assertRegex(d, r"^(M\d+ \d+h\d+v1h-\d+z)+$", key)
+                for x, y, w, back in RUN.findall(d):
+                    x, y, w = int(x), int(y), int(w)
+                    self.assertEqual(w, int(back), key)
+                    self.assertTrue(0 <= x and x + w <= 24 and 0 <= y < 24 and w >= 1, key)
+
+    def test_generation_is_deterministic(self):
+        self.assertEqual(gen_pixel_icons.render(), gen_pixel_icons.render())
+
+    def test_rect_elements_are_rasterized(self):
+        mask = pixelate.mask_of(svg('<rect x="8" y="8" width="2" height="2"/><rect width="1" height="1"/>'))
+        self.assertEqual(cells(mask), box(8, 8, 9, 9) | {(0, 0)})
+
+    def test_unsupported_shapes_raise(self):
+        for body in ('<circle cx="12" cy="12" r="4"/>', '<path transform="scale(2)" d="M0 0h1v1H0z"/>'):
+            with self.assertRaises(ValueError):
+                pixelate.mask_of(svg(body))
+
+    def test_half_cell_grid_is_snapped_and_centered(self):
+        u = 32 / 21
+        aligned = svg(f'<path d="M0 0h{u * 3:.3f}v{u * 2:.3f}H0z"/>', view=32)
+        n, unit, off = pixelate.snap_grid(aligned, view=32, cells=21)
+        self.assertEqual((n, off), (21, 0.0))
+        self.assertEqual(cells(pixelate.center(pixelate.mask_of(aligned, n, unit, off))), box(1, 1, 2, 3))
+
+        shifted = svg(f'<path d="M{u / 2:.3f} {u / 2:.3f}h{u * 3:.3f}v{u * 2:.3f}h-{u * 3:.3f}z"/>', view=32)
+        n, unit, off = pixelate.snap_grid(shifted, view=32, cells=21)
+        self.assertEqual(n, 20)
+        self.assertEqual(cells(pixelate.center(pixelate.mask_of(shifted, n, unit, off))), box(2, 2, 3, 4))
+
+
+if __name__ == "__main__":
+    unittest.main()

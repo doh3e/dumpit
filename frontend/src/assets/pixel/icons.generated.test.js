@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { CATEGORIES } from '../../constants/categories'
+import { PIXEL_GRID, PIXEL_ICONS } from './icons.generated'
+import webText from './icons.generated.js?raw'
+import mobileText from '../../../../mobile/src/assets/pixel/icons.generated.ts?raw'
+
+const KEYS = (
+  'work study appointment chore routine health hobby other energy clock setting plus edit dump ' +
+  'play pause stop calendar home idea user coin laptop android'
+).split(' ')
+
+function iconsObjectText(text) {
+  const match = text.replace(/\r\n/g, '\n').match(/export const PIXEL_ICONS[^=]*= (\{\n[\s\S]*?\n\})/)
+  return match ? match[1] : null
+}
+
+describe('PIXEL_ICONS 생성 데이터', () => {
+  it('확정 키 25개를 정해진 순서로 담는다', () => {
+    expect(PIXEL_GRID).toBe(24)
+    expect(Object.keys(PIXEL_ICONS)).toEqual(KEYS)
+  })
+
+  it('모든 경로는 0~24 정수 좌표의 행 단위 런이다', () => {
+    for (const [key, icon] of Object.entries(PIXEL_ICONS)) {
+      expect(['cat', 'gold', 'mono'], key).toContain(icon.kind)
+      for (const d of [icon.line, icon.fill]) {
+        if (d === null) continue
+        expect(d, key).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/)
+        for (const [, x, y, w, back] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
+          expect(back, key).toBe(w)
+          expect(Number(w), key).toBeGreaterThan(0)
+          expect(Number(x) + Number(w), key).toBeLessThanOrEqual(PIXEL_GRID)
+          expect(Number(y), key).toBeLessThan(PIXEL_GRID)
+        }
+      }
+    }
+  })
+
+  it('mono 아이콘은 한 겹이다', () => {
+    for (const [key, icon] of Object.entries(PIXEL_ICONS)) {
+      if (icon.kind === 'mono') expect(icon.fill, key).toBeNull()
+    }
+  })
+
+  it('cat 아이콘 8개가 카테고리 상수의 아이콘 키와 같다', () => {
+    const catKeys = Object.keys(PIXEL_ICONS).filter((key) => PIXEL_ICONS[key].kind === 'cat')
+    expect(catKeys).toEqual(CATEGORIES.map((category) => category.icon))
+  })
+
+  it('모바일 생성 파일의 PIXEL_ICONS가 웹과 같다', () => {
+    const web = iconsObjectText(webText)
+    expect(web).not.toBeNull()
+    expect(iconsObjectText(mobileText)).toBe(web)
+    expect(mobileText).toMatch(/export const PIXEL_GRID = 24\b/)
+  })
+})
