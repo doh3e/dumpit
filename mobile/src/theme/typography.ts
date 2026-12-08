@@ -5,6 +5,7 @@ export const fonts = {
   body: 'Pretendard-Regular',
   bodyBold: 'Pretendard-Bold',
   chrome: 'DungGeunMo',        // 크롬층(탭바 라벨·뱃지 등)
+  dayTitle: 'DOSIyagiBoldface', // 대시보드 하루 제목 한 줄 — 서브셋(KS X 1001), 굵기 하나뿐이라 굵은 글자 모드에서도 그대로
 } as const;
 
 export type Fonts = { [K in keyof typeof fonts]: string };
@@ -18,5 +19,6 @@ export function resolveFonts(bold: boolean): Fonts {
     body: fonts.bodyBold,
     bodyBold: fonts.bodyBold,
     chrome: fonts.displayBold,
+    dayTitle: fonts.dayTitle,
   };
 }

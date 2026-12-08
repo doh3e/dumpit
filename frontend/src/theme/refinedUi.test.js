@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 
@@ -197,5 +197,23 @@ describe('정돈된 레트로 공통 변형', () => {
 
     expect(ruleFor('.btn-refined', reducedMotion).declarations.transition).toBe('none')
     expect(ruleFor('.input-refined', reducedMotion).declarations.transition).toBe('none')
+  })
+})
+
+describe('하루 제목용 도스이야기 굵은체', () => {
+  it('self-hosted 서브셋을 @font-face로 선언하고 파일이 존재한다', () => {
+    let face
+    stylesheet.walkAtRules('font-face', (rule) => {
+      if (rule.toString().includes("'DOSIyagiBoldface'")) face = rule.toString()
+    })
+    expect(face).toBeTruthy()
+    expect(face).toContain('/fonts/DOSIyagiBoldface.subset.woff2')
+    expect(face).toContain('font-display: swap')
+    expect(existsSync(new URL('../../public/fonts/DOSIyagiBoldface.subset.woff2', import.meta.url))).toBe(true)
+  })
+
+  it('tailwind dos 패밀리는 갈무리11로 폴백한다', () => {
+    const cfg = readFileSync(new URL('../../tailwind.config.js', import.meta.url), 'utf8')
+    expect(cfg).toMatch(/dos:\s*\['DOSIyagiBoldface', 'Galmuri11'/)
   })
 })

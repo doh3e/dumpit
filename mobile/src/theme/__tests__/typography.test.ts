@@ -13,3 +13,15 @@ describe('resolveFonts', () => {
     expect(b.displayBold).toBe('Galmuri11-Bold');
   });
 });
+
+describe('dayTitle', () => {
+  it('도스이야기 굵은체이며 굵은 글자 모드에서도 유지된다', () => {
+    expect(fonts.dayTitle).toBe('DOSIyagiBoldface');
+    expect(resolveFonts(true).dayTitle).toBe('DOSIyagiBoldface');
+  });
+  it('자산 파일이 있다', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { existsSync } = require('fs');
+    expect(existsSync(`${process.cwd()}/assets/fonts/DOSIyagiBoldface.subset.ttf`)).toBe(true);
+  });
+});

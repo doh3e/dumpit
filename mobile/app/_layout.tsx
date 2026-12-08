@@ -55,6 +55,7 @@ export default function RootLayout() {
     'Pretendard-Regular': require('../assets/fonts/Pretendard-Regular.otf'),
     'Pretendard-Bold': require('../assets/fonts/Pretendard-Bold.otf'),
     'DungGeunMo': require('../assets/fonts/DungGeunMo.ttf'),
+    'DOSIyagiBoldface': require('../assets/fonts/DOSIyagiBoldface.subset.ttf'),
   });
 
   useEffect(() => {

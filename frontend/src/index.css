@@ -20,6 +20,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'DOSIyagiBoldface';
+  src: url('/fonts/DOSIyagiBoldface.subset.woff2') format('woff2');
+  font-weight: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
