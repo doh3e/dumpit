@@ -88,7 +88,8 @@ public class IdeaServiceImpl implements IdeaService {
     public Idea updateIdea(String email, UUID ideaId, String title, String content, Boolean pinned,
                            Task.Category category, UUID parentIdeaId) {
         Idea idea = findOwnedIdea(email, ideaId);
-        if (category == Task.Category.ROUTINE) {
+        // 클라이언트가 저장 시 기존 category를 그대로 재전송하므로 레거시 ROUTINE 아이디어의 같은 값은 통과시킨다
+        if (category == Task.Category.ROUTINE && idea.getCategory() != Task.Category.ROUTINE) {
             throw new BadRequestException("루틴은 카테고리로 고를 수 없어요.");
         }
         Idea parent = findParentIdea(idea.getUser(), parentIdeaId);

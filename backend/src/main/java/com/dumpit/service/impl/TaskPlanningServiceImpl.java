@@ -261,11 +261,12 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
 
     private boolean isRecommendationCandidate(Task task, LocalDateTime now) {
         if (!isActive(task)) return false;
-        if (task.getCategory() == Task.Category.APPOINTMENT) {
-            return isTimedTaskActiveSoon(task, now, 30);
-        }
+        // 루틴 판정이 먼저 — 약속 카테고리 루틴도 30분이 아닌 10분 창을 받는다
         if (isRoutineTask(task)) {
             return isTimedTaskActiveSoon(task, now, 10);
+        }
+        if (task.getCategory() == Task.Category.APPOINTMENT) {
+            return isTimedTaskActiveSoon(task, now, 30);
         }
         // 사용자가 시간을 고정한 태스크만 시간대 근처에서 추천 — 마감에서 파생된 슬롯은 언제든 추천 가능
         if (isTimedTask(task) && Boolean.TRUE.equals(task.getIsLocked())) {

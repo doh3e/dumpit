@@ -309,6 +309,24 @@ class IdeaApiTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void 수정_레거시_ROUTINE_아이디어는_같은_category_재전송해도_200_그대로_유지() throws Exception {
+        Idea idea = Idea.of(userA, "레거시", null);
+        idea.update(null, null, false, Task.Category.ROUTINE, null);
+        idea = ideaRepository.save(idea);
+
+        mockMvc.perform(patch("/ideas/" + idea.getIdeaId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of("title", "새 제목", "category", "ROUTINE"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("새 제목"))
+                .andExpect(jsonPath("$.category").value("ROUTINE"));
+
+        Idea updated = ideaRepository.findActiveById(idea.getIdeaId()).orElseThrow();
+        assertThat(updated.getTitle()).isEqualTo("새 제목");
+        assertThat(updated.getCategory()).isEqualTo(Task.Category.ROUTINE);
+    }
+
+    @Test
     void 수정_하위아이디어를_부모로_지정하면_400_정확한메시지() throws Exception {
         Idea parent = seedIdea(userA, "부모", null);
         Idea child = seedIdea(userA, "자식", parent);

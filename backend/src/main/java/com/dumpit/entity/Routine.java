@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDate;
@@ -15,8 +16,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+// 스케줄러(generateDueRoutines)가 전 사용자 루틴을 한 트랜잭션에서 읽고 커밋하므로, 바뀐 컬럼만 UPDATE해야
+// 그 사이 커밋된 PATCH·백필의 category 변경을 옛 값으로 덮지 않는다
 @Entity
 @Table(name = "routines")
+@DynamicUpdate
 @Getter
 @NoArgsConstructor
 public class Routine {

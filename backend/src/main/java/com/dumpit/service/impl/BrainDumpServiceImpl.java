@@ -112,7 +112,8 @@ public class BrainDumpServiceImpl implements BrainDumpService {
     private Task.Category parseCategory(String raw) {
         if (raw == null || raw.isBlank()) return Task.Category.OTHER;
         try {
-            return Task.Category.valueOf(raw.trim().toUpperCase());
+            Task.Category category = Task.Category.valueOf(raw.trim().toUpperCase());
+            return category == Task.Category.ROUTINE ? Task.Category.OTHER : category;
         } catch (IllegalArgumentException e) {
             return Task.Category.OTHER;
         }

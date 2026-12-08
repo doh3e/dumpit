@@ -250,4 +250,23 @@ class TaskPlanningServiceImplTest {
         int plainScore = recs.stream().filter(r -> r.task().title().equals("일반 업무")).findFirst().orElseThrow().score();
         assertThat(plainScore - routineScore).isEqualTo(28);
     }
+
+    @Test
+    void 약속_카테고리_루틴_태스크는_30분이_아닌_10분_창으로_추천된다() {
+        LocalDateTime now = LocalDateTime.of(2026, 7, 8, 7, 0);
+        Task routine = task("루틴 약속", Task.Category.APPOINTMENT);
+        ReflectionTestUtils.setField(routine, "routineId", UUID.randomUUID());
+        routine.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
+        routine.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 20));
+        Task appointment = task("일반 약속", Task.Category.APPOINTMENT);
+        appointment.setDeadline(LocalDateTime.of(2026, 7, 8, 23, 59));
+        appointment.setStartTime(LocalDateTime.of(2026, 7, 8, 7, 20));
+        givenTasks(routine, appointment);
+
+        var titles = planningService.getPlanning(EMAIL, now).focusRecommendations().stream()
+                .map(r -> r.task().title())
+                .toList();
+
+        assertThat(titles).contains("일반 약속").doesNotContain("루틴 약속");
+    }
 }

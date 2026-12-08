@@ -250,6 +250,14 @@ class TaskServiceImplTest {
         assertThat(saved.getIsLocked()).isTrue();
     }
 
+    @Test
+    void 생성_category_ROUTINE은_OTHER로_저장된다() {
+        Task saved = taskService.createTask(EMAIL, "스트레칭", null,
+                null, 10, null, null, null, Task.Category.ROUTINE, true);
+
+        assertThat(saved.getCategory()).isEqualTo(Task.Category.OTHER);
+    }
+
     private TaskService.TaskUpdateFields titleAndCategory(String title, Task.Category category) {
         return new TaskService.TaskUpdateFields(
                 title, null, false,
@@ -289,6 +297,20 @@ class TaskServiceImplTest {
         Task saved = taskService.updateTask(EMAIL, taskId, titleAndCategory("새 제목", Task.Category.OTHER));
 
         assertThat(saved.getCategory()).isEqualTo(Task.Category.OTHER);
+        assertThat(saved.getTitle()).isEqualTo("새 제목");
+    }
+
+    @Test
+    void 일반_태스크에_ROUTINE_카테고리가_오면_기존_값을_유지한다() {
+        User user = User.of(EMAIL, "tester", "google", "pid");
+        Task task = Task.of(user, "보고서", null, null, null);
+        task.setCategory(Task.Category.WORK);
+        UUID taskId = UUID.randomUUID();
+        when(taskRepository.findActiveById(taskId)).thenReturn(Optional.of(task));
+
+        Task saved = taskService.updateTask(EMAIL, taskId, titleAndCategory("새 제목", Task.Category.ROUTINE));
+
+        assertThat(saved.getCategory()).isEqualTo(Task.Category.WORK);
         assertThat(saved.getTitle()).isEqualTo("새 제목");
     }
 }
