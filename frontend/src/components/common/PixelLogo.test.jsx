@@ -7,6 +7,7 @@ import { LOGOS } from '../../assets/pixel/logo.generated'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  window.devicePixelRatio = 1
 })
 
 const paths = (c) => [...c.querySelectorAll('path')].map((p) => ({ color: p.getAttribute('fill'), d: p.getAttribute('d') }))
@@ -54,6 +55,23 @@ describe('PixelLogo', () => {
     expect(svg.getAttribute('aria-hidden')).toBe('true')
     expect(svg.getAttribute('role')).toBeNull()
     expect(container.querySelector('title')).toBeNull()
+  })
+
+  it('dpr 1.5에서 scale 1은 물리 픽셀 정수배(2배)로 그린다', () => {
+    window.devicePixelRatio = 1.5
+    const { container } = render(<PixelLogo />)
+    const svg = container.querySelector('svg')
+    expect(svg.getAttribute('width')).toBe(String((85 * 2) / 1.5))
+    expect(svg.getAttribute('height')).toBe(String((29 * 2) / 1.5))
+    expect(svg.getAttribute('viewBox')).toBe('0 0 85 29')
+  })
+
+  it('dpr 0.9에서 scale 1은 물리 1배(85/0.9 CSS px)로 그린다', () => {
+    window.devicePixelRatio = 0.9
+    const { container } = render(<PixelLogo />)
+    const svg = container.querySelector('svg')
+    expect(svg.getAttribute('width')).toBe(String(85 / 0.9))
+    expect(svg.getAttribute('height')).toBe(String(29 / 0.9))
   })
 
   it.each([1.5, 0, -2])('정수 1 이상이 아닌 scale %s은 console.error', (scale) => {

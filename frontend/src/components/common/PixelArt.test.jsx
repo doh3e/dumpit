@@ -7,6 +7,7 @@ import { PIXEL_ART } from '../../assets/pixel/icons.generated'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  window.devicePixelRatio = 1
 })
 
 const paths = (c) => [...c.querySelectorAll('path')].map((p) => ({ color: p.getAttribute('fill'), d: p.getAttribute('d') }))
@@ -51,6 +52,23 @@ describe('PixelArt', () => {
   it('className을 svg에 넘긴다', () => {
     const { container } = render(<PixelArt name="finish" className="hero-art" />)
     expect(container.querySelector('svg').getAttribute('class')).toBe('hero-art')
+  })
+
+  it('dpr 1.5에서 scale 2는 물리 픽셀 정수배(3배)로 그린다', () => {
+    window.devicePixelRatio = 1.5
+    const { container } = render(<PixelArt name="finish" scale={2} />)
+    const svg = container.querySelector('svg')
+    expect(svg.getAttribute('width')).toBe(String((32 * 3) / 1.5))
+    expect(svg.getAttribute('height')).toBe(String((32 * 3) / 1.5))
+    expect(svg.getAttribute('viewBox')).toBe('0 0 32 32')
+  })
+
+  it('dpr 1.5에서 scale 1은 물리 2배(64/1.5 CSS px)로 그린다', () => {
+    window.devicePixelRatio = 1.5
+    const { container } = render(<PixelArt name="finish" />)
+    const svg = container.querySelector('svg')
+    expect(svg.getAttribute('width')).toBe(String((32 * 2) / 1.5))
+    expect(svg.getAttribute('height')).toBe(String((32 * 2) / 1.5))
   })
 
   it.each([1.5, 0, -2])('정수 1 이상이 아닌 scale %s은 console.error', (scale) => {
