@@ -27,3 +27,14 @@ export const PIXEL_ICONS = {
   laptop: { kind: 'mono', line: 'M5 4h14v1h-14zM5 5h14v1h-14zM3 6h2v1h-2zM19 6h2v1h-2zM3 7h2v1h-2zM19 7h2v1h-2zM3 8h2v1h-2zM19 8h2v1h-2zM3 9h2v1h-2zM19 9h2v1h-2zM3 10h2v1h-2zM19 10h2v1h-2zM3 11h2v1h-2zM19 11h2v1h-2zM3 12h2v1h-2zM19 12h2v1h-2zM3 13h2v1h-2zM19 13h2v1h-2zM3 14h18v1h-18zM3 15h18v1h-18zM1 16h2v1h-2zM21 16h2v1h-2zM1 17h2v1h-2zM21 17h2v1h-2zM1 18h22v1h-22zM1 19h22v1h-22z', fill: null },
   android: { kind: 'mono', line: 'M2 4h2v1h-2zM20 4h2v1h-2zM2 5h2v1h-2zM20 5h2v1h-2zM4 6h2v1h-2zM8 6h8v1h-8zM18 6h2v1h-2zM4 7h2v1h-2zM8 7h8v1h-8zM18 7h2v1h-2zM6 8h2v1h-2zM16 8h2v1h-2zM6 9h2v1h-2zM16 9h2v1h-2zM4 10h2v1h-2zM18 10h2v1h-2zM4 11h2v1h-2zM18 11h2v1h-2zM2 12h2v1h-2zM8 12h2v1h-2zM14 12h2v1h-2zM20 12h2v1h-2zM2 13h2v1h-2zM8 13h2v1h-2zM14 13h2v1h-2zM20 13h2v1h-2zM2 14h2v1h-2zM8 14h2v1h-2zM14 14h2v1h-2zM20 14h2v1h-2zM2 15h2v1h-2zM8 15h2v1h-2zM14 15h2v1h-2zM20 15h2v1h-2zM2 16h2v1h-2zM20 16h2v1h-2zM2 17h2v1h-2zM20 17h2v1h-2zM2 18h20v1h-20zM2 19h20v1h-20z', fill: null },
 }
+
+export const CAT_DUOTONE = {
+  work: { line: '#425970', fill: '#BACBDD' },
+  study: { line: '#564C7C', fill: '#C7C3E5' },
+  appointment: { line: '#834C5D', fill: '#E6C3D0' },
+  chore: { line: '#8D6925', fill: '#EDD6AA' },
+  routine: { line: '#694C77', fill: '#D5C3E1' },
+  health: { line: '#4E6941', fill: '#C2D6BD' },
+  hobby: { line: '#815141', fill: '#E5C6BD' },
+  other: { line: '#5F594F', fill: '#CECCC6' },
+}

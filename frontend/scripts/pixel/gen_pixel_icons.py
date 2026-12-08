@@ -15,7 +15,12 @@ ROOT = HERE.parents[2]
 SOURCES = HERE / "sources"
 WEB_OUT = ROOT / "frontend" / "src" / "assets" / "pixel" / "icons.generated.js"
 MOBILE_OUT = ROOT / "mobile" / "src" / "assets" / "pixel" / "icons.generated.ts"
+INDEX_CSS = ROOT / "frontend" / "src" / "index.css"
 HEADER = "// 생성 파일 — frontend/scripts/pixel/gen_pixel_icons.py로만 수정"
+
+# 웹 PixelIcon.jsx의 color-mix(in srgb, cat 62%, #1A120C)·(cat 42%, #FFFFFF)와 같아야 한다.
+CAT_LINE_MIX = (62, "#1A120C")
+CAT_FILL_MIX = (42, "#FFFFFF")
 
 # 목록 순서가 출력 순서다. cat 8개는 frontend/src/constants/categories.js의 icon 순서와 같아야 한다.
 ICONS = [
@@ -71,6 +76,26 @@ def build_icons():
     return icons
 
 
+def mix(base, percent, other):
+    """CSS color-mix(in srgb, base percent%, other)를 채널별 반올림한 hex."""
+    pairs = zip(bytes.fromhex(base[1:]), bytes.fromhex(other[1:]))
+    return "#" + "".join(f"{(a * percent + b * (100 - percent) + 50) // 100:02X}" for a, b in pairs)
+
+
+def cat_duotone():
+    css = INDEX_CSS.read_text(encoding="utf-8")
+    duo = {}
+    for key, kind, _ in ICONS:
+        if kind != "cat":
+            continue
+        found = re.search(rf"\.cat-{key}\s*\{{\s*--cat:\s*(#[0-9A-Fa-f]{{6}})\s*;", css)
+        if not found:
+            raise ValueError(f"index.css에 .cat-{key}의 --cat 색이 없다")
+        base = found.group(1).upper()
+        duo[key] = {"line": mix(base, *CAT_LINE_MIX), "fill": mix(base, *CAT_FILL_MIX)}
+    return duo
+
+
 def entry(key, icon):
     if icon["kind"] == "art":
         layers = ", ".join(f"{{ d: '{layer['d']}', color: '{layer['color']}' }}" for layer in icon["layers"])
@@ -81,7 +106,13 @@ def entry(key, icon):
 
 def render():
     icons = "{\n" + "\n".join(entry(key, icon) for key, icon in build_icons().items()) + "\n}"
-    web = f"{HEADER}\nexport const PIXEL_GRID = {pixelate.GRID}\n\nexport const PIXEL_ICONS = {icons}\n"
+    duo = "{\n" + "\n".join(
+        f"  {key}: {{ line: '{pair['line']}', fill: '{pair['fill']}' }}," for key, pair in cat_duotone().items()
+    ) + "\n}"
+    web = (
+        f"{HEADER}\nexport const PIXEL_GRID = {pixelate.GRID}\n\nexport const PIXEL_ICONS = {icons}\n\n"
+        f"export const CAT_DUOTONE = {duo}\n"
+    )
     mobile = (
         f"{HEADER}\n"
         "export type PixelIconKind = 'cat' | 'gold' | 'warn' | 'mono' | 'art'\n"
@@ -92,7 +123,10 @@ def render():
         "  | { kind: 'art'; layers: PixelArtLayer[] }\n\n"
         f"export const PIXEL_GRID = {pixelate.GRID}\n\n"
         f"export const PIXEL_ICONS = {icons} satisfies Record<string, PixelIconData>\n\n"
-        "export type PixelIconName = keyof typeof PIXEL_ICONS\n"
+        "export type PixelIconName = keyof typeof PIXEL_ICONS\n\n"
+        "// RN은 color-mix를 못 쓰므로 웹 PixelIcon의 cat 2색 규칙을 미리 계산해 둔 값이다.\n"
+        f"export const CAT_DUOTONE = {duo} satisfies Record<string, {{ line: string; fill: string }}>\n\n"
+        "export type PixelCatKey = keyof typeof CAT_DUOTONE\n"
     )
     return web, mobile
 

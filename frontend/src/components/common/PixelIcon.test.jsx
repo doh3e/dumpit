@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import PixelIcon from './PixelIcon'
+import { CAT_DUOTONE, PIXEL_ICONS } from '../../assets/pixel/icons.generated'
+
+const indexCss = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
 
 afterEach(() => {
   cleanup()
@@ -9,6 +14,16 @@ afterEach(() => {
 })
 
 const fills = (c) => [...c.querySelectorAll('path')].map((p) => p.getAttribute('fill'))
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+
+function resolveSrgbMix(value) {
+  const m = value.match(/^color-mix\(in srgb, (#[0-9A-Fa-f]{6}) (\d+)%, (#[0-9A-Fa-f]{6})\)$/)
+  if (!m) throw new Error(`not an srgb color-mix: ${value}`)
+  const [a, p, b] = [rgb(m[1]), Number(m[2]), rgb(m[3])]
+  const channels = a.map((c, i) => Math.round((c * p + b[i] * (100 - p)) / 100))
+  return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()}`
+}
 
 describe('PixelIcon', () => {
   it('24칸 viewBox·crispEdges·요청 크기로 그린다', () => {
@@ -26,6 +41,20 @@ describe('PixelIcon', () => {
       'color-mix(in srgb, #5B84AE 62%, #1A120C)',
       'color-mix(in srgb, #5B84AE 42%, #FFFFFF)',
     ])
+  })
+
+  it('앱용 CAT_DUOTONE은 index.css --cat에 이 컴포넌트의 color-mix를 적용한 색과 같다', () => {
+    const catKeys = Object.keys(PIXEL_ICONS).filter((key) => PIXEL_ICONS[key].kind === 'cat')
+    expect(Object.keys(CAT_DUOTONE)).toEqual(catKeys)
+    // routine처럼 안 칸이 없는 아이콘도 있어 두 겹이 다 있는 아이콘으로 색 규칙만 본다
+    const twoTone = catKeys.find((key) => PIXEL_ICONS[key].fill)
+    for (const key of catKeys) {
+      const base = indexCss.match(new RegExp(`\\.cat-${key}\\s*\\{\\s*--cat:\\s*(#[0-9A-Fa-f]{6});`))
+      expect(base, key).not.toBeNull()
+      const { container, unmount } = render(<PixelIcon name={twoTone} cat={base[1]} />)
+      expect(fills(container).map(resolveSrgbMix), key).toEqual([CAT_DUOTONE[key].line, CAT_DUOTONE[key].fill])
+      unmount()
+    }
   })
 
   it('cat 아이콘에 cat이 없으면 console.error', () => {

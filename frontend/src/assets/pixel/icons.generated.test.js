@@ -9,8 +9,8 @@ const KEYS = (
   'play pause stop calendar home idea user coin laptop android'
 ).split(' ')
 
-function iconsObjectText(text) {
-  const match = text.replace(/\r\n/g, '\n').match(/export const PIXEL_ICONS[^=]*= (\{\n[\s\S]*?\n\})/)
+function objectText(text, name) {
+  const match = text.replace(/\r\n/g, '\n').match(new RegExp(`export const ${name}[^=]*= (\\{\\n[\\s\\S]*?\\n\\})`))
   return match ? match[1] : null
 }
 
@@ -58,10 +58,10 @@ describe('PIXEL_ICONS 생성 데이터', () => {
     expect(catKeys).toEqual(CATEGORIES.map((category) => category.icon))
   })
 
-  it('모바일 생성 파일의 PIXEL_ICONS가 웹과 같다', () => {
-    const web = iconsObjectText(webText)
+  it.each(['PIXEL_ICONS', 'CAT_DUOTONE'])('모바일 생성 파일의 %s가 웹과 같다', (name) => {
+    const web = objectText(webText, name)
     expect(web).not.toBeNull()
-    expect(iconsObjectText(mobileText)).toBe(web)
+    expect(objectText(mobileText, name)).toBe(web)
     expect(mobileText).toMatch(/export const PIXEL_GRID = 24\b/)
   })
 })

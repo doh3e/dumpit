@@ -36,3 +36,17 @@ export const PIXEL_ICONS = {
 } satisfies Record<string, PixelIconData>
 
 export type PixelIconName = keyof typeof PIXEL_ICONS
+
+// RN은 color-mix를 못 쓰므로 웹 PixelIcon의 cat 2색 규칙을 미리 계산해 둔 값이다.
+export const CAT_DUOTONE = {
+  work: { line: '#425970', fill: '#BACBDD' },
+  study: { line: '#564C7C', fill: '#C7C3E5' },
+  appointment: { line: '#834C5D', fill: '#E6C3D0' },
+  chore: { line: '#8D6925', fill: '#EDD6AA' },
+  routine: { line: '#694C77', fill: '#D5C3E1' },
+  health: { line: '#4E6941', fill: '#C2D6BD' },
+  hobby: { line: '#815141', fill: '#E5C6BD' },
+  other: { line: '#5F594F', fill: '#CECCC6' },
+} satisfies Record<string, { line: string; fill: string }>
+
+export type PixelCatKey = keyof typeof CAT_DUOTONE

@@ -77,6 +77,13 @@ class PixelateTest(unittest.TestCase):
         painted = set().union(*(cells_of(layer["d"]) for layer in calendar["layers"]))
         self.assertEqual(painted, cells(pixelate.mask_of(source)))
 
+    def test_cat_duotone_mixes_index_css_colors(self):
+        duo = gen_pixel_icons.cat_duotone()
+        self.assertEqual(list(duo), [key for key, kind, _ in gen_pixel_icons.ICONS if kind == "cat"])
+        # work #5B84AE: 62% + #1A120C / 42% + #FFFFFF, 채널마다 반올림
+        self.assertEqual(duo["work"], {"line": "#425970", "fill": "#BACBDD"})
+        self.assertEqual(gen_pixel_icons.mix("#000000", 50, "#010101"), "#010101")
+
     def test_rect_elements_are_rasterized(self):
         mask = pixelate.mask_of(svg('<rect x="8" y="8" width="2" height="2"/><rect width="1" height="1"/>'))
         self.assertEqual(cells(mask), box(8, 8, 9, 9) | {(0, 0)})
