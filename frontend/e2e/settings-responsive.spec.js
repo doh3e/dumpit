@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 
 async function openSettings(page, width = 1280) {
   if (width >= 1024) {
-    await page.locator('header').getByRole('button', { name: '설정', exact: true }).click()
+    await page.getByRole('navigation', { name: '보조 메뉴' }).getByRole('button', { name: '설정', exact: true }).click()
   } else {
     await page.getByRole('button', { name: '메뉴 열기' }).click()
     await page.getByRole('dialog', { name: '메뉴' }).getByRole('button', { name: '설정', exact: true }).click()
@@ -19,7 +19,7 @@ async function expectNoHorizontalOverflow(page, locator = page.locator('html')) 
 test('설정의 기기 저장과 알림·활동 시간 서버 저장은 성공·실패·pending을 정확히 반영한다', async ({ page, app }) => {
   app.allowConsole('error', /status of 500/, 2, /\/api\/me\/settings$/)
   await page.goto('/dashboard')
-  const headerSettings = page.locator('header').getByRole('button', { name: '설정', exact: true })
+  const sidebarSettings = page.getByRole('navigation', { name: '보조 메뉴' }).getByRole('button', { name: '설정', exact: true })
   const dialog = await openSettings(page)
   await expect(dialog.getByRole('button', { name: '시작프로그램 등록 토글' })).toHaveCount(0)
   expect(await page.evaluate(() => window.dumpitDesktop)).toBeUndefined()
@@ -85,10 +85,10 @@ test('설정의 기기 저장과 알림·활동 시간 서버 저장은 성공·
     .getByRole('button', { name: '변경 버리고 닫기' }).click()
   await expect(dialog).toHaveCount(0)
 
-  await headerSettings.click()
+  await sidebarSettings.click()
   const cleanDialog = page.getByRole('dialog', { name: '설정', exact: true })
   await cleanDialog.getByRole('button', { name: '설정 닫기' }).click()
-  await expect(headerSettings).toBeFocused()
+  await expect(sidebarSettings).toBeFocused()
 })
 
 test('기기 설정 저장 실패는 선택을 바꾸지 않고 설정 가까이에 알린다', async ({ page }) => {

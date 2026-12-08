@@ -420,55 +420,66 @@ body {
     .brain-dump-primary-action { grid-column: auto; }
   }
 
+  /* 머리줄: 좁은 폭(360px·글자 125%)에서도 에너지·코인·계정이 남도록 간격만 줄인다 */
   .header-refined-inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "brand actions"
-      "resources resources";
-    gap: .5rem .75rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
     width: 100%;
-    padding: .75rem 1rem;
+    padding: 10px 12px;
+    border-bottom: 2px solid var(--px-line);
   }
   .header-refined-brand {
-    grid-area: brand;
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: .5rem;
+    gap: 4px;
   }
   .header-refined-actions {
-    grid-area: actions;
-    display: flex;
-    align-items: center;
-    justify-self: end;
-    gap: .5rem;
-  }
-  .header-refined-resources {
-    position: relative;
-    grid-area: resources;
     display: flex;
     min-width: 0;
-    flex-wrap: wrap;
     align-items: center;
-    gap: .5rem;
+    gap: 8px;
+  }
+  .header-refined-resources {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 4px;
   }
   .header-refined-icon-button,
   .header-refined-account-button {
     flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: max(44px, 2.75rem);
     height: max(44px, 2.75rem);
     padding: 0;
+    background: transparent;
   }
-  .header-refined-account-button { border-color: var(--line); }
   .header-refined-resource-button {
+    display: inline-flex;
     flex: none;
-    min-width: 0;
-    max-width: 100%;
-    padding: .5rem .75rem;
-    border-color: var(--line);
-    background: var(--chip);
+    align-items: center;
+    gap: 4px;
+    min-height: max(44px, 2.75rem);
+    padding: 0 4px;
     white-space: nowrap;
+    background: transparent;
+  }
+  .header-refined-avatar {
+    display: block;
+    width: 28px;
+    height: 28px;
+    overflow: hidden;
+    background: var(--chip);
+    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line);
+    line-height: 28px;
+    text-align: center;
   }
   .header-refined-deadline > div > button {
     min-height: max(44px, 2.75rem);
@@ -476,35 +487,29 @@ body {
   }
   .header-refined-popover {
     position: absolute;
-    top: calc(100% + .5rem);
-    left: 0;
+    top: calc(100% + 6px);
+    right: 12px;
     z-index: 50;
     width: min(18rem, calc(100vw - 2rem));
-    border: 1px solid var(--line);
   }
   .header-refined-account-menu {
     position: absolute;
-    top: calc(100% + .5rem);
+    top: calc(100% + 6px);
     right: 0;
     z-index: 50;
-    width: min(18rem, calc(100vw - 2rem));
+    width: min(16rem, calc(100vw - 2rem));
   }
 
   @media (min-width: 640px) {
-    .header-refined-inner {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: "brand resources actions";
-    }
-    .header-refined-resources {
-      justify-self: end;
-      justify-content: flex-end;
-    }
-    .header-refined-popover { right: 0; left: auto; }
-    .header-refined-account-menu { width: auto; }
+    .header-refined-inner { gap: 12px; }
+    .header-refined-actions { gap: 20px; }
+    .header-refined-resources { gap: 20px; }
+    .header-refined-resource-button { padding: 0 8px; }
   }
 
   @media (min-width: 1024px) {
-    .header-refined-inner { height: 5rem; }
+    .header-refined-inner { height: 5rem; padding: 10px 24px; }
+    .header-refined-popover { right: 24px; }
   }
 
   .card-retro {

@@ -28,8 +28,6 @@ OUT = ROOT / 'src' / 'assets' / 'icons'
 ICONS = {
     'coin': ('coin_image.png', [12, 16, 20, 24]),
     'token': ('remain_ai_token.png', [16, 20]),
-    'menu': ('menu.png', [20]),
-    'download': ('download.png', [16]),
     'arrowhead': ('arrowheads.png', [14]),
     'puzzle': ('ui_puzzle.png', [14]),
     # 카테고리 8종 — 칩 14px·목록 뱃지 12px (Phase B)

@@ -3,20 +3,21 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import DeadlineNudgeMenu from '../DeadlineNudgeMenu'
 import useAiUsage from '../../hooks/useAiUsage'
-import { iconProps } from '../../assets/icons'
+import PixelIcon from '../common/PixelIcon'
+import PixelLogo from '../common/PixelLogo'
 
 const AI_COST_ROWS = [
   ['일일 총 한도', '100점', true],
   ['태스크 추가 및 AI 분석', '1점', false],
   ['우선순위 재분석', '1점', false],
   ['서브태스크 제안', '3점', false],
-  ['브레인 덤프 분석', '5점', false],
-  ['아이디어 덤프 분석', '5점', false],
+  ['브레인덤프 분석', '5점', false],
+  ['아이디어 분석', '5점', false],
   ['아이디어 → 태스크 변환', '1점', false],
   ['그 외 모든 활동', '무료', false],
 ]
 
-export default function Header({ onOpenDrawer, onOpenHelp, onOpenSettings }) {
+export default function Header({ onOpenDrawer }) {
   const { user, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const [openResource, setOpenResource] = useState(null)
@@ -98,61 +99,96 @@ export default function Header({ onOpenDrawer, onOpenHelp, onOpenSettings }) {
     ? 'text-warn'
     : 'text-danger'
   const aiLabel = usage
-    ? `AI 잔여량 ${usage.remaining} / ${usage.limit}점 안내`
+    ? `AI 사용량 ${usage.remaining}/${usage.limit}`
     : loading
-      ? 'AI 잔여량 확인 중'
-      : 'AI 잔여량 확인 불가'
+      ? 'AI 사용량 확인 중'
+      : 'AI 사용량 확인 불가'
 
   return (
-    <header className="app-header sticky top-0 z-50 bg-chrome border-b border-chrome-line">
+    <header className="app-header sticky top-0 z-50 bg-chrome">
       <div className="header-refined-inner">
         <div className="header-refined-brand">
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="btn-refined btn-refined-text header-refined-icon-button lg:hidden"
+            className="header-refined-icon-button px-hit text-dark lg:hidden"
             aria-label="메뉴 열기"
           >
-            <img {...iconProps('menu', 20)} alt="" className="h-5 w-5 object-contain" />
+            <PixelIcon name="menu" size={24} tone="mono" />
           </button>
-          <Link to="/dashboard" className="flex items-center gap-2 shrink-0">
-            {/* 투명 여백 트리밍된 로고 — 바(h-20)를 넘지 않게 */}
-            {/* 서비스명은 모든 폭에서 보여야 하므로 유체 축소 대신 md 기준 두 단계 고정 크기 */}
-            {/* srcset: 표시 크기별 사전 리사이즈본 — 브라우저 대비율 축소로 생기던 계단 현상 방지 (scripts/gen_logo_sizes.py) */}
-            <img
-              src="/text_logo.webp"
-              srcSet="/text_logo_106.webp 106w, /text_logo_141.webp 141w, /text_logo_176.webp 176w, /text_logo_212.webp 212w, /text_logo_282.webp 282w, /text_logo_423.webp 423w"
-              sizes="(min-width: 768px) 141px, 106px"
-              alt="덤핏"
-              className="h-9 md:h-12 w-auto"
-            />
-            <span className="chip-retro hidden shrink-0 text-dark md:inline-block">BETA</span>
+          <Link to="/dashboard" className="flex items-center shrink-0">
+            {/* 두 배율을 모두 그리고 CSS로 고른다. 이름은 앞쪽 하나만 갖는다 */}
+            <PixelLogo variant="text" scale={1} className="md:hidden" />
+            <PixelLogo variant="text" scale={2} title={null} className="hidden md:block" />
           </Link>
         </div>
 
         <div className="header-refined-actions">
-          <div className="header-refined-deadline hidden sm:block shrink-0">
-            <DeadlineNudgeMenu />
-          </div>
+          <div className="header-refined-resources" ref={resourcesRef}>
+            <button
+              type="button"
+              className="header-refined-resource-button px-hit"
+              aria-label={aiLabel}
+              aria-expanded={openResource === 'ai'}
+              aria-controls={aiPopoverId}
+              onClick={() => toggleResource('ai')}
+            >
+              <PixelIcon name="energy" size={24} />
+              <span className={`font-dungeon text-[.875rem] leading-none ${aiColor}`}>
+                {usage ? usage.remaining : '-'}
+                {usage && <span className="hidden sm:inline">/{usage.limit}</span>}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenHelp?.()}
-            className="btn-refined btn-refined-text header-refined-icon-button hidden font-black text-dark lg:flex"
-            aria-label="도움말"
-            title="도움말"
-          >
-            ?
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenSettings?.()}
-            className="btn-refined btn-refined-text header-refined-icon-button hidden lg:flex"
-            aria-label="설정"
-            title="설정"
-          >
-            <img {...iconProps('setting', 20)} alt="" className="h-5 w-5 object-contain" />
-          </button>
+            <button
+              type="button"
+              className={`header-refined-resource-button px-hit ${coinPop ? 'coin-bounce' : ''}`}
+              aria-label={`보유 코인 ${displayCoins}개`}
+              aria-expanded={openResource === 'coin'}
+              aria-controls={coinPopoverId}
+              onClick={() => toggleResource('coin')}
+            >
+              <PixelIcon name="coin" size={24} />
+              <span className="font-dungeon text-[.875rem] text-dark leading-none">{displayCoins}</span>
+            </button>
+
+            {openResource === 'ai' && (
+              <div id={aiPopoverId} className="px-pop header-refined-popover text-left">
+                <div className="px-3 py-2.5 border-b border-line">
+                  <p className="text-xs font-black text-dark">AI 잔여량 (오늘)</p>
+                  <p className="mt-0.5 text-[0.6875rem] font-bold text-sub">
+                    {usage
+                      ? <><span className={usage.remaining === 0 ? 'text-danger' : 'text-dark'}>{usage.remaining}</span> / {usage.limit}점</>
+                      : loading ? '확인 중이에요.' : '현재 확인할 수 없어요.'}
+                  </p>
+                </div>
+                <div className="px-3 py-2 border-b border-line">
+                  <p className="text-[0.625rem] font-semibold text-sub leading-relaxed">
+                    Dumpit!은 베타 서비스 중이에요. 모든 활동이 무료인 대신
+                    AI 기능에는 일일 사용량 제한이 있어요.
+                  </p>
+                </div>
+                {AI_COST_ROWS.map(([label, cost, isTotal]) => (
+                  <div
+                    key={label}
+                    className={`flex items-center justify-between px-3 py-1.5 divider-retro last:border-0 ${isTotal ? 'bg-chip' : ''}`}
+                  >
+                    <span className={`text-xs ${isTotal ? 'font-black text-dark' : 'font-semibold text-sub'}`}>{label}</span>
+                    <span className="text-xs font-black text-dark">{cost}</span>
+                  </div>
+                ))}
+                <div className="px-3 py-2 border-t border-line">
+                  <p className="text-[0.625rem] font-semibold text-sub">매일 자정(KST)에 초기화돼요.</p>
+                </div>
+              </div>
+            )}
+
+            {openResource === 'coin' && (
+              <div id={coinPopoverId} className="px-pop header-refined-popover px-3 py-3 text-left text-xs font-bold text-sub">
+                코인샵에서 각종 테마와 꾸미기 용품, 스티커로 교환할 수 있어요.
+              </div>
+            )}
+          </div>
 
           <div className="relative shrink-0" ref={menuRef}>
             <button
@@ -164,33 +200,34 @@ export default function Header({ onOpenDrawer, onOpenHelp, onOpenSettings }) {
               aria-controls={menuOpen ? accountMenuId : undefined}
               aria-expanded={menuOpen}
               aria-label="계정 메뉴"
-              className="btn-refined header-refined-account-button rounded-full overflow-hidden font-bold text-sm"
+              className="header-refined-account-button px-hit font-bold text-sm text-dark"
             >
-              {user?.picture
-                ? <img src={user.picture} alt="" className="w-full h-full object-cover" />
-                : (user?.name?.[0] ?? '?')}
+              <span className="header-refined-avatar">
+                {user?.picture
+                  ? <img src={user.picture} alt="" className="w-full h-full object-cover" />
+                  : (user?.name?.[0] ?? '?')}
+              </span>
             </button>
 
             {menuOpen && (
               <div id={accountMenuId} className="header-refined-account-menu">
-                <div className="surface-refined border border-line py-2 sm:min-w-[160px]">
-                  <div className="sm:hidden px-3 pb-2 mb-2 border-b border-line">
-                    <div>
-                      <DeadlineNudgeMenu variant="mobile-card" />
-                    </div>
+                <div className="px-pop py-2">
+                  <div className="px-3 pb-2 mb-2 border-b border-line">
+                    <DeadlineNudgeMenu variant="mobile-card" />
                   </div>
                   <p className="px-4 py-1 text-xs font-bold text-sub truncate">{user?.email}</p>
                   <hr className="my-1 border-line" />
                   <Link
                     to="/mypage"
                     onClick={() => setMenuOpen(false)}
-                    className="btn-refined btn-refined-text !block w-full !rounded-none !px-4 text-left text-sm font-bold text-dark"
+                    className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-bold text-dark hover:bg-chip"
                   >
                     마이페이지
                   </Link>
                   <button
+                    type="button"
                     onClick={() => { setMenuOpen(false); logout() }}
-                    className="btn-refined btn-refined-text !block w-full !rounded-none !px-4 text-left text-sm font-bold text-dark"
+                    className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-bold text-dark hover:bg-chip"
                   >
                     로그아웃
                   </button>
@@ -198,73 +235,6 @@ export default function Header({ onOpenDrawer, onOpenHelp, onOpenSettings }) {
               </div>
             )}
           </div>
-        </div>
-
-        <div className="header-refined-resources" ref={resourcesRef}>
-          <button
-            type="button"
-            className="btn-refined header-refined-resource-button"
-            aria-label={aiLabel}
-            aria-expanded={openResource === 'ai'}
-            aria-controls={aiPopoverId}
-            onClick={() => toggleResource('ai')}
-          >
-            <img {...iconProps('token', 16)} alt="" className="h-4 w-4 shrink-0 object-contain" />
-            <span className="text-xs text-dark">{usage ? 'AI 잔여 ' : 'AI '}</span>
-            <span className={`font-dungeon leading-none ${aiColor}`}>
-              {usage ? `${usage.remaining} / ${usage.limit}` : '—'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className={`btn-refined header-refined-resource-button ${coinPop ? 'coin-bounce' : ''}`}
-            aria-label={`보유 코인 ${displayCoins}개 안내`}
-            aria-expanded={openResource === 'coin'}
-            aria-controls={coinPopoverId}
-            onClick={() => toggleResource('coin')}
-          >
-            <img {...iconProps('coin', 16)} alt="" className="h-4 w-4 shrink-0 object-contain" />
-            <span className="text-xs text-dark">코인</span>
-            <span className="font-dungeon text-dark leading-none">{displayCoins}</span>
-          </button>
-
-          {openResource === 'ai' && (
-            <div id={aiPopoverId} className="surface-refined header-refined-popover text-left">
-              <div className="px-3 py-2.5 border-b border-line">
-                <p className="text-xs font-black text-dark">AI 잔여량 (오늘)</p>
-                <p className="mt-0.5 text-[0.6875rem] font-bold text-sub">
-                  {usage
-                    ? <><span className={usage.remaining === 0 ? 'text-danger' : 'text-dark'}>{usage.remaining}</span> / {usage.limit}점</>
-                    : loading ? '확인 중이에요.' : '현재 확인할 수 없어요.'}
-                </p>
-              </div>
-              <div className="px-3 py-2 border-b border-line">
-                <p className="text-[0.625rem] font-semibold text-sub leading-relaxed">
-                  Dumpit!은 베타 서비스 중이에요. 모든 활동이 무료인 대신
-                  AI 기능에는 일일 사용량 제한이 있어요.
-                </p>
-              </div>
-              {AI_COST_ROWS.map(([label, cost, isTotal]) => (
-                <div
-                  key={label}
-                  className={`flex items-center justify-between px-3 py-1.5 divider-retro last:border-0 ${isTotal ? 'bg-chip' : ''}`}
-                >
-                  <span className={`text-xs ${isTotal ? 'font-black text-dark' : 'font-semibold text-sub'}`}>{label}</span>
-                  <span className="text-xs font-black text-dark">{cost}</span>
-                </div>
-              ))}
-              <div className="px-3 py-2 border-t border-line">
-                <p className="text-[0.625rem] font-semibold text-sub">매일 자정(KST)에 초기화돼요.</p>
-              </div>
-            </div>
-          )}
-
-          {openResource === 'coin' && (
-            <div id={coinPopoverId} className="surface-refined header-refined-popover px-3 py-3 text-left text-xs font-bold text-sub">
-              코인샵에서 각종 테마와 꾸미기 용품, 스티커로 교환할 수 있어요.
-            </div>
-          )}
         </div>
       </div>
     </header>

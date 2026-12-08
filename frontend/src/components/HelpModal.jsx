@@ -6,8 +6,8 @@ const AI_COSTS = [
   { label: '태스크 추가 및 AI 분석', cost: '1점' },
   { label: '우선순위 재분석', cost: '1점' },
   { label: '서브태스크 제안', cost: '3점' },
-  { label: '브레인 덤프 분석', cost: '5점' },
-  { label: '아이디어 덤프 AI 분석', cost: '5점' },
+  { label: '브레인덤프 분석', cost: '5점' },
+  { label: '아이디어 분석', cost: '5점' },
   { label: '아이디어 → 태스크 변환', cost: '1점' },
   { label: '그 외 모든 활동', cost: '무료' },
 ]

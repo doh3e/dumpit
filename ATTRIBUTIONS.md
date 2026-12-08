@@ -45,7 +45,7 @@ CC BY 4.0 자료를 공유할 때에는 작가·원작·라이선스 링크와 �
 | `coin_image.png`, `remain_ai_token.png`, `setting_image.png`, `arrowheads.png` | [gen_chrome_icons.py](frontend/scripts/sprites/gen_chrome_icons.py); 설정·화살촉은 저장소 내 logical 마스터 사용 |
 | `deadline_alarm.png` | [gen_deadline_icon.py](frontend/scripts/sprites/gen_deadline_icon.py) |
 | `frontend/src/assets/icons/deadline-16.svg`, `deadline-20.svg` | 16×16·20×20 정수 좌표 사각형으로 직접 작성한 원형 시계. 각 SVG가 편집 가능한 원본이며 PNG·폰트·외부 이미지를 포함하지 않음. 웹 마감 아이콘에서 사용하고 기존 플랫폼용 `deadline_alarm.png`는 유지 |
-| `frontend/src/assets/icons/*_<크기>.png` | [gen_icon_sizes.py](frontend/scripts/gen_icon_sizes.py)로 원본에서 크기별 파생. 원본별 출처를 승계하며, `menu`·`download`의 원출처는 아래 확인 항목 참조 |
+| `frontend/src/assets/icons/*_<크기>.png` | [gen_icon_sizes.py](frontend/scripts/gen_icon_sizes.py)로 원본에서 크기별 파생. 원본별 출처를 승계하며 |
 | Android 위젯 문자·도트 이미지 | [gen_widget_assets.py](mobile/scripts/gen_widget_assets.py); 문자 렌더링에 Galmuri와 DungGeunMo 사용 |
 
 행성·스티커를 자체 제작으로 교체한 기존 이력을 유지한다. 현재 스티커에는 과거 KerteX_의 Fire/Flame, stealthix의 하트, peony의 별을 사용하지 않는다. 새싹 배경에 남아 있는 stealthix 자료는 위 표에 계속 표시한다.
@@ -91,15 +91,8 @@ DungGeunMo를 이름이 비슷한 **NeoDunggeunmo**의 OFL과 혼동하지 않�
 | `mobile/LICENSE` | Expo(650 Industries)의 MIT 전문이 템플릿 도입 커밋부터 존재 | [원문](mobile/LICENSE)을 유지한다. DumpIt 전체의 MIT 채택 여부를 이 파일 하나로 확정하지 않는다 |
 | `mobile/assets/expo.icon/`의 Expo 심벌·grid | Expo 템플릿 흔적이며 현재 iOS 아이콘 설정이 가리킴 | 저장소 보존 자료로 기록. Expo 상표·브랜드 사용 조건 및 향후 iOS 배포 전 아이콘 교체 여부를 별도로 확인 |
 | DumpIt 로고·문자 로고·favicon, 데스크톱 앱/트레이 ICO, 모바일 앱·스플래시 이미지 | 관리자가 로고를 AI로 자체 생성했다고 확인. 저장소의 리사이즈·변환 파일은 그 파생본 | 브랜드 자산으로서 코드 라이선스의 재사용 허락에서 제외. [적용 범위](LICENSING.md) 참조 |
-| `frontend/src/assets/menu.png`, `download.png` 및 크기별 파생본 | 관리자가 [Flaticon](https://www.flaticon.com/) **무료 계정으로 다운로드**한 외부 자료라고 확인 | 개별 제작자·원본 URL·다운로드 당시 고지 문구 확인 필요 |
 
 원출처를 확인하지 못한 항목에 무료·CC0·자체 제작 표시를 임의로 붙이지 않는다. 새 자료를 추가할 때에는 파일, 제작자, 원작 URL, 라이선스 원문과 개작 여부를 함께 갱신한다.
-
-### Flaticon 자료
-
-Flaticon 자료는 오픈소스 코드나 CC0 에셋으로 분류하지 않는다. 현재 확인한 자료는 무료 다운로드이므로 제작자와 Flaticon 출처 표기가 필요하며 Premium의 표기 면제를 적용하지 않는다. 개별 제작자를 아직 확인하지 못했으므로 위 사이트 링크만으로 고지를 완료했다고 보지 않는다. [공식 라이선스 안내](https://media.flaticon.com/license/license.pdf), [이용약관](https://www.flaticon.com/legal)
-
-현재 약관에는 원본 자료의 독립적인 재배포·재허락 등에 관한 제한이 있다. 앱에 포함한 이용과 원본 PNG를 공개 저장소에서 배포하는 이용은 각각 해당 조건을 확인한다. 이 자료는 DumpIt 자체 라이선스의 적용 대상에서 제외하며, 다운로드 시점의 개별 증빙 없이 별도의 재사용 권한을 부여하지 않는다.
 
 ## 배포본의 고지
 
