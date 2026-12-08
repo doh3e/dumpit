@@ -1,5 +1,7 @@
 package kr.dumpit.widget
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,5 +51,29 @@ class WidgetContrastTest {
 
         assertTrue(WidgetContrast.contrastRatio(original, background) < 3.0)
         assertTrue(WidgetContrast.contrastRatio(adjusted, background) >= 3.0)
+    }
+
+    @Test
+    fun accentTextReadableOnBgForAllSkins() {
+        for (skin in SKINS) for (dark in listOf(false, true)) {
+            val p = WidgetTheme.resolve(dark = dark, bgSkin = skin, pomoSkin = null).palette
+            val ratio = WidgetContrast.contrastRatio(argb(p.accentText), argb(p.bg))
+            assertTrue("bgSkin=$skin dark=$dark ratio=$ratio", ratio >= 4.5)
+        }
+    }
+
+    @Test
+    fun pomoRestTextReadableOnRest() {
+        for (skin in SKINS) for (dark in listOf(false, true)) {
+            val pomo = WidgetTheme.resolve(dark = dark, bgSkin = null, pomoSkin = skin).pomo
+            val ratio = WidgetContrast.contrastRatio(argb(pomo.restText), argb(pomo.rest))
+            assertTrue("pomoSkin=$skin dark=$dark ratio=$ratio", ratio >= 4.5)
+        }
+    }
+
+    private companion object {
+        val SKINS = listOf(null, "ocean", "lavender", "rose", "sprout", "galaxy", "wood", "candy")
+
+        fun argb(color: Color): Long = color.toArgb().toLong() and 0xFFFFFFFFL
     }
 }

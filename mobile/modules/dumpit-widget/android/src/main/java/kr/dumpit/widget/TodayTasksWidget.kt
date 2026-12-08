@@ -214,7 +214,7 @@ private fun WideSingleInfo(snapshot: HeroSnapshot?, theme: WTheme, focusTitle: S
     ) {
         Spacer(GlanceModifier.fillMaxWidth().height(48.dp))
         Column {
-            PixelText(if (presentation is WideHeroPresentation.Focus) "w_t_focus_time" else "w_t_now", p.accent2, 13.dp, width = 60.dp)
+            PixelText(if (presentation is WideHeroPresentation.Focus) "w_t_focus_time" else "w_t_now", p.accentText, 13.dp, width = 60.dp)
             Spacer(GlanceModifier.height(4.dp))
             when (presentation) {
                 WideHeroPresentation.Login -> PixelText("w_t_login", p.sub, 14.dp)
@@ -235,7 +235,7 @@ private fun HeroDetails(hero: HeroTask, suggestion: String?, theme: WTheme, show
         .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_HOME)))) {
         Spacer(GlanceModifier.fillMaxWidth().height(48.dp))
         Column {
-            PixelText("w_t_now", p.accent2, 13.dp, width = 60.dp)
+            PixelText("w_t_now", p.accentText, 13.dp, width = 60.dp)
             Text(hero.title, maxLines = titleLines,
                 style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ColorProvider(p.fg)))
             if (hero.deadlineLabel != null) Text(hero.deadlineLabel, maxLines = 1,
@@ -255,7 +255,7 @@ private fun WideSuggestion(snapshot: HeroSnapshot, p: WPalette, showSuggestion: 
         .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_HOME)))) {
         Spacer(GlanceModifier.fillMaxWidth().height(48.dp))
         Column(modifier = GlanceModifier.fillMaxWidth()) {
-            PixelText("w_t_now", p.accent2, 13.dp, width = 60.dp)
+            PixelText("w_t_now", p.accentText, 13.dp, width = 60.dp)
             Text(snapshot.suggestionTitle?.takeIf { it.isNotBlank() } ?: "지금은 비어 있는 시간이에요.", maxLines = 1,
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ColorProvider(p.fg)))
             if (showSuggestion) Text(snapshot.suggestionMessage?.takeIf { it.isNotBlank() } ?: "가벼운 일부터 하나 시작해볼까요?", maxLines = 1,

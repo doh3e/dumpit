@@ -289,12 +289,16 @@ fun PomodoroExpandedWide(snapshot: PomodoroSnapshot?, theme: WTheme, now: Long) 
     }
 }
 
-/** 모드 필 — idle이면 chip 배경+sub 문자, 아니면 휴식/집중 색 배경+onAccent 문자(edge 보더 이중 Box). */
+/** 모드 필 — idle이면 chip 배경+sub 문자, 휴식이면 rest 바탕+restText 문자, 집중이면 focus 배경+onAccent 문자(edge 보더 이중 Box). */
 @Composable
 private fun ModePill(resting: Boolean, isIdle: Boolean, theme: WTheme) {
     val p = theme.palette
     val bg = if (isIdle) p.chip else (if (resting) theme.pomo.rest else theme.pomo.focus)
-    val tint = if (isIdle) readableWidgetText(p.sub, p.chip) else readableWidgetText(p.onAccent, bg)
+    val tint = when {
+        isIdle -> readableWidgetText(p.sub, p.chip)
+        resting -> theme.pomo.restText
+        else -> readableWidgetText(p.onAccent, bg)
+    }
     Box(modifier = GlanceModifier.background(p.edge).cornerRadius(7.dp).padding(1.dp)) {
         Box(modifier = GlanceModifier.background(bg).cornerRadius(6.dp)
             .padding(horizontal = POMODORO_MODE_PADDING, vertical = 2.dp)) {
@@ -314,7 +318,7 @@ private fun SessionRing(
     done: Boolean, paused: Boolean, remainingSec: Long, fraction: Float, ringSize: Dp,
 ) {
     val context = LocalContext.current
-    val progressColor = (if (resting) theme.pomo.rest else theme.pomo.focus).toArgb()
+    val progressColor = (if (resting) theme.pomo.restText else theme.pomo.focus).toArgb()
     val bmp = WidgetRing.bitmap(
         px(context, ringSize), theme.pomo.ring.toArgb(), progressColor, fraction, px(context, 10.dp))
     Box(modifier = GlanceModifier.size(ringSize), contentAlignment = Alignment.Center) {
