@@ -107,7 +107,7 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
               `sidebar-refined-menu-item flex items-center px-4 py-2 font-galmuri font-bold text-sm ${
                 isActive
                   ? 'bg-chip text-dark'
-                  : 'text-secondary hover:bg-chip'
+                  : 'text-dark hover:bg-chip'
               }`
             }
           >

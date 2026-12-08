@@ -245,7 +245,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded }) {
                 {day}
                 <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 flex gap-0.5">
                   {hasDeadline && (
-                    <span className={`w-1 h-1 rounded-full ${isToday ? 'bg-card' : 'bg-secondary'}`} />
+                    <span className={`w-1 h-1 rounded-full ${isToday ? 'bg-card' : 'bg-primary'}`} />
                   )}
                   {hasGoogle && (
                     <span className={`w-1 h-1 rounded-full ${isToday ? 'bg-card' : 'gcal-dot'}`} />
@@ -258,7 +258,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded }) {
                   <p className="text-[0.625rem] font-bold text-sub">{month + 1}월 {day}일 · 클릭해서 고정</p>
                   {dayTasks?.map((t) => (
                     <div key={t.taskId} className="flex items-start gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-secondary mt-1 flex-shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary mt-1 flex-shrink-0" />
                       <div className="min-w-0">
                         <p className="text-[0.6875rem] font-bold text-dark truncate">{t.title}</p>
                         {t.deadline && (
@@ -293,7 +293,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded }) {
                   </div>
                   {dayTasks?.map((t) => (
                     <div key={t.taskId} className="flex items-start gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-secondary mt-1 flex-shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary mt-1 flex-shrink-0" />
                       <div className="min-w-0">
                         <p className="text-[0.6875rem] font-bold text-dark truncate">{t.title}</p>
                         {t.deadline && (
@@ -314,7 +314,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded }) {
                       <button
                         onClick={(evt) => { evt.stopPropagation(); handleAddFromGoogle(e) }}
                         disabled={addingEventId === e.id}
-                        className="btn-refined btn-refined-text mt-0.5 flex-shrink-0 !px-2 text-[0.625rem] text-secondary"
+                        className="btn-refined btn-refined-text mt-0.5 flex-shrink-0 !px-2 text-[0.625rem] text-primary"
                       >
                         {addingEventId === e.id ? '...' : '+ 추가'}
                       </button>
@@ -346,7 +346,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded }) {
 
       <div className="flex items-center gap-4 mt-3 justify-center">
         <div className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-secondary" />
+          <span className="w-2 h-2 rounded-full bg-primary" />
           <span className="text-[0.625rem] font-bold text-sub">태스크</span>
         </div>
         <div className="flex items-center gap-1">

@@ -49,7 +49,7 @@ export function ToastProvider({ children }) {
             key={toast.id}
             role={isError ? 'alert' : 'status'}
             className={`surface-refined flex items-center gap-3 px-4 py-3 ${isError ? 'text-primary' : 'text-dark'}`}
-            style={{ border: `1.5px solid ${isError ? 'var(--accent)' : 'var(--accent2)'}` }}
+            style={{ border: `1.5px solid ${isError ? 'var(--accent)' : 'var(--edge)'}` }}
           >
             <p className="text-sm font-bold flex-1">{toast.message}</p>
             {isError && (

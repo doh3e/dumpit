@@ -74,7 +74,7 @@ function TaskRow({ task, overdue = false, onToggle, onEdit, onStickerChange }) {
     <div
       className={`surface-refined flex flex-wrap items-start gap-3 border p-3 transition-colors ${
         overdue ? 'tone-overdue' : 'border-line hover:border-edge'
-      } ${isChild ? 'ml-6 border-l-4 border-l-secondary' : ''}`}
+      } ${isChild ? 'ml-6 border-l-4 border-l-line' : ''}`}
     >
       <button
         onClick={(e) => onToggle(task, e)}
@@ -91,7 +91,7 @@ function TaskRow({ task, overdue = false, onToggle, onEdit, onStickerChange }) {
             </span>
           )}
           {task.status === 'IN_PROGRESS' && (
-            <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full border bg-secondary border-secondary text-on-accent">
+            <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full border bg-primary-soft text-on-primary-soft border-transparent">
               진행 중
             </span>
           )}

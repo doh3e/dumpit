@@ -61,7 +61,7 @@ const formatFocusTotal = (minutes) => {
 
 const STAT_CARDS = (stats) => [
   { theme: '수거한 생각', label: '완료한 태스크', value: stats.totalDone, bg: 'bg-primary', text: 'text-on-accent' },
-  { theme: '집중 관제', label: '뽀모도로 집중', value: `${stats.pomodoroTotalSessions ?? 0}회`, sub: `누적 ${formatFocusTotal(stats.pomodoroTotalMinutes)}`, bg: 'bg-secondary', text: 'text-on-accent' },
+  { theme: '집중 관제', label: '뽀모도로 집중', value: `${stats.pomodoroTotalSessions ?? 0}회`, sub: `누적 ${formatFocusTotal(stats.pomodoroTotalMinutes)}`, bg: 'bg-primary', text: 'text-on-accent' },
   { theme: '궤도 유지', label: '연속 완료', value: `${stats.streak}일`, bg: 'bg-chip', text: 'text-dark', sub: '오늘 기준' },
   { theme: '자원', label: '보유 코인', value: stats.coinBalance, bg: 'bg-card', text: 'text-dark', icon: iconProps('coin', 24) },
   { label: '브레인 덤프', value: stats.brainDumpCount, bg: 'bg-card', text: 'text-dark' },
@@ -509,7 +509,7 @@ export default function MyPage() {
         <div className="surface-refined space-y-3 p-4">
           <div className="flex items-center justify-between">
             <p className="text-sm font-black text-dark">기한 초과 태스크</p>
-            <span className="text-[0.625rem] font-black rounded-full px-2 py-0.5 chip-retro text-secondary">
+            <span className="text-[0.625rem] font-black rounded-full px-2 py-0.5 chip-retro text-danger">
               완료 시 5코인
             </span>
           </div>

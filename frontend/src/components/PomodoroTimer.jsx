@@ -403,7 +403,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
             aria-label="뽀모도로 위젯 열기"
             title="뽀모도로 위젯 열기"
           >
-            <span className="w-6 h-6 flex items-center justify-center rounded-md border border-line bg-card group-hover:bg-secondary transition-colors">
+            <span className="w-6 h-6 flex items-center justify-center rounded-md border border-line bg-card group-hover:bg-primary-soft transition-colors">
               <img {...iconProps('arrowhead', 14)} alt="" className="w-3.5 h-3.5 object-contain" />
             </span>
           </button>
@@ -574,7 +574,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
         </p>
       )}
       {setsDone != null && (
-        <p className="text-[0.625rem] font-black text-secondary">{setsDone}세트 완료! 수고했어요</p>
+        <p className="text-[0.625rem] font-black text-primary">{setsDone}세트 완료! 수고했어요</p>
       )}
 
       {completedCount > 0 && (
@@ -584,7 +584,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
       )}
 
       {coinToast && (
-        <div className="animate-bounce text-xs font-black text-secondary">
+        <div className="animate-bounce text-xs font-black text-primary">
           +{coinToast} C 획득!
         </div>
       )}

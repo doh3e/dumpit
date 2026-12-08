@@ -243,7 +243,7 @@ export default function RoutinePage() {
                     <button type="button" onClick={() => editRoutine(routine)} className="btn-refined btn-refined-text !block w-full min-w-0 flex-1 !p-0 text-left sm:w-auto">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${
-                          routine.enabled ? 'bg-secondary text-on-accent border-secondary' : 'bg-accent text-dark border-line'
+                          routine.enabled ? 'bg-primary-soft text-on-primary-soft border-transparent' : 'bg-accent text-dark border-line'
                         }`}>
                           {routine.enabled ? 'ON' : 'OFF'}
                         </span>
@@ -370,7 +370,7 @@ export default function RoutinePage() {
                     onClick={() => setForm((prev) => ({ ...prev, daysOfMonth: toggleNumber(prev.daysOfMonth, day) }))}
                     aria-pressed={form.daysOfMonth.includes(day)}
                     className={`h-8 rounded border-2 text-xs font-black ${
-                      form.daysOfMonth.includes(day) ? 'border-edge bg-secondary text-on-accent' : 'border-line bg-accent text-dark'
+                      form.daysOfMonth.includes(day) ? 'border-edge bg-primary text-on-accent' : 'border-line bg-accent text-dark'
                     }`}
                   >
                     {day}

@@ -39,7 +39,7 @@ export default function OrbitProgress({ done, total }) {
         <div className="orbit-sat" aria-hidden="true" style={{ '--orbit-r': 'calc(var(--orbit-size) * 0.453)' }} />
       </div>
       <p className="text-xs text-sub mt-1.5 whitespace-nowrap">
-        오늘 <span className="font-dungeon text-secondary text-sm">{done}/{total}</span>
+        오늘 <span className="font-dungeon text-primary text-sm">{done}/{total}</span>
       </p>
     </div>
   )

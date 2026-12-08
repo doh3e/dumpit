@@ -607,8 +607,8 @@ export default function IdeaDumpPage() {
                         <span className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${category.color}`}>
                           {category.label}
                         </span>
-                        {idea.pinned && <span className="text-[0.625rem] font-black text-secondary">고정</span>}
-                        {idea.convertedTaskId && <span className="text-[0.625rem] font-black text-secondary">태스크 전환됨</span>}
+                        {idea.pinned && <span className="text-[0.625rem] font-black text-primary">고정</span>}
+                        {idea.convertedTaskId && <span className="text-[0.625rem] font-black text-primary">태스크 전환됨</span>}
                         {childCount > 0 && <span className="text-[0.625rem] font-black text-sub">하위 {childCount}</span>}
                       </div>
                       <div className="mt-1 flex min-w-0 items-center gap-1.5">
@@ -718,7 +718,7 @@ export default function IdeaDumpPage() {
                             <span className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${category.color}`}>
                               {category.label}
                             </span>
-                            {child.convertedTaskId && <span className="text-[0.625rem] font-black text-secondary">태스크 전환됨</span>}
+                            {child.convertedTaskId && <span className="text-[0.625rem] font-black text-primary">태스크 전환됨</span>}
                           </div>
                           <p className="mt-1 truncate font-galmuri galmuri-semibold text-sm text-dark">{child.title}</p>
                         </button>

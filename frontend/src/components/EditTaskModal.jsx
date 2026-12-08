@@ -297,7 +297,7 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
             type="button"
             onClick={() => setShowSplit(true)}
             disabled={!aiUsage.hasEnough(3)}
-            className="btn-refined w-full text-xs text-secondary !border-secondary"
+            className="btn-refined w-full text-xs text-primary !border-primary"
           >
             {/* 가위는 "아이디어→태스크 전환" 기호로 통일 — 쪼개기는 퍼즐 도트 (2026-08-11 결정) */}
             <span className="inline-flex items-center justify-center gap-1.5">
