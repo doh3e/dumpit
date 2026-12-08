@@ -156,7 +156,6 @@ body {
   .sidebar-refined-menu-item {
     min-height: max(44px, 2.75rem);
     min-width: max(44px, 2.75rem);
-    border-radius: .5rem;
     transition: background-color 80ms ease, color 80ms ease;
   }
   .sidebar-refined-menu-item:focus-visible {

@@ -8,7 +8,7 @@ export default function Footer() {
   return (
     <>
       <footer className="border-t border-line bg-accent">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-6 pb-28 pt-4 text-xs sm:flex-row lg:pb-4">
+        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-6 pb-4 pt-4 text-xs sm:flex-row">
           <p className="font-bold text-sub">
             &copy; 2026 Dumpit! · 운영자:{' '}
             <a

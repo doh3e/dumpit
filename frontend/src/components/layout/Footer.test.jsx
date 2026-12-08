@@ -27,10 +27,11 @@ beforeAll(() => {
 describe('Footer', () => {
   afterEach(cleanup)
 
-  it('lg 미만에서 뽀모도로 FAB를 피하는 하단 안전여백을 둔다', () => {
+  it('하단 여백은 pb-4 하나이고 FAB용 여백이 없다', () => {
     render(<MemoryRouter><Footer /></MemoryRouter>)
 
-    expect(screen.getByRole('contentinfo').firstElementChild).toHaveClass('pb-28', 'lg:pb-4')
+    expect(screen.getByRole('contentinfo').firstElementChild).toHaveClass('pb-4')
+    expect(screen.getByRole('contentinfo').firstElementChild).not.toHaveClass('pb-28')
   })
 
   it('문의 모달에 초기 초점을 보내고 취소하면 트리거로 돌려보낸다', () => {

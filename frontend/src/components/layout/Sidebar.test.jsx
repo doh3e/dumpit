@@ -8,6 +8,7 @@ import postcss from 'postcss'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Sidebar from './Sidebar'
+import * as appLinks from '../../constants/appLinks'
 
 let authValue
 const { pomodoroMock } = vi.hoisted(() => ({ pomodoroMock: vi.fn() }))
@@ -15,6 +16,11 @@ const stylesheet = postcss.parse(readFileSync(resolve(process.cwd(), 'src/index.
 
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => authValue,
+}))
+
+vi.mock('../../constants/appLinks', () => ({
+  DESKTOP_APP_URL: 'https://example.test/dumpit-setup.exe',
+  ANDROID_APP_URL: null,
 }))
 
 vi.mock('../PomodoroTimer', () => ({
@@ -72,23 +78,55 @@ describe('Sidebar', () => {
     vi.restoreAllMocks()
   })
 
-  it('실제 메뉴 경로와 현재 경로 표시를 유지한다', () => {
+  it('메뉴 순서와 이름이 설계 §4.2와 같다', () => {
     renderSidebar({ initialEntry: '/ideas' })
 
     const nav = screen.getByRole('navigation', { name: '주 메뉴' })
-    const routes = [
-      ['대시보드', '/dashboard'],
-      ['브레인 덤프', '/brain-dump'],
-      ['아이디어 덤프', '/ideas'],
-      ['루틴', '/routines'],
-      ['상점', '/shop'],
-      ['마이페이지', '/mypage'],
-    ]
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['대시보드', '브레인덤프', '루틴', '아이디어', '상점', '마이페이지'])
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/dashboard', '/brain-dump', '/routines', '/ideas', '/shop', '/mypage'])
+    expect(within(nav).getByRole('link', { name: '아이디어' })).toHaveAttribute('aria-current', 'page')
+  })
 
-    for (const [name, path] of routes) {
-      expect(within(nav).getByRole('link', { name })).toHaveAttribute('href', path)
-    }
-    expect(within(nav).getByRole('link', { name: '아이디어 덤프' })).toHaveAttribute('aria-current', 'page')
+  it('선택 메뉴는 옅은 대표색 바탕·진한 글자, 비활성은 본문색이다', () => {
+    renderSidebar({ initialEntry: '/ideas' })
+
+    const nav = screen.getByRole('navigation', { name: '주 메뉴' })
+    expect(within(nav).getByRole('link', { name: '아이디어' })).toHaveClass('bg-primary-soft', 'text-on-primary-soft', 'font-bold')
+    const idle = within(nav).getByRole('link', { name: '대시보드' })
+    expect(idle).toHaveClass('text-dark')
+    expect(idle).not.toHaveClass('bg-primary-soft')
+    expect(nav.textContent).not.toMatch(/[▶▼]/)
+  })
+
+  it('보조 메뉴 nav에 공지사항·도움말·설정이 있고 콜백을 부른다', () => {
+    const onOpenHelp = vi.fn()
+    const onOpenSettings = vi.fn()
+    renderSidebar({ onOpenHelp, onOpenSettings })
+
+    const sub = screen.getByRole('navigation', { name: '보조 메뉴' })
+    expect(within(sub).getByRole('link', { name: '공지사항' })).toHaveAttribute('href', '/notices')
+    fireEvent.click(within(sub).getByRole('button', { name: '도움말' }))
+    fireEvent.click(within(sub).getByRole('button', { name: '설정' }))
+    expect(onOpenHelp).toHaveBeenCalledOnce()
+    expect(onOpenSettings).toHaveBeenCalledOnce()
+  })
+
+  it('데스크톱 앱에서는 데스크톱 앱 받기를 숨기고, 안드로이드 주소가 없으면 안드로이드 링크를 숨긴다', () => {
+    const { unmount } = renderSidebar()
+    expect(screen.getByRole('link', { name: '데스크톱 앱 받기' })).toHaveAttribute('href', appLinks.DESKTOP_APP_URL)
+    expect(screen.queryByRole('link', { name: '안드로이드 앱 받기' })).not.toBeInTheDocument()
+    unmount()
+
+    window.dumpitDesktop = true
+    renderSidebar()
+    expect(screen.queryByRole('link', { name: '데스크톱 앱 받기' })).not.toBeInTheDocument()
+  })
+
+  it('안드로이드 주소가 있으면 안드로이드 앱 받기를 보인다', () => {
+    vi.spyOn(appLinks, 'ANDROID_APP_URL', 'get').mockReturnValue('https://play.test/dumpit')
+    renderSidebar()
+    expect(screen.getByRole('link', { name: '안드로이드 앱 받기' })).toHaveAttribute('href', 'https://play.test/dumpit')
   })
 
   it('관리자에게만 관리자 페이지 경로를 제공한다', () => {
@@ -127,7 +165,7 @@ describe('Sidebar', () => {
     renderSidebar({ isDrawerOpen: true, onCloseDrawer })
 
     const drawer = screen.getByRole('dialog', { name: '메뉴' })
-    fireEvent.click(within(drawer).getByRole('link', { name: '브레인 덤프' }))
+    fireEvent.click(within(drawer).getByRole('link', { name: '브레인덤프' }))
     expect(onCloseDrawer).toHaveBeenCalledOnce()
   })
 
@@ -145,13 +183,11 @@ describe('Sidebar', () => {
     }))
   })
 
-  it('기존 반응형 로고 자산을 80px 표시 크기에 맞춘다', () => {
+  it('사이드바에 행성 로고 이미지가 없다', () => {
     renderSidebar()
 
-    const logo = screen.getByRole('img', { name: '덤핏' })
-    expect(logo).toHaveAttribute('sizes', '80px')
-    expect(logo).toHaveClass('h-20')
-    expect(logo.getAttribute('srcset')).toContain('/logo_144.webp 144w')
+    expect(screen.queryByRole('img', { name: '덤핏' })).not.toBeInTheDocument()
+    expect(document.querySelector('img[src*="logo"]')).toBeNull()
   })
 
   it('메뉴 항목은 Galmuri와 최소 44px 조작 영역을 사용하고 색만 전환한다', () => {
@@ -161,14 +197,14 @@ describe('Sidebar', () => {
     const dashboard = within(nav).getByRole('link', { name: '대시보드' })
     expect(dashboard).toHaveClass('sidebar-refined-menu-item', 'font-galmuri')
     expect(dashboard).not.toHaveClass('transition-all')
-    expect(screen.getByText('뽀모도로')).toBeInTheDocument()
+    expect(screen.queryByText('뽀모도로')).not.toBeInTheDocument()
 
     expect(cssDeclarationsFor('.sidebar-refined-menu-item')).toMatchObject({
       'min-height': 'max(44px, 2.75rem)',
       'min-width': 'max(44px, 2.75rem)',
-      'border-radius': '.5rem',
       transition: 'background-color 80ms ease, color 80ms ease',
     })
+    expect(cssDeclarationsFor('.sidebar-refined-menu-item')).not.toHaveProperty('border-radius')
 
     let reducedMotion
     stylesheet.walkAtRules('media', (rule) => {

@@ -7,8 +7,6 @@ import StarField from '../StarField'
 import SettingsModal from '../SettingsModal'
 import HelpModal from '../HelpModal'
 import NoticeModal from '../NoticeModal'
-import PomodoroTimer from '../PomodoroTimer'
-import Dialog from '../Dialog'
 import api from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
 import { watchSystemTheme } from '../../utils/theme'
@@ -23,7 +21,6 @@ export default function Layout() {
   useDocumentTitle(titleFor(pathname))
   const [showSettings, setShowSettings] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
-  const [showMobileTimer, setShowMobileTimer] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [tasks, setTasks] = useState([])
   const [focusRecommendation, setFocusRecommendation] = useState(null)
@@ -121,11 +118,7 @@ export default function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn-retro">
         본문으로 건너뛰기
       </a>
-      <Header
-        onOpenDrawer={openDrawer}
-        onOpenHelp={() => setShowHelp(true)}
-        onOpenSettings={() => setShowSettings(true)}
-      />
+      <Header onOpenDrawer={openDrawer} />
       <div className="relative z-10 flex flex-1">
         <Sidebar
           onOpenSettings={() => setShowSettings(true)}
@@ -141,32 +134,6 @@ export default function Layout() {
       </div>
 
       <Footer />
-
-      <button
-        type="button"
-        onClick={() => setShowMobileTimer(true)}
-        aria-label="뽀모도로 타이머 열기"
-        className="lg:hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-primary text-on-accent font-dungeon text-lg flex items-center justify-center"
-        style={{ border: '1.5px solid var(--edge)', boxShadow: '3px 3px 0 var(--shadow-sm)' }}
-      >
-        25
-      </button>
-
-      {showMobileTimer && (
-        <Dialog onClose={() => setShowMobileTimer(false)} title="뽀모도로 타이머" placement="bottom" className="w-full max-w-sm lg:hidden">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="font-dungeon text-dark text-sm">Pomodoro Timer</h3>
-            <button
-              onClick={() => setShowMobileTimer(false)}
-              aria-label="닫기"
-              className="w-7 h-7 rounded-lg border border-line font-black text-sub text-xs hover:bg-chip transition-colors"
-            >
-              X
-            </button>
-          </div>
-          <PomodoroTimer tasks={tasks} recommendedTaskId={focusRecommendation?.task?.taskId} />
-        </Dialog>
-      )}
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showHelp && <HelpModal onClose={handleCloseHelp} />}
