@@ -108,13 +108,13 @@ test('기기 설정 저장 실패는 선택을 바꾸지 않고 설정 가까이
 })
 
 for (const width of [320, 360, 1280]) {
-  test(`${width}px에서 브레인 덤프·편집·설정은 넘치거나 가리지 않고 키보드 포커스를 보존한다`, async ({ page }) => {
+  test(`${width}px에서 브레인덤프·편집·설정은 넘치거나 가리지 않고 키보드 포커스를 보존한다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/brain-dump')
-    await expect(page.getByRole('heading', { name: '브레인 덤프' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '브레인덤프' })).toBeVisible()
     await expectNoHorizontalOverflow(page)
 
-    await page.getByRole('textbox', { name: '브레인 덤프 입력' }).fill('반응형 확인')
+    await page.getByRole('textbox', { name: '브레인덤프 입력' }).fill('반응형 확인')
     await page.getByRole('button', { name: 'AI로 정리하기' }).click()
     await page.getByRole('button', { name: '발표 자료 정리 수정' }).click()
     const editor = page.getByRole('form', { name: '발표 자료 정리 수정' })

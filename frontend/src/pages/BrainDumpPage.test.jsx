@@ -112,7 +112,7 @@ function renderPageWithoutUnmountingOnNavigation() {
 }
 
 function enterText(value = '발표 초안과 빨래') {
-  fireEvent.change(screen.getByRole('textbox', { name: '브레인 덤프 입력' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: '브레인덤프 입력' }), {
     target: { value },
   })
 }
@@ -164,7 +164,7 @@ describe('BrainDumpPage', () => {
   it('3000자 제한과 비용 안내를 제공하고 빈 입력에서는 분석하지 않는다', () => {
     renderPage()
 
-    const input = screen.getByRole('textbox', { name: '브레인 덤프 입력' })
+    const input = screen.getByRole('textbox', { name: '브레인덤프 입력' })
     const analyzeButton = screen.getByRole('button', { name: 'AI로 정리하기' })
     expect(input).toHaveAttribute('maxlength', '3000')
     expect(input).toHaveClass('input-refined')
@@ -180,7 +180,7 @@ describe('BrainDumpPage', () => {
 
     renderPage()
 
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('  복구 원문\n ')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('  복구 원문\n ')
     expect(screen.getByText('원문 초안 저장됨')).toBeInTheDocument()
     expect(screen.getByText(/같은 기기의 현재 브라우저\/앱에서 계정별로 마지막 수정부터 7일간/)).toBeInTheDocument()
     const summary = screen.getByText('초안 저장 범위 자세히')
@@ -219,7 +219,7 @@ describe('BrainDumpPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
 
     expect(mocks.clearDraft).toHaveBeenCalledWith('a@example.com')
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('')
     expect(screen.queryByRole('heading', { name: '정리한 할 일' })).not.toBeInTheDocument()
   })
 
@@ -240,7 +240,7 @@ describe('BrainDumpPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('B 원문')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('B 원문')
 
     mocks.user = { email: 'a@example.com' }
     mocks.readDraft.mockReturnValueOnce({ version: 1, rawText: '새 A 원문', updatedAt: 3 })
@@ -252,7 +252,7 @@ describe('BrainDumpPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('새 A 원문')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('새 A 원문')
 
     request.resolve({ data: analysis })
     await act(async () => { await request.promise })
@@ -306,7 +306,7 @@ describe('BrainDumpPage', () => {
     const heading = screen.getByRole('heading', { name: '정리한 할 일' })
     expect(heading).toHaveFocus()
 
-    const input = screen.getByRole('textbox', { name: '브레인 덤프 입력' })
+    const input = screen.getByRole('textbox', { name: '브레인덤프 입력' })
     input.focus()
     fireEvent.change(input, { target: { value: '수정한 원문' } })
     expect(input).toHaveFocus()
@@ -486,7 +486,7 @@ describe('BrainDumpPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
     await screen.findByRole('heading', { name: '정리한 할 일' })
 
-    const editor = screen.getByRole('textbox', { name: '브레인 덤프 입력' })
+    const editor = screen.getByRole('textbox', { name: '브레인덤프 입력' })
     const writesBeforeConfirm = mocks.writeDraft.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: '선택한 2개 추가' }))
     expect(editor).toBeDisabled()
@@ -498,7 +498,7 @@ describe('BrainDumpPage', () => {
     expect(await screen.findByText('대시보드 도착')).toBeInTheDocument()
     rendered.unmount()
     renderPage()
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('')
   })
 
   it('등록 성공 뒤 화면 전환이 늦어져도 재등록과 입력을 계속 잠근다', async () => {
@@ -508,7 +508,7 @@ describe('BrainDumpPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
     await screen.findByRole('heading', { name: '정리한 할 일' })
 
-    const editor = screen.getByRole('textbox', { name: '브레인 덤프 입력' })
+    const editor = screen.getByRole('textbox', { name: '브레인덤프 입력' })
     const add = screen.getByRole('button', { name: '선택한 2개 추가' })
     fireEvent.click(add)
     await waitFor(() => expect(mocks.clearDraft).toHaveBeenCalledTimes(1))
@@ -555,7 +555,7 @@ describe('BrainDumpPage', () => {
     confirm.resolve({ data: {} })
     await act(async () => { await confirm.promise })
     expect(mocks.clearDraft).not.toHaveBeenCalled()
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('새 A 원문')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('새 A 원문')
     expect(screen.queryByText('대시보드 도착')).not.toBeInTheDocument()
   })
 
@@ -575,7 +575,7 @@ describe('BrainDumpPage', () => {
     await act(async () => { await confirm.promise })
 
     expect(mocks.clearDraft).not.toHaveBeenCalled()
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('다시 연 화면 원문')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('다시 연 화면 원문')
     expect(screen.queryByText('대시보드 도착')).not.toBeInTheDocument()
   })
 
@@ -641,7 +641,7 @@ describe('BrainDumpPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('분석 서버가 바빠요.')
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('발표 초안과 빨래')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('발표 초안과 빨래')
 
     fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
     expect(await screen.findByRole('heading', { name: '정리한 할 일' })).toBeInTheDocument()
@@ -661,7 +661,7 @@ describe('BrainDumpPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '선택한 1개 추가' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('등록을 완료하지 못했어요.')
-    expect(screen.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('발표 초안과 빨래')
+    expect(screen.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('발표 초안과 빨래')
     expect(screen.getByRole('checkbox', { name: '발표 초안 선택' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: '빨래 널기 선택' })).not.toBeChecked()
 

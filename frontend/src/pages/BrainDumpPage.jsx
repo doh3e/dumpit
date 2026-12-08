@@ -239,15 +239,15 @@ function AccountBrainDumpPage({ accountKey }) {
   return (
     <div className="brain-dump-page mx-auto max-w-2xl space-y-6">
       <header>
-        <h1 className="font-galmuri text-2xl font-bold text-dark">브레인 덤프</h1>
+        <h1 className="font-galmuri text-2xl font-bold text-dark">브레인덤프</h1>
         <p className="mt-2 text-sm font-semibold text-sub">
           머릿속에 있는 할 일을 형식 없이 적어보세요. AI가 실행할 수 있는 목록으로 정리해요.
         </p>
       </header>
 
-      <section className="surface-refined brain-dump-input-surface" aria-label="브레인 덤프 작성">
+      <section className="surface-refined brain-dump-input-surface" aria-label="브레인덤프 작성">
         <textarea
-          aria-label="브레인 덤프 입력"
+          aria-label="브레인덤프 입력"
           value={text}
           onChange={handleTextChange}
           disabled={isSaving}

@@ -5,7 +5,7 @@ const draftKey = (email) => `${DRAFT_PREFIX}${encodeURIComponent(email)}`
 
 async function openBrainDump(page) {
   await page.goto('/brain-dump')
-  await expect(page.getByRole('heading', { name: '브레인 덤프' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '브레인덤프' })).toBeVisible()
 }
 
 async function analyze(page) {
@@ -32,7 +32,7 @@ test('원문 초안은 계정별로 화면 이동·새로고침·세션 만료 �
   app.allowConsole('error', /status of 401/, 2, /\/api\/auth\/me$/)
   const rawText = '  첫 줄 그대로  \n둘째 줄\n'
   await openBrainDump(page)
-  const input = page.getByRole('textbox', { name: '브레인 덤프 입력' })
+  const input = page.getByRole('textbox', { name: '브레인덤프 입력' })
   await input.fill(rawText)
   await expect(page.getByText('원문 초안 저장됨', { exact: true })).toBeVisible()
 
@@ -73,7 +73,7 @@ test('원문 초안은 계정별로 화면 이동·새로고침·세션 만료 �
 
 test('분석 후보의 선택·편집 적용·취소를 보존해 선택한 값만 201 confirm payload로 보낸다', async ({ page, app }) => {
   await openBrainDump(page)
-  await page.getByRole('textbox', { name: '브레인 덤프 입력' }).fill('발표 자료와 이메일을 정리해줘')
+  await page.getByRole('textbox', { name: '브레인덤프 입력' }).fill('발표 자료와 이메일을 정리해줘')
   await analyze(page)
 
   const secondCheckbox = page.getByRole('checkbox', { name: '이메일 답장 선택' })
@@ -120,7 +120,7 @@ test('confirm fixture는 없는 dump·다른 계정을 거부하고 같은 dump 
   app.allowConsole('error', /status of 403/, 1, /\/api\/brain-dump\/[^/]+\/confirm$/)
   app.allowConsole('error', /status of 404/, 1, /\/api\/brain-dump\/[^/]+\/confirm$/)
   await openBrainDump(page)
-  await page.getByRole('textbox', { name: '브레인 덤프 입력' }).fill('fixture 계약 확인')
+  await page.getByRole('textbox', { name: '브레인덤프 입력' }).fill('fixture 계약 확인')
   await analyze(page)
 
   const dumpId = '11111111-1111-1111-1111-111111111111'
@@ -141,7 +141,7 @@ test('분석·등록 실패는 원문·이전 결과·선택·편집을 보존�
   app.allowConsole('error', /status of 503/, 1, /\/api\/brain-dump$/)
   app.allowConsole('error', /status of 500/, 1, /\/api\/brain-dump\/[^/]+\/confirm$/)
   await openBrainDump(page)
-  const input = page.getByRole('textbox', { name: '브레인 덤프 입력' })
+  const input = page.getByRole('textbox', { name: '브레인덤프 입력' })
   await input.fill('실패해도 보존할 원문')
   await analyze(page)
   await page.getByRole('checkbox', { name: '이메일 답장 선택' }).uncheck()
@@ -176,7 +176,7 @@ test('초안 삭제 실패는 confirm 성공을 되돌리거나 다시 보내지
   }, DRAFT_PREFIX)
 
   await openBrainDump(page)
-  await page.getByRole('textbox', { name: '브레인 덤프 입력' }).fill('삭제 실패 원문')
+  await page.getByRole('textbox', { name: '브레인덤프 입력' }).fill('삭제 실패 원문')
   await analyze(page)
   await page.getByRole('button', { name: '선택한 2개 추가' }).click()
 
@@ -195,7 +195,7 @@ test('초안 저장소 quota 실패는 입력 화면을 유지하고 성공 ACK�
   }, DRAFT_PREFIX)
 
   await openBrainDump(page)
-  const input = page.getByRole('textbox', { name: '브레인 덤프 입력' })
+  const input = page.getByRole('textbox', { name: '브레인덤프 입력' })
   await input.fill('저장되지 않아도 화면에는 남는다')
   await expect(input).toHaveValue('저장되지 않아도 화면에는 남는다')
   await expect(page.getByText('이 기기에 저장하지 못했어요', { exact: true })).toBeVisible()
@@ -217,6 +217,6 @@ test('초안 저장소 읽기 실패는 빈 입력과 명확한 오류 상태로
   }, { key: draftKey('a@example.test'), prefix: DRAFT_PREFIX })
 
   await openBrainDump(page)
-  await expect(page.getByRole('textbox', { name: '브레인 덤프 입력' })).toHaveValue('')
+  await expect(page.getByRole('textbox', { name: '브레인덤프 입력' })).toHaveValue('')
   await expect(page.getByText('이 기기에 저장하지 못했어요', { exact: true })).toBeVisible()
 })

@@ -109,7 +109,7 @@ describe('IdeaDumpPage', () => {
   it('첫 항목을 선택하고 검색한 다른 항목을 재조회 뒤에도 유지한다', async () => {
     renderPage()
 
-    expect(screen.getByRole('heading', { level: 1, name: '아이디어 덤프' })).toHaveClass('page-refined-heading')
+    expect(screen.getByRole('heading', { level: 1, name: '아이디어' })).toHaveClass('page-refined-heading')
     await waitFor(() => expect(screen.getByRole('textbox', { name: '아이디어 제목' })).toHaveValue('첫 번째 아이디어'))
     expect(screen.getByText('저장한 아이디어').parentElement).toHaveClass('surface-refined', 'px-5', 'py-3')
 
@@ -195,7 +195,7 @@ describe('IdeaDumpPage', () => {
     await screen.findByRole('textbox', { name: '아이디어 제목' })
 
     const dumpButton = screen.getByRole('button', { name: '덤프', exact: true })
-    const scratchInput = screen.getByRole('textbox', { name: '아이디어 덤프 입력' })
+    const scratchInput = screen.getByRole('textbox', { name: '아이디어 입력' })
     const extractButton = screen.getByRole('button', { name: 'AI로 아이디어 추출' })
     expect(dumpButton).toHaveClass('btn-refined', 'btn-refined-selected')
     expect(scratchInput).toHaveClass('input-refined')
@@ -246,7 +246,7 @@ describe('IdeaDumpPage', () => {
       },
     })
     renderPage()
-    const scratchInput = screen.getByRole('textbox', { name: '아이디어 덤프 입력' })
+    const scratchInput = screen.getByRole('textbox', { name: '아이디어 입력' })
     fireEvent.change(scratchInput, { target: { value: '분석할 원문' } })
     fireEvent.click(screen.getByRole('button', { name: 'AI로 아이디어 추출' }))
 
@@ -264,7 +264,7 @@ describe('IdeaDumpPage', () => {
       .mockRejectedValueOnce({ response: { data: { error: '분석 서버가 바빠요.' } } })
       .mockResolvedValueOnce({ data: { ideas: [] } })
     renderPage()
-    const scratchInput = screen.getByRole('textbox', { name: '아이디어 덤프 입력' })
+    const scratchInput = screen.getByRole('textbox', { name: '아이디어 입력' })
     fireEvent.change(scratchInput, { target: { value: '보존할 원문' } })
     fireEvent.click(screen.getByRole('button', { name: 'AI로 아이디어 추출' }))
 

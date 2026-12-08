@@ -297,7 +297,7 @@ export default function IdeaDumpPage() {
     localStorage.setItem(SCRATCH_KEY, value)
   }
 
-  const scratchTokenCost = 5 // 고정 5점 (브레인 덤프와 동일, 백엔드 IDEA_EXTRACT와 일치)
+  const scratchTokenCost = 5 // 고정 5점 (브레인덤프와 동일, 백엔드 IDEA_EXTRACT와 일치)
 
   const handleExtract = async () => {
     if (!scratchText.trim() || extracting) return
@@ -417,7 +417,7 @@ export default function IdeaDumpPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="page-refined-heading">아이디어 덤프</h1>
+          <h1 className="page-refined-heading">아이디어</h1>
           <p className="mt-2 text-sm font-semibold text-sub">
             생각을 자유롭게 쏟아내고, AI가 맥락을 잡아 정리해줘요.
           </p>
@@ -446,7 +446,7 @@ export default function IdeaDumpPage() {
         {inputMode === 'dump' ? (
           <>
             <textarea
-              aria-label="아이디어 덤프 입력"
+              aria-label="아이디어 입력"
               value={scratchText}
               onChange={(e) => handleScratchChange(e.target.value)}
               maxLength={MAX_SCRATCH}

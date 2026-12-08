@@ -253,7 +253,7 @@ export default function DashboardPage() {
             태스크 추가
           </button>
           <Link to="/brain-dump" className="btn-refined text-sm">
-            브레인 덤프
+            브레인덤프
           </Link>
         </div>
       </div>
