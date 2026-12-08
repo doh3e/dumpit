@@ -134,16 +134,28 @@ describe('PomodoroTimer 카운트다운', () => {
       .toHaveStyle({ color: 'var(--on-pomo-break)' })
   })
 
-  it('데스크톱 위젯에는 기존 색상 payload만 전달한다', () => {
+  it('데스크톱 페이로드가 --on-pomo-break를 breakOn으로 보낸다', async () => {
+    document.documentElement.style.setProperty('--on-pomo-break', '#B53528')
     const updatePomodoroState = vi.fn()
     window.dumpitDesktop = { updatePomodoroState }
-    render(<PomodoroTimer />)
+    const { container } = render(<PomodoroTimer />)
 
-    const payload = updatePomodoroState.mock.calls.find(([state]) => state.active)?.[0]
-    expect(Object.keys(payload.colors)).toEqual([
-      'focus', 'break', 'ring', 'soft', 'bg', 'card', 'fg', 'sub', 'line', 'edge', 'chip',
-      'shadowSm', 'onAccent',
-    ])
+    try {
+      const payload = updatePomodoroState.mock.calls.find(([state]) => state.active)?.[0]
+      expect(Object.keys(payload.colors)).toEqual([
+        'focus', 'break', 'breakOn', 'ring', 'soft', 'bg', 'card', 'fg', 'sub', 'line', 'edge', 'chip',
+        'shadowSm', 'onAccent',
+      ])
+      expect(payload.colors.breakOn).toBe('#B53528')
+
+      await click('집중시작')
+      await advance(60_000)
+
+      const progressRing = container.querySelectorAll('svg circle')[1]
+      expect(progressRing).toHaveAttribute('stroke', 'var(--on-pomo-break)')
+    } finally {
+      document.documentElement.style.removeProperty('--on-pomo-break')
+    }
   })
 
   it('위젯 열기와 설정은 평면 외관·아이콘 크기를 유지한 44px 히트 영역을 제공한다', () => {

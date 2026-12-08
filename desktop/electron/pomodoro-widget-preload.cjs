@@ -4,7 +4,8 @@ let lastTasksKey = ''
 
 const FALLBACK_COLORS = {
   focus: '#D13F30',
-  break: '#387F77',
+  break: '#F8DFD6',
+  breakOn: '#B53528',
   bg: '#F7EFDF',
   fg: '#33271E',
   sub: '#726553',
@@ -123,9 +124,13 @@ function setDerivedColors(root, colors) {
   const onAccent = supportedColor('onAccent')
   const focus = supportedColor('focus')
   const breakColor = supportedColor('break')
+  // 구버전 웹은 breakOn을 보내지 않고 휴식색도 진한 채움이다 — 그때는 받은 휴식색 위에서 대비가 나는 글자를 고른다
+  const breakText = parseCssColor(colors.breakOn)
+    ? colors.breakOn.trim()
+    : chooseAccessibleColor(breakColor, bg, [FALLBACK_COLORS.breakOn, onAccent, fg], 4.5)
 
   root.style.setProperty('--pomo-focus-text', chooseAccessibleColor(focus, bg, [onAccent, fg], 4.5))
-  root.style.setProperty('--pomo-break-text', chooseAccessibleColor(breakColor, bg, [onAccent, fg], 4.5))
+  root.style.setProperty('--pomo-break-text', breakText)
   root.style.setProperty('--control-border', chooseAccessibleColor(bg, '#FFFFFF', [edge, fg], 3))
   root.style.setProperty('--widget-title-text', chooseAccessibleColor(bg, '#FFFFFF', [sub, fg], 4.5))
 }

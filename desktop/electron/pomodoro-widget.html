@@ -9,10 +9,10 @@
     :root {
       --bg: #F7EFDF; --card: #FFFDF6; --fg: #33271E; --sub: #8C7C66;
       --line: #E0D2B6; --edge: #3A2C21; --chip: #F0DFBB;
-      --accent: #D95F52; --accent2: #3E8E85; --on-accent: #FFFBF0;
+      --accent: #D95F52; --on-accent: #FFFBF0;
       --shadow-sm: #DCC5A0;
       /* 뽀모 색 — 웹이 state 페이로드 colors로 덮어씀 (미수신 시 기본 토큰) */
-      --pomo-focus: var(--accent); --pomo-break: var(--accent2); --pomo-ring: var(--line);
+      --pomo-focus: var(--accent); --pomo-break: #F8DFD6; --pomo-ring: var(--line);
       --pomo-focus-text: #000000; --pomo-break-text: #000000;
       --control-border: var(--edge); --widget-title-text: var(--fg);
     }
@@ -20,7 +20,7 @@
       :root {
         --bg: #1F1B2E; --card: #2B2442; --fg: #F2E9D8; --sub: #9D93A8;
         --line: #413966; --edge: #141021; --chip: #3A3156;
-        --accent: #F09355; --accent2: #5FC4B4; --on-accent: #241E14;
+        --accent: #F09355; --on-accent: #241E14;
         --shadow-sm: #141021;
         --pomo-focus-text: var(--on-accent); --pomo-break-text: var(--on-accent);
         --control-border: var(--fg);
@@ -267,7 +267,7 @@
     }
 
     body.break .progress {
-      stroke: var(--pomo-break);
+      stroke: var(--pomo-break-text);
     }
 
     body.idle .mode {

@@ -217,7 +217,8 @@ test('위젯 상태가 모드, 시간 의미, 스킨 색상과 선택된 태스�
   const { document, elements, rootVariables } = harness
   const colors = {
     focus: '#D95F52',
-    break: '#3E8E85',
+    break: '#F8DFD6',
+    breakOn: '#B53528',
     ring: '#E0D2B6',
     bg: '#F7EFDF',
     card: '#FFFDF6',
@@ -257,7 +258,8 @@ test('위젯 상태가 모드, 시간 의미, 스킨 색상과 선택된 태스�
   assert.equal(document.body.classList.contains('break'), false)
   assert.equal(document.body.classList.contains('idle'), false)
   assert.equal(rootVariables.get('--pomo-focus'), '#D95F52')
-  assert.equal(rootVariables.get('--pomo-break'), '#3E8E85')
+  assert.equal(rootVariables.get('--pomo-break'), '#F8DFD6')
+  assert.equal(rootVariables.get('--pomo-break-text'), '#B53528')
   assert.equal(rootVariables.get('--pomo-ring'), '#E0D2B6')
   assert.equal(rootVariables.get('--bg'), '#F7EFDF')
   assert.equal(rootVariables.get('--card'), '#FFFDF6')
@@ -298,6 +300,40 @@ test('밝기가 비슷한 뽀모도로 스킨도 focus와 break 글자 대비를
   assert.equal(harness.rootVariables.get('--pomo-focus'), colors.focus)
   assert.equal(harness.rootVariables.get('--pomo-break'), colors.break)
   assert.equal(harness.rootVariables.get('--on-accent'), colors.onAccent)
+})
+
+test('breakOn이 오면 --pomo-break-text를 그 값으로 둔다', () => {
+  const harness = loadWidgetPreload()
+
+  sendState(harness, {
+    colors: {
+      break: '#563C46',
+      breakOn: ' #F29F68 ',
+      bg: '#1F1B2E',
+      fg: '#F2E9D8',
+      onAccent: '#241E14',
+    },
+  })
+
+  assert.equal(harness.rootVariables.get('--pomo-break'), '#563C46')
+  assert.equal(harness.rootVariables.get('--pomo-break-text'), '#F29F68')
+})
+
+test('breakOn이 없으면 대체 색으로 읽히는 글자를 고른다', () => {
+  const chrome = { bg: '#F7EFDF', fg: '#33271E', onAccent: '#FFFBF0' }
+
+  const oldWeb = loadWidgetPreload()
+  sendState(oldWeb, { colors: { ...chrome, break: '#387F77' } })
+  assert.ok(contrastRatio(oldWeb.rootVariables.get('--pomo-break-text'), '#387F77') >= 4.5)
+
+  const emptyBreakOn = loadWidgetPreload()
+  sendState(emptyBreakOn, { colors: { ...chrome, break: '#387F77', breakOn: '' } })
+  assert.ok(contrastRatio(emptyBreakOn.rootVariables.get('--pomo-break-text'), '#387F77') >= 4.5)
+
+  const noBreak = loadWidgetPreload()
+  sendState(noBreak, { colors: chrome })
+  assert.equal(noBreak.rootVariables.get('--pomo-break-text'), '#B53528')
+  assert.ok(contrastRatio(noBreak.rootVariables.get('--pomo-break-text'), '#F8DFD6') >= 4.5)
 })
 
 test('낮은 대비의 스킨 chrome 색은 원본 payload를 보존하고 조작 경계와 제목색만 파생한다', () => {
@@ -453,4 +489,12 @@ test('위젯 HTML이 preload가 사용하는 DOM 요소를 제공한다', () => 
   for (const id of requiredIds) {
     assert.match(html, new RegExp(`<[^>]+\\bid=["']${id}["']`), `id="${id}" 요소가 필요합니다`)
   }
+})
+
+test('위젯 HTML은 휴식 바탕을 옅은 색으로 두고 진행 링은 진한 휴식 글자색으로 그린다', () => {
+  const html = fs.readFileSync(widgetHtmlPath, 'utf8')
+
+  assert.doesNotMatch(html, /--accent2/)
+  assert.match(html, /--pomo-break:\s*#F8DFD6;/)
+  assert.match(html, /body\.break \.progress\s*\{\s*stroke:\s*var\(--pomo-break-text\);\s*\}/)
 })
