@@ -22,8 +22,8 @@ import { useContentFrame } from '../src/layout/useContentFrame';
 import { PLANET_SPRITES } from '../src/shop/spriteRegistry';
 import { STICKER_SPRITES } from '../src/tasks/stickers';
 import { useSkinPreview } from '../src/theme/ThemeProvider';
-import type { Equipments } from '../src/theme/compose';
-import { BG_SKINS, CHROME_SKINS, POMO_SKINS, skinKey } from '../src/theme/skins';
+import { composeTheme, type Equipments } from '../src/theme/compose';
+import { BG_SKINS, CHROME_SKINS, skinKey } from '../src/theme/skins';
 import { useTheme } from '../src/theme/useTheme';
 
 // 웹 SHOP_TABS 순서 대응 — 탭 키는 slot(스티커만 type)
@@ -51,8 +51,8 @@ function swatchesFor(item: CatalogItem, scheme: 'light' | 'dark'): string[] | nu
     return [c.chromeBg, c.chromeLine];
   }
   if (item.slot === 'POMODORO') {
-    const p = POMO_SKINS[key][scheme];
-    return [p.focus, p.restText];
+    const { pomo } = composeTheme(scheme, { POMODORO: item.code });
+    return [pomo.focus, pomo.restLine];
   }
   return null;
 }

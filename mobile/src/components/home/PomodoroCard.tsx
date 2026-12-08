@@ -47,7 +47,7 @@ export function PomodoroCard() {
     );
   }
 
-  // 실행 중엔 버튼이 상태를 입는다 — 라벨·색(틸)로 "지금 돌아가는 중"을 표시
+  // 실행 중 상태는 버튼 라벨로만 드러낸다 — 한 테마 한 색이라 focus 변형도 primary와 같은 색이다
   const paused = session.pausedAt != null;
   const buttonLabel =
     derived.phase === 'DONE' ? '완료 · 정리하기'

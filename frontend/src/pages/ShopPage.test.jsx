@@ -160,7 +160,7 @@ describe('ShopPage', () => {
     const pomodoroPreview = pomodoroCard.querySelector('[data-skin-pomodoro="candy"]')
     expect(pomodoroPreview).not.toBeNull()
     expect([...pomodoroPreview.querySelectorAll('span')].map((swatch) => swatch.style.backgroundColor))
-      .toEqual(['var(--pomo-focus)', 'var(--pomo-break)'])
+      .toEqual(['var(--pomo-focus)', 'var(--pomo-break-line)'])
   })
 
   it('PLANET 미리보기는 refined Dialog로 열고 실제 THEME 장착 API를 유지한다', async () => {

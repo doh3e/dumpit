@@ -20,7 +20,7 @@ type Props = {
   surfaceStyle?: StyleProp<ViewStyle>;
 };
 
-/** 선택형 칩 — 카테고리·마감모드·리스트 탭 공용. 기본 retro는 선택 시 틸 채움이다. */
+/** 선택형 칩 — 카테고리·마감모드·리스트 탭 공용. */
 export function Chip({
   label, appearance = 'retro', selected = false, onPress, emoji, icon, disabled,
   accessibilityLabel, accessibilityHint, insetTarget = false, style, targetStyle, surfaceStyle,

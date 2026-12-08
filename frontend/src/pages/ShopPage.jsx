@@ -17,7 +17,7 @@ import {
 const PREVIEW_TOKENS = {
   bg: ['--bg', '--accent', '--chip'],
   chrome: ['--chrome-bg', '--chrome-line'],
-  pomo: ['--pomo-focus', '--pomo-break'],
+  pomo: ['--pomo-focus', '--pomo-break-line'],
 }
 const PREVIEW_SKIN_ATTRIBUTES = {
   bg: 'data-skin-bg',

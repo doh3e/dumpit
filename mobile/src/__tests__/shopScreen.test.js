@@ -61,6 +61,7 @@ jest.mock('../components/shop/PixelSprite', () => {
 const { RetroCard } = require('../components/retro/RetroCard');
 const { ThemeProvider, useSkinPreview } = require('../theme/ThemeProvider');
 const { BG_SKINS, CHROME_SKINS } = require('../theme/skins');
+const { composeTheme } = require('../theme/compose');
 const { palettes } = require('../theme/tokens');
 const { useTheme } = require('../theme/useTheme');
 const ShopScreen = require('../../app/shop').default;
@@ -531,6 +532,23 @@ describe('상점 카테고리와 출처', () => {
       .map((node) => node.props.accessibilityLabel);
     expect(labels).toEqual(expect.arrayContaining(['배경', '크롬', '뽀모도로', '행성', '축하', '스티커']));
     expect(labels).not.toContain('정거장');
+    await unmount(tree);
+  });
+
+  it('뽀모도로 견본은 집중 채움과 진한 휴식선을 보여준다 (웹 --pomo-focus·--pomo-break-line)', async () => {
+    mockCatalog.items.push({
+      code: 'pomo.candy', type: 'THEME', slot: 'POMODORO', name: '사탕 뽀모도로',
+      description: '견본', price: 30, tier: 'COLOR', owned: false, equipped: false,
+    });
+    const tree = await renderShop();
+    await chooseTab(tree, '뽀모도로');
+    const swatches = itemCard(tree, '사탕 뽀모도로').findAll(
+      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.width === 11,
+    );
+    const { pomo } = composeTheme('light', { POMODORO: 'pomo.candy' });
+    expect(swatches.map((node) => StyleSheet.flatten(node.props.style).backgroundColor))
+      .toEqual([pomo.focus, pomo.restLine]);
+    expect(pomo.restLine).not.toBe(pomo.rest);
     await unmount(tree);
   });
 
