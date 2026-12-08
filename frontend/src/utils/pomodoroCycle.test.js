@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextAfterFocus, autoStartNextFocus } from './pomodoroCycle'
+import { nextAfterFocus, autoStartNextFocus, pomodoroModeLabel } from './pomodoroCycle'
 
 describe('nextAfterFocus', () => {
   it('세트 1(기존 동작)은 항상 짧은 휴식 - DONE 없음', () => {
@@ -39,5 +39,37 @@ describe('autoStartNextFocus', () => {
     expect(autoStartNextFocus(1)).toBe(false)
     expect(autoStartNextFocus(2)).toBe(true)
     expect(autoStartNextFocus(0)).toBe(true)
+  })
+})
+
+describe('pomodoroModeLabel', () => {
+  const idle = { running: false, mode: 'FOCUS', remaining: 1500, total: 1500, currentSet: 0, setsTarget: 4 }
+
+  it('대기는 FOCUS와 이번 세트 번호', () => {
+    expect(pomodoroModeLabel(idle)).toBe('FOCUS 1/4')
+  })
+
+  it('진행 중 휴식은 방금 끝낸 세트 번호', () => {
+    expect(pomodoroModeLabel({ ...idle, running: true, mode: 'BREAK', remaining: 200, total: 300, currentSet: 1 }))
+      .toBe('BREAK 1/4')
+  })
+
+  it('멈췄는데 남은 시간이 전체보다 적으면 PAUSE', () => {
+    expect(pomodoroModeLabel({ ...idle, remaining: 1499 })).toBe('PAUSE')
+    expect(pomodoroModeLabel({ ...idle, mode: 'BREAK', remaining: 10, total: 300, currentSet: 1 })).toBe('PAUSE')
+  })
+
+  it('무한 세트(0)는 번호만', () => {
+    expect(pomodoroModeLabel({ ...idle, running: true, remaining: 1000, currentSet: 2, setsTarget: 0 }))
+      .toBe('FOCUS 3')
+  })
+
+  it('세트 1은 FOCUS 1/1', () => {
+    expect(pomodoroModeLabel({ ...idle, setsTarget: 1 })).toBe('FOCUS 1/1')
+  })
+
+  it('번호는 목표 세트를 넘지 않는다', () => {
+    expect(pomodoroModeLabel({ ...idle, running: true, remaining: 10, currentSet: 4, setsTarget: 4 }))
+      .toBe('FOCUS 4/4')
   })
 })

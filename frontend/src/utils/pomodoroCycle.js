@@ -9,3 +9,9 @@ export function nextAfterFocus({ completedSets, setsTarget, longBreakEvery }) {
 export function autoStartNextFocus(setsTarget) {
   return setsTarget !== 1
 }
+
+export function pomodoroModeLabel({ running, mode, remaining, total, currentSet, setsTarget }) {
+  if (!running && remaining < total) return 'PAUSE'
+  const n = mode === 'FOCUS' ? currentSet + 1 : currentSet
+  return `${mode} ${setsTarget === 0 ? n : `${Math.min(n, setsTarget)}/${setsTarget}`}`
+}

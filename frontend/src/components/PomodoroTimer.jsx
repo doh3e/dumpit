@@ -2,9 +2,10 @@ import { useId, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import api from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import { setPomodoroFocus, clearPomodoroFocus } from '../services/pomodoroFocus'
-import { nextAfterFocus, autoStartNextFocus } from '../utils/pomodoroCycle'
-import { iconProps } from '../assets/icons'
+import { nextAfterFocus, autoStartNextFocus, pomodoroModeLabel } from '../utils/pomodoroCycle'
 import { announce } from '../utils/announce'
+import PixelIcon from './common/PixelIcon'
+import PixelMark from './common/PixelMark'
 
 const DEFAULT_FOCUS_MIN = 25
 const DEFAULT_BREAK_MIN = 5
@@ -47,7 +48,15 @@ function openDesktopPomodoroWidget() {
   window.dumpitDesktop?.openPomodoroWidget?.()
 }
 
-export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', compact = false }) {
+function mmss(seconds) {
+  const s = Math.max(0, seconds)
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+
+const POMO_FOCUS_STEP =
+  '0 -2px 0 0 var(--pomo-focus), 0 2px 0 0 var(--pomo-focus), -2px 0 0 0 var(--pomo-focus), 2px 0 0 0 var(--pomo-focus)'
+
+export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
   const { refreshCoins } = useAuth()
   const focusMinId = useId()
   const breakMinId = useId()
@@ -60,7 +69,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
   const [longBreakMin, setLongBreakMin] = useState(() => loadIntSetting('dumpit_pomodoro_long_break', DEFAULT_LONG_BREAK_MIN, MIN_MIN, MAX_MIN))
   const [longBreakEvery, setLongBreakEvery] = useState(() => loadIntSetting('dumpit_pomodoro_long_every', DEFAULT_LONG_EVERY, 2, MAX_SETS))
   const [currentSet, setCurrentSet] = useState(0) // 이번 런에서 완료한 집중 수
-  const [setsDone, setSetsDone] = useState(null) // "N세트 완료!" 배너 — 다음 시작/리셋까지 유지
+  const [setsDone, setSetsDone] = useState(null) // "N세트 완료" 상태 줄 — 다음 시작/리셋까지 유지
   const [activeBreakMin, setActiveBreakMin] = useState(breakMin) // 진행 중 휴식 길이(긴 휴식 대응)
   const [mode, setMode] = useState(MODE.FOCUS)
   const [remaining, setRemaining] = useState(focusMin * 60)
@@ -387,43 +396,117 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
     })
   }, [toggle, reset])
 
+  const elapsedSec = total - remaining
+  const fillPct = `${Math.min(100, Math.max(0, progress))}%`
+  const lineColor = isFocus ? 'var(--pomo-focus)' : 'var(--pomo-break-line)'
+  const isIdle = !running && isFocus && remaining === total && currentSet === 0
+  const modeLabel = pomodoroModeLabel({ running, mode, remaining, total, currentSet, setsTarget })
+  const hasTasks = activeTasks.length > 0
+  const emptyTaskLabel = hasTasks ? '선택 안 함' : '할 일이 없어요'
+  const showCoin = coinToast > 0
+  const settingInputClass = 'w-16 text-xs font-bold border border-line px-2 py-1 bg-card'
+
   return (
-    <div className={`flex flex-col items-center gap-2 ${compact ? 'p-2' : 'p-3'}`}>
-      <div className="flex items-center gap-2">
-        <div
-          className="text-[0.625rem] font-black px-3 py-1 rounded-full border border-edge"
-          style={{
-            background: isFocus ? 'var(--pomo-focus)' : 'var(--pomo-break)',
-            color: isFocus ? 'var(--on-pomo-focus)' : 'var(--on-pomo-break)',
-          }}
+    <div className="flex flex-col gap-[8px] w-full">
+      {/* 큰 글자(125%)에서는 오른쪽 묶음이 다음 줄로 내려가고, 라벨은 글자 단위로 쪼개지지 않는다 */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="whitespace-nowrap font-galmuri text-[.8125rem] font-bold text-dark">뽀모도로</span>
+        <span className="ml-auto flex items-center gap-1">
+          <span className="whitespace-nowrap font-dungeon text-[.6875rem] text-primary">{modeLabel}</span>
+          {isDesktop && (
+            <button
+              type="button"
+              onClick={openDesktopPomodoroWidget}
+              className="px-hit flex items-center justify-center text-dark"
+              aria-label="뽀모도로 위젯 열기"
+              title="뽀모도로 위젯 열기"
+            >
+              <PixelIcon name="expand" size={24} />
+            </button>
+          )}
+        </span>
+      </div>
+
+      <div className="relative m-[2px] flex items-center justify-between gap-1 py-[6px] pr-[4px] pl-[8px] bg-card px-frame [--px-c:var(--line)] hover:[--px-c:var(--px-line)] has-[:focus-visible]:[outline:var(--focus-w)_solid_var(--accent-text)] has-[:focus-visible]:[outline-offset:2px]">
+        <span className="flex min-w-0 flex-col gap-px">
+          <span className="text-[.65625rem] text-sub">집중할 일</span>
+          <span className={`font-galmuri text-[.8125rem] font-bold leading-[1.35] px-clamp2 ${selectedTask ? 'text-dark' : 'text-sub'}`}>
+            {selectedTask?.title ?? emptyTaskLabel}
+          </span>
+        </span>
+        <PixelMark name="chevron" size={24} className="flex-none text-sub" />
+        {/* 보이는 칸은 그림이고 조작은 투명한 네이티브 select가 받는다(키보드·스크린리더·모바일 피커) */}
+        <select
+          aria-label="집중할 일"
+          value={selectedTaskId}
+          onChange={(e) => setSelectedTaskId(e.target.value)}
+          disabled={!hasTasks}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 text-base disabled:cursor-default"
         >
-          {isFocus ? 'FOCUS' : 'BREAK'}
-        </div>
-        {isDesktop && (
-          <button
-            onClick={openDesktopPomodoroWidget}
-            className="group min-w-[44px] min-h-[44px] flex items-center justify-center"
-            aria-label="뽀모도로 위젯 열기"
-            title="뽀모도로 위젯 열기"
-          >
-            <span className="w-6 h-6 flex items-center justify-center rounded-md border border-line bg-card group-hover:bg-primary-soft transition-colors">
-              <img {...iconProps('arrowhead', 14)} alt="" className="w-3.5 h-3.5 object-contain" />
-            </span>
-          </button>
-        )}
+          <option value="">{emptyTaskLabel}</option>
+          {activeTasks.map((t) => (
+            <option key={t.taskId} value={t.taskId}>
+              {t.title}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div
+        role="timer"
+        aria-live="off"
+        aria-label={`${isFocus ? '집중' : '휴식'} 남은 시간 ${Math.floor(remaining / 60)}분 ${remaining % 60}초`}
+        className="flex flex-col gap-1"
+      >
+        <span className="relative block h-[4px] bg-line">
+          <span data-testid="pomodoro-fill" className="absolute inset-y-0 left-0" style={{ width: fillPct, background: lineColor }} />
+          <span
+            data-testid="pomodoro-knob"
+            className="absolute top-[-4px] -ml-[4px] w-[8px] h-[12px]"
+            style={{ left: fillPct, background: lineColor }}
+          />
+        </span>
+        <span className={`flex justify-between font-dungeon text-[.6875rem] text-sub ${blinking ? 'px-blink' : ''}`}>
+          <span data-testid="pomodoro-elapsed">{mmss(elapsedSec)}</span>
+          <span>{mmss(total)}</span>
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between">
         <button
-          onClick={() => setShowSettings(!showSettings)}
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:opacity-70 transition-opacity"
-          aria-expanded={showSettings}
-          aria-label="타이머 설정"
-          title="타이머 설정"
+          type="button"
+          onClick={reset}
+          disabled={isIdle}
+          className="px-hit flex w-[36px] h-[36px] items-center justify-center text-dark disabled:opacity-40"
+          aria-label="그만하기"
+          title="그만하기"
         >
-          <img {...iconProps('setting', 20)} alt="설정" className="w-5 h-5 object-contain" />
+          <PixelIcon name="stop" size={24} />
+        </button>
+        <button
+          type="button"
+          onClick={toggle}
+          className="px-hit m-[2px] flex w-[48px] h-[48px] items-center justify-center"
+          style={{ background: 'var(--pomo-focus)', color: 'var(--on-pomo-focus)', boxShadow: POMO_FOCUS_STEP }}
+          aria-label={running ? '일시정지' : '시작'}
+          title={running ? '일시정지' : '시작'}
+        >
+          <PixelIcon name={running ? 'pause' : 'play'} size={24} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowSettings((v) => !v)}
+          className="px-hit flex w-[36px] h-[36px] items-center justify-center text-dark"
+          aria-expanded={showSettings}
+          aria-label="뽀모도로 설정"
+          title="뽀모도로 설정"
+        >
+          <PixelIcon name="setting" size={24} />
         </button>
       </div>
 
       {showSettings && (
-        <div className="w-full border border-line rounded-lg p-2 space-y-2" style={{ background: 'var(--pomo-soft)' }}>
+        <div className="m-[2px] px-frame bg-card p-2 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor={focusMinId} className="text-[0.625rem] font-bold text-sub">집중 (분)</label>
             <input
@@ -433,7 +516,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
               max={MAX_MIN}
               value={focusMin}
               onChange={(e) => setFocusMin(Number(e.target.value))}
-              className="w-16 text-xs font-bold border border-line rounded px-2 py-1 bg-card"
+              className={settingInputClass}
             />
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -445,7 +528,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
               max={MAX_MIN}
               value={breakMin}
               onChange={(e) => setBreakMin(Number(e.target.value))}
-              className="w-16 text-xs font-bold border border-line rounded px-2 py-1 bg-card"
+              className={settingInputClass}
             />
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -454,7 +537,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
               id={setsTargetId}
               value={setsTarget}
               onChange={(e) => setSetsTarget(Number(e.target.value))}
-              className="w-16 text-xs font-bold border border-line rounded px-1 py-1 bg-card"
+              className="w-16 text-xs font-bold border border-line px-1 py-1 bg-card"
             >
               {Array.from({ length: MAX_SETS }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -474,7 +557,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
                   max={MAX_MIN}
                   value={longBreakMin}
                   onChange={(e) => setLongBreakMin(Number(e.target.value))}
-                  className="w-16 text-xs font-bold border border-line rounded px-2 py-1 bg-card"
+                  className={settingInputClass}
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -486,109 +569,28 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
                   max={MAX_SETS}
                   value={longBreakEvery}
                   onChange={(e) => setLongBreakEvery(Number(e.target.value))}
-                  className="w-16 text-xs font-bold border border-line rounded px-2 py-1 bg-card"
+                  className={settingInputClass}
                 />
               </div>
             </>
           )}
-          <button
-            onClick={() => saveSettings(focusMin, breakMin, setsTarget, longBreakMin, longBreakEvery)}
-            className="w-full btn-retro text-on-accent text-[0.625rem] py-1.5"
-            style={{ background: 'var(--accent-fill)' }}
-          >
-            적용
-          </button>
+          <div className="flex">
+            <button
+              type="button"
+              onClick={() => saveSettings(focusMin, breakMin, setsTarget, longBreakMin, longBreakEvery)}
+              className="px-btn flex-1"
+            >
+              적용
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="relative w-28 h-28">
-        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-          <circle
-            cx="50" cy="50" r="42"
-            fill="none"
-            stroke="var(--pomo-ring)"
-            strokeWidth="6"
-          />
-          <circle
-            cx="50" cy="50" r="42"
-            fill="none"
-            stroke={isFocus ? 'var(--pomo-focus)' : 'var(--pomo-break-line)'}
-            strokeWidth="6"
-            strokeLinecap="round"
-            strokeDasharray={`${2 * Math.PI * 42}`}
-            strokeDashoffset={`${2 * Math.PI * 42 * (1 - progress / 100)}`}
-            className="transition-all duration-1000 ease-linear"
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span
-            data-testid="pomodoro-clock"
-            role="timer"
-            aria-live="off"
-            aria-label={`${isFocus ? '집중' : '휴식'} 남은 시간 ${min}분 ${sec}초`}
-            className={`font-dungeon text-xl text-dark tracking-wider ${blinking ? 'px-blink' : ''}`}
-          >
-            {min}:{sec}
-          </span>
-        </div>
-      </div>
-
-      {activeTasks.length > 0 && (
-        <select
-          aria-label="집중할 태스크"
-          value={selectedTaskId}
-          onChange={(e) => setSelectedTaskId(e.target.value)}
-          className="w-full text-[0.625rem] font-bold border border-line rounded-lg px-2 py-1.5 bg-card truncate"
-        >
-          <option value="">집중할 태스크 선택</option>
-          {activeTasks.map((t) => (
-            <option key={t.taskId} value={t.taskId}>
-              {t.title}
-            </option>
-          ))}
-        </select>
-      )}
-
-      <div className="flex items-center gap-2 w-full">
-        <button
-          onClick={toggle}
-          style={{
-            background: running ? 'var(--pomo-soft)' : isFocus ? 'var(--pomo-focus)' : 'var(--pomo-break)',
-            color: running ? undefined : isFocus ? 'var(--on-pomo-focus)' : 'var(--on-pomo-break)',
-          }}
-          className={`btn-retro flex-1 text-xs py-2 ${running ? 'text-dark' : ''}`}
-        >
-          {running ? '일시정지' : isFocus ? '집중시작' : '쉬기시작'}
-        </button>
-        <button
-          onClick={reset}
-          className="btn-retro text-xs py-2 px-3"
-        >
-          초기화
-        </button>
-      </div>
-
-      {/* Set progress — 세트 1은 기존 화면 그대로(표시 없음) */}
-      {setsTarget !== 1 && setsDone == null && (currentSet > 0 || running) && (
-        <p className="text-[0.625rem] font-bold text-sub">
-          {setsTarget === 0
-            ? (isFocus ? `${currentSet + 1}세트째` : `${currentSet}세트 완료`)
-            : (isFocus ? `${Math.min(currentSet + 1, setsTarget)}/${setsTarget} 세트` : `${currentSet}/${setsTarget} 세트 완료`)}
-        </p>
-      )}
-      {setsDone != null && (
-        <p className="text-[0.625rem] font-black text-primary">{setsDone}세트 완료! 수고했어요</p>
-      )}
-
-      {completedCount > 0 && (
-        <p className="text-[0.625rem] font-bold text-sub">
-          오늘 {completedCount}회 집중 완료
-        </p>
-      )}
-
-      {coinToast && (
-        <div className="animate-bounce text-xs font-black text-primary">
-          +{coinToast} C 획득!
+      {(setsDone != null || showCoin || completedCount > 0) && (
+        <div className="flex flex-col gap-[2px] font-dungeon text-[.6875rem]">
+          {setsDone != null && <p className="text-primary">{setsDone}세트 완료</p>}
+          {showCoin && <p className="text-primary">+{coinToast} C 획득</p>}
+          {completedCount > 0 && <p className="text-sub">오늘 집중 {completedCount}번</p>}
         </div>
       )}
     </div>

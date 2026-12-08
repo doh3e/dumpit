@@ -196,18 +196,14 @@ describe('Sidebar', () => {
     expect(onCloseDrawer).toHaveBeenCalledOnce()
   })
 
-  it('추천 할 일과 전체 할 일 목록을 compact 타이머에 그대로 전달한다', () => {
+  it('추천 할 일과 전체 할 일 목록을 플레이어에 그대로 전달한다', () => {
     const tasks = [
       { taskId: 7, title: '발표 초안' },
       { taskId: 8, title: '빨래 널기' },
     ]
     renderSidebar({ tasks, focusRecommendation: { task: tasks[0] } })
 
-    expect(pomodoroMock).toHaveBeenCalledWith(expect.objectContaining({
-      tasks,
-      recommendedTaskId: 7,
-      compact: true,
-    }))
+    expect(pomodoroMock).toHaveBeenLastCalledWith({ tasks, recommendedTaskId: 7 })
   })
 
   it('사이드바에 행성 로고 이미지가 없다', () => {

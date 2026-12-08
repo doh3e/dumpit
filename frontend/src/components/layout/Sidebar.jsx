@@ -95,7 +95,6 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
       <PomodoroTimer
         tasks={tasks}
         recommendedTaskId={focusRecommendation?.task?.taskId}
-        compact
       />
 
       <div aria-hidden className="px-dots my-3" />
