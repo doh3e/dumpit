@@ -55,6 +55,19 @@ describe('TaskListCard', () => {
     expect(screen.getAllByText('루틴')).toHaveLength(1)
   })
 
+  it('레거시 ROUTINE 카테고리 루틴 태스크는 루틴을 칩으로만 한 번 보인다', () => {
+    const legacySections = {
+      ...sections,
+      today: [{ ...task, taskId: 23, title: '옛 루틴', category: 'ROUTINE', routineId: 6 }],
+    }
+    render(
+      <MemoryRouter>
+        <TaskListCard sections={legacySections} onToggle={vi.fn()} onEdit={vi.fn()} onStickerChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByText('루틴')).toHaveLength(1)
+  })
+
   it('선택 탭과 완료 영역의 상태를 접근 가능하게 노출한다', () => {
     render(
       <MemoryRouter>

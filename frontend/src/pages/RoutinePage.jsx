@@ -277,7 +277,7 @@ export default function RoutinePage() {
                         </span>
                         {routine.category && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[0.625rem] font-black text-sub">
-                            <img {...iconProps(getCategory(routine.category).icon, 14)} alt="" className="w-3 h-3 object-contain" />
+                            <img {...iconProps(getCategory(routine.category).icon, 12)} alt="" className="w-3 h-3 object-contain" />
                             {getCategory(routine.category).label}
                           </span>
                         )}

@@ -12,7 +12,6 @@ import { effectivePriority } from '../utils/priority'
 import { buildPriorityPatch } from '../utils/priorityPatch'
 import { iconProps } from '../assets/icons'
 
-
 function formatDateTimeInput(d) {
   const pad = (value) => String(value).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
@@ -220,22 +219,22 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
               <span className="text-xs text-sub">루틴 태스크의 카테고리는 루틴에서 바꿀 수 있어요.</span>
             </div>
           ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {TASK_CATEGORIES.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                onClick={() => setCategory(c.value)}
-                aria-pressed={category === c.value}
-                className={`btn-refined !rounded-full !px-3 text-xs ${category === c.value ? 'btn-refined-selected' : ''}`}
-              >
-                <span className="inline-flex items-center gap-1">
-                  <img {...iconProps(c.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
-                  {c.label}
-                </span>
-              </button>
-            ))}
-          </div>
+            <div className="flex flex-wrap gap-1.5">
+              {TASK_CATEGORIES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  onClick={() => setCategory(c.value)}
+                  aria-pressed={category === c.value}
+                  className={`btn-refined !rounded-full !px-3 text-xs ${category === c.value ? 'btn-refined-selected' : ''}`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <img {...iconProps(c.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
+                    {c.label}
+                  </span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
 

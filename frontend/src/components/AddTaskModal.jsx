@@ -9,7 +9,6 @@ import { getTodayDeadline } from '../utils/deadlineMode'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { iconProps } from '../assets/icons'
 
-
 function formatDateTimeInput(d) {
   const pad = (value) => String(value).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`

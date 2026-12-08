@@ -58,6 +58,11 @@ describe('TaskBoardModal', () => {
     expect(screen.getAllByText('루틴')).toHaveLength(1)
   })
 
+  it('레거시 ROUTINE 카테고리 루틴 태스크는 루틴을 칩으로만 한 번 보인다', () => {
+    renderBoard({ today: [{ ...first, category: 'ROUTINE', routineId: 6 }] })
+    expect(screen.getAllByText('루틴')).toHaveLength(1)
+  })
+
   it('실제 Dialog 안에서 중요도순과 마감순을 전환하고 선택 상태를 노출한다', () => {
     renderBoard({ today: [second, first] })
 

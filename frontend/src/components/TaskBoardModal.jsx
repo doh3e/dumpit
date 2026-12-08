@@ -65,7 +65,7 @@ function TaskRow({ task, onEdit, onToggle }) {
               <img {...iconProps(category.icon, 12)} alt="" className="w-3 h-3 object-contain" />
               {category.label}
             </span>
-            {task.routineId && (
+            {task.routineId && task.category !== 'ROUTINE' && (
               <span className="cat-chip cat-routine inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.625rem] font-bold">
                 <img {...iconProps('routine', 12)} alt="" className="w-3 h-3 object-contain" />
                 루틴

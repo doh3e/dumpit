@@ -558,7 +558,7 @@ export default function MyPage() {
                     <div
                       role="img"
                       aria-label={percent == null ? `${r.name} 성공률 없음` : `${r.name} 성공률 ${percent}%`}
-                      className="h-2 w-full overflow-hidden rounded-full bg-black/10"
+                      className="h-2 w-full overflow-hidden rounded-full bg-chip"
                     >
                       <div className="h-full bg-primary" style={{ width: `${percent ?? 0}%` }} />
                     </div>
