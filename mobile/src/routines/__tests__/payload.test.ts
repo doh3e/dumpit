@@ -1,11 +1,12 @@
 import { buildRoutinePayload, emptyRoutineForm, formFromRoutine, validateRoutineForm } from '../payload';
 import type { RoutineResponse } from '../../api/types';
 
-const form = { ...emptyRoutineForm('2026-07-24'), name: '아침 운동' };
+const form = { ...emptyRoutineForm('2026-07-24'), name: '아침 운동', category: 'WORK' as const };
 
 describe('validateRoutineForm', () => {
   it('이름·반복 필수값·시간 순서 검증', () => {
     expect(validateRoutineForm(form)).toBeNull();
+    expect(validateRoutineForm({ ...form, category: null })).toBe('카테고리를 골라주세요.');
     expect(validateRoutineForm({ ...form, name: '  ' })).toContain('이름');
     expect(validateRoutineForm({ ...form, repeatType: 'WEEKLY' })).toContain('요일');
     expect(validateRoutineForm({ ...form, repeatType: 'MONTHLY' })).toContain('날짜');
@@ -34,6 +35,16 @@ describe('buildRoutinePayload (웹 buildPayload 이식)', () => {
   });
 });
 
+describe('buildRoutinePayload 카테고리', () => {
+  it('category와 applyCategoryToPast 매핑', () => {
+    const p = buildRoutinePayload({ ...form, category: 'HEALTH' }, true);
+    expect(p).toMatchObject({ category: 'HEALTH', applyCategoryToPast: true });
+    const q = buildRoutinePayload({ ...form, category: 'HEALTH' });
+    expect(q.category).toBe('HEALTH');
+    expect('applyCategoryToPast' in q).toBe(false);
+  });
+});
+
 describe('formFromRoutine', () => {
   it('응답 → 폼 복원 (HH:mm:ss 절단·createTime 폴백)', () => {
     const routine = {
@@ -42,12 +53,12 @@ describe('formFromRoutine', () => {
       monthlyWeekOrdinal: null, monthlyWeekDay: null, runOnLastDayIfMissing: false,
       createTime: '08:00:00', routineStartTime: null, routineEndTime: '09:15:00',
       startDate: '2026-07-01', endDate: null, lastGeneratedDate: null, nextRunAt: null,
-      createdAt: '', updatedAt: '',
+      createdAt: '', updatedAt: '', category: 'STUDY',
     } as RoutineResponse;
     const f = formFromRoutine(routine);
     expect(f).toMatchObject({
       hasStartTime: true, startTime: '08:00', hasEndTime: true, endTime: '09:15',
-      daysOfWeek: [6, 7], endDate: '',
+      daysOfWeek: [6, 7], endDate: '', category: 'STUDY',
     });
   });
 });

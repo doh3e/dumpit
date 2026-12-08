@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { RepeatType, RoutineResponse } from './types';
+import type { Category, RepeatType, RoutineResponse } from './types';
 
 export type RoutinePayload = {
   name: string;
@@ -16,6 +16,8 @@ export type RoutinePayload = {
   routineEndTime: string | null;
   startDate: string;               // "YYYY-MM-DD"
   endDate: string | null;
+  category?: Category;
+  applyCategoryToPast?: boolean;   // PATCH 전용
 };
 
 export async function fetchRoutines(): Promise<RoutineResponse[]> {

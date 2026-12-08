@@ -95,6 +95,7 @@ export type RoutineResponse = {
   monthlyWeekOrdinal: number | null;
   monthlyWeekDay: number | null;
   runOnLastDayIfMissing: boolean;
+  category: Category | null;       // null = 미분류(레거시 루틴)
   createTime: string | null;
   routineStartTime: string | null; // 서버가 null이면 createTime 폴백해 내려줌
   routineEndTime: string | null;

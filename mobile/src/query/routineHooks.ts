@@ -88,6 +88,9 @@ export function useSaveRoutine() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.routines });
       qc.invalidateQueries({ queryKey: keys.planning });
+      // 과거 반영으로 태스크 카테고리가 바뀌면 통계가 달라진다 — 루틴 통계 키는 접두로 무효화
+      qc.invalidateQueries({ queryKey: keys.stats });
+      qc.invalidateQueries({ queryKey: ['me-routine-stats'] });
     },
   });
 }
