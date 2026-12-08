@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
-import { CATEGORIES } from '../constants/categories'
+import { TASK_CATEGORIES } from '../constants/categories'
 import Dialog from './Dialog'
 import SubtaskProposalModal from './SubtaskProposalModal'
 import AiUsageBadge from './AiUsageBadge'
@@ -12,7 +12,6 @@ import { effectivePriority } from '../utils/priority'
 import { buildPriorityPatch } from '../utils/priorityPatch'
 import { iconProps } from '../assets/icons'
 
-const TASK_CATEGORIES = CATEGORIES.filter((category) => category.value !== 'ROUTINE')
 
 function formatDateTimeInput(d) {
   const pad = (value) => String(value).padStart(2, '0')

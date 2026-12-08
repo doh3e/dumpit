@@ -16,3 +16,6 @@ export const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.value, c
 export function getCategory(value) {
   return CATEGORY_MAP[value] || CATEGORY_MAP.OTHER
 }
+
+// 사용자가 직접 고를 수 있는 카테고리. ROUTINE은 레거시 값이라 선택지에서 제외한다.
+export const TASK_CATEGORIES = CATEGORIES.filter((c) => c.value !== 'ROUTINE')
