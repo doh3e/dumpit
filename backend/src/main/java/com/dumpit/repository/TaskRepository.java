@@ -78,6 +78,34 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
                                  @Param("from") Task.Category from,
                                  @Param("to") Task.Category to);
 
+    interface RoutineOccurrenceView {
+        UUID getRoutineId();
+        Task.Status getStatus();
+        LocalDateTime getDeletedAt();
+        LocalDateTime getDeadline();
+        LocalDate getRoutineScheduledDate();
+        LocalDateTime getCreatedAt();
+    }
+
+    // 루틴 성공률 집계용 — 삭제된 회차도 성공(완료 후 삭제)·실패(미완료 삭제)로 집계하므로 t.deletedAt 조건을 두지 않는다.
+    @Query("""
+        SELECT t.routineId AS routineId, t.status AS status, t.deletedAt AS deletedAt,
+               t.deadline AS deadline, t.routineScheduledDate AS routineScheduledDate, t.createdAt AS createdAt
+        FROM Task t JOIN t.routine r
+        WHERE t.user = :user
+          AND r.deletedAt IS NULL
+    """)
+    List<RoutineOccurrenceView> findOccurrencesOfActiveRoutines(@Param("user") User user);
+
+    // 루틴 총 완수 — 기간·태스크 삭제·루틴 삭제와 무관한 전체 누적
+    @Query("""
+        SELECT COUNT(t) FROM Task t
+        WHERE t.user = :user
+          AND t.routineId IS NOT NULL
+          AND t.status = 'DONE'
+    """)
+    long countAllRoutineCompletions(@Param("user") User user);
+
     @Query("""
         SELECT t FROM Task t
         WHERE t.user = :user
