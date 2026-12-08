@@ -147,7 +147,8 @@ public class TaskServiceImpl implements TaskService {
         if (fields.hasEndTime()) task.setEndTime(fields.endTime());
         if (fields.hasIsLocked()) task.setIsLocked(Boolean.TRUE.equals(fields.isLocked()));
         if (fields.hasUserPriorityScore()) task.setUserPriorityScore(fields.userPriorityScore());
-        if (fields.category() != null) task.setCategory(fields.category());
+        // 루틴 태스크의 카테고리는 루틴이 소유 — 구버전 클라이언트가 보내는 값은 무시
+        if (fields.category() != null && task.getRoutineId() == null) task.setCategory(fields.category());
 
         if (prevStatus != Task.Status.DONE && task.getStatus() == Task.Status.DONE) {
             // 점감 카운트는 completedAt 설정 전에 계산 — 지금 완료하는 이 태스크가 스스로를 세지 않게

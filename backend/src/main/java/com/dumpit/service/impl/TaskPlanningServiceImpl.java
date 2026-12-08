@@ -264,7 +264,7 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if (task.getCategory() == Task.Category.APPOINTMENT) {
             return isTimedTaskActiveSoon(task, now, 30);
         }
-        if (task.getCategory() == Task.Category.ROUTINE) {
+        if (isRoutineTask(task)) {
             return isTimedTaskActiveSoon(task, now, 10);
         }
         // 사용자가 시간을 고정한 태스크만 시간대 근처에서 추천 — 마감에서 파생된 슬롯은 언제든 추천 가능
@@ -333,7 +333,13 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         return (int) Math.round(effectivePriority(task) * 30);
     }
 
+    // 레거시 행은 routineId 없이 category=ROUTINE만 가질 수 있다
+    private boolean isRoutineTask(Task task) {
+        return task.getRoutineId() != null || task.getCategory() == Task.Category.ROUTINE;
+    }
+
     private int categoryScore(Task task) {
+        if (isRoutineTask(task)) return -20;
         return switch (task.getCategory() != null ? task.getCategory() : Task.Category.OTHER) {
             case WORK, STUDY -> 8;
             case CHORE -> 4;

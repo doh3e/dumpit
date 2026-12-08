@@ -15,6 +15,7 @@ import com.dumpit.service.TaskService;
 import com.dumpit.service.UserSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -247,5 +248,47 @@ class TaskServiceImplTest {
         assertThat(saved.getStartTime()).isEqualTo(start);
         assertThat(saved.getDeadline()).isNull();
         assertThat(saved.getIsLocked()).isTrue();
+    }
+
+    private TaskService.TaskUpdateFields titleAndCategory(String title, Task.Category category) {
+        return new TaskService.TaskUpdateFields(
+                title, null, false,
+                null, null, false,
+                null, false,
+                null, false,
+                null, false,
+                null, false,
+                null, false,
+                category,
+                false);
+    }
+
+    @Test
+    void 루틴_태스크의_카테고리_변경은_무시하고_다른_필드는_반영한다() {
+        User user = User.of(EMAIL, "tester", "google", "pid");
+        Task task = Task.of(user, "스트레칭", null, null, null);
+        task.setCategory(Task.Category.HEALTH);
+        ReflectionTestUtils.setField(task, "routineId", UUID.randomUUID());
+        UUID taskId = UUID.randomUUID();
+        when(taskRepository.findActiveById(taskId)).thenReturn(Optional.of(task));
+
+        Task saved = taskService.updateTask(EMAIL, taskId, titleAndCategory("새 제목", Task.Category.OTHER));
+
+        assertThat(saved.getCategory()).isEqualTo(Task.Category.HEALTH);
+        assertThat(saved.getTitle()).isEqualTo("새 제목");
+    }
+
+    @Test
+    void 일반_태스크의_카테고리_변경은_그대로_반영한다() {
+        User user = User.of(EMAIL, "tester", "google", "pid");
+        Task task = Task.of(user, "보고서", null, null, null);
+        task.setCategory(Task.Category.WORK);
+        UUID taskId = UUID.randomUUID();
+        when(taskRepository.findActiveById(taskId)).thenReturn(Optional.of(task));
+
+        Task saved = taskService.updateTask(EMAIL, taskId, titleAndCategory("새 제목", Task.Category.OTHER));
+
+        assertThat(saved.getCategory()).isEqualTo(Task.Category.OTHER);
+        assertThat(saved.getTitle()).isEqualTo("새 제목");
     }
 }
