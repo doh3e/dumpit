@@ -78,16 +78,25 @@ class WidgetContrastTest {
             val p = theme.palette
             val pomo = theme.pomo
             val label = "bgSkin=$skin dark=$dark"
-            assertEquals(label, p.accent, pomo.focus)
+            assertEquals(label, p.accentFill, pomo.focus)
             assertEquals(label, p.accentSoft, pomo.rest)
             assertEquals(label, p.onAccentSoft, pomo.restText)
             assertEquals(label, p.accentText, pomo.restLine)
             val textRatio = WidgetContrast.contrastRatio(argb(pomo.restText), argb(pomo.rest))
             assertTrue("$label restText/rest=$textRatio", textRatio >= 4.5)
             // 진행 링은 pomo.soft 단색 배경 위에 그려진다
-            val lineRatio = WidgetContrast.contrastRatio(argb(pomo.restLine), argb(pomo.soft))
-            assertTrue("$label restLine/soft=$lineRatio", lineRatio >= 3.0)
+            for ((name, surface) in listOf("rest" to pomo.rest, "card" to p.card, "soft" to pomo.soft)) {
+                val lineRatio = WidgetContrast.contrastRatio(argb(pomo.restLine), argb(surface))
+                assertTrue("$label restLine/$name=$lineRatio", lineRatio >= 3.0)
+            }
         }
+    }
+
+    @Test
+    fun pomoWithoutSkinMatchesAppDefaultLight() {
+        val pomo = WidgetTheme.resolve(dark = false, bgSkin = null, pomoSkin = null).pomo
+        assertEquals(argb(Color(0xFFD13F30)), argb(pomo.focus))
+        assertEquals(argb(Color(0xFFB53528)), argb(pomo.restLine))
     }
 
     @Test
