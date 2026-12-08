@@ -63,15 +63,8 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
     if (isDrawerOpen) drawerRef.current?.focus()
   }, [isDrawerOpen])
 
-  const menuClass = ({ isActive }) =>
-    `sidebar-refined-menu-item flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] ${
-      isActive
-        ? 'px-frame bg-primary-soft text-on-primary-soft font-bold [--px-c:var(--accent-soft)]'
-        : 'text-dark hover:bg-chip'
-    }`
-
-  const subClass = ({ isActive }) =>
-    `sidebar-refined-menu-item w-full flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] ${
+  const menuClass = (full) => ({ isActive }) =>
+    `sidebar-refined-menu-item ${full ? 'w-full ' : ''}flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] ${
       isActive
         ? 'px-frame bg-primary-soft text-on-primary-soft font-bold [--px-c:var(--accent-soft)]'
         : 'text-dark hover:bg-chip'
@@ -84,13 +77,13 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
     <>
       <nav aria-label="주 메뉴" className="flex flex-col gap-1">
         {MENU.map(({ label, path }) => (
-          <NavLink key={path} to={path} onClick={handleNavClick} className={menuClass}>
+          <NavLink key={path} to={path} onClick={handleNavClick} className={menuClass(false)}>
             {label}
           </NavLink>
         ))}
 
         {user?.isAdmin && (
-          <NavLink to="/admin" onClick={handleNavClick} className={menuClass}>
+          <NavLink to="/admin" onClick={handleNavClick} className={menuClass(false)}>
             <PixelIcon name="setting" size={24} tone="mono" className="mr-2 flex-shrink-0" />
             관리자 페이지
           </NavLink>
@@ -108,7 +101,7 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
       <div aria-hidden className="px-dots my-3" />
 
       <nav aria-label="보조 메뉴" className="flex flex-col gap-1">
-        <NavLink to="/notices" onClick={handleNavClick} className={subClass}>
+        <NavLink to="/notices" onClick={handleNavClick} className={menuClass(true)}>
           공지사항
         </NavLink>
         <button
@@ -128,7 +121,7 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
       </nav>
 
       {(!window.dumpitDesktop || ANDROID_APP_URL) && (
-        <>
+        <div className="mt-auto">
           <div aria-hidden className="px-dots my-3" />
           <div className="flex flex-col gap-1">
             {!window.dumpitDesktop && (
@@ -144,7 +137,7 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
               </a>
             )}
           </div>
-        </>
+        </div>
       )}
     </>
   )
@@ -161,16 +154,16 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
             {renderSidebarContent()}
           </div>
         </aside>
-        {/* right-px: 사이드바 우측 보더 위는 덮지 않는다 */}
+        {/* right-[2px]: 사이드바 우측 2px 점선 보더 위는 덮지 않는다 */}
         <div
           aria-hidden
-          className={`pointer-events-none absolute top-0 left-0 right-px h-8 sidebar-fade-top transition-opacity duration-200 ${
+          className={`pointer-events-none absolute top-0 left-0 right-[2px] h-8 sidebar-fade-top transition-opacity duration-200 ${
             scrollHint.up ? 'opacity-100' : 'opacity-0'
           }`}
         />
         <div
           aria-hidden
-          className={`pointer-events-none absolute bottom-0 left-0 right-px h-10 sidebar-fade-bottom transition-opacity duration-200 flex items-end justify-center ${
+          className={`pointer-events-none absolute bottom-0 left-0 right-[2px] h-10 sidebar-fade-bottom transition-opacity duration-200 flex items-end justify-center ${
             scrollHint.down ? 'opacity-100' : 'opacity-0'
           }`}
         >
@@ -199,7 +192,7 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
               <button
                 type="button"
                 onClick={onCloseDrawer}
-                className="sidebar-refined-menu-item w-11 h-11 flex items-center justify-center border border-chrome-line font-galmuri font-black text-sub text-xs hover:bg-chrome-line hover:text-dark"
+                className="sidebar-refined-menu-item w-11 h-11 flex items-center justify-center font-galmuri font-black text-sub text-xs hover:bg-chrome-line hover:text-dark"
                 aria-label="메뉴 닫기"
               >
                 X

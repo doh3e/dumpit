@@ -123,6 +123,33 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: '데스크톱 앱 받기' })).not.toBeInTheDocument()
   })
 
+  it('구역 순서는 주 메뉴, 구분, 플레이어, 구분, 보조 메뉴, 구분, 앱 받기이고 앱 받기 묶음은 맨 아래에 붙는다', () => {
+    const { container } = renderSidebar()
+    const root = container.querySelector('aside > div')
+    const kids = [...root.children]
+    const kind = (el) => {
+      if (el.matches('nav[aria-label="주 메뉴"]')) return 'main'
+      if (el.matches('nav[aria-label="보조 메뉴"]')) return 'sub'
+      if (el.querySelector('[data-testid="pomodoro-timer"]') || el.matches('[data-testid="pomodoro-timer"]')) return 'player'
+      if (el.classList.contains('px-dots')) return 'dots'
+      if (el.querySelector('a[href="' + appLinks.DESKTOP_APP_URL + '"]')) return 'apps'
+      return '?'
+    }
+    expect(kids.map(kind)).toEqual(['main', 'dots', 'player', 'dots', 'sub', 'apps'])
+    const apps = kids[5]
+    expect(apps).toHaveClass('mt-auto')
+    expect(apps.firstElementChild).toHaveClass('px-dots')
+  })
+
+  it('드로어에서도 앱 받기 묶음이 mt-auto로 맨 아래에 붙는다', () => {
+    renderSidebar({ isDrawerOpen: true })
+    const drawer = screen.getByRole('dialog', { name: '메뉴' })
+    const group = within(drawer).getByRole('link', { name: '데스크톱 앱 받기' }).closest('.mt-auto')
+    expect(group).not.toBeNull()
+    expect(group.parentElement).toBe(drawer)
+    expect(drawer.lastElementChild).toBe(group)
+  })
+
   it('안드로이드 주소가 있으면 안드로이드 앱 받기를 보인다', () => {
     vi.spyOn(appLinks, 'ANDROID_APP_URL', 'get').mockReturnValue('https://play.test/dumpit')
     renderSidebar()
