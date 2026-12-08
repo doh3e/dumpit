@@ -25,7 +25,7 @@ const FIXED = {
   megaphone: ['#8E2A1F', '#E97C5A'],
   sun: ['#A0520F', '#F7B733'],
   phone: ['#2E3A48', '#A9C0D3'],
-  eye: ['#2F4A66', '#D6E6F5'],
+  eye: ['#2F4A66', '#FFFFFF'],
 }
 
 function objectText(text, name) {

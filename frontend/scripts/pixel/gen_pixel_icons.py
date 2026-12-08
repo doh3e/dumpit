@@ -66,7 +66,7 @@ ICONS = [
     ("megaphone", ("#8E2A1F", "#E97C5A"), "hackernoon/regular/bullhorn.svg"),
     ("sun", ("#A0520F", "#F7B733"), "pixelarticons/sun.svg"),
     ("phone", ("#2E3A48", "#A9C0D3"), "pixelarticons/smartphone.svg"),
-    ("eye", ("#2F4A66", "#D6E6F5"), "pixelarticons/eye.svg"),
+    ("eye", ("#2F4A66", "#FFFFFF"), "pixelarticons/eye.svg"),
     ("palette", "art", "art:palette"),
     ("tomato", "art", "art:tomato"),
     ("expand", "mono", "art:expand"),
