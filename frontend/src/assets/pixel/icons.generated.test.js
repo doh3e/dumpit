@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES } from '../../constants/categories'
-import { PIXEL_GRID, PIXEL_ICONS } from './icons.generated'
+import { PIXEL_ART, PIXEL_GRID, PIXEL_ICONS } from './icons.generated'
 import webText from './icons.generated.js?raw'
 import mobileText from '../../../../mobile/src/assets/pixel/icons.generated.ts?raw'
 
@@ -91,10 +91,44 @@ describe('PIXEL_ICONS 생성 데이터', () => {
     expect(catKeys).toEqual(CATEGORIES.map((category) => category.icon))
   })
 
-  it.each(['PIXEL_ICONS', 'CAT_DUOTONE'])('모바일 생성 파일의 %s가 웹과 같다', (name) => {
+  it.each(['PIXEL_ICONS', 'CAT_DUOTONE', 'PIXEL_ART'])('모바일 생성 파일의 %s가 웹과 같다', (name) => {
     const web = objectText(webText, name)
     expect(web).not.toBeNull()
     expect(objectText(mobileText, name)).toBe(web)
     expect(mobileText).toMatch(/export const PIXEL_GRID = 24\b/)
+  })
+})
+
+describe('PIXEL_ART 생성 데이터', () => {
+  it('완주 그림 finish 하나만 32칸으로 담고 24칸 아이콘 세트에는 넣지 않는다', () => {
+    expect(Object.keys(PIXEL_ART)).toEqual(['finish'])
+    expect(PIXEL_ART.finish.grid).toBe(32)
+    expect(PIXEL_ICONS).not.toHaveProperty('finish')
+  })
+
+  it('층은 색마다 경로 하나이고 색은 6개 이상의 고정 hex다', () => {
+    const colors = PIXEL_ART.finish.layers.map((layer) => layer.color)
+    expect(new Set(colors).size).toBe(colors.length)
+    expect(colors.length).toBeGreaterThanOrEqual(6)
+    for (const color of colors) expect(color).toMatch(/^#[0-9A-F]{6}$/)
+  })
+
+  it('모든 경로는 0~32 정수 좌표의 행 단위 런이고 칸이 겹치지 않는다', () => {
+    const { grid, layers } = PIXEL_ART.finish
+    const seen = new Set()
+    for (const { color, d } of layers) {
+      expect(d, color).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/)
+      for (const [, x, y, w, back] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
+        expect(back, color).toBe(w)
+        expect(Number(w), color).toBeGreaterThan(0)
+        expect(Number(x) + Number(w), color).toBeLessThanOrEqual(grid)
+        expect(Number(y), color).toBeLessThan(grid)
+        for (let c = Number(x); c < Number(x) + Number(w); c += 1) {
+          const cell = `${c},${y}`
+          expect(seen.has(cell), cell).toBe(false)
+          seen.add(cell)
+        }
+      }
+    }
   })
 })

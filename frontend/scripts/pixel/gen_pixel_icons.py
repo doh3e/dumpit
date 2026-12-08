@@ -1,4 +1,4 @@
-"""도트 아이콘 원본 SVG에서 웹·모바일 공용 24칸 경로 데이터를 만든다.
+"""도트 아이콘 원본 SVG에서 웹·모바일 공용 24칸 경로 데이터를, art.py 그림에서 PIXEL_ART를 만든다.
 
 실행: python -I frontend/scripts/pixel/gen_pixel_icons.py
 """
@@ -112,6 +112,17 @@ def build_icons():
     return icons
 
 
+def build_art():
+    out = {}
+    for key, draw in art.ARTWORKS.items():
+        layers = draw()
+        out[key] = {
+            "grid": len(layers[0][1]),
+            "layers": [{"d": pixelate.path_d(mask), "color": color} for color, mask in layers],
+        }
+    return out
+
+
 def mix(base, percent, other):
     """CSS color-mix(in srgb, base percent%, other)를 채널별 반올림한 hex."""
     pairs = zip(bytes.fromhex(base[1:]), bytes.fromhex(other[1:]))
@@ -132,10 +143,13 @@ def cat_duotone():
     return duo
 
 
+def layers_text(layers):
+    return ", ".join(f"{{ d: '{layer['d']}', color: '{layer['color']}' }}" for layer in layers)
+
+
 def entry(key, icon):
     if icon["kind"] == "art":
-        layers = ", ".join(f"{{ d: '{layer['d']}', color: '{layer['color']}' }}" for layer in icon["layers"])
-        return f"  {key}: {{ kind: 'art', layers: [{layers}] }},"
+        return f"  {key}: {{ kind: 'art', layers: [{layers_text(icon['layers'])}] }},"
     fill = "null" if icon["fill"] is None else f"'{icon['fill']}'"
     return f"  {key}: {{ kind: '{icon['kind']}', line: '{icon['line']}', fill: {fill} }},"
 
@@ -145,9 +159,14 @@ def render():
     duo = "{\n" + "\n".join(
         f"  {key}: {{ line: '{pair['line']}', fill: '{pair['fill']}' }}," for key, pair in cat_duotone().items()
     ) + "\n}"
+    arts = "{\n" + "\n".join(
+        f"  {key}: {{ grid: {item['grid']}, layers: [{layers_text(item['layers'])}] }},"
+        for key, item in build_art().items()
+    ) + "\n}"
     web = (
         f"{HEADER}\nexport const PIXEL_GRID = {pixelate.GRID}\n\nexport const PIXEL_ICONS = {icons}\n\n"
-        f"export const CAT_DUOTONE = {duo}\n"
+        f"export const CAT_DUOTONE = {duo}\n\n"
+        f"export const PIXEL_ART = {arts}\n"
     )
     mobile = (
         f"{HEADER}\n"
@@ -162,7 +181,11 @@ def render():
         "export type PixelIconName = keyof typeof PIXEL_ICONS\n\n"
         "// RN은 color-mix를 못 쓰므로 웹 PixelIcon의 cat 2색 규칙을 미리 계산해 둔 값이다.\n"
         f"export const CAT_DUOTONE = {duo} satisfies Record<string, {{ line: string; fill: string }}>\n\n"
-        "export type PixelCatKey = keyof typeof CAT_DUOTONE\n"
+        "export type PixelCatKey = keyof typeof CAT_DUOTONE\n\n"
+        "// 24칸 아이콘 세트와 칸 수가 다른 그림이다. color는 테마와 무관하다.\n"
+        "export type PixelArtData = { grid: number; layers: PixelArtLayer[] }\n\n"
+        f"export const PIXEL_ART = {arts} satisfies Record<string, PixelArtData>\n\n"
+        "export type PixelArtName = keyof typeof PIXEL_ART\n"
     )
     return web, mobile
 

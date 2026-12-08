@@ -1,6 +1,7 @@
-"""직접 그린 도트(토마토·붓 팔레트·펼치기 꺾쇠)를 24칸 색 층 [(color, mask)]으로 그린다.
+"""직접 그린 도트를 색 층 [(color, mask)]으로 그린다.
 
-그림은 사용자가 확인한 시안(research/2026-12-pixel-redesign/scripts/build_art2.py)과 칸 단위로 같아야 한다.
+24칸 아이콘(토마토·붓 팔레트·펼치기 꺾쇠)과 32칸 완주 그림(결승 깃발 꽂은 행성)이다.
+그림은 사용자가 확인한 시안과 칸 단위로 같아야 한다.
 """
 import math
 from pathlib import Path
@@ -149,11 +150,94 @@ def brush():
     return cv.layers()
 
 
+def planet_flag():
+    """결승 깃발을 꽂은 덤핏 행성(32칸). 행성·고리 색과 고리 기울기는 행성 로고와 맞춘다."""
+    n = 32
+    cv = Canvas(n)
+    cx, cy, r = 14.0, 20.0, 9.0
+    orange = ["#7A1F14", "#9E2A1C", "#C23A26", "#E8573A", "#F28A5A", "#F8B98C"]
+    ring_o, ring_d, ring_l = "#8E2A1F", "#E9A23B", "#FEEAA7"
+    ink, cloth = "#33271E", "#FFFDF6"
+    ang = math.radians(-4.5)
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def ring_uv(x, y):
+        dx, dy = x + .5 - cx, y + .5 - cy
+        return dx * ca + dy * sa, -dx * sa + dy * ca
+
+    def in_ell(x, y, a, b):
+        u, v = ring_uv(x, y)
+        return (u / a) ** 2 + (v / b) ** 2 <= 1
+
+    def ring(x, y):
+        return in_ell(x, y, 14.5, 4.2) and not in_ell(x, y, 11.2, 2.4)
+
+    def planet(x, y):
+        return (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2 <= r * r
+
+    def paint_ring(front):
+        for y in range(n):
+            for x in range(n):
+                if not ring(x, y):
+                    continue
+                _, v = ring_uv(x, y)
+                if (v >= 0) != front:
+                    continue
+                inner = in_ell(x, y, 12.9, 3.3)
+                cv.set(x, y, ring_l if (not inner and v < 0.6) else ring_d)
+
+    paint_ring(front=False)
+    for y in range(n):
+        for x in range(n):
+            if planet(x, y):
+                lam, _ = sphere_t(x, y, cx, cy, r, r)
+                cv.set(x, y, shade_ramp(0.1 + 0.9 * lam, x, y, orange))
+    outline(cv, planet, "#7A1F14", "#5A150D")
+    for x, y in ((10, 14), (11, 14), (10, 15), (12, 13)):
+        cv.set(x, y, "#FFE6D2")
+    paint_ring(front=True)
+    for y in range(n):
+        for x in range(n):
+            if ring(x, y) and ring_uv(x, y)[1] >= 0 and not ring(x, y + 1) and not planet(x, y + 1):
+                cv.set(x, y, ring_o)
+
+    for y in range(2, 13):
+        cv.set(18, y, "#5A3A1E")
+        cv.set(19, y, "#8B6A44" if y > 3 else "#5A3A1E")
+    cv.set(18, 1, "#F5C842")
+    cv.set(19, 1, "#F5C842")
+    wave = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+    for i, x in enumerate(range(20, 29)):
+        top = 3 + wave[i]
+        for j, y in enumerate(range(top, top + 6)):
+            cv.set(x, y, ink if ((i // 2) + (j // 2)) % 2 == 0 else cloth)
+        cv.set(x, top - 1, ink)
+        cv.set(x, top + 6, ink)
+    for y in (2, 3, 4, 6, 7, 8, 9):
+        cv.set(29, y, ink)
+
+    def twinkle(x, y, arm):
+        for d in range(1, arm + 1):
+            for dx, dy in ((d, 0), (-d, 0), (0, d), (0, -d)):
+                cv.set(x + dx, y + dy, "#E9B44C")
+        cv.set(x, y, "#FFF6C8")
+
+    twinkle(5, 6, 2)
+    twinkle(28, 17, 1)
+    twinkle(3, 15, 1)
+    return cv.layers()
+
+
 DRAWINGS = {
     "tomato": tomato,
     "palette": brush,
     "expand": lambda: corner(True),
     "collapse": lambda: corner(False),
+}
+
+# 24칸 아이콘 세트와 칸 수가 달라 PIXEL_ICONS가 아닌 PIXEL_ART로 낸다. 격자 크기는 층 마스크 크기다.
+ARTWORKS = {
+    "finish": planet_flag,
 }
 
 
