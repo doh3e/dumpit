@@ -225,6 +225,6 @@ describe('ShopPage', () => {
       'licenses/icons-essential.txt',
       'licenses/pixel-icons.txt',
     ])
-    expect(screen.getByText(/HackerNoon·Streamline \(CC BY 4\.0\)/)).toHaveAttribute('target', '_blank')
+    expect(screen.getByText('아이콘: HackerNoon·Streamline(CC BY 4.0)')).toHaveAttribute('target', '_blank')
   })
 })

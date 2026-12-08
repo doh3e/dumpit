@@ -394,8 +394,8 @@ export default function ShopScreen() {
           <Pressable accessibilityRole="link" accessibilityLabel="아이콘 출처" onPress={() => { void Linking.openURL('https://dumpit.kr/licenses/icons-essential.txt').catch(() => toast.error('출처 링크를 열지 못했어요.')); }} style={styles.creditLink}>
             <Text style={[styles.notice, { color: colors.sub, fontFamily: fonts.body, textDecorationLine: 'underline' }]}>아이콘 출처</Text>
           </Pressable>
-          <Pressable accessibilityRole="link" accessibilityLabel="도트 아이콘 출처" onPress={() => { void Linking.openURL('https://dumpit.kr/licenses/pixel-icons.txt').catch(() => toast.error('출처 링크를 열지 못했어요.')); }} style={styles.creditLink}>
-            <Text style={[styles.notice, { color: colors.sub, fontFamily: fonts.body, textDecorationLine: 'underline' }]}>도트 아이콘: HackerNoon·Streamline (CC BY 4.0)</Text>
+          <Pressable accessibilityRole="link" accessibilityLabel="HackerNoon·Streamline 아이콘 출처" onPress={() => { void Linking.openURL('https://dumpit.kr/licenses/pixel-icons.txt').catch(() => toast.error('출처 링크를 열지 못했어요.')); }} style={styles.creditLink}>
+            <Text style={[styles.notice, { color: colors.sub, fontFamily: fonts.body, textDecorationLine: 'underline' }]}>아이콘: HackerNoon·Streamline(CC BY 4.0)</Text>
           </Pressable>
         </View>
         {items.length === 0 && !catalog.isLoading && (
