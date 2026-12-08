@@ -22,8 +22,9 @@ describe('PIXEL_ICONS 생성 데이터', () => {
 
   it('모든 경로는 0~24 정수 좌표의 행 단위 런이다', () => {
     for (const [key, icon] of Object.entries(PIXEL_ICONS)) {
-      expect(['cat', 'gold', 'mono'], key).toContain(icon.kind)
-      for (const d of [icon.line, icon.fill]) {
+      expect(['cat', 'gold', 'warn', 'mono', 'art'], key).toContain(icon.kind)
+      const paths = icon.kind === 'art' ? icon.layers.map((layer) => layer.d) : [icon.line, icon.fill]
+      for (const d of paths) {
         if (d === null) continue
         expect(d, key).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/)
         for (const [, x, y, w, back] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
@@ -40,6 +41,16 @@ describe('PIXEL_ICONS 생성 데이터', () => {
     for (const [key, icon] of Object.entries(PIXEL_ICONS)) {
       if (icon.kind === 'mono') expect(icon.fill, key).toBeNull()
     }
+  })
+
+  it('시계는 warn 2색, 달력은 원본 색 그대로의 art 층이다', () => {
+    expect(PIXEL_ICONS.clock.kind).toBe('warn')
+    expect(PIXEL_ICONS.clock.fill).toMatch(/^M/)
+    const { kind, layers } = PIXEL_ICONS.calendar
+    expect(kind).toBe('art')
+    expect(layers.length).toBeGreaterThan(1)
+    for (const layer of layers) expect(layer.color).toMatch(/^#[0-9A-F]{6}$/i)
+    expect(layers.map((layer) => layer.color)).toContain('#FDF8EE')
   })
 
   it('cat 아이콘 8개가 카테고리 상수의 아이콘 키와 같다', () => {

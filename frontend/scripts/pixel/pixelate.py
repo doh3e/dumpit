@@ -95,6 +95,18 @@ def mask_of(svg_text, n=GRID, unit=1.0, off=0.0):
     return [[winding(off + (c + 0.5) * unit, off + (r + 0.5) * unit, polys) != 0 for c in range(n)] for r in range(n)]
 
 
+def color_layers(svg_text, n=GRID):
+    layers = []
+    for tag, raw in TAG.findall(svg_text):
+        if tag == "svg":
+            continue
+        fill = dict(ATTR.findall(raw)).get("fill")
+        if fill is None:
+            raise ValueError(f"fill 없는 요소: <{tag}>")
+        layers.append((fill, mask_of(f"<{tag}{raw}>", n)))
+    return layers
+
+
 def exterior(mask):
     n = len(mask)
     seen = [[False] * n for _ in range(n)]

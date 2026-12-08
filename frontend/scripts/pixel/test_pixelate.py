@@ -19,6 +19,10 @@ def cells(grid):
     return {(r, c) for r, row in enumerate(grid) for c, on in enumerate(row) if on}
 
 
+def cells_of(d):
+    return {(int(y), c) for x, y, w, _ in RUN.findall(d or "") for c in range(int(x), int(x) + int(w))}
+
+
 def box(top, left, bottom, right):
     return {(r, c) for r in range(top, bottom + 1) for c in range(left, right + 1)}
 
@@ -43,7 +47,8 @@ class PixelateTest(unittest.TestCase):
         for x, y, w in pixelate.runs(pixelate.mask_of(svg('<path d="M3 2h5v1H3z"/>'))):
             self.assertTrue(all(isinstance(v, int) for v in (x, y, w)))
         for key, icon in gen_pixel_icons.build_icons().items():
-            for d in (icon["line"], icon["fill"]):
+            paths = [layer["d"] for layer in icon["layers"]] if icon["kind"] == "art" else [icon["line"], icon["fill"]]
+            for d in paths:
                 if d is None:
                     continue
                 self.assertRegex(d, r"^(M\d+ \d+h\d+v1h-\d+z)+$", key)
@@ -54,6 +59,23 @@ class PixelateTest(unittest.TestCase):
 
     def test_generation_is_deterministic(self):
         self.assertEqual(gen_pixel_icons.render(), gen_pixel_icons.render())
+
+    def test_clock_is_warn_two_tone(self):
+        clock = gen_pixel_icons.build_icons()["clock"]
+        self.assertEqual(clock["kind"], "warn")
+        line, fill = cells_of(clock["line"]), cells_of(clock["fill"])
+        self.assertTrue(line and fill)
+        self.assertFalse(line & fill)
+        self.assertFalse({(r, c) for r, c in fill if r in (0, 23) or c in (0, 23)})
+
+    def test_calendar_art_layers_keep_source_colors(self):
+        source = (gen_pixel_icons.SOURCES / "own" / "calendar.svg").read_text(encoding="utf-8")
+        calendar = gen_pixel_icons.build_icons()["calendar"]
+        self.assertEqual(calendar["kind"], "art")
+        self.assertEqual({layer["color"] for layer in calendar["layers"]}, set(re.findall(r'fill="(#[0-9A-Fa-f]{6})"', source)))
+        self.assertIn("#FDF8EE", {layer["color"] for layer in calendar["layers"]})
+        painted = set().union(*(cells_of(layer["d"]) for layer in calendar["layers"]))
+        self.assertEqual(painted, cells(pixelate.mask_of(source)))
 
     def test_rect_elements_are_rasterized(self):
         mask = pixelate.mask_of(svg('<rect x="8" y="8" width="2" height="2"/><rect width="1" height="1"/>'))

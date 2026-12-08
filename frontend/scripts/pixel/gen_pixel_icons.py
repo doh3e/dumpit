@@ -28,7 +28,7 @@ ICONS = [
     ("hobby", "cat", "hackernoon/regular/music.svg"),
     ("other", "cat", "hackernoon/regular/grid.svg"),
     ("energy", "gold", "hackernoon/regular/bolt.svg"),
-    ("clock", "mono", "hackernoon/regular/clock.svg"),
+    ("clock", "warn", "hackernoon/regular/clock.svg"),
     ("setting", "mono", "hackernoon/solid/cog-solid.svg"),
     ("plus", "mono", "hackernoon/solid/plus-solid.svg"),
     ("edit", "mono", "hackernoon/regular/edit.svg"),
@@ -36,7 +36,7 @@ ICONS = [
     ("play", "mono", "hackernoon/solid/play-solid.svg"),
     ("pause", "mono", "hackernoon/solid/pause-solid.svg"),
     ("stop", "mono", "own/stop.svg"),
-    ("calendar", "mono", "own/calendar.svg"),
+    ("calendar", "art", "own/calendar.svg"),
     ("home", "mono", "hackernoon/regular/home.svg"),
     ("idea", "mono", "hackernoon/regular/lightbulb.svg"),
     ("user", "mono", "hackernoon/regular/user.svg"),
@@ -46,8 +46,6 @@ ICONS = [
 ]
 
 STREAMLINE_CELLS = 21
-# 달력 원본은 지금 앱의 여러 색 그림이다. 종이 칸을 빼야 한 겹으로 그렸을 때 머리띠·날짜 칸이 보인다.
-CALENDAR_PAPER = re.compile(r'<path fill="#FDF8EE" d="[^"]*"/>')
 
 
 def load_mask(src):
@@ -56,33 +54,42 @@ def load_mask(src):
         view = float(re.search(r'viewBox="0 0 ([\d.]+) \1"', text).group(1))
         n, unit, off = pixelate.snap_grid(text, view, STREAMLINE_CELLS)
         return pixelate.center(pixelate.mask_of(text, n, unit, off))
-    if src == "own/calendar.svg":
-        text, removed = CALENDAR_PAPER.subn("", text)
-        if removed != 1:
-            raise ValueError(f"달력 종이 칸 path를 찾지 못했다({removed}개)")
     return pixelate.mask_of(text)
 
 
 def build_icons():
     icons = {}
     for key, kind, src in ICONS:
+        if kind == "art":
+            text = (SOURCES / src).read_text(encoding="utf-8")
+            layers = [{"d": pixelate.path_d(mask), "color": color} for color, mask in pixelate.color_layers(text)]
+            icons[key] = {"kind": kind, "layers": layers}
+            continue
         mask = load_mask(src)
         fill = None if kind == "mono" else pixelate.path_d(pixelate.interior(mask)) or None
         icons[key] = {"kind": kind, "line": pixelate.path_d(mask), "fill": fill}
     return icons
 
 
+def entry(key, icon):
+    if icon["kind"] == "art":
+        layers = ", ".join(f"{{ d: '{layer['d']}', color: '{layer['color']}' }}" for layer in icon["layers"])
+        return f"  {key}: {{ kind: 'art', layers: [{layers}] }},"
+    fill = "null" if icon["fill"] is None else f"'{icon['fill']}'"
+    return f"  {key}: {{ kind: '{icon['kind']}', line: '{icon['line']}', fill: {fill} }},"
+
+
 def render():
-    lines = []
-    for key, icon in build_icons().items():
-        fill = "null" if icon["fill"] is None else f"'{icon['fill']}'"
-        lines.append(f"  {key}: {{ kind: '{icon['kind']}', line: '{icon['line']}', fill: {fill} }},")
-    icons = "{\n" + "\n".join(lines) + "\n}"
+    icons = "{\n" + "\n".join(entry(key, icon) for key, icon in build_icons().items()) + "\n}"
     web = f"{HEADER}\nexport const PIXEL_GRID = {pixelate.GRID}\n\nexport const PIXEL_ICONS = {icons}\n"
     mobile = (
         f"{HEADER}\n"
-        "export type PixelIconKind = 'cat' | 'gold' | 'mono'\n"
-        "export type PixelIconData = { kind: PixelIconKind; line: string; fill: string | null }\n\n"
+        "export type PixelIconKind = 'cat' | 'gold' | 'warn' | 'mono' | 'art'\n"
+        "// art는 원본 색을 그대로 쓰는 그림이다. layers는 그리는 순서이고 color는 테마와 무관하다.\n"
+        "export type PixelArtLayer = { d: string; color: string }\n"
+        "export type PixelIconData =\n"
+        "  | { kind: Exclude<PixelIconKind, 'art'>; line: string; fill: string | null }\n"
+        "  | { kind: 'art'; layers: PixelArtLayer[] }\n\n"
         f"export const PIXEL_GRID = {pixelate.GRID}\n\n"
         f"export const PIXEL_ICONS = {icons} satisfies Record<string, PixelIconData>\n\n"
         "export type PixelIconName = keyof typeof PIXEL_ICONS\n"
