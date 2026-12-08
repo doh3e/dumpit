@@ -1,3 +1,4 @@
+// 값 원본: docs/superpowers/specs/2026-12-08-one-color-theme-design.md 표 — frontend/src/index.css, mobile/src/theme/tokens.ts·skins.ts·compose.ts, WidgetTheme.kt와 동기화
 import { BG_SKINS, CHROME_SKINS, POMO_SKINS, skinKey, type PomoColors, type Scheme, type SkinKey } from './skins';
 import { highContrast, palettes, pomoDefaults, type Palette } from './tokens';
 
@@ -11,15 +12,36 @@ export type ComposedTheme = {
   chromeDeco: number | null;
 };
 
-/** 스킨 accent 기준 7:1 글자·채움 (라이트 고대비). 웹 [data-skin-bg][data-contrast="high"] 블록과 동일 값 */
-const SKIN_HIGH_CONTRAST_LIGHT: Record<SkinKey, Pick<Palette, 'accentText' | 'accentFill' | 'accent2Text' | 'accent2Fill'>> = {
-  ocean:    { accentText: '#1F555E', accentFill: '#1F555E', accent2Text: '#84371E', accent2Fill: '#84371E' },
-  lavender: { accentText: '#5F3998', accentFill: '#5F3998', accent2Text: '#265650', accent2Fill: '#265650' },
-  rose:     { accentText: '#853241', accentFill: '#853241', accent2Text: '#3B5434', accent2Fill: '#3B5434' },
-  sprout:   { accentText: '#3B5826', accentFill: '#3B5826', accent2Text: '#833652', accent2Fill: '#833652' },
-  galaxy:   { accentText: '#3B43A1', accentFill: '#3B43A1', accent2Text: '#644917', accent2Fill: '#644917' },
-  wood:     { accentText: '#634524', accentFill: '#634524', accent2Text: '#365141', accent2Fill: '#365141' },
-  candy:    { accentText: '#941C46', accentFill: '#941C46', accent2Text: '#235368', accent2Fill: '#235368' },
+/** 스킨 대표색 기준 7:1 글자·채움, 같은 색상(hue) 3:1 테두리. 웹 [data-skin-bg][data-contrast="high"] 블록과 동일 값 */
+const SKIN_HIGH_CONTRAST: Record<SkinKey, Record<Scheme, Pick<Palette, 'accentText' | 'accentFill' | 'line'>>> = {
+  ocean: {
+    light: { accentText: '#1F555E', accentFill: '#1F555E', line: '#538B7D' },
+    dark:  { accentText: '#85C9D6', accentFill: '#85C9D6', line: '#638EAB' },
+  },
+  lavender: {
+    light: { accentText: '#5F3998', accentFill: '#5F3998', line: '#8B6FB1' },
+    dark:  { accentText: '#C9B5EE', accentFill: '#C9B5EE', line: '#8B7DB3' },
+  },
+  rose: {
+    light: { accentText: '#853241', accentFill: '#853241', line: '#B26875' },
+    dark:  { accentText: '#EEA7B4', accentFill: '#EEA7B4', line: '#A07A86' },
+  },
+  sprout: {
+    light: { accentText: '#3B5826', accentFill: '#3B5826', line: '#638D3C' },
+    dark:  { accentText: '#A2CA88', accentFill: '#A2CA88', line: '#6D9462' },
+  },
+  galaxy: {
+    light: { accentText: '#3B43A1', accentFill: '#3B43A1', line: '#7078C0' },
+    dark:  { accentText: '#A0A7EB', accentFill: '#A0A7EB', line: '#746EAF' },
+  },
+  wood: {
+    light: { accentText: '#634524', accentFill: '#634524', line: '#94723A' },
+    dark:  { accentText: '#D2AB77', accentFill: '#D2AB77', line: '#93774F' },
+  },
+  candy: {
+    light: { accentText: '#941C46', accentFill: '#941C46', line: '#C05C88' },
+    dark:  { accentText: '#F29EBB', accentFill: '#F29EBB', line: '#A36D8D' },
+  },
 };
 
 /** 장착 스킨을 기본 팔레트에 합성한다 — 웹 CSS 캐스케이드와 같은 순서: 기본(light|dark) → BACKGROUND → CHROME → (옵션) 고대비. POMODORO는 전역 팔레트에 끼지 않고 따로 반환한다 (웹도 --pomo-* 별도 그룹). */
@@ -41,14 +63,11 @@ export function composeTheme(scheme: Scheme, equipments: Equipments, options: Co
   };
 
   // 고대비는 마지막에 — 스킨이 bg/card를 바꿔도 글자·선은 고대비 값이 이긴다.
-  // 다크 스킨은 accent가 이미 5.5:1 이상이라 스킨 accent를 유지한다.
+  // 고대비에서는 옅은 바탕을 쓰지 않는다(웹 --accent-soft:var(--accent-fill), --on-accent-soft:var(--on-accent)).
   let colors: Palette = withChrome;
   if (options.highContrast) {
-    const skinText = scheme === 'light' && bgKey ? SKIN_HIGH_CONTRAST_LIGHT[bgKey] : {};
-    const darkSkinKeep = scheme === 'dark' && bgKey
-      ? { accentText: withChrome.accent, accentFill: withChrome.accent, accent2Text: withChrome.accent2, accent2Fill: withChrome.accent2 }
-      : {};
-    colors = { ...withChrome, ...highContrast[scheme], ...skinText, ...darkSkinKeep };
+    const hc: Palette = { ...withChrome, ...highContrast[scheme], ...(bgKey ? SKIN_HIGH_CONTRAST[bgKey][scheme] : {}) };
+    colors = { ...hc, accentSoft: hc.accentFill, onAccentSoft: hc.onAccent };
   }
 
   const pomoSkin = pomoKey ? POMO_SKINS[pomoKey][scheme] : null;

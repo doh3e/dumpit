@@ -100,8 +100,22 @@ describe('composeTheme', () => {
   it('POMODORO는 전역 팔레트에 섞이지 않는다', () => {
     const { colors, pomo } = composeTheme('light', { POMODORO: 'pomo.rose' });
     expect(colors).toEqual(palettes.light);
-    expect(pomo.focus).toBe(POMO_SKINS.rose.light.focus);
-    expect(pomo.rest).toBe(POMO_SKINS.rose.light.rest);
+    expect(pomo.focus).toBe('#BD4D62');
+    expect(pomo.rest).toBe('#F4E0E3');
+    expect(pomo.restText).toBe('#AA3F53');
+  });
+
+  it('뽀모도로 restText/rest 4.5:1, focus 위 onAccent 4.5:1', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const name of [null, ...SKIN_KEYS]) {
+        const { pomo } = composeTheme(scheme, name ? { POMODORO: `pomo.${name}` } : null);
+        // 웹 --on-pomo-focus = 같은 이름 테마의 on-accent
+        const onFocus = name ? BG_SKINS[name][scheme].onAccent! : palettes[scheme].onAccent;
+        const label = `${name ?? 'default'} ${scheme}`;
+        expectMin(pomo.restText, pomo.rest, 4.5, `${label} restText/rest`);
+        expectMin(onFocus, pomo.focus, 4.5, `${label} onAccent/focus`);
+      }
+    }
   });
 
   it('ring을 주지 않는 스킨은 기본 ring을 유지한다', () => {
@@ -166,17 +180,44 @@ describe('composeTheme 고대비', () => {
   it('스킨 위 고대비는 스킨 accent 기준 7:1 값', () => {
     const c = composeTheme('light', { BACKGROUND: 'bg.ocean' }, { highContrast: true }).colors;
     expect(c.accentText).toBe('#1F555E');
+    expect(c.line).toBe('#538B7D');
     expect(c.bg).toBe('#E4EFEC');
   });
-  it('다크 스킨 고대비는 스킨 accent 유지', () => {
+  it('다크 스킨 고대비도 스킨 대표색 기준 설계 표 값', () => {
     const c = composeTheme('dark', { BACKGROUND: 'bg.ocean' }, { highContrast: true }).colors;
-    expect(c.accentText).toBe('#5FB8C9');
+    expect(c.accentText).toBe('#85C9D6');
+    expect(c.accentFill).toBe('#85C9D6');
+    expect(c.line).toBe('#638EAB');
     expect(c.fg).toBe('#FFFFFF');
+  });
+  it('8 배경 × 라이트/다크 고대비에서 accentText·accentFill 7:1, line 3:1', () => {
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const c = composeTheme(scheme, background ? { BACKGROUND: background } : null, { highContrast: true }).colors;
+        const label = `${background ?? 'default'} ${scheme} hc`;
+        for (const surface of ['bg', 'card'] as const) {
+          expectMin(c.accentText, c[surface], 7, `${label} accentText/${surface}`);
+          expectMin(c.accentFill, c[surface], 7, `${label} accentFill/${surface}`);
+        }
+        expectMin(c.onAccent, c.accentFill, 7, `${label} onAccent/accentFill`);
+        for (const surface of ['bg', 'card', 'chip'] as const) {
+          expectMin(c.line, c[surface], 3, `${label} line/${surface}`);
+        }
+      }
+    }
+  });
+  it('고대비 accentSoft = accentFill', () => {
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const c = composeTheme(scheme, background ? { BACKGROUND: background } : null, { highContrast: true }).colors;
+        expect([c.accentSoft, c.onAccentSoft]).toEqual([c.accentFill, c.onAccent]);
+      }
+    }
   });
   it('스킨 7종 라이트 고대비: 글자 토큰이 합성된 bg·card 위에서 7 이상', () => {
     const keys = Object.keys(BG_SKINS) as SkinKey[];
     expect(keys).toHaveLength(7);
-    const textKeys: (keyof Palette)[] = ['fg', 'sub', 'accentText', 'accent2Text', 'warnText', 'dangerText'];
+    const textKeys: (keyof Palette)[] = ['fg', 'sub', 'accentText', 'warnText', 'dangerText'];
     for (const name of keys) {
       const c = composeTheme('light', { BACKGROUND: `bg.${name}` }, { highContrast: true }).colors;
       for (const k of textKeys) {

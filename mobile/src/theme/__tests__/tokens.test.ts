@@ -3,8 +3,9 @@ import { BG_SKINS, type SkinKey } from '../skins';
 import { composeTheme } from '../compose';
 import { contrastRatio } from '../contrast';
 
-const TEXT_KEYS: (keyof Palette)[] = ['sub', 'accentText', 'accent2Text', 'warnText', 'dangerText'];
+const TEXT_KEYS: (keyof Palette)[] = ['sub', 'accentText', 'warnText', 'dangerText'];
 const SKIN_KEYS = Object.keys(BG_SKINS) as SkinKey[];
+const SCHEMES = ['light', 'dark'] as const;
 
 function expectMin(fg: string, bg: string, min: number, label: string) {
   const ratio = contrastRatio(fg, bg);
@@ -22,8 +23,40 @@ describe('palettes', () => {
     expect(palettes.light.bg).toBe('#F7EFDF');
     expect(palettes.light.accent).toBe('#D95F52');
     expect(palettes.dark.bg).toBe('#1F1B2E');
-    expect(palettes.dark.accent2).toBe('#5FC4B4');
+    expect(palettes.dark.accent).toBe('#F09355');
     expect(palettes.light.sub).toBe('#726553');
+  });
+  it('palettes에 accent2 키가 없다', () => {
+    const sets: Partial<Palette>[] = [
+      palettes.light, palettes.dark, highContrast.light, highContrast.dark,
+      ...SKIN_KEYS.flatMap((k) => [BG_SKINS[k].light, BG_SKINS[k].dark]),
+    ];
+    for (const p of sets) expect(Object.keys(p).filter((key) => key.startsWith('accent2'))).toEqual([]);
+  });
+  it('기본 값이 설계 표와 같다', () => {
+    const pick = (p: Palette) => ({
+      accentFill: p.accentFill, accentText: p.accentText, accentSoft: p.accentSoft, onAccentSoft: p.onAccentSoft,
+    });
+    expect(pick(palettes.light)).toEqual({
+      accentFill: '#D13F30', accentText: '#B53528', accentSoft: '#F8DFD6', onAccentSoft: '#B53528',
+    });
+    expect(pick(palettes.dark)).toEqual({
+      accentFill: '#F09355', accentText: '#F29F68', accentSoft: '#563C46', onAccentSoft: '#F29F68',
+    });
+    expect(highContrast.light.line).toBe('#987B40');
+    expect(highContrast.dark.line).toBe('#8479B4');
+  });
+  it('옅은 바탕 위 글자 4.5:1', () => {
+    for (const scheme of SCHEMES) {
+      for (const name of [null, ...SKIN_KEYS]) {
+        const p = { ...palettes[scheme], ...(name ? BG_SKINS[name][scheme] : {}) };
+        const label = `${name ?? 'default'} ${scheme}`;
+        expect(p.onAccentSoft).toBe(p.accentText);
+        expectMin(p.onAccentSoft, p.accentSoft, 4.5, `${label} onAccentSoft/accentSoft`);
+        expectMin(p.accentText, p.card, 4.5, `${label} accentText/card`);
+        expectMin(p.accentText, p.bg, 4.5, `${label} accentText/bg`);
+      }
+    }
   });
 });
 
@@ -38,7 +71,6 @@ describe('글자 대비', () => {
     const p = palettes.light;
     for (const k of TEXT_KEYS) { expectMin(p[k], p.bg, 4.5, k); expectMin(p[k], p.card, 4.5, k); }
     expectMin(p.onAccent, p.accentFill, 4.5, 'onAccent/accentFill');
-    expectMin(p.onAccent, p.accent2Fill, 4.5, 'onAccent/accent2Fill');
     expectMin(p.onWarn, p.warn, 4.5, 'onWarn/warn(앰버 뱃지)');
     expectMin(p.onWarn, p.starlight, 4.5, 'onWarn/starlight(골드 뱃지)');
     expectMin(p.subOnChip, p.chip, 4.5, 'subOnChip/chip');
@@ -47,7 +79,6 @@ describe('글자 대비', () => {
     const p = palettes.dark;
     for (const k of TEXT_KEYS) expectMin(p[k], p.card, 4.5, `dark ${k}`);
     expectMin(p.onAccent, p.accentFill, 4.5, 'dark onAccent/accentFill');
-    expectMin(p.onAccent, p.accent2Fill, 4.5, 'dark onAccent/accent2Fill');
     expectMin(p.onWarn, p.warn, 4.5, 'dark onWarn/warn');
     expectMin(p.onWarn, p.starlight, 4.5, 'dark onWarn/starlight');
     expectMin(p.subOnChip, p.chip, 4.5, 'dark subOnChip/chip');
@@ -57,9 +88,7 @@ describe('글자 대비', () => {
     for (const name of SKIN_KEYS) {
       const s = { ...palettes.light, ...BG_SKINS[name].light };
       expectMin(s.accentText, s.bg, 4.5, `${name} accentText`);
-      expectMin(s.accent2Text, s.bg, 4.5, `${name} accent2Text`);
       expectMin(s.onAccent, s.accentFill, 4.5, `${name} onAccent/accentFill`);
-      expectMin(s.onAccent, s.accent2Fill, 4.5, `${name} onAccent/accent2Fill`);
       expectMin(s.sub, s.bg, 4.5, `${name} sub`);
       expectMin(s.warnText, s.bg, 4.5, `${name} warnText`);
       expectMin(s.dangerText, s.bg, 4.5, `${name} dangerText`);
