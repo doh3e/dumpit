@@ -10,5 +10,11 @@
     "source": "https://raw.githubusercontent.com/orioncactus/pretendard/v1.3.9/LICENSE",
     "sha256": "d31ddd9f2bed32fd7e302a205cf2380ba0de6529152d239ef99cfb6f261bfc04",
     "retrieved": "2026-09-14"
+  },
+  {
+    "file": "DOSIyagi-MIT.txt",
+    "source": "https://raw.githubusercontent.com/hurss/fonts/master/LICENSE.txt",
+    "sha256": "87d1b41d94b1ea31d9eacf415d2e851fa39c539d16baf55d46788d1b92e00438",
+    "retrieved": "2026-12-08"
   }
 ]

@@ -16,5 +16,17 @@
     "source": "https://raw.githubusercontent.com/polyformproject/polyform-licenses/1.0.0/PolyForm-Noncommercial-1.0.0.md",
     "sha256": "c0ea4a896d2c8c394b29f9427589996db826cd501c512279ff0ed3ef48fabbe5",
     "retrieved": "2026-09-14"
+  },
+  {
+    "file": "assets/hackernoon/LICENSE.txt",
+    "source": "https://unpkg.com/@hackernoon/pixel-icon-library@1.1.0/LICENSE",
+    "sha256": "0c0dee68900f544c634bb27a46fdf45588c45968d1632d4585c961baae63b675",
+    "retrieved": "2026-12-08"
+  },
+  {
+    "file": "assets/pixelarticons/LICENSE.txt",
+    "source": "https://unpkg.com/pixelarticons@2.4.2/LICENSE",
+    "sha256": "eb113ac5006542496193a0641f8e90dcaf392e5025540ba45c2ee042af3ae51d",
+    "retrieved": "2026-12-08"
   }
 ]

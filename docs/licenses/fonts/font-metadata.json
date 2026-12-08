@@ -204,5 +204,49 @@
         "https://openfontlicense.org"
       ]
     }
+  },
+  {
+    "path": "mobile/assets/fonts/DOSIyagiBoldface.subset.ttf",
+    "sha256": "06b21a0b47bb8194ef6a32b5b4694d621f887f8dbcad52998a2ccfa44783cae1",
+    "metadata": {
+      "0": [
+        "Copyright (c) 2022 Damheo Lee"
+      ],
+      "1": [
+        "DOSIyagiBoldface"
+      ],
+      "5": [
+        "Version 1.00"
+      ],
+      "9": [],
+      "13": [
+        "MIT License"
+      ],
+      "14": [
+        "https://opensource.org/licenses/mit-license.php"
+      ]
+    }
+  },
+  {
+    "path": "frontend/public/fonts/DOSIyagiBoldface.subset.woff2",
+    "sha256": "865c2813b48593cdf02412eb0e9bbc38ae9fd1c7aa067b8dc7c4174e1dbf1046",
+    "metadata": {
+      "0": [
+        "Copyright (c) 2022 Damheo Lee"
+      ],
+      "1": [
+        "DOSIyagiBoldface"
+      ],
+      "5": [
+        "Version 1.00"
+      ],
+      "9": [],
+      "13": [
+        "MIT License"
+      ],
+      "14": [
+        "https://opensource.org/licenses/mit-license.php"
+      ]
+    }
   }
 ]

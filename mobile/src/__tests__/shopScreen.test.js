@@ -556,9 +556,11 @@ describe('상점 카테고리와 출처', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const tree = await renderShop();
     const links = tree.root.findAll((node) => node.type !== View && node.props.accessibilityRole === 'link' && typeof node.props.onPress === 'function');
-    expect(links.map((node) => node.props.accessibilityLabel)).toEqual(['아이콘 출처']);
+    expect(links.map((node) => node.props.accessibilityLabel)).toEqual(['아이콘 출처', '도트 아이콘 출처']);
     await press(links[0]);
     expect(open).toHaveBeenCalledWith('https://dumpit.kr/licenses/icons-essential.txt');
+    await press(links[1]);
+    expect(open).toHaveBeenCalledWith('https://dumpit.kr/licenses/pixel-icons.txt');
     await unmount(tree);
   });
 });

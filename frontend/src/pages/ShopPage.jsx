@@ -559,6 +559,11 @@ export default function ShopPage() {
         <a href={`${import.meta.env.BASE_URL}licenses/icons-essential.txt`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
           Crusenho (CC BY 4.0) · 출처와 변경 사항
         </a>
+        <br />
+        도트 아이콘:{' '}
+        <a href={`${import.meta.env.BASE_URL}licenses/pixel-icons.txt`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          HackerNoon·Streamline (CC BY 4.0) · 출처와 변경 사항
+        </a>
       </p>
 
       {Object.keys(previews).length > 0 && (

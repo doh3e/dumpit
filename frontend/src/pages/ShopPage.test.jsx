@@ -216,4 +216,15 @@ describe('ShopPage', () => {
     await screen.findByRole('heading', { name: '코인샵' })
     expect(screen.queryByRole('button', { name: '우주정거장' })).toBeNull()
   })
+
+  it('아이콘 출처 링크가 번들에 포함한 라이선스 고지를 연다', async () => {
+    render(<ShopPage />)
+    await screen.findByRole('heading', { name: '코인샵' })
+    const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.includes('licenses/'))
+    expect(links.map((a) => a.getAttribute('href').replace(/^.*licenses\//, 'licenses/'))).toEqual([
+      'licenses/icons-essential.txt',
+      'licenses/pixel-icons.txt',
+    ])
+    expect(screen.getByText(/HackerNoon·Streamline \(CC BY 4\.0\)/)).toHaveAttribute('target', '_blank')
+  })
 })

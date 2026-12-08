@@ -1,6 +1,6 @@
 # 에셋 출처 및 라이선스
 
-2026-09-28 기준 저장소에 포함된 이미지·폰트의 출처와 변경 사항을 기록한다. 오픈소스 코드 의존성은 [라이선스 안내](LICENSING.md)의 별도 목록을 따른다. 이 문서는 제3자 자료를 DumpIt의 라이선스로 다시 허가하지 않는다.
+2026-12-08 기준 저장소에 포함된 이미지·폰트의 출처와 변경 사항을 기록한다. 오픈소스 코드 의존성은 [라이선스 안내](LICENSING.md)의 별도 목록을 따른다. 이 문서는 제3자 자료를 DumpIt의 라이선스로 다시 허가하지 않는다.
 
 ## 설정 아이콘
 
@@ -50,6 +50,23 @@ CC BY 4.0 자료를 공유할 때에는 작가·원작·라이선스 링크와 �
 
 행성·스티커를 자체 제작으로 교체한 기존 이력을 유지한다. 현재 스티커에는 과거 KerteX_의 Fire/Flame, stealthix의 하트, peony의 별을 사용하지 않는다. 새싹 배경에 남아 있는 stealthix 자료는 위 표에 계속 표시한다.
 
+## 도트 아이콘
+
+앱 화면의 도트 아이콘은 아래 세 곳의 원본 SVG를 [생성 스크립트](frontend/scripts/pixel/gen_pixel_icons.py)로 변환해 만든다. 원본은 `frontend/scripts/pixel/sources/`에 있고 폴더별 안내는 [README](frontend/scripts/pixel/sources/README.md)에 있다. 달력·정지 아이콘(`own/`)은 DumpIt에서 직접 만들었으며 제3자 자료가 아니다.
+
+공통 변경: 24칸 2색 채움·색 파생. 원본 도형을 24칸 도트 격자에 맞추고 2색으로 채운 뒤, 테마 색에서 두 색을 만든다. 원작자가 DumpIt을 보증하거나 후원한다는 의미가 아니며, 이 아이콘에는 DumpIt 자체 라이선스의 제한을 적용하지 않는다.
+
+**HackerNoon Pixel Icon Library 1.1.0** (`@hackernoon/pixel-icon-library`). [원작](https://pixeliconlibrary.com), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt). 패키지에서 아이콘 파일(.svg/.png)만 CC BY 4.0이고 그 밖의 파일은 MIT이다. [패키지 라이선스 안내](docs/licenses/assets/hackernoon/ICONS-LICENSE.md), [MIT 전문](docs/licenses/assets/hackernoon/LICENSE.txt)을 보존한다.
+
+- 쓴 아이콘(regular): `bolt`, `book-bookmark`, `briefcase`, `broom`, `clock`, `comments`, `edit`, `face-thinking`, `grid`, `heart`, `home`, `lightbulb`, `music`, `refresh`, `user`
+- 쓴 아이콘(solid): `cog-solid`, `pause-solid`, `play-solid`, `plus-solid`
+
+**Streamline Pixel 무료 세트 — 코인**. 원본은 `frontend/scripts/pixel/sources/streamline/coin.svg`이다. 크레딧: [Streamline](https://www.streamlinehq.com), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt).
+
+**pixelarticons 2.4.2**. [원작](https://github.com/halfmage/pixelarticons), Copyright (c) 2019 Gerrit Halfmann, MIT. [라이선스 전문](docs/licenses/assets/pixelarticons/LICENSE.txt)을 보존한다. 쓴 아이콘: `laptop`, `android`.
+
+앱 화면에서는 웹 상점의 [번들에 포함한 고지](frontend/public/licenses/pixel-icons.txt)와 모바일 상점의 `https://dumpit.kr/licenses/pixel-icons.txt` 링크로 CC BY 4.0 고지를 열 수 있다. 모바일 설치물에 넣는 사본은 [mobile/docs/licenses/pixel-icons.txt](mobile/docs/licenses/pixel-icons.txt)이다.
+
 ## 폰트
 
 폰트 파일의 내장 이름·버전·저작권·라이선스 메타데이터를 직접 읽어 확인했다. [파일별 메타데이터와 SHA-256](docs/licenses/fonts/font-metadata.json)을 함께 보존한다.
@@ -59,6 +76,7 @@ CC BY 4.0 자료를 공유할 때에는 작가·원작·라이선스 링크와 �
 | DungGeunMo (내장 버전 1.301) | 웹 `public/fonts/DungGeunMo.subset.woff2`, 모바일 `assets/fonts/DungGeunMo.ttf` | 둥근모꼴: 김중태; Fixedsys Excelsior: Darien Gavin Valentine; 둥근모꼴+Fixedsys 배포·수정: 길형진(CACTUS) | 배포자가 **Public Domain**으로 명시. [공식 배포·사용권](https://cactus.tistory.com/193), [확인 기록](docs/licenses/fonts/DungGeunMo-NOTICE.md) |
 | Galmuri11 Regular/Bold (내장 버전 2.403) | 웹 `public/fonts/Galmuri11*.subset.woff2`, 모바일 `assets/fonts/Galmuri11*.ttf`, 데스크톱 `electron/fonts/Galmuri11.woff2` | Copyright (c) 2019–2025 Lee Minseo (quiple). [공식 프로젝트](https://github.com/quiple/galmuri) | SIL Open Font License 1.1. [보존한 저작권·라이선스 전문](docs/licenses/fonts/Galmuri-OFL.md) |
 | Pretendard 1.3.9 (모바일 내장 버전 1.309) | 웹 `pretendard` npm 패키지의 variable dynamic subset, 모바일 `Pretendard-Regular.otf`·`Pretendard-Bold.otf` | Kil Hyung-jin. 모바일 파일에는 Copyright © 2023 고지. [공식 프로젝트](https://github.com/orioncactus/pretendard) | SIL Open Font License 1.1, Reserved Font Name **Pretendard**. [v1.3.9 배포 원문](docs/licenses/fonts/Pretendard-OFL.txt) |
+| DOSIyagiBoldface (내장 버전 1.00) | 웹 `public/fonts/DOSIyagiBoldface.subset.woff2`, 모바일 `assets/fonts/DOSIyagiBoldface.subset.ttf` (대시보드 하루 제목 전용) | Copyright (c) 2022 Damheo Lee. [hurss/fonts](https://github.com/hurss/fonts)에서 받은 `DOSIyagiBoldface.ttf` | MIT. Reserved Font Name에 DOSIyagi가 포함된다. [보존한 라이선스 전문](docs/licenses/fonts/DOSIyagi-MIT.txt). 원본 SHA-256 `5548a69b50b9396b0d9c8141667ea8b8208ed61071aa9756e02a4e0f0d5c26f4`. 변경: [서브셋 스크립트](frontend/scripts/fonts/subset_dos_iyagi.py)로 KS X 1001 한글 2,350자·ASCII·`·…“”‘’!?~,.`만 남기고 WOFF2/TTF로 변환 |
 
 Pretendard의 원형 글리프 크레딧은 Inter(Rasmus Andersson), Source Han Sans/Noto Sans CJK(Adobe·Google·Sandoll Communications, 장수영·강주연), M PLUS 1p(UNDERFOREST DESIGN, Coji Morishita)이며 길형진이 결합·재설계했다. [공식 크레딧](https://github.com/orioncactus/pretendard/tree/v1.3.9)
 
@@ -85,6 +103,6 @@ Flaticon 자료는 오픈소스 코드나 CC0 에셋으로 분류하지 않는�
 
 ## 배포본의 고지
 
-이 문서는 저장소의 출처 기록이다. 웹 번들에는 Crusenho 설정 아이콘 고지를 포함한다. 웹 상점의 기존 `peony (CC-BY 4.0) · stealthix` 짧은 크레딧에는 원작·라이선스 링크와 개작 내역 전체가 들어 있지 않다. 모바일 화면 및 Windows/Android 설치물에 이 문서와 모든 제3자 고지가 포함되는지는 별도의 배포본 확인이 필요하다.
+이 문서는 저장소의 출처 기록이다. 웹 번들에는 Crusenho 설정 아이콘 고지와 도트 아이콘(HackerNoon·Streamline) 고지를 포함한다. 웹 상점의 기존 `peony (CC-BY 4.0) · stealthix` 짧은 크레딧에는 원작·라이선스 링크와 개작 내역 전체가 들어 있지 않다. 모바일 화면 및 Windows/Android 설치물에 이 문서와 모든 제3자 고지가 포함되는지는 별도의 배포본 확인이 필요하다.
 
 배포할 때에는 실제 포함된 자료의 LICENSE/NOTICE와 OFL 고지, CC BY 출처·개작 기록을 사용자가 열람할 수 있도록 함께 제공한다. 저장소 문서 갱신만으로 기존 설치물의 고지가 변경되지는 않는다.
