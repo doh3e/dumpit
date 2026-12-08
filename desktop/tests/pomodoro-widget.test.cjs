@@ -219,6 +219,7 @@ test('위젯 상태가 모드, 시간 의미, 스킨 색상과 선택된 태스�
     focus: '#D95F52',
     break: '#F8DFD6',
     breakOn: '#B53528',
+    breakLine: '#B53528',
     ring: '#E0D2B6',
     bg: '#F7EFDF',
     card: '#FFFDF6',
@@ -260,6 +261,7 @@ test('위젯 상태가 모드, 시간 의미, 스킨 색상과 선택된 태스�
   assert.equal(rootVariables.get('--pomo-focus'), '#D95F52')
   assert.equal(rootVariables.get('--pomo-break'), '#F8DFD6')
   assert.equal(rootVariables.get('--pomo-break-text'), '#B53528')
+  assert.equal(rootVariables.get('--pomo-break-line'), '#B53528')
   assert.equal(rootVariables.get('--pomo-ring'), '#E0D2B6')
   assert.equal(rootVariables.get('--bg'), '#F7EFDF')
   assert.equal(rootVariables.get('--card'), '#FFFDF6')
@@ -317,6 +319,25 @@ test('breakOn이 오면 --pomo-break-text를 그 값으로 둔다', () => {
 
   assert.equal(harness.rootVariables.get('--pomo-break'), '#563C46')
   assert.equal(harness.rootVariables.get('--pomo-break-text'), '#F29F68')
+  assert.equal(harness.rootVariables.get('--pomo-break-line'), '#F29F68')
+})
+
+test('breakLine이 오면 휴식 진행선만 그 값으로 그리고 휴식 글자는 breakOn을 유지한다', () => {
+  const harness = loadWidgetPreload()
+
+  sendState(harness, {
+    colors: {
+      break: '#932B20',
+      breakOn: '#FFFBF0',
+      breakLine: ' #932B20 ',
+      bg: '#F7EFDF',
+      fg: '#1A120C',
+      onAccent: '#FFFBF0',
+    },
+  })
+
+  assert.equal(harness.rootVariables.get('--pomo-break-text'), '#FFFBF0')
+  assert.equal(harness.rootVariables.get('--pomo-break-line'), '#932B20')
 })
 
 test('breakOn이 없으면 대체 색으로 읽히는 글자를 고른다', () => {
@@ -333,6 +354,7 @@ test('breakOn이 없으면 대체 색으로 읽히는 글자를 고른다', () =
   const noBreak = loadWidgetPreload()
   sendState(noBreak, { colors: chrome })
   assert.equal(noBreak.rootVariables.get('--pomo-break-text'), '#B53528')
+  assert.equal(noBreak.rootVariables.get('--pomo-break-line'), '#B53528')
   assert.ok(contrastRatio(noBreak.rootVariables.get('--pomo-break-text'), '#F8DFD6') >= 4.5)
 })
 
@@ -491,10 +513,11 @@ test('위젯 HTML이 preload가 사용하는 DOM 요소를 제공한다', () => 
   }
 })
 
-test('위젯 HTML은 휴식 바탕을 옅은 색으로 두고 진행 링은 진한 휴식 글자색으로 그린다', () => {
+test('위젯 HTML은 휴식 바탕을 옅은 색으로 두고 진행 링은 휴식 진행선 색으로 그린다', () => {
   const html = fs.readFileSync(widgetHtmlPath, 'utf8')
 
   assert.doesNotMatch(html, /--accent2/)
   assert.match(html, /--pomo-break:\s*#F8DFD6;/)
-  assert.match(html, /body\.break \.progress\s*\{\s*stroke:\s*var\(--pomo-break-text\);\s*\}/)
+  assert.match(html, /--pomo-break-line:\s*var\(--pomo-break-text\);/)
+  assert.match(html, /body\.break \.progress\s*\{\s*stroke:\s*var\(--pomo-break-line\);\s*\}/)
 })

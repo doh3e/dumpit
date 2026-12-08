@@ -134,8 +134,9 @@ describe('PomodoroTimer 카운트다운', () => {
       .toHaveStyle({ color: 'var(--on-pomo-break)' })
   })
 
-  it('데스크톱 페이로드가 --on-pomo-break를 breakOn으로 보낸다', async () => {
-    document.documentElement.style.setProperty('--on-pomo-break', '#B53528')
+  it('데스크톱 페이로드가 --on-pomo-break를 breakOn, --pomo-break-line을 breakLine으로 보낸다', async () => {
+    document.documentElement.style.setProperty('--on-pomo-break', '#FFFBF0')
+    document.documentElement.style.setProperty('--pomo-break-line', '#932B20')
     const updatePomodoroState = vi.fn()
     window.dumpitDesktop = { updatePomodoroState }
     const { container } = render(<PomodoroTimer />)
@@ -143,18 +144,20 @@ describe('PomodoroTimer 카운트다운', () => {
     try {
       const payload = updatePomodoroState.mock.calls.find(([state]) => state.active)?.[0]
       expect(Object.keys(payload.colors)).toEqual([
-        'focus', 'break', 'breakOn', 'ring', 'soft', 'bg', 'card', 'fg', 'sub', 'line', 'edge', 'chip',
-        'shadowSm', 'onAccent',
+        'focus', 'break', 'breakOn', 'breakLine', 'ring', 'soft', 'bg', 'card', 'fg', 'sub', 'line', 'edge',
+        'chip', 'shadowSm', 'onAccent',
       ])
-      expect(payload.colors.breakOn).toBe('#B53528')
+      expect(payload.colors.breakOn).toBe('#FFFBF0')
+      expect(payload.colors.breakLine).toBe('#932B20')
 
       await click('집중시작')
       await advance(60_000)
 
       const progressRing = container.querySelectorAll('svg circle')[1]
-      expect(progressRing).toHaveAttribute('stroke', 'var(--on-pomo-break)')
+      expect(progressRing).toHaveAttribute('stroke', 'var(--pomo-break-line)')
     } finally {
       document.documentElement.style.removeProperty('--on-pomo-break')
+      document.documentElement.style.removeProperty('--pomo-break-line')
     }
   })
 

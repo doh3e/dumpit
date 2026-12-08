@@ -44,9 +44,11 @@
   --on-warn:#33271E;
   --focus-w:2px;
   --chrome-bg:var(--card); --chrome-line:var(--line);
-  /* 뽀모도로는 전역 테마와 독립된 고정 팔레트 — pomo 스킨 장착 시에만 아래 스킨 블록이 관장 */
-  --pomo-focus:#D13F30; --pomo-break:#F8DFD6; --pomo-ring:#E0D2B6; --pomo-soft:#F7EFDF;
-  --on-pomo-focus:#FFFBF0; --on-pomo-break:#B53528;
+  /* 뽀모도로 스킨이 없으면 현재 테마(배경·다크·고대비) 색을 따른다 — 스킨 장착 시 아래 상점 스킨 블록이 같은 토큰을 덮는다.
+     고대비에서는 on-accent-soft가 채움 위 글자(크림)가 되므로 휴식 진행선은 --pomo-break-line(진한 글자)으로 따로 둔다 */
+  --pomo-focus:var(--accent-fill); --on-pomo-focus:var(--on-accent);
+  --pomo-break:var(--accent-soft); --on-pomo-break:var(--on-accent-soft); --pomo-break-line:var(--accent-text);
+  --pomo-ring:#E0D2B6; --pomo-soft:#F7EFDF;
 }
 
 [data-theme="dark"] {
@@ -61,8 +63,7 @@
   --warn-text:#E9B44C; --danger-text:#E57B67;
   --on-warn:#241E14;
   --warn:#E9B44C; --starlight:#E9B44C;
-  --pomo-focus:#F09355; --pomo-break:#563C46; --pomo-ring:#413966; --pomo-soft:#1F1B2E;
-  --on-pomo-focus:#241E14; --on-pomo-break:#F29F68;
+  --pomo-ring:#413966; --pomo-soft:#1F1B2E;
 }
 
 /* ---- 사용자 선택: 고대비 — 글자 7:1, 경계선 3:1, 포커스 3px. 라이트 스킨 블록(0,1,0)보다 특이도가 높아 순서와 무관하게 이기고, 같은 특이도인 다크 스킨 블록은 아래 스킨+고대비 블록이 다시 덮는다 ---- */
@@ -970,20 +971,20 @@ body {
 [data-skin-chrome="candy"][data-theme="dark"] .app-header { background-image: url('./assets/shop/deco_candy_dark.png'); }
 
 /* ==== 상점 스킨: 뽀모도로 ==== */
-[data-skin-pomodoro="ocean"] { --pomo-focus:#2E7D8A; --pomo-break:#DBE9EB; --pomo-soft:#E4EFEC; --on-pomo-focus:#F4FBF9; --on-pomo-break:#286E79; }
-[data-skin-pomodoro="ocean"][data-theme="dark"] { --pomo-focus:#5FB8C9; --pomo-break:#2C4F5E; --pomo-soft:#1E3240; --on-pomo-focus:#0F1D26; --on-pomo-break:#81C7D5; }
-[data-skin-pomodoro="lavender"] { --pomo-focus:#875FC3; --pomo-break:#EAE3F5; --pomo-soft:#EEEAF4; --on-pomo-focus:#FBF9FF; --on-pomo-break:#794DBB; }
-[data-skin-pomodoro="lavender"][data-theme="dark"] { --pomo-focus:#B79CE8; --pomo-break:#4F4270; --pomo-soft:#32294E; --on-pomo-focus:#1D1630; --on-pomo-break:#C6B1ED; }
-[data-skin-pomodoro="rose"] { --pomo-focus:#BD4D62; --pomo-break:#F4E0E3; --pomo-soft:#F5E9EA; --on-pomo-focus:#FFF7F8; --on-pomo-break:#AA3F53; }
-[data-skin-pomodoro="rose"][data-theme="dark"] { --pomo-focus:#E8899B; --pomo-break:#603D46; --pomo-soft:#3A282E; --on-pomo-focus:#251318; --on-pomo-break:#EDA3B1; }
-[data-skin-pomodoro="candy"] { --pomo-focus:#D62A66; --pomo-break:#F8D9E4; --pomo-ring:#F0C4D8; --pomo-soft:#FBE4EE; --on-pomo-focus:#FFF6FA; --on-pomo-break:#B72357; }
-[data-skin-pomodoro="candy"][data-theme="dark"] { --pomo-focus:#F08CAE; --pomo-break:#62394C; --pomo-ring:#5A3A48; --pomo-soft:#402832; --on-pomo-focus:#2A1220; --on-pomo-break:#F29EBB; }
-[data-skin-pomodoro="sprout"] { --pomo-focus:#547F37; --pomo-break:#E0EAD8; --pomo-soft:#EAF2E3; --on-pomo-focus:#F7FCF0; --on-pomo-break:#4A7031; }
-[data-skin-pomodoro="sprout"][data-theme="dark"] { --pomo-focus:#8FBF6F; --pomo-break:#3D5331; --pomo-soft:#1B2617; --on-pomo-focus:#131C0E; --on-pomo-break:#A5CC8B; }
-[data-skin-pomodoro="galaxy"] { --pomo-focus:#636BC5; --pomo-break:#E4E6F6; --pomo-soft:#E9EAF6; --on-pomo-focus:#F8F9FF; --on-pomo-break:#545CC0; }
-[data-skin-pomodoro="galaxy"][data-theme="dark"] { --pomo-focus:#8F97E8; --pomo-break:#383863; --pomo-soft:#151329; --on-pomo-focus:#12102A; --on-pomo-break:#9CA3EB; }
-[data-skin-pomodoro="wood"] { --pomo-focus:#976A38; --pomo-break:#EDE1D1; --pomo-soft:#F1E5D2; --on-pomo-focus:#FFF9EC; --on-pomo-break:#815A2F; }
-[data-skin-pomodoro="wood"][data-theme="dark"] { --pomo-focus:#C99B5C; --pomo-break:#513F26; --pomo-soft:#241B10; --on-pomo-focus:#1D150A; --on-pomo-break:#D1A973; }
+[data-skin-pomodoro="ocean"] { --pomo-focus:#2E7D8A; --pomo-break:#DBE9EB; --pomo-soft:#E4EFEC; --on-pomo-focus:#F4FBF9; --on-pomo-break:#286E79; --pomo-break-line:#286E79; }
+[data-skin-pomodoro="ocean"][data-theme="dark"] { --pomo-focus:#5FB8C9; --pomo-break:#2C4F5E; --pomo-soft:#1E3240; --on-pomo-focus:#0F1D26; --on-pomo-break:#81C7D5; --pomo-break-line:#81C7D5; }
+[data-skin-pomodoro="lavender"] { --pomo-focus:#875FC3; --pomo-break:#EAE3F5; --pomo-soft:#EEEAF4; --on-pomo-focus:#FBF9FF; --on-pomo-break:#794DBB; --pomo-break-line:#794DBB; }
+[data-skin-pomodoro="lavender"][data-theme="dark"] { --pomo-focus:#B79CE8; --pomo-break:#4F4270; --pomo-soft:#32294E; --on-pomo-focus:#1D1630; --on-pomo-break:#C6B1ED; --pomo-break-line:#C6B1ED; }
+[data-skin-pomodoro="rose"] { --pomo-focus:#BD4D62; --pomo-break:#F4E0E3; --pomo-soft:#F5E9EA; --on-pomo-focus:#FFF7F8; --on-pomo-break:#AA3F53; --pomo-break-line:#AA3F53; }
+[data-skin-pomodoro="rose"][data-theme="dark"] { --pomo-focus:#E8899B; --pomo-break:#603D46; --pomo-soft:#3A282E; --on-pomo-focus:#251318; --on-pomo-break:#EDA3B1; --pomo-break-line:#EDA3B1; }
+[data-skin-pomodoro="candy"] { --pomo-focus:#D62A66; --pomo-break:#F8D9E4; --pomo-ring:#F0C4D8; --pomo-soft:#FBE4EE; --on-pomo-focus:#FFF6FA; --on-pomo-break:#B72357; --pomo-break-line:#B72357; }
+[data-skin-pomodoro="candy"][data-theme="dark"] { --pomo-focus:#F08CAE; --pomo-break:#62394C; --pomo-ring:#5A3A48; --pomo-soft:#402832; --on-pomo-focus:#2A1220; --on-pomo-break:#F29EBB; --pomo-break-line:#F29EBB; }
+[data-skin-pomodoro="sprout"] { --pomo-focus:#547F37; --pomo-break:#E0EAD8; --pomo-soft:#EAF2E3; --on-pomo-focus:#F7FCF0; --on-pomo-break:#4A7031; --pomo-break-line:#4A7031; }
+[data-skin-pomodoro="sprout"][data-theme="dark"] { --pomo-focus:#8FBF6F; --pomo-break:#3D5331; --pomo-soft:#1B2617; --on-pomo-focus:#131C0E; --on-pomo-break:#A5CC8B; --pomo-break-line:#A5CC8B; }
+[data-skin-pomodoro="galaxy"] { --pomo-focus:#636BC5; --pomo-break:#E4E6F6; --pomo-soft:#E9EAF6; --on-pomo-focus:#F8F9FF; --on-pomo-break:#545CC0; --pomo-break-line:#545CC0; }
+[data-skin-pomodoro="galaxy"][data-theme="dark"] { --pomo-focus:#8F97E8; --pomo-break:#383863; --pomo-soft:#151329; --on-pomo-focus:#12102A; --on-pomo-break:#9CA3EB; --pomo-break-line:#9CA3EB; }
+[data-skin-pomodoro="wood"] { --pomo-focus:#976A38; --pomo-break:#EDE1D1; --pomo-soft:#F1E5D2; --on-pomo-focus:#FFF9EC; --on-pomo-break:#815A2F; --pomo-break-line:#815A2F; }
+[data-skin-pomodoro="wood"][data-theme="dark"] { --pomo-focus:#C99B5C; --pomo-break:#513F26; --pomo-soft:#241B10; --on-pomo-focus:#1D150A; --on-pomo-break:#D1A973; --pomo-break-line:#D1A973; }
 
 /* 마크다운 미리보기 — 테마 토큰 기반, 레트로 톤 유지 */
 .md-preview { font-size: 0.875rem; line-height: 1.7; color: var(--fg); font-weight: 600; }

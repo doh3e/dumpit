@@ -254,6 +254,25 @@ describe('한 테마 한 색', () => {
         expect(resolve('on-pomo-focus'), `${context} on-pomo-focus`).toBe(resolve('on-accent'))
         expect(resolve('pomo-break'), `${context} pomo-break`).toBe(resolve('accent-soft'))
         expect(resolve('on-pomo-break'), `${context} on-pomo-break`).toBe(resolve('accent-text'))
+        expect(resolve('pomo-break-line'), `${context} pomo-break-line`).toBe(resolve('accent-text'))
+      }
+    }
+  })
+
+  it('뽀모도로 스킨이 없으면 현재 테마 색을 따른다', () => {
+    for (const background of BACKGROUNDS) {
+      for (const theme of THEMES) {
+        for (const contrast of CONTRASTS) {
+          const { resolve } = resolvePalette({ background, theme, contrast })
+          const context = `${background}/${theme}/${contrast}`
+          expect(resolve('pomo-focus'), `${context} pomo-focus`).toBe(resolve('accent-fill'))
+          expect(resolve('on-pomo-focus'), `${context} on-pomo-focus`).toBe(resolve('on-accent'))
+          expect(resolve('pomo-break'), `${context} pomo-break`).toBe(resolve('accent-soft'))
+          expect(resolve('on-pomo-break'), `${context} on-pomo-break`).toBe(resolve('on-accent-soft'))
+          expect(resolve('pomo-break-line'), `${context} pomo-break-line`).toBe(resolve('accent-text'))
+          expectText(resolve('on-pomo-break'), resolve('pomo-break'), 4.5, `${context} break`)
+          expectText(resolve('pomo-break-line'), resolve('card'), 3, `${context} break-line/card`)
+        }
       }
     }
   })
@@ -336,6 +355,8 @@ describe('독립 뽀모도로 채움 전경', () => {
       expect(light['--on-pomo-break']).toBeTruthy()
       expect(darkPomo['--on-pomo-focus']).toBeTruthy()
       expect(darkPomo['--on-pomo-break']).toBeTruthy()
+      expect(light['--pomo-break-line']).toBe(light['--on-pomo-break'])
+      expect(darkPomo['--pomo-break-line']).toBe(darkPomo['--on-pomo-break'])
       expect(light['--on-accent']).toBeUndefined()
       expect(darkPomo['--on-accent']).toBeUndefined()
     }
@@ -350,6 +371,7 @@ describe('독립 뽀모도로 채움 전경', () => {
             const context = `${background}/${pomodoro}/${theme}/${contrast}`
             expectText(resolve('on-pomo-focus'), resolve('pomo-focus'), 4.5, `${context} focus`)
             expectText(resolve('on-pomo-break'), resolve('pomo-break'), 4.5, `${context} break`)
+            expectText(resolve('pomo-break-line'), resolve('card'), 3, `${context} break-line/card`)
           }
         }
       }

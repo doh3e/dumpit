@@ -13,7 +13,7 @@
       --shadow-sm: #DCC5A0;
       /* 뽀모 색 — 웹이 state 페이로드 colors로 덮어씀 (미수신 시 기본 토큰) */
       --pomo-focus: var(--accent); --pomo-break: #F8DFD6; --pomo-ring: var(--line);
-      --pomo-focus-text: #000000; --pomo-break-text: #000000;
+      --pomo-focus-text: #000000; --pomo-break-text: #000000; --pomo-break-line: var(--pomo-break-text);
       --control-border: var(--edge); --widget-title-text: var(--fg);
     }
     @media (prefers-color-scheme: dark) {
@@ -267,7 +267,7 @@
     }
 
     body.break .progress {
-      stroke: var(--pomo-break-text);
+      stroke: var(--pomo-break-line);
     }
 
     body.idle .mode {

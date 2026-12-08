@@ -345,6 +345,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
         focus: style.getPropertyValue('--pomo-focus').trim(),
         break: style.getPropertyValue('--pomo-break').trim(),
         breakOn: style.getPropertyValue('--on-pomo-break').trim(),
+        breakLine: style.getPropertyValue('--pomo-break-line').trim(),
         ring: style.getPropertyValue('--pomo-ring').trim(),
         soft: style.getPropertyValue('--pomo-soft').trim(),
         // 위젯 크롬용 전역 토큰 — 다크모드·배경 테마가 위젯에도 반영되게 전체 전달
@@ -510,7 +511,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
           <circle
             cx="50" cy="50" r="42"
             fill="none"
-            stroke={isFocus ? 'var(--pomo-focus)' : 'var(--on-pomo-break)'}
+            stroke={isFocus ? 'var(--pomo-focus)' : 'var(--pomo-break-line)'}
             strokeWidth="6"
             strokeLinecap="round"
             strokeDasharray={`${2 * Math.PI * 42}`}

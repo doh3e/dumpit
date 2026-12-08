@@ -128,9 +128,12 @@ function setDerivedColors(root, colors) {
   const breakText = parseCssColor(colors.breakOn)
     ? colors.breakOn.trim()
     : chooseAccessibleColor(breakColor, bg, [FALLBACK_COLORS.breakOn, onAccent, fg], 4.5)
+  // 고대비에서는 휴식 글자가 채움 위 크림이 되어 카드 위 진행선으로 못 쓴다 — 웹이 breakLine을 따로 보낸다. 없으면(이전 웹) 휴식 글자색으로 그린다
+  const breakLine = parseCssColor(colors.breakLine) ? colors.breakLine.trim() : breakText
 
   root.style.setProperty('--pomo-focus-text', chooseAccessibleColor(focus, bg, [onAccent, fg], 4.5))
   root.style.setProperty('--pomo-break-text', breakText)
+  root.style.setProperty('--pomo-break-line', breakLine)
   root.style.setProperty('--control-border', chooseAccessibleColor(bg, '#FFFFFF', [edge, fg], 3))
   root.style.setProperty('--widget-title-text', chooseAccessibleColor(bg, '#FFFFFF', [sub, fg], 4.5))
 }
