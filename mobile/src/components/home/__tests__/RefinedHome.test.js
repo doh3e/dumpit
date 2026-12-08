@@ -718,4 +718,26 @@ describe('할 일 목록 카드', () => {
     expect(contrastRatio(StyleSheet.flatten(meta.props.style).color, pressed.backgroundColor)).toBeGreaterThanOrEqual(4.5);
     await unmount(tree);
   });
+  it('루틴 태스크는 루틴 뱃지와 실제 카테고리를 보이고 접근성 라벨에 루틴이 들어간다', async () => {
+    const tree = await render(<TaskRow task={task({ routineId: 'r1', category: 'HEALTH' })} onToggle={() => {}} onPress={() => {}} />);
+    const detail = tree.root.find(
+      (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityHint === '상세 보기',
+    );
+    const texts = detail.findAll((node) => node.type === Text).map((n) => [].concat(n.props.children).join(''));
+    expect(texts).toContain('루틴');
+    expect(texts.some((t) => t.includes('건강'))).toBe(true);
+    expect(detail.props.accessibilityLabel).toContain('루틴');
+    await unmount(tree);
+  });
+
+  it('루틴이 아닌 태스크에는 루틴 뱃지가 없다', async () => {
+    const tree = await render(<TaskRow task={task({ routineId: null })} onToggle={() => {}} onPress={() => {}} />);
+    const detail = tree.root.find(
+      (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityHint === '상세 보기',
+    );
+    const texts = detail.findAll((node) => node.type === Text).map((n) => [].concat(n.props.children).join(''));
+    expect(texts).not.toContain('루틴');
+    expect(detail.props.accessibilityLabel).not.toContain('루틴');
+    await unmount(tree);
+  });
 });

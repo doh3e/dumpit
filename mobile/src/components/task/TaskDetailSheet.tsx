@@ -12,7 +12,7 @@ import { deleteTask, patchTask, reanalyzeTask, setSticker } from '../../api/task
 import type { Category, PlanningResponse, TaskResponse } from '../../api/types';
 import { invalidateAfterAi, useAiUsage } from '../../query/hooks';
 import { keys } from '../../query/keys';
-import { AI_COSTS, TASK_CATEGORIES } from '../../tasks/constants';
+import { AI_COSTS, TASK_CATEGORIES, getCategory } from '../../tasks/constants';
 import { effectivePriority } from '../../tasks/priority';
 import { buildPriorityPatch } from '../../tasks/priorityPatch';
 import { parseDate } from '../../tasks/dates';
@@ -63,7 +63,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
   const [initialStartTime, setInitialStartTime] = useState<string>('');
   const [useEstimate, setUseEstimate] = useState(false);
   const [estimate, setEstimate] = useState('');
-  const [category, setCategory] = useState<Category>('OTHER');
+  const [category, setCategory] = useState<Category | null>('OTHER');
   const [priorityScore, setPriorityScore] = useState(0.5);
   // 중요도는 슬라이더를 실제로 움직였을 때만 저장 — 저장만으로 자동 조정이 꺼지지 않게
   const [priorityDirty, setPriorityDirty] = useState(false);
@@ -91,7 +91,8 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
       setInitialStartTime(start);
       setUseEstimate(target.estimatedMinutes != null);
       setEstimate(target.estimatedMinutes != null ? String(target.estimatedMinutes) : '');
-      setCategory(target.category === 'ROUTINE' ? 'OTHER' : target.category);
+      // 레거시 ROUTINE은 선택 없음으로 두어 OTHER로 덮어쓰지 않는다
+      setCategory(target.category === 'ROUTINE' ? null : target.category);
       // 슬라이더는 편집 대상 값에서 시작 — 지정값 또는 AI 중요도 (실효값은 힌트 줄이 따로 표시)
       setPriorityScore(target.userPriorityScore ?? target.aiPriorityScore ?? 0.5);
       setPriorityDirty(false);
@@ -171,9 +172,10 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
         deadline, noDeadline,
         estimatedMinutes: useEstimate && estimate ? parseInt(estimate, 10) : null,
         ...buildPriorityPatch(priorityDirty, clearOverride, priorityScore),
-        category,
         startTime: useStart ? (startTime || null) : null,
       };
+      // 루틴 태스크의 카테고리는 서버가 무시 — 루틴 폼에서만 바꾼다
+      if (category && !task.routineId) payload.category = category;
       // 원래 고정이었거나 시작시간을 바꾼 경우만 잠금 (웹 EditTaskModal:83 이식)
       payload.isLocked = Boolean(useStart && startTime && (task.isLocked || startTime !== initialStartTime));
       await patchTask(task.taskId, payload);
@@ -332,11 +334,20 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
             )}
           </View>
 
-          <View style={styles.chipRow}>
-            {TASK_CATEGORIES.map((c) => (
-              <Chip appearance="refined" key={c.value} label={c.label} icon={<PixelIcon name={c.icon} size={12} />} selected={category === c.value} onPress={() => setCategory(c.value)} />
-            ))}
-          </View>
+          {task?.routineId ? (
+            <View style={styles.chipRow}>
+              <Text style={[styles.hint, { color: colors.fg, fontFamily: fonts.body }]}>
+                <PixelIcon name={getCategory(task.category).icon} size={12} /> {getCategory(task.category).label}
+              </Text>
+              <Text style={[styles.hint, { color: colors.sub, fontFamily: fonts.body }]}>루틴 태스크의 카테고리는 루틴에서 바꿀 수 있어요.</Text>
+            </View>
+          ) : (
+            <View style={styles.chipRow}>
+              {TASK_CATEGORIES.map((c) => (
+                <Chip appearance="refined" key={c.value} label={c.label} icon={<PixelIcon name={c.icon} size={12} />} selected={category === c.value} onPress={() => setCategory(c.value)} />
+              ))}
+            </View>
+          )}
 
           <Text style={[styles.label, { color: colors.sub, fontFamily: fonts.chrome }]}>
             중요도 {Math.round(priorityScore * 100)}점 · 실효 {Math.round(effectiveHint * 100)}점

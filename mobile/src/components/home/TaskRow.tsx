@@ -30,6 +30,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
   const a11yParts = [
     task.title,
     child ? '서브 태스크' : null,
+    task.routineId ? '루틴' : null,
     overdue ? '마감 지남' : null,
     task.status === 'IN_PROGRESS' ? '진행 중' : null,
     deadlineLabel ? `마감 ${deadlineLabel}` : null,
@@ -75,6 +76,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
       >
         <View style={styles.titleRow}>
           {child && <RetroBadge text="↳ 서브" tone="accent2" />}
+          {task.routineId && <RetroBadge text="루틴" tone="sub" icon={<PixelIcon name="loop" size={10} />} />}
           {overdue && <RetroBadge text="마감 지남" tone="accent" />}
           {task.status === 'IN_PROGRESS' && <RetroBadge text="진행 중" tone="accent2" />}
           {task.stickerCode && STICKER_SPRITES[task.stickerCode] && (
