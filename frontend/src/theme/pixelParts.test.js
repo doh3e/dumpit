@@ -128,6 +128,33 @@ describe('도트 부품', () => {
     })
   })
 
+  it('고대비 형광펜 띠 위 글자는 8개 테마 × 라이트·다크 고대비에서 7:1 이상', () => {
+    expect(declarationsFor('.px-highlight::before').background).toBe(
+      'color-mix(in srgb, var(--accent) 42%, var(--card))',
+    )
+    const hcBand = declarationsFor(':root[data-contrast="high"] .px-highlight::before').background
+    expect(hcBand).toBe('color-mix(in srgb, var(--accent) 31%, var(--card))')
+    const t = Number(/^color-mix\(in srgb, var\(--accent\) (\d+)%, var\(--card\)\)$/.exec(hcBand)[1]) / 100
+
+    const modes = {
+      light: [blocks.get(':root[data-contrast="high"]').fg, [
+        blocks.get(':root'),
+        ...SKINS.map((skin) => blocks.get(`[data-skin-bg="${skin}"]`)),
+      ]],
+      dark: [blocks.get('[data-theme="dark"][data-contrast="high"]').fg, [
+        blocks.get('[data-theme="dark"]'),
+        ...SKINS.map((skin) => blocks.get(`[data-skin-bg="${skin}"][data-theme="dark"]`)),
+      ]],
+    }
+    for (const [mode, [fg, themes]] of Object.entries(modes)) {
+      expect(themes).toHaveLength(8)
+      for (const { accent, card } of themes) {
+        const band = mix(accent, card, t)
+        expect(contrastRatio(fg, band), `${mode} HC ${fg} on ${band} (${accent}/${card})`).toBeGreaterThanOrEqual(7)
+      }
+    }
+  })
+
   it('완료한 큰 체크는 옅은 바탕 위 글자색으로 그린다(고대비에서 바탕이 채움과 같아진다)', () => {
     expect(declarationsFor('.px-check-lg[data-state="done"]')).toMatchObject({
       background: 'var(--accent-soft)',
