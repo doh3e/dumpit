@@ -247,6 +247,21 @@ describe('PomodoroTimer', () => {
       expect(elapsed()).toBe('00:00')
     })
 
+    it('그만하기로 비활성이 되면 포커스는 재생 버튼으로 옮겨 간다', async () => {
+      render(<PomodoroTimer />)
+
+      await click('시작')
+      await advance(3000)
+      const stop = screen.getByRole('button', { name: '그만하기' })
+      stop.focus()
+      expect(stop).toHaveFocus()
+
+      await click('그만하기')
+
+      expect(stop).toBeDisabled()
+      expect(screen.getByRole('button', { name: '시작' })).toHaveFocus()
+    })
+
     it('윗줄은 뽀모도로와 FOCUS 1/1, 일시정지하면 PAUSE', async () => {
       localStorage.setItem('dumpit_pomodoro_sets', '1')
       render(<PomodoroTimer />)
@@ -278,10 +293,13 @@ describe('PomodoroTimer', () => {
       expect(select).toBeEnabled()
       expect(select).toHaveClass('absolute', 'inset-0', 'opacity-0')
       const field = select.parentElement
-      expect(field).toHaveClass('px-frame', 'bg-card')
+      expect(field).toHaveClass('px-frame', 'bg-card', 'hover:[--px-c:var(--px-line)]')
       expect(field.querySelector('svg')).toHaveAttribute('width', '24')
+      expect(field.querySelector('svg')).not.toHaveClass('opacity-40')
       expect(screen.getByText('집중할 일', { selector: 'span' })).toHaveClass('text-sub')
       expect(screen.getByText('선택 안 함', { selector: 'span' })).toBeInTheDocument()
+      // 보이는 이름표·제목은 select의 이름·값과 같은 말이라 낭독에서 뺀다
+      expect(screen.getByText('집중할 일', { selector: 'span' }).parentElement).toHaveAttribute('aria-hidden', 'true')
 
       await act(async () => {
         fireEvent.change(select, { target: { value: '1' } })
@@ -294,8 +312,12 @@ describe('PomodoroTimer', () => {
     it('할 일이 없으면 집중할 일 칸은 비활성이고 할 일이 없어요를 보인다', () => {
       render(<PomodoroTimer />)
 
-      expect(screen.getByRole('combobox', { name: '집중할 일' })).toBeDisabled()
+      const select = screen.getByRole('combobox', { name: '집중할 일' })
+      expect(select).toBeDisabled()
       expect(screen.getByText('할 일이 없어요', { selector: 'span' })).toBeInTheDocument()
+      const field = select.parentElement
+      expect(field).not.toHaveClass('hover:[--px-c:var(--px-line)]')
+      expect(field.querySelector('svg')).toHaveClass('opacity-40')
     })
 
     it('위젯 열기는 데스크톱에서만, 세 버튼과 위젯 열기는 px-hit', async () => {
@@ -352,6 +374,20 @@ describe('PomodoroTimer', () => {
       expect(settings).toHaveAttribute('aria-expanded', 'false')
       expect(timerLabel()).toBe('집중 남은 시간 2분 0초')
       expect(localStorage.getItem('dumpit_pomodoro_focus')).toBe('2')
+    })
+
+    it('적용으로 설정 칸이 닫히면 포커스는 설정 버튼으로 돌아온다', async () => {
+      render(<PomodoroTimer />)
+
+      await click('뽀모도로 설정')
+      const apply = screen.getByRole('button', { name: '적용' })
+      apply.focus()
+      expect(apply).toHaveFocus()
+
+      await click('적용')
+
+      expect(screen.queryByRole('button', { name: '적용' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '뽀모도로 설정' })).toHaveFocus()
     })
   })
 })

@@ -84,6 +84,8 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
   const [blinking, setBlinking] = useState(false)
   const [coinToast, setCoinToast] = useState(null)
   const [showSettings, setShowSettings] = useState(false)
+  const playButtonRef = useRef(null)
+  const settingsButtonRef = useRef(null)
   const intervalRef = useRef(null)
   const targetEndAtRef = useRef(null)
   const sessionOpenRef = useRef(false)
@@ -427,14 +429,14 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
         </span>
       </div>
 
-      <div className="relative m-[2px] flex items-center justify-between gap-1 py-[6px] pr-[4px] pl-[8px] bg-card px-frame [--px-c:var(--line)] hover:[--px-c:var(--px-line)] has-[:focus-visible]:[outline:var(--focus-w)_solid_var(--accent-text)] has-[:focus-visible]:[outline-offset:2px]">
-        <span className="flex min-w-0 flex-col gap-px">
+      <div className={`relative m-[2px] flex items-center justify-between gap-1 py-[6px] pr-[4px] pl-[8px] bg-card px-frame [--px-c:var(--line)] has-[:focus-visible]:[outline:var(--focus-w)_solid_var(--accent-text)] has-[:focus-visible]:[outline-offset:2px] ${hasTasks ? 'hover:[--px-c:var(--px-line)]' : ''}`}>
+        <span aria-hidden="true" className="flex min-w-0 flex-col gap-px">
           <span className="text-[.65625rem] text-sub">집중할 일</span>
           <span className={`font-galmuri text-[.8125rem] font-bold leading-[1.35] px-clamp2 ${selectedTask ? 'text-dark' : 'text-sub'}`}>
             {selectedTask?.title ?? emptyTaskLabel}
           </span>
         </span>
-        <PixelMark name="chevron" size={24} className="flex-none text-sub" />
+        <PixelMark name="chevron" size={24} className={`flex-none text-sub ${hasTasks ? '' : 'opacity-40'}`} />
         {/* 보이는 칸은 그림이고 조작은 투명한 네이티브 select가 받는다(키보드·스크린리더·모바일 피커) */}
         <select
           aria-label="집중할 일"
@@ -475,7 +477,11 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
       <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={reset}
+          onClick={() => {
+            reset()
+            // 그만하면 이 버튼이 disabled가 되어 포커스가 body로 빠진다
+            playButtonRef.current?.focus()
+          }}
           disabled={isIdle}
           className="px-hit flex w-[36px] h-[36px] items-center justify-center text-dark disabled:opacity-40"
           aria-label="그만하기"
@@ -484,6 +490,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
           <PixelIcon name="stop" size={24} />
         </button>
         <button
+          ref={playButtonRef}
           type="button"
           onClick={toggle}
           className="px-hit m-[2px] flex w-[48px] h-[48px] items-center justify-center"
@@ -494,6 +501,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
           <PixelIcon name={running ? 'pause' : 'play'} size={24} />
         </button>
         <button
+          ref={settingsButtonRef}
           type="button"
           onClick={() => setShowSettings((v) => !v)}
           className="px-hit flex w-[36px] h-[36px] items-center justify-center text-dark"
@@ -577,7 +585,11 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
           <div className="flex">
             <button
               type="button"
-              onClick={() => saveSettings(focusMin, breakMin, setsTarget, longBreakMin, longBreakEvery)}
+              onClick={() => {
+                saveSettings(focusMin, breakMin, setsTarget, longBreakMin, longBreakEvery)
+                // 적용하면 패널이 닫혀 이 버튼이 사라진다
+                settingsButtonRef.current?.focus()
+              }}
               className="px-btn flex-1"
             >
               적용
