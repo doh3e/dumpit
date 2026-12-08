@@ -1,4 +1,6 @@
 /** 웹 MyPage.jsx 통계 파생 이식 — 서버 StatsResponse를 표시용으로 가공하는 순수 함수들 */
+import type { RoutineStatsResponse, RoutineStatsRow } from '../api/types';
+import { getCategory } from '../tasks/constants';
 
 // 웹 formatFocusTotal 이식
 export function formatFocusTotal(minutes: number): string {
@@ -49,4 +51,28 @@ export function categoryBars(breakdown: Record<string, number>): CategoryBar[] {
       category, count, ratio: count / total,
       color: CATEGORY_COLOR[category] ?? CATEGORY_COLOR.OTHER,
     }));
+}
+
+const percent = (r: number) => `${Math.round(r * 100)}%`;
+
+export function routineRateRows(rows: RoutineStatsRow[]) {
+  return rows.map((r) => {
+    // 미분류(null)는 기타가 아니라 루틴으로 보여준다
+    const cat = getCategory(r.category ?? 'ROUTINE');
+    return {
+      routineId: r.routineId,
+      name: r.name,
+      categoryLabel: cat.label,
+      categoryIcon: cat.icon,
+      rateText: r.successRate == null ? '–' : percent(r.successRate),
+      ratio: r.successRate ?? 0,
+      countText: `${r.succeeded}/${r.counted}`,
+      dimmed: !r.enabled,
+    };
+  });
+}
+
+export function routineSummaryText(r: RoutineStatsResponse): string {
+  const rate = r.periodSuccessRate == null ? '–' : percent(r.periodSuccessRate);
+  return `총 완수 ${r.totalCompleted}회 · 평균 성공률 ${rate}`;
 }

@@ -1,3 +1,5 @@
+import type { RoutineStatsPeriod } from '../api/types';
+
 export const keys = {
   planning: ['planning'] as const,
   aiUsage: ['ai-usage'] as const,
@@ -7,6 +9,8 @@ export const keys = {
   settings: ['user-settings'] as const,
   ideas: ['ideas'] as const,
   stats: ['me-stats'] as const,
+  // Task 8의 루틴 저장 후 무효화가 접두 ['me-routine-stats']로 걸리므로 첫 원소를 바꾸지 말 것
+  routineStats: (period: RoutineStatsPeriod) => ['me-routine-stats', period] as const,
   profile: ['me-profile'] as const,
   overdue: ['tasks-overdue'] as const,
   notices: (page: number) => ['notices', page] as const,
