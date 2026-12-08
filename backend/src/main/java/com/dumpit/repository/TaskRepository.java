@@ -65,6 +65,19 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     """)
     void clearRoutineReference(@Param("routineId") UUID routineId);
 
+    // 루틴 카테고리 과거 전파 — 삭제된 회차도 루틴 기록 집계에 쓰이므로 deletedAt 조건을 두지 않는다.
+    // 벌크 UPDATE 후 영속성 컨텍스트를 비우므로(clearAutomatically) 호출 전 미반영 변경은 먼저 flush한다.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE Task t
+        SET t.category = :to
+        WHERE t.routine.routineId = :routineId
+          AND t.category = :from
+    """)
+    int updateCategoryForRoutine(@Param("routineId") UUID routineId,
+                                 @Param("from") Task.Category from,
+                                 @Param("to") Task.Category to);
+
     @Query("""
         SELECT t FROM Task t
         WHERE t.user = :user

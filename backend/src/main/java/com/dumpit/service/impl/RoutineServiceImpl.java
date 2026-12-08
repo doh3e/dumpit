@@ -14,9 +14,11 @@ import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
 import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.DeadlineNudgeService;
+import com.dumpit.service.OpenAiService;
 import com.dumpit.service.RoutineService;
 import com.dumpit.service.UserSettingsService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RoutineServiceImpl implements RoutineService {
@@ -43,6 +46,7 @@ public class RoutineServiceImpl implements RoutineService {
     private final DeadlineNudgeService deadlineNudgeService;
     private final ActivityLogService activityLogService;
     private final UserSettingsService userSettingsService;
+    private final OpenAiService openAiService;
 
     @Override
     @Transactional(readOnly = true)
@@ -56,6 +60,9 @@ public class RoutineServiceImpl implements RoutineService {
         User user = findUser(email);
         Routine routine = Routine.of(user, request.name().trim());
         apply(routine, request);
+        if (routine.getCategory() == null) {
+            routine.setCategory(classifyCategory(email, routine));
+        }
         Routine saved = routineRepository.save(routine);
         activityLogService.record(user, "ROUTINE_CREATED", "ROUTINE", saved.getRoutineId(), null, snapshot(saved));
         generateRoutineTaskIfDue(saved, LocalDateTime.now());
@@ -67,10 +74,20 @@ public class RoutineServiceImpl implements RoutineService {
     public Routine updateRoutine(String email, UUID routineId, RoutineRequest request) {
         Routine routine = findOwnedRoutine(email, routineId);
         Map<String, Object> before = snapshot(routine);
+        Task.Category previousCategory = routine.getCategory();
         apply(routine, request);
         Routine saved = routineRepository.save(routine);
         activityLogService.record(routine.getUser(), "ROUTINE_UPDATED", "ROUTINE", saved.getRoutineId(), before, snapshot(saved));
         generateRoutineTaskIfDue(saved, LocalDateTime.now());
+        // 벌크 UPDATE가 영속성 컨텍스트를 비워 이후 엔티티 변경이 유실되므로 반드시 마지막에 둔다.
+        // 미분류(null) 루틴의 과거 회차는 ROUTINE으로 저장돼 있다.
+        if (Boolean.TRUE.equals(request.applyCategoryToPast())
+                && saved.getCategory() != previousCategory) {
+            taskRepository.updateCategoryForRoutine(
+                    saved.getRoutineId(),
+                    previousCategory != null ? previousCategory : Task.Category.ROUTINE,
+                    saved.getCategory());
+        }
         return saved;
     }
 
@@ -138,8 +155,15 @@ public class RoutineServiceImpl implements RoutineService {
     }
 
     private void apply(Routine routine, RoutineRequest request) {
+        if (request.category() == Task.Category.ROUTINE) {
+            throw new BadRequestException("루틴은 카테고리로 고를 수 없어요.");
+        }
         routine.setName(request.name().trim());
         routine.setDescription(trimToNull(request.description()));
+        // 구버전 클라이언트는 category를 보내지 않는다 — 수정 시 기존 값 유지, 생성 시 AI 분류로 채운다
+        if (request.category() != null) {
+            routine.setCategory(request.category());
+        }
         routine.setEnabled(request.enabled() == null || request.enabled());
         routine.setRepeatType(request.repeatType());
         LocalTime requestedStartTime = request.routineStartTime() != null
@@ -229,7 +253,7 @@ public class RoutineServiceImpl implements RoutineService {
             task.setEndTime(deadline);
             task.setIsLocked(true);
         }
-        task.setCategory(Task.Category.ROUTINE);
+        task.setCategory(routine.getCategory() != null ? routine.getCategory() : Task.Category.ROUTINE);
         task.setAiPriorityScore(0.5);
         task.setRoutine(routine);
         task.setRoutineScheduledDate(date);
@@ -245,6 +269,23 @@ public class RoutineServiceImpl implements RoutineService {
             routine.setLastGeneratedDate(date);
             routine.setNextRunAt(calculateNextRunAt(routine, now));
             return false;
+        }
+    }
+
+    /**
+     * category 없이 만든 루틴(구버전 클라이언트)의 보조 분류. 사용자가 요청한 AI 기능이 아니므로
+     * AI 사용량을 기록·차감하지 않는다. ROUTINE은 사용자가 고를 수 없는 값이라 실패와 같이 OTHER로 둔다.
+     */
+    private Task.Category classifyCategory(String email, Routine routine) {
+        try {
+            OpenAiService.PriorityResult result = openAiService.scorePriority(
+                    routine.getName(), routine.getDescription(), null, null, userSettingsService.aiMemory(email));
+            if (result == null || result.category() == null) return Task.Category.OTHER;
+            Task.Category category = Task.Category.valueOf(result.category().trim().toUpperCase());
+            return category == Task.Category.ROUTINE ? Task.Category.OTHER : category;
+        } catch (RuntimeException e) {
+            log.warn("Routine category classification failed: {}", e.getMessage());
+            return Task.Category.OTHER;
         }
     }
 
@@ -365,6 +406,7 @@ public class RoutineServiceImpl implements RoutineService {
         values.put("routineId", routine.getRoutineId());
         SnapshotText.putMasked(values, "name", routine.getName());
         SnapshotText.putMasked(values, "description", routine.getDescription());
+        values.put("category", routine.getCategory());
         values.put("enabled", routine.getEnabled());
         values.put("repeatType", routine.getRepeatType());
         values.put("daysOfWeek", routine.getDaysOfWeek());

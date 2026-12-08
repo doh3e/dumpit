@@ -40,6 +40,12 @@ public class Routine {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    // null = 카테고리 도입 전 미분류 루틴 — 이 루틴이 만드는 태스크는 Task.Category.ROUTINE으로 남는다
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    @Setter
+    private Task.Category category;
+
     @Column(nullable = false)
     @Setter
     private Boolean enabled = true;
