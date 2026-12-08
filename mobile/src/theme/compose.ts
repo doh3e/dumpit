@@ -68,6 +68,8 @@ export function composeTheme(scheme: Scheme, equipments: Equipments, options: Co
   if (options.highContrast) {
     const hc: Palette = { ...withChrome, ...highContrast[scheme], ...(bgKey ? SKIN_HIGH_CONTRAST[bgKey][scheme] : {}) };
     colors = { ...hc, accentSoft: hc.accentFill, onAccentSoft: hc.onAccent };
+    // CHROME 미장착이면 웹 --chrome-line:var(--line)처럼 고대비 line을 따른다.
+    if (!chromeSkin) colors = { ...colors, chromeLine: hc.line };
   }
 
   const pomoSkin = pomoKey ? POMO_SKINS[pomoKey][scheme] : null;

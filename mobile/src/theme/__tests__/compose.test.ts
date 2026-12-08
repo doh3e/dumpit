@@ -206,6 +206,14 @@ describe('composeTheme 고대비', () => {
       }
     }
   });
+  it('CHROME 스킨이 없으면 고대비에서 chromeLine이 고대비 line을 따른다', () => {
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const c = composeTheme(scheme, background ? { BACKGROUND: background } : null, { highContrast: true }).colors;
+        expect(c.chromeLine).toBe(c.line);
+      }
+    }
+  });
   it('고대비 accentSoft = accentFill', () => {
     for (const background of BACKGROUNDS) {
       for (const scheme of ['light', 'dark'] as const) {
