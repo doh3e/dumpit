@@ -83,8 +83,8 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
         ]}
       >
         <View style={styles.addGlyph} accessible={false}>
-          <View style={[styles.addGlyphLine, fabOpen ? styles.addGlyphCloseFirst : styles.addGlyphPlusFirst, { backgroundColor: colors.accent2Text }]} />
-          <View style={[styles.addGlyphLine, fabOpen ? styles.addGlyphCloseSecond : styles.addGlyphPlusSecond, { backgroundColor: colors.accent2Text }]} />
+          <View style={[styles.addGlyphLine, fabOpen ? styles.addGlyphCloseFirst : styles.addGlyphPlusFirst, { backgroundColor: colors.accentText }]} />
+          <View style={[styles.addGlyphLine, fabOpen ? styles.addGlyphCloseSecond : styles.addGlyphPlusSecond, { backgroundColor: colors.accentText }]} />
         </View>
         <Text style={[styles.label, { color: colors.fg, fontFamily: fonts.chrome }]}>{addLabel}</Text>
       </Pressable>

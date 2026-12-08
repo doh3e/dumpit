@@ -154,7 +154,7 @@ export const SubtaskProposalSheet = forwardRef<SubtaskProposalSheetHandle, Props
                 accessibilityState={{ checked: item.include }}
                 accessibilityLabel={`${item.title} 포함`}
                 hitSlop={8}
-                style={({ pressed }) => [styles.checkbox, { borderColor: item.include || pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : item.include ? colors.accent2Fill : colors.card }]}
+                style={({ pressed }) => [styles.checkbox, { borderColor: item.include || pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : item.include ? colors.accentFill : colors.card }]}
               >
                 {item.include && <Text style={{ color: colors.onAccent, fontSize: 11, fontFamily: fonts.chrome }}>✓</Text>}
               </Pressable>

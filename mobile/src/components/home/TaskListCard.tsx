@@ -79,7 +79,7 @@ export function TaskListCard({ sections, onToggle, onPressTask, onPressBoard }: 
     <RetroCard appearance="refined" style={{ paddingBottom: 10 }}>
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-          해야 할 일 <Text style={{ color: colors.accent2Text }}>({activeCount})</Text>
+          해야 할 일 <Text style={{ color: colors.accentText }}>({activeCount})</Text>
         </Text>
         <Pressable
           onPress={onPressBoard}
@@ -122,7 +122,7 @@ export function TaskListCard({ sections, onToggle, onPressTask, onPressBoard }: 
               accessible={false}
               style={[
                 styles.filterMarker,
-                { backgroundColor: tab === t.id ? colors.accent2Text : 'transparent' },
+                { backgroundColor: tab === t.id ? colors.accentText : 'transparent' },
               ]}
             />
           </Pressable>

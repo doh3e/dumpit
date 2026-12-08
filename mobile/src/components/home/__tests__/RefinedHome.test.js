@@ -517,7 +517,7 @@ describe('할 일 목록 카드', () => {
       expect(pressed.backgroundColor).toBe(mockTheme.colors.chip);
       expect(labelText.props.numberOfLines).toBe(1);
       expect(labelStyle.color).toBe(selected ? mockTheme.colors.fg : mockTheme.colors.subOnChip);
-      expect(markerStyle.backgroundColor).toBe(selected ? mockTheme.colors.accent2Text : 'transparent');
+      expect(markerStyle.backgroundColor).toBe(selected ? mockTheme.colors.accentText : 'transparent');
     }
 
     expect(tree.root.findAll((node) => node.type === Text && node.props.children === '오늘 목록')).not.toHaveLength(0);

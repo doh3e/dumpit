@@ -171,7 +171,7 @@ export default function IdeaDumpScreen() {
                 <Pressable key={i} onPress={() => toggleRoot(i)} accessibilityRole="button"
                   accessibilityState={{ selected: !off }}>
                   <RetroCard appearance="refined" style={StyleSheet.flatten([styles.rootCard, off && styles.rootOff])}>
-                    <Text style={[styles.rootMark, { color: off ? colors.sub : colors.accent2Text, fontFamily: fonts.chrome }]}>
+                    <Text style={[styles.rootMark, { color: off ? colors.sub : colors.accentText, fontFamily: fonts.chrome }]}>
                       <PixelIcon name={off ? 'checkboxOff' : 'checkboxOn'} size={12} /> {off ? '제외됨' : '저장'}
                     </Text>
                     <NodePreview node={node} depth={0} />

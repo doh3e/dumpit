@@ -226,7 +226,7 @@ export function MiniCalendar({ tasks, onTaskAdded }: Props) {
                   {day}
                 </Text>
                 <View style={styles.dots}>
-                  {hasTasks && <View style={[styles.dot, { backgroundColor: colors.accent2 }]} />}
+                  {hasTasks && <View style={[styles.dot, { backgroundColor: colors.accentFill }]} />}
                   {hasGoogleEvents && (
                     <View style={[styles.dot, { backgroundColor: colors.starlight }]} />
                   )}
@@ -259,7 +259,7 @@ export function MiniCalendar({ tasks, onTaskAdded }: Props) {
 
           {selectedTasks.map((task) => (
             <View key={task.taskId} style={styles.itemRow}>
-              <View style={[styles.itemDot, { backgroundColor: colors.accent2 }]} />
+              <View style={[styles.itemDot, { backgroundColor: colors.accentFill }]} />
               <View style={styles.itemContent}>
                 <Text
                   style={[styles.itemTitle, { color: colors.fg, fontFamily: fonts.bodyBold }]}

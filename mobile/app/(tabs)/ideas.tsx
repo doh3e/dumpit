@@ -91,10 +91,10 @@ export default function IdeasScreen() {
                     accessibilityLabel={isExpanded ? '하위 접기' : `하위 ${childCount}개 펼치기`}
                     style={({ pressed }) => [
                       styles.caretBtn,
-                      { borderColor: pressed ? colors.fg : colors.accent2, backgroundColor: colors.chip },
+                      { borderColor: pressed ? colors.fg : colors.accent, backgroundColor: colors.chip },
                     ]}
                   >
-                    <Text style={[styles.caretText, { color: colors.accent2Text, fontFamily: fonts.chrome }]}>
+                    <Text style={[styles.caretText, { color: colors.accentText, fontFamily: fonts.chrome }]}>
                       {isExpanded ? '▾' : '▸'} {childCount}
                     </Text>
                   </Pressable>

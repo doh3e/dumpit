@@ -9,7 +9,7 @@ export function AiBadge({ usage }: { usage: AiUsage | undefined }) {
   const toast = useToast();
   if (!usage) return null;
 
-  const toneText = usage.remaining >= 50 ? colors.accent2Text : usage.remaining >= 10 ? colors.warnText : colors.accentText;
+  const toneText = usage.remaining >= 50 ? colors.accentText : usage.remaining >= 10 ? colors.warnText : colors.accentText;
 
   return (
     <Pressable

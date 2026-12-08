@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 
-type Tone = 'accent' | 'accent2' | 'warn' | 'starlight' | 'sub';
+type Tone = 'accent' | 'soft' | 'warn' | 'starlight' | 'sub';
 
-const FILL: Record<Tone, boolean> = { accent: true, accent2: true, warn: true, starlight: true, sub: false };
+const FILL: Record<Tone, boolean> = { accent: true, soft: true, warn: true, starlight: true, sub: false };
 
 type Props = { text: string; tone?: Tone; icon?: ReactNode };
 
@@ -12,8 +12,8 @@ type Props = { text: string; tone?: Tone; icon?: ReactNode };
 export function RetroBadge({ text, tone = 'sub', icon }: Props) {
   const { colors, fonts } = useTheme();
   const filled = FILL[tone];
-  const bg = tone === 'accent' ? colors.accentFill : tone === 'accent2' ? colors.accent2Fill : tone === 'warn' ? colors.warn : colors.starlight;
-  const textColor = !filled ? colors.sub : tone === 'accent' || tone === 'accent2' ? colors.onAccent : colors.onWarn;
+  const bg = tone === 'accent' ? colors.accentFill : tone === 'soft' ? colors.accentSoft : tone === 'warn' ? colors.warn : colors.starlight;
+  const textColor = !filled ? colors.sub : tone === 'accent' ? colors.onAccent : tone === 'soft' ? colors.onAccentSoft : colors.onWarn;
   return (
     <View
       style={[

@@ -64,7 +64,7 @@ export default function LoginScreen() {
           accessibilityState={{ disabled: busy, busy }}
           style={({ pressed }) => [
             styles.button,
-            { backgroundColor: pressed ? colors.accent2Fill : colors.accentFill, borderColor: pressed ? colors.accent2Fill : colors.accentFill },
+            { backgroundColor: pressed ? colors.accentText : colors.accentFill, borderColor: pressed ? colors.accentText : colors.accentFill },
           ]}
         >
           {busy ? (

@@ -47,7 +47,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
     <View
       style={[
         styles.row,
-        child && { marginLeft: 22, borderLeftWidth: 3, borderLeftColor: colors.accent2, paddingLeft: 9 },
+        child && { marginLeft: 22, borderLeftWidth: 3, borderLeftColor: colors.line, paddingLeft: 9 },
       ]}
     >
       <Pressable
@@ -74,9 +74,9 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
         style={({ pressed }) => [styles.body, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
       >
         <View style={styles.titleRow}>
-          {child && <RetroBadge text="↳ 서브" tone="accent2" />}
+          {child && <RetroBadge text="↳ 서브" tone="soft" />}
           {overdue && <RetroBadge text="마감 지남" tone="accent" />}
-          {task.status === 'IN_PROGRESS' && <RetroBadge text="진행 중" tone="accent2" />}
+          {task.status === 'IN_PROGRESS' && <RetroBadge text="진행 중" tone="soft" />}
           {task.stickerCode && STICKER_SPRITES[task.stickerCode] && (
             <Image
               source={STICKER_SPRITES[task.stickerCode].img}

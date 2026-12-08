@@ -44,12 +44,12 @@ export function PixelBurst({ x, y, onDone }: { x: number; y: number; onDone: () 
     }))
   ));
   const specs = useMemo<ParticleSpec[]>(() => {
-    const palette = [colors.accent, colors.accent2, colors.starlight];
+    const palette = [colors.accent, colors.starlight, colors.starlight];
     return geometry.map((spec, i) => ({
       ...spec,
       color: palette[i % palette.length],
     }));
-  }, [colors.accent, colors.accent2, colors.starlight, geometry]);
+  }, [colors.accent, colors.starlight, geometry]);
 
   useEffect(() => {
     let active = true;

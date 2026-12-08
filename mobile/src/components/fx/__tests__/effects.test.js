@@ -12,7 +12,7 @@ const mockCancelAnimation = jest.fn();
 const mockTheme = {
   current: {
     colors: {
-      accent: '#aa0000', accent2: '#00aa00', starlight: '#0000aa', card: '#fff', edge: '#222',
+      accent: '#aa0000', starlight: '#0000aa', card: '#fff', edge: '#222',
       shadowHero: '#333', shadowSm: '#444', fg: '#111', sub: '#555',
     },
     fonts: { chrome: 'Chrome', displayBold: 'Display', body: 'Body' },
@@ -140,14 +140,14 @@ describe('완료 효과 수명', () => {
 
       mockTheme.current = {
         ...mockTheme.current,
-        colors: { ...mockTheme.current.colors, accent: '#bb0000', accent2: '#00bb00', starlight: '#0000bb' },
+        colors: { ...mockTheme.current.colors, accent: '#bb0000', starlight: '#0000bb' },
       };
       act(() => { tree.update(<PixelBurst x={10} y={20} onDone={latestDone} />); });
       const afterTheme = tree.root.findAllByType('AnimatedView');
       expect(afterTheme.map((particle) => particle.props.style[1].transform)).toEqual(transforms);
       expect(afterTheme.map((particle) => particle.props.style[0].backgroundColor)).toEqual([
-        '#bb0000', '#00bb00', '#0000bb', '#bb0000', '#00bb00',
-        '#0000bb', '#bb0000', '#00bb00', '#0000bb', '#bb0000',
+        '#bb0000', '#0000bb', '#0000bb', '#bb0000', '#0000bb',
+        '#0000bb', '#bb0000', '#0000bb', '#0000bb', '#bb0000',
       ]);
       expect(random).toHaveBeenCalledTimes(30);
       expect(mockAnimations).toHaveLength(1);

@@ -44,7 +44,7 @@ function swatchesFor(item: CatalogItem, scheme: 'light' | 'dark'): string[] | nu
   if (!key) return null;
   if (item.slot === 'BACKGROUND') {
     const p = BG_SKINS[key][scheme];
-    return [p.bg!, p.accent!, p.accent2!];
+    return [p.bg!, p.accent!, p.chip!];
   }
   if (item.slot === 'CHROME') {
     const c = CHROME_SKINS[key][scheme];
@@ -52,7 +52,7 @@ function swatchesFor(item: CatalogItem, scheme: 'light' | 'dark'): string[] | nu
   }
   if (item.slot === 'POMODORO') {
     const p = POMO_SKINS[key][scheme];
-    return [p.focus, p.rest];
+    return [p.focus, p.restText];
   }
   return null;
 }
@@ -339,14 +339,14 @@ export default function ShopScreen() {
         {items.map((item) => {
           const isPreviewed = !!item.slot && preview?.[item.slot] === item.code;
           return (
-          <RetroCard appearance="refined" key={item.code} style={[styles.itemCard, isPreviewed && { borderColor: colors.accent2 }] as never}>
+          <RetroCard appearance="refined" key={item.code} style={[styles.itemCard, isPreviewed && { borderColor: colors.accent }] as never}>
             <Pressable
               onPress={() => onPreview(item)}
               accessibilityRole="button"
               accessibilityLabel={`${item.name} 미리보기`}
               style={({ pressed }) => [
                 styles.previewBox,
-                { backgroundColor: colors.chip, borderColor: pressed ? colors.fg : isPreviewed ? colors.accent2 : colors.line },
+                { backgroundColor: colors.chip, borderColor: pressed ? colors.fg : isPreviewed ? colors.accent : colors.line },
               ]}
             >
               <ItemPreview item={item} scheme={scheme} />
@@ -384,7 +384,7 @@ export default function ShopScreen() {
                   disabled={busyCode !== null}
                 />
               ) : (
-                <Text style={[styles.ownedText, { color: colors.accent2Text, fontFamily: fonts.chrome }]}>보유중</Text>
+                <Text style={[styles.ownedText, { color: colors.accentText, fontFamily: fonts.chrome }]}>보유중</Text>
               )}
             </View>
           </RetroCard>

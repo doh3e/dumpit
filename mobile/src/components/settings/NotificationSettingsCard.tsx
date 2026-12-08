@@ -54,7 +54,7 @@ export function NotificationSettingsCard() {
           value={settings.notificationsEnabled}
           disabled={pending}
           onValueChange={(v) => patch({ notificationsEnabled: v })}
-          trackColor={{ false: colors.line, true: colors.accent2 }}
+          trackColor={{ false: colors.line, true: colors.accentFill }}
           thumbColor={colors.card}
           accessibilityLabel="알림 받기 스위치"
         />
@@ -86,7 +86,7 @@ export function NotificationSettingsCard() {
               value={settings.briefingEnabled}
               disabled={pending}
               onValueChange={(v) => patch({ briefingEnabled: v })}
-              trackColor={{ false: colors.line, true: colors.accent2 }}
+              trackColor={{ false: colors.line, true: colors.accentFill }}
               thumbColor={colors.card}
               accessibilityLabel="아침 브리핑 스위치"
             />

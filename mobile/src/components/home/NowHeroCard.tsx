@@ -34,7 +34,7 @@ export function NowHeroCard({ nowSuggestion, queue, todayDone, todayTotal, allDo
       <RetroCard appearance="refined" hero>
         <View style={styles.top}>
           <View style={styles.main}>
-            <Text style={[styles.eyebrow, { color: colors.accent2Text, fontFamily: fonts.chrome }]}>집중 타임</Text>
+            <Text style={[styles.eyebrow, { color: colors.accentText, fontFamily: fonts.chrome }]}>집중 타임</Text>
             <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]} numberOfLines={2}>
               지금은 「{focus.title}」 중이에요 <PixelIcon name="tomato" size={18} />
             </Text>
@@ -67,7 +67,7 @@ export function NowHeroCard({ nowSuggestion, queue, todayDone, todayTotal, allDo
     <RetroCard appearance="refined" hero>
       <View style={styles.top}>
         <View style={styles.main} accessible={heroLabel != null} accessibilityLabel={heroLabel ?? undefined}>
-          <Text style={[styles.eyebrow, { color: colors.accent2Text, fontFamily: fonts.chrome }]}>지금 할 일</Text>
+          <Text style={[styles.eyebrow, { color: colors.accentText, fontFamily: fonts.chrome }]}>지금 할 일</Text>
           {allDone ? (
             <>
               <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>

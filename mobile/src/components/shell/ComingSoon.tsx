@@ -17,7 +17,7 @@ export function ComingSoon({ emoji, title, phase, children }: Props) {
       <Text style={styles.emoji}>{emoji}</Text>
       <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>{title}</Text>
       <View style={styles.dots}>
-        {[colors.accent, colors.accent2, colors.starlight, colors.accent2, colors.accent].map((c, i) => (
+        {[colors.accent, colors.accent, colors.starlight, colors.accent, colors.accent].map((c, i) => (
           <View key={i} style={[styles.dot, { backgroundColor: c }]} />
         ))}
       </View>

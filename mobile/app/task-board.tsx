@@ -116,7 +116,7 @@ export default function TaskBoardScreen() {
                 style={[
                   styles.sortMarker,
                   {
-                    backgroundColor: sortMode === option.id ? colors.accent2Text : 'transparent',
+                    backgroundColor: sortMode === option.id ? colors.accentText : 'transparent',
                   },
                 ]}
               />
@@ -135,7 +135,7 @@ export default function TaskBoardScreen() {
             <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
               {section.title}
             </Text>
-            <RetroBadge text={String(section.data.length)} tone={section.data.length > 0 ? 'accent2' : 'sub'} />
+            <RetroBadge text={String(section.data.length)} tone={section.data.length > 0 ? 'soft' : 'sub'} />
           </View>
         )}
         renderSectionFooter={({ section }) =>

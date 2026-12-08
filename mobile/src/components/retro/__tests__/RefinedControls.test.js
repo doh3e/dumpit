@@ -16,6 +16,7 @@ const { resolveFonts } = require('../../../theme/typography');
 const { Chip } = require('../Chip');
 const { RetroButton } = require('../RetroButton');
 const { RetroCard } = require('../RetroCard');
+const { RetroBadge } = require('../RetroBadge');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -107,7 +108,7 @@ describe('RetroButton appearance', () => {
     ['primary', 'accentFill', 'onAccent', 'accentFill'],
     ['ghost', 'card', 'fg', 'sub'],
     ['danger', 'card', 'dangerText', 'dangerText'],
-    ['focus', 'accent2Fill', 'onAccent', 'accent2Fill'],
+    ['focus', 'accentFill', 'onAccent', 'accentFill'],
   ])('refined %s가 역할별 채움·글자·경계를 사용한다', async (variant, bgKey, fgKey, borderKey) => {
     const tree = await render(
       <RetroButton appearance="refined" variant={variant} label={variant} onPress={() => {}} />,
@@ -221,8 +222,18 @@ describe('Chip appearance', () => {
     const style = pressableStyle(buttonByLabel(tree, '오늘'));
 
     expect(style.minHeight).toBe(34);
-    expect(style.backgroundColor).toBe(mockTheme.colors.accent2Fill);
+    expect(style.backgroundColor).toBe(mockTheme.colors.accentFill);
     expect(textStyle(tree, '오늘').color).toBe(mockTheme.colors.onAccent);
+    await unmount(tree);
+  });
+});
+
+describe('RetroBadge', () => {
+  it("RetroBadge tone='soft'는 accentSoft 바탕에 onAccentSoft 글자", async () => {
+    const tree = await render(<RetroBadge text="진행 중" tone="soft" />);
+    const badge = tree.root.findByType(View);
+    expect(StyleSheet.flatten(badge.props.style).backgroundColor).toBe(mockTheme.colors.accentSoft);
+    expect(textStyle(tree, '진행 중').color).toBe(mockTheme.colors.onAccentSoft);
     await unmount(tree);
   });
 });

@@ -29,7 +29,7 @@ export function Chip({
   const refined = appearance === 'refined';
   const selectedColors = refined
     ? { bg: colors.chip, border: colors.fg, fg: colors.fg }
-    : { bg: colors.accent2Fill, border: colors.edge, fg: colors.onAccent };
+    : { bg: colors.accentFill, border: colors.edge, fg: colors.onAccent };
   const idleColors = refined
     ? { bg: colors.card, border: colors.sub }
     : { bg: colors.chip, border: colors.line };

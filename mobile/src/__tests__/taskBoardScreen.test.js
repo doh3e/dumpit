@@ -195,7 +195,7 @@ describe('태스크 전체 화면 정렬', () => {
       expect(label.props.numberOfLines).toBe(1);
       expect(StyleSheet.flatten(label.props.style).fontSize).toBe(12);
       expect(StyleSheet.flatten(marker.props.style).backgroundColor)
-        .toBe(selected ? mockTheme.colors.accent2Text : 'transparent');
+        .toBe(selected ? mockTheme.colors.accentText : 'transparent');
     }
 
     await act(async () => deadline.props.onPress());

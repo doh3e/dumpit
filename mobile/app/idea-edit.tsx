@@ -260,7 +260,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
               <PixelIcon name="pin" size={12} /> 상단 고정
             </Text>
             <Switch value={pinned} onValueChange={setPinned}
-              trackColor={{ false: colors.line, true: colors.accent2 }} thumbColor={colors.card} />
+              trackColor={{ false: colors.line, true: colors.accentFill }} thumbColor={colors.card} />
           </View>
           <Pressable
             onPress={() => parentSheet.current?.present()}

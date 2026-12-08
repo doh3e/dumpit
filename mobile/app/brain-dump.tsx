@@ -75,7 +75,7 @@ function AnalysisProgress() {
         </View>
         <ActivityIndicator
           testID="brain-dump-progress-indicator"
-          color={colors.accent2Text}
+          color={colors.accentFill}
           accessibilityElementsHidden
           importantForAccessibility="no"
         />
@@ -143,7 +143,7 @@ function ResultItem({
               style={[
                 styles.checkbox,
                 {
-                  backgroundColor: selected ? colors.accent2Fill : colors.card,
+                  backgroundColor: selected ? colors.accentFill : colors.card,
                   borderColor: selected ? colors.fg : colors.sub,
                 },
               ]}
@@ -516,7 +516,7 @@ function AccountBrainDumpScreen({ accountKey }: { accountKey: string | null }) {
   if (!hydrated) {
     return (
       <View style={[styles.screen, styles.loadingContent, { paddingTop: insets.top }]}>
-        <ActivityIndicator color={colors.accent2Text} accessibilityLabel="원문 초안 불러오는 중" />
+        <ActivityIndicator color={colors.accentFill} accessibilityLabel="원문 초안 불러오는 중" />
         <Text style={[styles.guide, { color: colors.sub, fontFamily: fonts.bodyBold }]}>원문 초안을 불러오는 중...</Text>
       </View>
     );

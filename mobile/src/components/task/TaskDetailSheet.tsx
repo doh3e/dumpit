@@ -351,12 +351,12 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
             minimumValue={0}
             maximumValue={1}
             step={0.05}
-            minimumTrackTintColor={colors.accent2}
+            minimumTrackTintColor={colors.accentFill}
             maximumTrackTintColor={colors.line}
             thumbTintColor={colors.accent}
             accessibilityLabel="중요도 슬라이더"
           />
-          <Text style={[styles.hint, { color: priorityPinned ? colors.warnText : colors.accent2Text, fontFamily: fonts.body }]}>
+          <Text style={[styles.hint, { color: priorityPinned ? colors.warnText : colors.accentText, fontFamily: fonts.body }]}>
             {priorityPinned ? (
               <><PixelIcon name="pin" size={11} /> 직접 지정 — 지정값을 바닥으로 지키고, 마감이 다가오면 실효값이 위로 올라가요</>
             ) : (

@@ -76,13 +76,13 @@ export function RoutineListCard() {
                 {repeatSummary(r)} · {timeSummary(r)}
               </Text>
               {next && (
-                <Text style={[styles.meta, { color: colors.accent2Text, fontFamily: fonts.chrome }]}>{next}</Text>
+                <Text style={[styles.meta, { color: colors.accentText, fontFamily: fonts.chrome }]}>{next}</Text>
               )}
             </View>
             <Switch
               value={r.enabled}
               onValueChange={() => onToggle(r)}
-              trackColor={{ false: colors.line, true: colors.accent2 }}
+              trackColor={{ false: colors.line, true: colors.accentFill }}
               thumbColor={colors.card}
               accessibilityLabel={`${r.name} 활성 스위치`}
             />

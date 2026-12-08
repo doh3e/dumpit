@@ -31,14 +31,14 @@ export function RetroButton({
         primary: { bg: colors.accentFill, fg: colors.onAccent, border: colors.accentFill },
         ghost: { bg: colors.card, fg: colors.fg, border: colors.sub },
         danger: { bg: colors.card, fg: colors.dangerText, border: colors.dangerText },
-        focus: { bg: colors.accent2Fill, fg: colors.onAccent, border: colors.accent2Fill },
+        focus: { bg: colors.accentFill, fg: colors.onAccent, border: colors.accentFill },
       }[variant]
     : {
         primary: { bg: colors.accentFill, fg: colors.onAccent, border: colors.edge },
         ghost: { bg: colors.card, fg: colors.fg, border: colors.edge },
         // 앰버 위 크림은 2.6:1 — 앰버 채움은 onWarn 글자 (웹 결정 C)
         danger: { bg: colors.warn, fg: colors.onWarn, border: colors.edge },
-        focus: { bg: colors.accent2Fill, fg: colors.onAccent, border: colors.edge },
+        focus: { bg: colors.accentFill, fg: colors.onAccent, border: colors.edge },
       }[variant];
   const blocked = disabled || busy;
   const labelFont = refined ? fonts.chrome : fonts.displayBold;

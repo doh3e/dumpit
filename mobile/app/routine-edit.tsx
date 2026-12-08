@@ -191,7 +191,7 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
                       style={[
                         styles.dayCell,
                         selected
-                          ? { backgroundColor: colors.accent2, borderColor: colors.edge }
+                          ? { backgroundColor: colors.accentFill, borderColor: colors.edge }
                           : { backgroundColor: colors.chip, borderColor: colors.line },
                       ]}
                     >
@@ -209,7 +209,7 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
                 <Switch
                   value={form.runOnLastDayIfMissing}
                   onValueChange={(v) => patch({ runOnLastDayIfMissing: v })}
-                  trackColor={{ false: colors.line, true: colors.accent2 }}
+                  trackColor={{ false: colors.line, true: colors.accentFill }}
                   thumbColor={colors.card}
                 />
               </View>
@@ -238,7 +238,7 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
           <View style={styles.switchRow}>
             <Text style={[styles.switchLabel, { color: colors.fg, fontFamily: fonts.body }]}>시작 시각 지정</Text>
             <Switch value={form.hasStartTime} onValueChange={(v) => patch({ hasStartTime: v })}
-              trackColor={{ false: colors.line, true: colors.accent2 }} thumbColor={colors.card} />
+              trackColor={{ false: colors.line, true: colors.accentFill }} thumbColor={colors.card} />
           </View>
           {form.hasStartTime && (
             <>
@@ -246,7 +246,7 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
               <View style={styles.switchRow}>
                 <Text style={[styles.switchLabel, { color: colors.fg, fontFamily: fonts.body }]}>종료(마감) 시각 지정</Text>
                 <Switch value={form.hasEndTime} onValueChange={(v) => patch({ hasEndTime: v })}
-                  trackColor={{ false: colors.line, true: colors.accent2 }} thumbColor={colors.card} />
+                  trackColor={{ false: colors.line, true: colors.accentFill }} thumbColor={colors.card} />
               </View>
               {form.hasEndTime && (
                 <TimeField value={form.endTime} onChange={(v) => patch({ endTime: v })} accessibilityLabel="종료 시각" />
