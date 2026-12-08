@@ -99,6 +99,27 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: '도움말' })).toHaveClass('text-dark')
   })
 
+  it.each([
+    [80, 'text-dark'],
+    [30, 'text-warn'],
+    [5, 'text-danger'],
+  ])('AI 잔여 %i점 색 단계는 %s', (remaining, cls) => {
+    aiUsageValue = { usage: { used: 100 - remaining, remaining, limit: 100 }, loading: false }
+    renderHeader()
+
+    const ai = screen.getByRole('button', { name: `AI 잔여량 ${remaining} / 100점 안내` })
+    expect(within(ai).getByText(`${remaining} / 100`)).toHaveClass(cls)
+  })
+
+  it('AI 잔여 0점이면 안내 팝업의 숫자가 위험색이다', () => {
+    aiUsageValue = { usage: { used: 100, remaining: 0, limit: 100 }, loading: false }
+    renderHeader()
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 잔여량 0 / 100점 안내' }))
+    const popover = screen.getByText('브레인 덤프 분석').closest('[id]')
+    expect(within(popover).getByText('0')).toHaveClass('text-danger')
+  })
+
   it('AI 안내를 클릭해 열고 Escape로 닫는다', () => {
     renderHeader()
 

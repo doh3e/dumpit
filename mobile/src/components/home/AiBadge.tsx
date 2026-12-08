@@ -9,7 +9,8 @@ export function AiBadge({ usage }: { usage: AiUsage | undefined }) {
   const toast = useToast();
   if (!usage) return null;
 
-  const toneText = usage.remaining >= 50 ? colors.accentText : usage.remaining >= 10 ? colors.warnText : colors.accentText;
+  // 대표색은 테마마다 달라 경고 의미가 없어 위험색 고정
+  const toneText = usage.remaining >= 50 ? colors.fg : usage.remaining >= 10 ? colors.warnText : colors.dangerText;
 
   return (
     <Pressable

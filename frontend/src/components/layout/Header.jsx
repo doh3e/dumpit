@@ -89,13 +89,14 @@ export default function Header({ onOpenDrawer, onOpenHelp, onOpenSettings }) {
     setOpenResource((current) => current === resource ? null : resource)
   }
 
+  // 대표색은 테마마다 달라 경고 의미가 없어 위험색 고정
   const aiColor = usage === null
     ? 'text-sub'
     : usage.remaining >= 50
     ? 'text-dark'
     : usage.remaining >= 20
     ? 'text-warn'
-    : 'text-primary'
+    : 'text-danger'
   const aiLabel = usage
     ? `AI 잔여량 ${usage.remaining} / ${usage.limit}점 안내`
     : loading
@@ -234,7 +235,7 @@ export default function Header({ onOpenDrawer, onOpenHelp, onOpenSettings }) {
                 <p className="text-xs font-black text-dark">AI 잔여량 (오늘)</p>
                 <p className="mt-0.5 text-[0.6875rem] font-bold text-sub">
                   {usage
-                    ? <><span className={usage.remaining === 0 ? 'text-primary' : 'text-dark'}>{usage.remaining}</span> / {usage.limit}점</>
+                    ? <><span className={usage.remaining === 0 ? 'text-danger' : 'text-dark'}>{usage.remaining}</span> / {usage.limit}점</>
                     : loading ? '확인 중이에요.' : '현재 확인할 수 없어요.'}
                 </p>
               </div>
