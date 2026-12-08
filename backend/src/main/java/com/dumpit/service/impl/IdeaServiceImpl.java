@@ -88,6 +88,9 @@ public class IdeaServiceImpl implements IdeaService {
     public Idea updateIdea(String email, UUID ideaId, String title, String content, Boolean pinned,
                            Task.Category category, UUID parentIdeaId) {
         Idea idea = findOwnedIdea(email, ideaId);
+        if (category == Task.Category.ROUTINE) {
+            throw new BadRequestException("루틴은 카테고리로 고를 수 없어요.");
+        }
         Idea parent = findParentIdea(idea.getUser(), parentIdeaId);
         if (parent != null && parent.getIdeaId().equals(idea.getIdeaId())) {
             throw new BadRequestException("아이디어는 자기 자신을 상위 아이디어로 둘 수 없습니다.");
@@ -141,7 +144,7 @@ public class IdeaServiceImpl implements IdeaService {
                 openAiService.scorePriority(idea.getTitle(), idea.getContent(), null, null,
                         userSettingsService.aiMemory(email));
         task.setAiPriorityScore(priority.score());
-        task.setCategory(idea.getCategory() != Task.Category.OTHER
+        task.setCategory((idea.getCategory() != Task.Category.OTHER && idea.getCategory() != Task.Category.ROUTINE)
                 ? idea.getCategory()
                 : parseCategory(priority.category()));
 
@@ -236,13 +239,14 @@ public class IdeaServiceImpl implements IdeaService {
     }
 
     private Task.Category categoryOrDefault(Task.Category category) {
-        return category != null ? category : Task.Category.OTHER;
+        return category != null && category != Task.Category.ROUTINE ? category : Task.Category.OTHER;
     }
 
     private Task.Category parseCategory(String raw) {
         if (raw == null || raw.isBlank()) return Task.Category.OTHER;
         try {
-            return Task.Category.valueOf(raw.trim().toUpperCase());
+            Task.Category category = Task.Category.valueOf(raw.trim().toUpperCase());
+            return category == Task.Category.ROUTINE ? Task.Category.OTHER : category;
         } catch (IllegalArgumentException e) {
             return Task.Category.OTHER;
         }

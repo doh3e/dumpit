@@ -296,6 +296,19 @@ class IdeaApiTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void 수정_category_ROUTINE이면_400_정확한메시지() throws Exception {
+        Idea idea = seedIdea(userA, "제목", null);
+
+        MvcResult result = mockMvc.perform(patch("/ideas/" + idea.getIdeaId()).with(asUser(USER_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of("category", "ROUTINE"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("루틴은 카테고리로 고를 수 없어요."))
+                .andReturn();
+        assertKoreanError(result);
+    }
+
+    @Test
     void 수정_하위아이디어를_부모로_지정하면_400_정확한메시지() throws Exception {
         Idea parent = seedIdea(userA, "부모", null);
         Idea child = seedIdea(userA, "자식", parent);
@@ -404,6 +417,32 @@ class IdeaApiTest extends ApiIntegrationTestBase {
         assertThat(updated.getConvertedTask()).isNotNull();
         assertThat(updated.getConvertedTask().getTaskId().toString()).isEqualTo(taskId);
         assertThat(updated.getConvertedAt()).isNotNull();
+    }
+
+    @Test
+    void 태스크전환_레거시_ROUTINE_아이디어는_AI_분류를_쓴다() throws Exception {
+        Idea idea = Idea.of(userA, "레거시", null);
+        idea.update(null, null, false, Task.Category.ROUTINE, null);
+        idea = ideaRepository.save(idea);
+        given(openAiService.scorePriority(any(), any(), any(), any(), any()))
+                .willReturn(new OpenAiService.PriorityResult(0.5, "HEALTH", "사유"));
+
+        mockMvc.perform(post("/ideas/" + idea.getIdeaId() + "/convert-to-task").with(asUser(USER_A)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("HEALTH"));
+    }
+
+    @Test
+    void 태스크전환_레거시_ROUTINE_아이디어에_AI도_ROUTINE이면_OTHER() throws Exception {
+        Idea idea = Idea.of(userA, "레거시", null);
+        idea.update(null, null, false, Task.Category.ROUTINE, null);
+        idea = ideaRepository.save(idea);
+        given(openAiService.scorePriority(any(), any(), any(), any(), any()))
+                .willReturn(new OpenAiService.PriorityResult(0.5, "ROUTINE", "사유"));
+
+        mockMvc.perform(post("/ideas/" + idea.getIdeaId() + "/convert-to-task").with(asUser(USER_A)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("OTHER"));
     }
 
     @Test

@@ -25,7 +25,15 @@ class OpenAiServiceImplTest {
         Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
         Map<String, Object> category = (Map<String, Object>) properties.get("category");
         assertThat((List<String>) category.get("enum")).containsExactlyInAnyOrder(
-                "WORK", "STUDY", "APPOINTMENT", "CHORE", "ROUTINE", "HEALTH", "HOBBY", "OTHER");
+                "WORK", "STUDY", "APPOINTMENT", "CHORE", "HEALTH", "HOBBY", "OTHER");
+    }
+
+    @Test
+    void safeCategory는_ROUTINE을_OTHER로_바꾼다() {
+        assertThat(OpenAiServiceImpl.safeCategory("ROUTINE")).isEqualTo("OTHER");
+        assertThat(OpenAiServiceImpl.safeCategory(" routine ")).isEqualTo("OTHER");
+        assertThat(OpenAiServiceImpl.safeCategory("health")).isEqualTo("HEALTH");
+        assertThat(OpenAiServiceImpl.safeCategory("bogus")).isEqualTo("OTHER");
     }
 
     @Test
