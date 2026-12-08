@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import art
 import pixelate
 
 ROOT = HERE.parents[2]
@@ -23,6 +24,8 @@ CAT_LINE_MIX = (62, "#1A120C")
 CAT_FILL_MIX = (42, "#FFFFFF")
 
 # 목록 순서가 출력 순서다. cat 8개는 frontend/src/constants/categories.js의 icon 순서와 같아야 한다.
+# kind 자리의 (선색, 채움색)은 테마와 무관한 고정색이며 art 두 층 [선, 채움]으로 낸다.
+# 원본이 "art:이름"이면 art.py가 직접 그린 그림이다.
 ICONS = [
     ("work", "cat", "hackernoon/regular/briefcase.svg"),
     ("study", "cat", "hackernoon/regular/book-bookmark.svg"),
@@ -48,12 +51,41 @@ ICONS = [
     ("coin", "gold", "streamline/coin.svg"),
     ("laptop", "mono", "pixelarticons/laptop.svg"),
     ("android", "mono", "pixelarticons/android.svg"),
+    ("pin", ("#8E2A1F", "#E5675A"), "hackernoon/regular/thumbtack.svg"),
+    ("sparkle", "gold", "hackernoon/regular/sparkles.svg"),
+    ("moon", ("#6E5208", "#F3D36B"), "pixelarticons/moon.svg"),
+    ("party", ("#7A3A12", "#F29B54"), "pixelarticons/party-popper.svg"),
+    ("scissors", ("#6A7F95", "#D9E2EA"), "pixelarticons/scissors.svg"),
+    ("bulb", ("#7A4A0A", "#FBE38E"), "hackernoon/regular/lightbulb.svg"),
+    ("chat", ("#2F4A66", "#D6E6F5"), "hackernoon/regular/comment-dots.svg"),
+    ("clipboard", ("#5A3A1E", "#E8C99A"), "hackernoon/regular/clipboard.svg"),
+    ("menu", "mono", "hackernoon/regular/bars.svg"),
+    ("download", "mono", "pixelarticons/download.svg"),
+    ("sprout", ("#3E5F2E", "#8FC46A"), "hackernoon/regular/seedlings.svg"),
+    ("target", ("#9E2F24", "#F6C7BF"), "pixelarticons/target.svg"),
+    ("megaphone", ("#8E2A1F", "#E97C5A"), "hackernoon/regular/bullhorn.svg"),
+    ("sun", ("#A0520F", "#F7B733"), "pixelarticons/sun.svg"),
+    ("phone", ("#2E3A48", "#A9C0D3"), "pixelarticons/smartphone.svg"),
+    ("eye", ("#2F4A66", "#D6E6F5"), "pixelarticons/eye.svg"),
+    ("palette", "art", "art:palette"),
+    ("tomato", "art", "art:tomato"),
+    ("expand", "mono", "art:expand"),
+    ("collapse", "mono", "art:collapse"),
 ]
 
 STREAMLINE_CELLS = 21
 
 
+def load_layers(src):
+    if src.startswith("art:"):
+        return art.draw(src[4:])
+    return pixelate.color_layers((SOURCES / src).read_text(encoding="utf-8"))
+
+
 def load_mask(src):
+    if src.startswith("art:"):
+        masks = [mask for _, mask in art.draw(src[4:])]
+        return [[any(mask[r][c] for mask in masks) for c in range(pixelate.GRID)] for r in range(pixelate.GRID)]
     text = (SOURCES / src).read_text(encoding="utf-8")
     if src.startswith("streamline/"):
         view = float(re.search(r'viewBox="0 0 ([\d.]+) \1"', text).group(1))
@@ -66,11 +98,15 @@ def build_icons():
     icons = {}
     for key, kind, src in ICONS:
         if kind == "art":
-            text = (SOURCES / src).read_text(encoding="utf-8")
-            layers = [{"d": pixelate.path_d(mask), "color": color} for color, mask in pixelate.color_layers(text)]
+            layers = [{"d": pixelate.path_d(mask), "color": color} for color, mask in load_layers(src)]
             icons[key] = {"kind": kind, "layers": layers}
             continue
         mask = load_mask(src)
+        if isinstance(kind, tuple):
+            line, fill = kind
+            layers = [(line, mask), (fill, pixelate.interior(mask))]
+            icons[key] = {"kind": "art", "layers": [{"d": pixelate.path_d(m), "color": c} for c, m in layers]}
+            continue
         fill = None if kind == "mono" else pixelate.path_d(pixelate.interior(mask)) or None
         icons[key] = {"kind": kind, "line": pixelate.path_d(mask), "fill": fill}
     return icons

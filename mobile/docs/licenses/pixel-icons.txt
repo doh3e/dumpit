@@ -11,14 +11,15 @@ DumpIt의 도트 아이콘은 아래 자료를 바탕으로 만들었습니다.
    - 원작: https://www.streamlinehq.com
    - 라이선스: Creative Commons Attribution 4.0 International (CC BY 4.0)
    - 라이선스 조건: https://creativecommons.org/licenses/by/4.0/
-3) pixelarticons 2.4.2 (laptop, android) - MIT 라이선스
+3) pixelarticons 2.4.2 (laptop, android, moon, party-popper, scissors, download, target, sun, smartphone, eye, brush) - MIT 라이선스
    - 원작: https://github.com/halfmage/pixelarticons
    - 저작권: Copyright (c) 2019 Gerrit Halfmann
+   - 팔레트 아이콘은 brush의 붓털·쇠고리·손잡이에 색을 칠했습니다.
 
-DumpIt의 변경 사항: 24칸 도트 격자에 맞춰 2색으로 채우고, 색을 테마에 맞게 파생했습니다.
+DumpIt의 변경 사항: 24칸 도트 격자에 맞춰 2색으로 채우고, 색을 테마에 맞게 파생하거나 아이콘마다 정한 색을 칠했습니다.
 원작자가 DumpIt을 보증하거나 후원한다는 의미가 아닙니다.
 이 제3자 아이콘에는 DumpIt 자체 라이선스의 제한을 추가하지 않습니다.
-달력·정지 아이콘은 DumpIt에서 별도로 제작했습니다.
+달력·정지·토마토·펼치기·접기 아이콘은 DumpIt에서 별도로 제작했습니다.
 사용한 아이콘 목록과 변경 내용은 저장소의 ATTRIBUTIONS.md에 있습니다.
 
 아래는 CC BY 4.0 라이선스 전문입니다.

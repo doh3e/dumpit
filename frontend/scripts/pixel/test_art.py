@@ -1,0 +1,63 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import art
+import pixelate
+
+
+def cells(grid):
+    return {(r, c) for r, row in enumerate(grid) for c, on in enumerate(row) if on}
+
+
+def color_at(layers):
+    out = {}
+    for color, mask in layers:
+        for cell in cells(mask):
+            if cell in out:
+                raise AssertionError(f"{cell} 칸에 색이 둘이다")
+            out[cell] = color
+    return out
+
+
+class ArtTest(unittest.TestCase):
+    def test_collapse_is_expand_transposed(self):
+        (_, expand), = art.draw("expand")
+        (_, collapse), = art.draw("collapse")
+        self.assertTrue(cells(expand))
+        self.assertEqual(cells(collapse), {(c, r) for r, c in cells(expand)})
+
+    def test_tomato_has_six_or_more_colors(self):
+        colors = [color for color, _ in art.draw("tomato")]
+        self.assertEqual(len(colors), len(set(colors)))
+        self.assertGreaterEqual(len(colors), 6)
+
+    def test_palette_paints_brush_regions(self):
+        mask = pixelate.mask_of((art.SOURCES / "pixelarticons" / "brush.svg").read_text(encoding="utf-8"))
+        inner = cells(pixelate.interior(mask))
+        painted = color_at(art.draw("palette"))
+        bristles = {(r, c) for r, c in inner if r <= 9}
+        self.assertTrue(bristles)
+        self.assertEqual({painted[cell] for cell in bristles}, {"#FFFFFF"})
+        self.assertEqual({painted[(r, c)] for r, c in inner if 10 <= r <= 13}, {"#B8BED0"})
+        self.assertEqual({painted[(r, c)] for r, c in inner if r >= 14}, {"#C98A4A"})
+        self.assertEqual({painted[(r, c)] for r, c in cells(mask) if 10 <= r <= 13}, {"#4A4F5C"})
+        self.assertEqual({painted[(r, c)] for r, c in cells(mask) if not 10 <= r <= 13}, {"#5A3A1E"})
+        self.assertEqual(set(painted), inner | cells(mask))
+
+    def test_layers_follow_first_appearance_row_major(self):
+        for name in art.DRAWINGS:
+            first = {}
+            for color, mask in art.draw(name):
+                first[color] = min(cells(mask))
+            self.assertEqual(list(first.values()), sorted(first.values()), name)
+
+    def test_drawing_is_deterministic(self):
+        for name in art.DRAWINGS:
+            self.assertEqual(art.draw(name), art.draw(name), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -52,18 +52,18 @@ CC BY 4.0 자료를 공유할 때에는 작가·원작·라이선스 링크와 �
 
 ## 도트 아이콘
 
-앱 화면의 도트 아이콘은 아래 세 곳의 원본 SVG를 [생성 스크립트](frontend/scripts/pixel/gen_pixel_icons.py)로 변환해 만든다. 원본은 `frontend/scripts/pixel/sources/`에 있고 폴더별 안내는 [README](frontend/scripts/pixel/sources/README.md)에 있다. 달력·정지 아이콘(`own/`)은 DumpIt에서 직접 만들었으며 제3자 자료가 아니다.
+앱 화면의 도트 아이콘은 아래 세 곳의 원본 SVG를 [생성 스크립트](frontend/scripts/pixel/gen_pixel_icons.py)로 변환해 만든다. 원본은 `frontend/scripts/pixel/sources/`에 있고 폴더별 안내는 [README](frontend/scripts/pixel/sources/README.md)에 있다. 달력·정지 아이콘(`own/`)은 DumpIt에서 직접 만들었으며 제3자 자료가 아니다. 토마토·펼치기·접기 도트는 원본 파일 없이 [art.py](frontend/scripts/pixel/art.py)에서 직접 그렸으며 제3자 자료가 아니다.
 
-공통 변경: 24칸 2색 채움·색 파생. 원본 도형을 24칸 도트 격자에 맞추고 2색으로 채운 뒤, 테마 색에서 두 색을 만든다. 원작자가 DumpIt을 보증하거나 후원한다는 의미가 아니며, 이 아이콘에는 DumpIt 자체 라이선스의 제한을 적용하지 않는다.
+공통 변경: 24칸 2색 채움·색 파생. 원본 도형을 24칸 도트 격자에 맞추고 2색으로 채운 뒤, 테마 색에서 두 색을 만들거나 아이콘마다 정한 고정 두 색을 칠한다. 원작자가 DumpIt을 보증하거나 후원한다는 의미가 아니며, 이 아이콘에는 DumpIt 자체 라이선스의 제한을 적용하지 않는다.
 
 **HackerNoon Pixel Icon Library 1.1.0** (`@hackernoon/pixel-icon-library`). [원작](https://pixeliconlibrary.com), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt). 패키지에서 아이콘 파일(.svg/.png)만 CC BY 4.0이고 그 밖의 파일은 MIT이다. [패키지 라이선스 안내](docs/licenses/assets/hackernoon/ICONS-LICENSE.md), [MIT 전문](docs/licenses/assets/hackernoon/LICENSE.txt)을 보존한다.
 
-- 쓴 아이콘(regular): `bolt`, `book-bookmark`, `briefcase`, `broom`, `clock`, `comments`, `edit`, `face-thinking`, `grid`, `heart`, `home`, `lightbulb`, `music`, `refresh`, `user`
+- 쓴 아이콘(regular): `bars`, `bolt`, `book-bookmark`, `briefcase`, `broom`, `bullhorn`, `clipboard`, `clock`, `comment-dots`, `comments`, `edit`, `face-thinking`, `grid`, `heart`, `home`, `lightbulb`, `music`, `refresh`, `seedlings`, `sparkles`, `thumbtack`, `user`
 - 쓴 아이콘(solid): `cog-solid`, `pause-solid`, `play-solid`, `plus-solid`
 
 **Streamline Pixel 무료 세트 — 코인**. 원본은 `frontend/scripts/pixel/sources/streamline/coin.svg`이다. 크레딧: [Streamline](https://www.streamlinehq.com), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt).
 
-**pixelarticons 2.4.2**. [원작](https://github.com/halfmage/pixelarticons), Copyright (c) 2019 Gerrit Halfmann, MIT. [라이선스 전문](docs/licenses/assets/pixelarticons/LICENSE.txt)을 보존한다. 쓴 아이콘: `laptop`, `android`.
+**pixelarticons 2.4.2**. [원작](https://github.com/halfmage/pixelarticons), Copyright (c) 2019 Gerrit Halfmann, MIT. [라이선스 전문](docs/licenses/assets/pixelarticons/LICENSE.txt)을 보존한다. 쓴 아이콘: `laptop`, `android`, `moon`, `party-popper`, `scissors`, `download`, `target`, `sun`, `smartphone`, `eye`, `brush`. `brush`는 팔레트 도트의 바탕이며, 변경: 붓털·쇠고리·손잡이 색 칠함.
 
 앱 화면에서는 웹 상점의 [번들에 포함한 고지](frontend/public/licenses/pixel-icons.txt)와 모바일 상점의 `https://dumpit.kr/licenses/pixel-icons.txt` 링크로 CC BY 4.0 고지를 열 수 있다. 모바일 설치물에 넣는 사본은 [mobile/docs/licenses/pixel-icons.txt](mobile/docs/licenses/pixel-icons.txt)이다.
 

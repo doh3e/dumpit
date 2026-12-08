@@ -6,8 +6,27 @@ import mobileText from '../../../../mobile/src/assets/pixel/icons.generated.ts?r
 
 const KEYS = (
   'work study appointment chore routine health hobby other energy clock setting plus edit dump ' +
-  'play pause stop calendar home idea user coin laptop android'
+  'play pause stop calendar home idea user coin laptop android ' +
+  'pin sparkle moon party scissors bulb chat clipboard menu download sprout target megaphone sun phone eye ' +
+  'palette tomato expand collapse'
 ).split(' ')
+
+// 고정색 아이콘은 테마와 무관한 [선, 채움] art 두 층이다.
+const FIXED = {
+  pin: ['#8E2A1F', '#E5675A'],
+  moon: ['#6E5208', '#F3D36B'],
+  party: ['#7A3A12', '#F29B54'],
+  scissors: ['#6A7F95', '#D9E2EA'],
+  bulb: ['#7A4A0A', '#FBE38E'],
+  chat: ['#2F4A66', '#D6E6F5'],
+  clipboard: ['#5A3A1E', '#E8C99A'],
+  sprout: ['#3E5F2E', '#8FC46A'],
+  target: ['#9E2F24', '#F6C7BF'],
+  megaphone: ['#8E2A1F', '#E97C5A'],
+  sun: ['#A0520F', '#F7B733'],
+  phone: ['#2E3A48', '#A9C0D3'],
+  eye: ['#2F4A66', '#D6E6F5'],
+}
 
 function objectText(text, name) {
   const match = text.replace(/\r\n/g, '\n').match(new RegExp(`export const ${name}[^=]*= (\\{\\n[\\s\\S]*?\\n\\})`))
@@ -15,7 +34,7 @@ function objectText(text, name) {
 }
 
 describe('PIXEL_ICONS 생성 데이터', () => {
-  it('확정 키 25개를 정해진 순서로 담는다', () => {
+  it('확정 키 44개를 정해진 순서로 담는다', () => {
     expect(PIXEL_GRID).toBe(24)
     expect(Object.keys(PIXEL_ICONS)).toEqual(KEYS)
   })
@@ -51,6 +70,20 @@ describe('PIXEL_ICONS 생성 데이터', () => {
     expect(layers.length).toBeGreaterThan(1)
     for (const layer of layers) expect(layer.color).toMatch(/^#[0-9A-F]{6}$/i)
     expect(layers.map((layer) => layer.color)).toContain('#FDF8EE')
+  })
+
+  it.each(Object.entries(FIXED))('고정색 %s는 [선, 채움] art 두 층이다', (key, colors) => {
+    const icon = PIXEL_ICONS[key]
+    expect(icon.kind).toBe('art')
+    expect(icon.layers.map((layer) => layer.color)).toEqual(colors)
+    for (const layer of icon.layers) expect(layer.d).toMatch(/^M/)
+  })
+
+  it('새 키의 종류: sparkle은 gold, menu·download·expand·collapse는 mono, palette·tomato는 art', () => {
+    expect(PIXEL_ICONS.sparkle.kind).toBe('gold')
+    for (const key of ['menu', 'download', 'expand', 'collapse']) expect(PIXEL_ICONS[key].kind, key).toBe('mono')
+    expect(PIXEL_ICONS.palette.layers.map((layer) => layer.color)).toContain('#FFFFFF')
+    expect(new Set(PIXEL_ICONS.tomato.layers.map((layer) => layer.color)).size).toBeGreaterThanOrEqual(6)
   })
 
   it('cat 아이콘 8개가 카테고리 상수의 아이콘 키와 같다', () => {
