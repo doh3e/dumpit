@@ -161,6 +161,28 @@ describe('PomodoroTimer 카운트다운', () => {
     }
   })
 
+  it('대기 중 고대비를 바꾸면 데스크톱 위젯에 바뀐 색을 다시 보낸다', async () => {
+    const root = document.documentElement
+    root.style.setProperty('--on-pomo-break', '#B53528')
+    const updatePomodoroState = vi.fn()
+    window.dumpitDesktop = { updatePomodoroState }
+    render(<PomodoroTimer />)
+
+    try {
+      updatePomodoroState.mockClear()
+      await act(async () => {
+        root.style.setProperty('--on-pomo-break', '#FFFBF0')
+        root.dataset.contrast = 'high'
+      })
+
+      const payload = updatePomodoroState.mock.calls.find(([state]) => state.active)?.[0]
+      expect(payload?.colors.breakOn).toBe('#FFFBF0')
+    } finally {
+      delete root.dataset.contrast
+      root.style.removeProperty('--on-pomo-break')
+    }
+  })
+
   it('위젯 열기와 설정은 평면 외관·아이콘 크기를 유지한 44px 히트 영역을 제공한다', () => {
     window.dumpitDesktop = { updatePomodoroState: vi.fn() }
     render(<PomodoroTimer />)

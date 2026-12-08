@@ -317,13 +317,14 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '', comp
 
   // 유휴 중 테마/스킨 변경 감지 — applyTheme·applySkins 모두 <html> dataset을 바꾸므로 observer 하나로 커버
   // data-skin-bg: 배경 테마는 위젯 크롬 토큰(--bg 등)을 바꾸므로 함께 감시
+  // data-contrast: 스킨 미장착 뽀모도로 색은 고대비에서 바뀌므로(옅은 바탕 = 채움) 함께 감시
   const [skinTick, setSkinTick] = useState(0)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.dumpitDesktop) return undefined
     const observer = new MutationObserver(() => setSkinTick((t) => t + 1))
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-skin-pomodoro', 'data-skin-bg'],
+      attributeFilter: ['data-theme', 'data-skin-pomodoro', 'data-skin-bg', 'data-contrast'],
     })
     return () => observer.disconnect()
   }, [])
