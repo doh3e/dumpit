@@ -76,6 +76,8 @@ def polygons(svg_text):
         attrs = dict(ATTR.findall(raw))
         if "transform" in attrs:
             raise ValueError(f"transform은 지원하지 않는다: <{tag}>")
+        if "evenodd" in raw:
+            raise ValueError(f"evenodd 채움 규칙은 지원하지 않는다(non-zero만 처리): <{tag}>")
         if tag == "path":
             polys += parse_path(attrs["d"])
         elif tag == "polygon":

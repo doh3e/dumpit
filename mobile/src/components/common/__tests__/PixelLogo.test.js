@@ -92,5 +92,6 @@ describe('PixelLogo', () => {
   it('없는 variant는 throw', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderLogo({ variant: 'nope' })).toThrow('PixelLogo: unknown variant "nope"');
+    expect(() => renderLogo({ variant: 'toString' })).toThrow('PixelLogo: unknown variant "toString"');
   });
 });

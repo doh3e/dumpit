@@ -81,7 +81,6 @@ def tomato():
                 continue
             lam, d2 = r
             t = 0.12 + 0.88 * lam
-            # 세로 골 두 줄 — 토마토 마디감
             if abs(x + .5 - (cx - 3.6)) < .5 and y > cy - 4 and d2 < .8:
                 t -= .12
             if abs(x + .5 - (cx + 3.6)) < .5 and y > cy - 4 and d2 < .8:
@@ -91,7 +90,6 @@ def tomato():
     for x, y in ((7, 10), (8, 10), (7, 11), (9, 9)):
         cv.set(x, y, "#FFE6DA")
     cv.set(8, 11, "#FBC2AE")
-    # 꼭지(별 모양 잎 5갈래) + 줄기
     green_o, green_d, green_m, green_l = "#24421A", "#3E6B22", "#5E9A31", "#8CC452"
     leaf = {(12, 6), (11, 6), (13, 6), (12, 7), (11, 7), (13, 7),
             (10, 7), (9, 7), (8, 8), (14, 7), (15, 7), (16, 8),

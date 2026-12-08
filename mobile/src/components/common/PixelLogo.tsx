@@ -12,8 +12,8 @@ type Props = {
 };
 
 export default function PixelLogo({ variant = 'text', scale = 1, title = '덤핏' }: Props) {
-  const logo: PixelLogoData | undefined = LOGOS[variant];
-  if (!logo) throw new Error(`PixelLogo: unknown variant "${variant}"`);
+  if (!Object.hasOwn(LOGOS, variant)) throw new Error(`PixelLogo: unknown variant "${variant}"`);
+  const logo: PixelLogoData = LOGOS[variant];
   if (!Number.isInteger(scale) || scale < 1) console.error('PixelLogo: scale must be a positive integer');
 
   const ratio = PixelRatio.get();

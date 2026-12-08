@@ -25,8 +25,8 @@ function layersOf(icon, cat) {
 }
 
 export default function PixelIcon({ name, size = PIXEL_GRID, cat, title, className }) {
+  if (!Object.hasOwn(PIXEL_ICONS, name)) throw new Error(`PixelIcon: unknown icon "${name}"`)
   const icon = PIXEL_ICONS[name]
-  if (!icon) throw new Error(`PixelIcon: unknown icon "${name}"`)
   if (size % PIXEL_GRID !== 0) console.error(`PixelIcon: size must be a multiple of ${PIXEL_GRID}`)
   if (icon.kind === 'cat' && !cat) console.error(`PixelIcon: cat color required for "${name}"`)
 

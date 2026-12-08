@@ -65,9 +65,16 @@ describe('PixelIcon', () => {
 
   it('gold 아이콘은 #7A4A0A·#F5C842 고정, 다크에서도 같다', () => {
     document.documentElement.setAttribute('data-theme', 'dark')
-    const { container } = render(<PixelIcon name="coin" />)
-    expect(fills(container)).toEqual(['#7A4A0A', '#F5C842'])
-    document.documentElement.removeAttribute('data-theme')
+    try {
+      const { container } = render(<PixelIcon name="coin" />)
+      expect(fills(container)).toEqual(['#7A4A0A', '#F5C842'])
+    } finally {
+      document.documentElement.removeAttribute('data-theme')
+    }
+  })
+
+  it.each(['nope', 'toString'])('없는 아이콘 "%s"는 throw', (name) => {
+    expect(() => render(<PixelIcon name={name} />)).toThrow(`PixelIcon: unknown icon "${name}"`)
   })
 
   it('warn 아이콘은 #7A3A12·#F6D9A8 두 겹', () => {

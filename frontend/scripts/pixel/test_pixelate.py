@@ -57,8 +57,11 @@ class PixelateTest(unittest.TestCase):
                     self.assertEqual(w, int(back), key)
                     self.assertTrue(0 <= x and x + w <= 24 and 0 <= y < 24 and w >= 1, key)
 
-    def test_generation_is_deterministic(self):
-        self.assertEqual(gen_pixel_icons.render(), gen_pixel_icons.render())
+    def test_committed_outputs_match_generator(self):
+        web, mobile = gen_pixel_icons.render()
+        self.assertEqual((web, mobile), gen_pixel_icons.render())
+        for path, text in ((gen_pixel_icons.WEB_OUT, web), (gen_pixel_icons.MOBILE_OUT, mobile)):
+            self.assertEqual(path.read_text(encoding="utf-8").replace("\r\n", "\n"), text, path.name)
 
     def test_clock_is_warn_two_tone(self):
         clock = gen_pixel_icons.build_icons()["clock"]
@@ -92,6 +95,13 @@ class PixelateTest(unittest.TestCase):
         for body in ('<circle cx="12" cy="12" r="4"/>', '<path transform="scale(2)" d="M0 0h1v1H0z"/>'):
             with self.assertRaises(ValueError):
                 pixelate.mask_of(svg(body))
+
+    def test_evenodd_fill_rule_raises(self):
+        for body in ('<path fill-rule="evenodd" d="M0 0h4v4H0z"/>', '<path style="fill-rule:evenodd" d="M0 0h4v4H0z"/>'):
+            with self.assertRaises(ValueError):
+                pixelate.mask_of(svg(body))
+        with self.assertRaises(ValueError):
+            pixelate.mask_of('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M0 0h4v4H0z"/></svg>')
 
     def test_half_cell_grid_is_snapped_and_centered(self):
         u = 32 / 21

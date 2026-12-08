@@ -39,9 +39,9 @@ export default {
       fontFamily: {
         sans: ['"Pretendard Variable"', 'Pretendard', '"Malgun Gothic"', 'system-ui', 'sans-serif'],
         dungeon: ['DungGeunMo', '"Malgun Gothic"', 'monospace'],
-        // 디스플레이 층 (히어로 멘트·섹션 제목·태스크 제목·네비) — 400/700 두 굵기
         // 대시보드 하루 제목 한 줄 전용 (굵기 하나뿐)
         dos: ['DOSIyagiBoldface', 'Galmuri11', 'sans-serif'],
+        // 디스플레이 층 (히어로 멘트·섹션 제목·태스크 제목·네비) — 400/700 두 굵기
         galmuri: ['Galmuri11', '"Pretendard Variable"', 'Pretendard', 'sans-serif'],
       },
       boxShadow: {
