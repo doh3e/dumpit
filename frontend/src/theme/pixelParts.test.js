@@ -254,6 +254,14 @@ describe('도트 부품', () => {
     }
   })
 
+  it('하루 제목은 합성 굵기·기울임을 막는다(도스이야기는 굵기 하나뿐)', () => {
+    expect(declarationsFor('.day-title')).toMatchObject({
+      'font-synthesis': 'none',
+      'font-family': expect.stringMatching(/^DOSIyagiBoldface, Galmuri11/),
+      '-webkit-font-smoothing': 'none',
+    })
+  })
+
   it('@keyframes blink는 하나뿐이다', () => {
     let count = 0
     stylesheet.walkAtRules('keyframes', (rule) => {
