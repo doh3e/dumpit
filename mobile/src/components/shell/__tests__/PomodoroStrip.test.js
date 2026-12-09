@@ -12,7 +12,9 @@ const mockPush = jest.fn();
 const mockPause = jest.fn();
 const mockResume = jest.fn();
 const mockReset = jest.fn();
+const mockAnnounce = jest.fn();
 
+jest.mock('../../../a11y/announce', () => ({ announce: (...a) => mockAnnounce(...a) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWindowWidth, height: 780, scale: 1, fontScale: 1 }),
@@ -123,9 +125,10 @@ beforeEach(() => {
   mockWindowWidth = 360;
   mockListeners.clear();
   mockPush.mockReset();
-  mockPause.mockReset();
-  mockResume.mockReset();
+  mockPause.mockReset().mockResolvedValue(undefined);
+  mockResume.mockReset().mockResolvedValue(undefined);
   mockReset.mockReset();
+  mockAnnounce.mockReset();
   toastApis.length = 0;
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -167,7 +170,7 @@ describe('하단 뽀모도로 줄', () => {
     for (const t of [title, status]) expect(flat(t.props.style).fontWeight).toBeUndefined();
 
     expect(body(tree).findByType(PixelGlyph).props).toMatchObject({ name: 'clock', size: 24 });
-    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 집중 18분 12초 남음`);
+    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 집중, 19분 남음`);
     expect(body(tree).props.accessibilityHint).toBe('뽀모도로 화면 열기');
 
     expect(flat(trackOf(tree).props.style)).toMatchObject({ height: 3, backgroundColor: colors.line });
@@ -181,7 +184,31 @@ describe('하단 뽀모도로 줄', () => {
 
     tick(1000);
     expect(textOf(textsIn(body(tree))[1])).toBe('집중 · 18:11 남음');
-    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 집중 18분 11초 남음`);
+  });
+
+  it('읽기 이름은 분 단위(올림)라 1초 틱에는 그대로이고 분 경계에서만 바뀐다', () => {
+    mockSession = sessionAt(FOCUS_18_12);
+    const tree = render();
+    const name = () => body(tree).props.accessibilityLabel;
+    expect(name()).toBe(`${TITLE}, 집중, 19분 남음`);
+    tick(1000);
+    expect(textOf(textsIn(body(tree))[1])).toBe('집중 · 18:11 남음');
+    expect(name()).toBe(`${TITLE}, 집중, 19분 남음`);
+    tick(10_000); // 18:01
+    expect(name()).toBe(`${TITLE}, 집중, 19분 남음`);
+    tick(1000); // 18:00
+    expect(textOf(textsIn(body(tree))[1])).toBe('집중 · 18:00 남음');
+    expect(name()).toBe(`${TITLE}, 집중, 18분 남음`);
+
+    // 1분 아래는 "1분 미만"
+    mockSession = sessionAt(0, { anchor: Date.now() - (25 * 60 - 60) * 1000 });
+    emit();
+    expect(name()).toBe(`${TITLE}, 집중, 1분 남음`);
+    tick(1000);
+    expect(textOf(textsIn(body(tree))[1])).toBe('집중 · 00:59 남음');
+    expect(name()).toBe(`${TITLE}, 집중, 1분 미만 남음`);
+    // 틱·단계 변화는 줄이 알리지 않는다
+    expect(mockAnnounce).not.toHaveBeenCalled();
   });
 
   it('일시정지: "일시정지 · mm:ss 남음"이 멈추고 ▶ 다시 시작', () => {
@@ -192,7 +219,7 @@ describe('하단 뽀모도로 줄', () => {
     const status = () => textsIn(body(tree))[1];
     expect(textOf(status())).toBe('일시정지 · 18:12 남음');
     expect(flat(status().props.style).color).toBe(colors.sub);
-    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 일시정지 18분 12초 남음`);
+    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 일시정지, 19분 남음`);
     // 일시정지 동안은 1초 틱이 없다
     expect(jest.getTimerCount()).toBe(0);
     tick(5000);
@@ -222,7 +249,7 @@ describe('하단 뽀모도로 줄', () => {
     mockSession = sessionAt(BREAK_04_12, { settings: { ...SETTINGS, longBreakEvery: 1 } });
     emit();
     expect(textOf(textsIn(body(tree))[1])).toBe('휴식 · 14:12 남음');
-    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 휴식 14분 12초 남음`);
+    expect(body(tree).props.accessibilityLabel).toBe(`${TITLE}, 휴식, 15분 남음`);
     expect(flat(fillOf(tree).props.style).width).toBe(`${(48 * 100) / 900}%`);
 
     // 휴식 중 일시정지는 이름이 일시정지, 색은 휴식 그대로
@@ -237,7 +264,7 @@ describe('하단 뽀모도로 줄', () => {
     mockSession = sessionAt(FOCUS_18_12, { taskId: null, taskTitle: null });
     const tree = render();
     expect(textsIn(body(tree)).map(textOf)).toEqual(['집중 · 18:12 남음']);
-    expect(body(tree).props.accessibilityLabel).toBe('집중 18분 12초 남음');
+    expect(body(tree).props.accessibilityLabel).toBe('집중, 19분 남음');
   });
 
   it('보이는 글자에 "뽀모도로"가 없다(힌트만 이동할 화면 이름을 쓴다)', () => {
@@ -265,13 +292,20 @@ describe('하단 뽀모도로 줄', () => {
     act(() => body(tree).props.onPress());
     expect(mockPush).toHaveBeenCalledWith('/pomodoro');
 
+    // 스토어 호출이 끝난 뒤에만 알린다
+    let finishPause;
+    mockPause.mockReturnValueOnce(new Promise((resolve) => { finishPause = resolve; }));
     act(() => control(tree, '일시정지').props.onPress());
     expect(mockPause).toHaveBeenCalledTimes(1);
+    expect(mockAnnounce).not.toHaveBeenCalled();
+    await act(async () => { finishPause(); });
+    expect(mockAnnounce.mock.calls).toEqual([['일시정지했어요']]);
 
     mockSession = sessionAt(FOCUS_18_12, { pausedAt: T0 });
     emit();
-    act(() => control(tree, '다시 시작').props.onPress());
+    await act(async () => { control(tree, '다시 시작').props.onPress(); });
     expect(mockResume).toHaveBeenCalledTimes(1);
+    expect(mockAnnounce.mock.calls).toEqual([['일시정지했어요'], ['다시 시작했어요']]);
 
     act(() => control(tree, '그만하기').props.onPress());
     expect(Alert.alert).toHaveBeenCalledTimes(1);

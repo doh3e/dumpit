@@ -112,6 +112,42 @@ describe('usePomodoroStripVisible', () => {
   });
 });
 
+describe('공유 1초 타이머', () => {
+  it('소비자가 셋이어도 타이머는 하나, 모두 빠지면 0', () => {
+    mockSession = focusLeft(600);
+    const tree = render(React.createElement(React.Fragment, null,
+      React.createElement(VisibleProbe),
+      React.createElement(ClockProbe),
+      React.createElement(VisibleProbe)));
+    expect(jest.getTimerCount()).toBe(1);
+    expect(mockListeners.size).toBe(1);
+
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(last(clockSeen).now).toBe(T0 + 1000);
+    expect(jest.getTimerCount()).toBe(1);
+
+    act(() => tree.unmount());
+    mounted = mounted.filter((t) => t !== tree);
+    expect(jest.getTimerCount()).toBe(0);
+    expect(mockListeners.size).toBe(0);
+  });
+
+  it('세션이 끝나는 틱에서 모든 소비자가 같은 시각을 본다', () => {
+    mockSession = focusLeft(2);
+    const seenInRender = [];
+    function Both() {
+      const clock = usePomodoroClock();
+      const visible = usePomodoroStripVisible();
+      seenInRender.push([clock.now, visible]);
+      return null;
+    }
+    render(React.createElement(Both));
+    act(() => { jest.advanceTimersByTime(2000); });
+    expect(last(seenInRender)).toEqual([T0 + 2000, false]);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
 describe('usePomodoroClock', () => {
   it('도는 동안 1초마다 now가 바뀌고, 알림이 오면 새 세션을 읽는다', () => {
     mockSession = focusLeft(600);

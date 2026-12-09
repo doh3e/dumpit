@@ -67,8 +67,8 @@ jest.mock('../../../pomodoro/store', () => ({
     mockListeners.add(fn);
     return () => mockListeners.delete(fn);
   },
-  pauseSession: jest.fn(),
-  resumeSession: jest.fn(),
+  pauseSession: jest.fn(async () => {}),
+  resumeSession: jest.fn(async () => {}),
   resetSession: jest.fn(async () => true),
 }));
 jest.mock('../../retro/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: jest.fn() }) }));
@@ -311,7 +311,7 @@ describe('탭 레이아웃 ＋ 명령창', () => {
     expect(wrapper.findByType(PomodoroStrip)).toBeTruthy();
     // TalkBack 순서: 줄(본문·❚❚·■) → 탭바
     expect(controls(wrapper).map((n) => n.props.accessibilityLabel)).toEqual([
-      '집중 24분 0초 남음', '일시정지', '그만하기', '홈', '루틴', '추가', '아이디어', 'MY',
+      '집중, 24분 남음', '일시정지', '그만하기', '홈', '루틴', '추가', '아이디어', 'MY',
     ]);
 
     const plus = () => controls(navigator).find((n) => n.props.accessibilityState?.expanded !== undefined);
