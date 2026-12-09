@@ -873,6 +873,68 @@ body {
     word-break: keep-all;
   }
 
+  /* 달력(설계 §4.1-9). 머리 띠는 탭 띠와 같은 36px .px-strip이다.
+     달 이동 버튼은 20px 폭에 8px 간격 — .px-hit 44px 영역이 서로 상대 글자 위로 넘어가지 않는 최소 간격이다 */
+  .cal-strip { justify-content: space-between; padding: 0 10px; }
+  .cal-nav {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 28px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--fg);
+  }
+  .cal-nav:hover { color: var(--accent-text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; padding-top: 6px; text-align: center; }
+  .cal-dow { padding-bottom: 4px; }
+  .cal-cell { position: relative; }
+  .cal-cell[data-open] { z-index: 10; }
+  .cal-day {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 26px;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--fg);
+    cursor: default;
+  }
+  .cal-day[data-has] { cursor: pointer; }
+  .cal-day[data-has]:hover,
+  .cal-day[aria-expanded="true"] { background: var(--chip); }
+  .cal-day[data-today] { box-shadow: inset 0 0 0 2px var(--accent-fill); }
+  .cal-dots { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; }
+  .cal-dots > i { width: 4px; height: 4px; }
+  /* .px-pop의 margin 2px은 흐름 배치용이라 절대 위치에서는 지운다.
+     --pop-shift는 CalendarView가 상자가 화면 밖으로 나간 만큼 넣는다(웹 달력 칸 196px < 상자 244px) */
+  .cal-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    z-index: 50;
+    width: 244px;
+    margin: 0;
+    padding: 10px 12px 8px;
+    text-align: left;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .cal-pop[data-align="start"] { left: 0; transform: translateX(var(--pop-shift, 0px)); }
+  .cal-pop[data-align="end"] { right: 0; transform: translateX(var(--pop-shift, 0px)); }
+  .cal-pop[data-align="center"] { left: 50%; transform: translateX(calc(-50% + var(--pop-shift, 0px))); }
+  .cal-pop[data-peek] { pointer-events: none; }
+  .cal-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+  .cal-item { display: grid; grid-template-columns: 6px minmax(0, 1fr); column-gap: 8px; padding: 7px 0; }
+  .cal-item > i { width: 6px; height: 6px; margin-top: 6px; }
+  .cal-imp { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 0; padding: 2px 0; background: none; }
+  .cal-imp:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+  .cal-legend { display: flex; justify-content: center; gap: 16px; margin-top: 10px; }
+  .cal-legend > span { display: flex; align-items: center; gap: 5px; }
+  .cal-legend i { width: 6px; height: 6px; }
+
 }
 
 @media (prefers-reduced-motion: reduce) { .animate-bounce { animation: none; } }
