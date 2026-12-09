@@ -1,5 +1,5 @@
 import type { PlanningSections, TaskResponse } from '../api/types';
-import { formatDueLabel, isSameLocalDate, parseDate } from './dates';
+import { formatDueLabel, hhmm, isSameLocalDate, parseDate } from './dates';
 import { groupByParent, sortByDeadline } from './grouping';
 
 export type TaskTabId = 'today' | 'tomorrow' | 'week' | 'someday' | 'all';
@@ -87,8 +87,10 @@ export function nextTaskText(
   return next ? `다음은 ${formatDueLabel(next.deadline, now)} ${next.title}` : '남은 할 일이 없어요';
 }
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
-const hhmm = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+/** "n분 소요" — 예상 시간이 양수일 때만, 아니면 null(웹 TaskRow·OrbitLine과 같은 문구) */
+export function minutesText(minutes: number | null | undefined): string | null {
+  return typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? `${minutes}분 소요` : null;
+}
 
 /** 행 오른쪽 글자 — 끝낸 일은 `HH:MM 완료`, 오늘 마감은 `HH:MM`, 그 밖은 formatDueLabel */
 export function rowDueText(task: TaskResponse, now: Date = new Date()): string {

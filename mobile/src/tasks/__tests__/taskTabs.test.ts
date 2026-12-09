@@ -1,6 +1,6 @@
 import type { PlanningSections, TaskResponse } from '../../api/types';
 import {
-  TASK_TABS, countOpen, doneToday, firstLine, heroFallbackTask, nextTaskText, rowDueText, tabRows,
+  TASK_TABS, countOpen, doneToday, firstLine, heroFallbackTask, minutesText, nextTaskText, rowDueText, tabRows,
 } from '../taskTabs';
 import { groupByParent, sortByDeadline } from '../grouping';
 
@@ -157,6 +157,17 @@ describe('rowDueText', () => {
     expect(rowDueText(t(1, { deadline: '2026-09-14T09:30:00' }), now)).toBe('내일 09:30');
     expect(rowDueText(t(1, { deadline: '2026-09-16T12:00:00' }), now)).toBe('9/16(수) 12:00');
     expect(rowDueText(t(1, { deadline: null }), now)).toBe('언젠가');
+  });
+});
+
+describe('minutesText', () => {
+  it('양수면 "n분 소요", 아니면 null', () => {
+    expect(minutesText(25)).toBe('25분 소요');
+    expect(minutesText(0)).toBeNull();
+    expect(minutesText(-5)).toBeNull();
+    expect(minutesText(null)).toBeNull();
+    expect(minutesText(undefined)).toBeNull();
+    expect(minutesText(Number.NaN)).toBeNull();
   });
 });
 

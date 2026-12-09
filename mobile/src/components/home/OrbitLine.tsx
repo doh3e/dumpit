@@ -6,13 +6,16 @@ import { hhmm } from '../../tasks/dates';
 import {
   activeHours,
   chromeTextWidth,
+  clusterOrbitDots,
   layoutOrbitDots,
   orbitLabelGap,
   orbitPos,
   planetCoversLabel,
+  type OrbitCluster,
   type OrbitDot,
   type OrbitItem,
 } from '../../tasks/orbit';
+import { minutesText } from '../../tasks/taskTabs';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
 import PixelDots from '../common/PixelDots';
@@ -32,8 +35,6 @@ type Props = {
   hotId: string | null;
 };
 
-type Span = { left: number; width: number };
-
 const SIDE = 2;
 const LINE_TOP = 46;
 const END_TOP = 26;
@@ -46,59 +47,22 @@ const NOW_TOP = -6;
 const LABEL_BOX = 40;
 const TIP_BOTTOM = 60;
 const HIT_TOP = DOT_TOP + DOT / 2 - MIN_TOUCH / 2;
-// 홈 ScrollView 좌우 여백(contentFrame 기본 16) + 틀 좌우 여백(SIDE)과 같아야 한다 — 줄 끝 점의 누르는 영역을 화면 안으로 민다
+// 홈 ScrollView 좌우 여백(contentFrame 기본 16) + 틀 좌우 여백(SIDE)과 같아야 한다 — 줄 끝 영역·글자를 화면 안에 둔다
 const EDGE_ROOM = 18;
-
-const minutesText = (minutes: number | null) =>
-  minutes != null && Number.isFinite(minutes) && minutes > 0 ? `${minutes}분 소요` : null;
+// 점 가운데가 이만큼 안으로 이어지면 48dp 영역 하나로 묶는다(컨트롤러 결정: 작은 영역을 만들지 않는다)
+const CLUSTER_JOIN = 44;
 
 function dotName({ item, time }: OrbitDot): string {
   const minutes = minutesText(item.minutes);
   return `${item.title}, ${time} 마감${minutes ? `, ${minutes}` : ''}${item.done ? ', 끝냄' : ''}`;
 }
 
-/**
- * 점마다 누르는 영역(틀 왼쪽 기준 dp). 이웃 영역과 겹치면 겹친 구간 가운데에서 나눠 가까운 점이 잡히게 한다 —
- * 48dp를 그대로 겹치면 뒤 점의 영역이 앞 점 위를 덮어 누름을 가로챈다.
- * 점 상자끼리 겹칠 만큼 붙은 점들은 한 묶음 영역을 똑같이 나눈다. 폭 0인 점은 TalkBack이 건너뛴다.
- */
-function dotTargets(centers: number[], width: number): Span[] {
-  const groups: { first: number; last: number; size: number }[] = [];
-  for (const c of centers) {
-    const group = groups[groups.length - 1];
-    if (group && c - group.last < DOT) {
-      group.last = c;
-      group.size += 1;
-    } else {
-      groups.push({ first: c, last: c, size: 1 });
-    }
-  }
-  const spans = groups.map(({ first, last }) => {
-    let lo = first - MIN_TOUCH / 2;
-    let hi = last + MIN_TOUCH / 2;
-    if (lo < -EDGE_ROOM) {
-      lo = -EDGE_ROOM;
-      hi = Math.max(hi, lo + MIN_TOUCH);
-    }
-    if (hi > width + EDGE_ROOM) {
-      hi = width + EDGE_ROOM;
-      lo = Math.min(lo, hi - MIN_TOUCH);
-    }
-    return { lo, hi };
-  });
-  for (let i = 1; i < groups.length; i++) {
-    if (spans[i - 1].hi > spans[i].lo) {
-      // 겹친 구간의 가운데 — 둘 다 밀리지 않았으면 두 점 가운데와 같고, 줄 끝에서 밀린 영역은 겹침을 반씩 나눈다
-      const mid = (spans[i - 1].hi + spans[i].lo) / 2;
-      spans[i - 1].hi = mid;
-      spans[i].lo = mid;
-    }
-  }
-  return groups.flatMap((group, i) => {
-    const share = (spans[i].hi - spans[i].lo) / group.size;
-    return Array.from({ length: group.size }, (_, k) => ({ left: spans[i].lo + k * share, width: share }));
-  });
+function dueLine({ item, time }: OrbitDot): string {
+  const minutes = minutesText(item.minutes);
+  return minutes ? `${time} 마감 · ${minutes}` : `${time} 마감`;
 }
+
+const clusterKey = (cluster: OrbitCluster) => cluster.dots.map((dot) => dot.item.id).join('|');
 
 /** 홈 궤도선 — 활동시간 가로선, 오늘 마감 점, 지금 위치의 장착 행성. 웹 OrbitLine.jsx와 같은 규칙이다 */
 export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Props) {
@@ -113,9 +77,16 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   const nowPos = orbitPos(now, start, end);
   const planetDp = crispDp(32, 32, PixelRatio.get());
   // 큰 글자에서 시각·"지금"이 상자보다 넓어져 줄바꿈되지 않게 상자를 넓힌다(기본 크기에서는 40)
-  const boxFor = (text: string, size: number) => Math.max(LABEL_BOX, Math.ceil(chromeTextWidth(text, size * fontScale)) + 4);
-  const timeBox = boxFor('00:00', 11);
-  const nowBox = boxFor('지금', 12);
+  const timeText = chromeTextWidth('00:00', 11 * fontScale);
+  const nowText = chromeTextWidth('지금', 12 * fontScale);
+  const timeBox = Math.max(LABEL_BOX, Math.ceil(timeText) + 4);
+  const nowBox = Math.max(LABEL_BOX, Math.ceil(nowText) + 4);
+  // 줄 끝 글자가 화면 밖으로 나가지 않게 글자 가운데를 틀 ±EDGE_ROOM 안으로 미는 양(dp). 기본 글자 크기에서는 0이다
+  const edgeShift = (pos: number, textWidth: number) => {
+    if (!(width > 0)) return 0;
+    const x = (pos / 100) * width;
+    return Math.min(Math.max(x, -EDGE_ROOM + textWidth / 2), width + EDGE_ROOM - textWidth / 2) - x;
+  };
 
   // 행성은 옮기지 않는다 — 줄 끝 글자를 덮으면 그 글자만 숨긴다(장식 글자, 시각은 그룹 이름이 전한다)
   const startLabel = `${start}시`;
@@ -125,15 +96,14 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   const hideStart = width > 0 && planetCoversLabel(nowPos, planetDp, width, { left: -SIDE, width: startWidth });
   const hideEnd = width > 0 && planetCoversLabel(nowPos, planetDp, width, { left: width + SIDE - endWidth, width: endWidth });
 
-  const centers = dots.map((dot) => (dot.pos / 100) * width);
-  const targets = width > 0 ? dotTargets(centers, width) : null;
-
-  const open = openId == null ? null : dots.find((dot) => dot.item.id === openId) ?? null;
-  const tipWidth = open && tipSize?.id === open.item.id ? tipSize.width : 0;
-  const measured = tipWidth > 0 && width > 0;
-  const openX = open ? (open.pos / 100) * width : 0;
+  // 틀을 재기 전에는 묶음이 없다(점 영역은 첫 onLayout 뒤에 생긴다)
+  const clusters = clusterOrbitDots(dots, width, { target: MIN_TOUCH, join: CLUSTER_JOIN, edgeRoom: EDGE_ROOM });
+  const open = openId == null ? null : clusters.find((cluster) => clusterKey(cluster) === openId) ?? null;
+  const openIds = new Set(open ? open.dots.map((dot) => dot.item.id) : []);
+  const tipWidth = open && tipSize?.id === openId ? tipSize.width : 0;
+  const measured = tipWidth > 0;
+  const openX = open ? open.center : 0;
   const tipX = measured ? Math.min(Math.max(openX - tipWidth / 2, -SIDE), width - tipWidth + SIDE) : 0;
-  const openMinutes = open ? minutesText(open.item.minutes) : null;
 
   const close = () => setOpenId(null);
   const toggle = (id: string) => setOpenId((current) => (current === id ? null : id));
@@ -142,7 +112,7 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   return (
     <View
       testID="home-orbit"
-      style={[styles.frame, open && styles.raised]}
+      style={styles.frame}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
       <View
@@ -151,7 +121,8 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
         accessibilityLabel={`활동 시간 ${start}시부터 ${end}시까지, 지금 ${hhmm(now)}`}
       />
       {open ? (
-        // 말풍선이 열린 동안 화면 다른 곳을 누르면 닫는다(웹의 바깥 mousedown). 뒤 형제(목록)까지 덮도록 틀을 zIndex로 올린다
+        // 말풍선이 열린 동안 화면 다른 곳을 누르면 닫는다(웹의 바깥 mousedown). 틀이 늘 zIndex 1이라 뒤 형제(목록)까지 덮는다.
+        // 점 영역보다 먼저 그려야 점 누름을 가로채지 않는다
         <Pressable
           testID="orbit-dismiss"
           onPressIn={close}
@@ -179,7 +150,7 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
           const border = item.done ? colors.accentFill : hot ? colors.warnText : colors.pxLine;
           return (
             <Fragment key={item.id}>
-              {open?.item.id === item.id ? (
+              {openIds.has(item.id) ? (
                 <View testID={`orbit-ring-${item.id}`} style={[styles.ring, { left, backgroundColor: colors.accentSoft }]} />
               ) : null}
               <View testID={`orbit-dot-${item.id}`} style={[styles.dot, { left, backgroundColor: fill, borderColor: border }]} />
@@ -187,7 +158,12 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
                 style={[
                   styles.time,
                   chromeText,
-                  { left, width: timeBox, marginLeft: -timeBox / 2, opacity: dot.labelHidden ? 0 : 1 },
+                  {
+                    left,
+                    width: timeBox,
+                    marginLeft: -timeBox / 2 + edgeShift(dot.pos, timeText),
+                    opacity: dot.labelHidden ? 0 : 1,
+                  },
                   hot && { color: colors.warnText },
                 ]}
               >
@@ -205,22 +181,27 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
         <Text
           style={[
             styles.now,
-            { left: `${nowPos}%`, width: nowBox, marginLeft: -nowBox / 2, fontFamily: fonts.displayBold, color: colors.accentText },
+            {
+              left: `${nowPos}%`,
+              width: nowBox,
+              marginLeft: -nowBox / 2 + edgeShift(nowPos, nowText),
+              fontFamily: fonts.displayBold,
+              color: colors.accentText,
+            },
           ]}
         >
           지금
         </Text>
       </View>
-      {dots.map((dot, i) => {
-        const target = targets ? targets[i] : { left: -MIN_TOUCH / 2, width: MIN_TOUCH };
-        const offset = targets ? target.left - centers[i] : target.left;
+      {clusters.map((cluster) => {
+        const key = clusterKey(cluster);
         return (
           <Pressable
-            key={dot.item.id}
+            key={key}
             accessibilityRole="button"
-            accessibilityLabel={dotName(dot)}
-            onPress={() => toggle(dot.item.id)}
-            style={[styles.hit, { left: `${dot.pos}%`, marginLeft: offset, width: target.width }]}
+            accessibilityLabel={cluster.dots.map(dotName).join(' / ')}
+            onPress={() => toggle(key)}
+            style={[styles.hit, { left: cluster.left, width: cluster.width }]}
           />
         );
       })}
@@ -233,10 +214,10 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
           style={styles.tipLayer}
         >
           <View
-            key={open.item.id}
+            key={clusterKey(open)}
             testID="orbit-tip"
             onLayout={(e) => {
-              const id = open.item.id;
+              const id = clusterKey(open);
               const w = e.nativeEvent.layout.width;
               setTipSize((current) => (current?.id === id && current.width === w ? current : { id, width: w }));
             }}
@@ -247,12 +228,26 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
               drop={{ color: colors.pxLine, height: 6, opacity: 0.18 }}
               style={[styles.tipBox, { backgroundColor: colors.card }]}
             >
-              <Text numberOfLines={2} style={[styles.tipTitle, { fontFamily: fonts.displayBold, color: colors.fg }]}>
-                {open.item.title}
-              </Text>
-              <Text style={[styles.tipMeta, chromeText]}>
-                {openMinutes ? `${open.time} 마감 · ${openMinutes}` : `${open.time} 마감`}
-              </Text>
+              {open.dots.length === 1 ? (
+                <>
+                  <Text numberOfLines={2} style={[styles.tipTitle, { fontFamily: fonts.displayBold, color: colors.fg }]}>
+                    {open.dots[0].item.title}
+                  </Text>
+                  <Text style={[styles.tipMeta, chromeText]}>{dueLine(open.dots[0])}</Text>
+                </>
+              ) : (
+                open.dots.map((dot, i) => (
+                  <View key={dot.item.id} style={[styles.tipRow, i > 0 && styles.tipRowNext]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.tipTitle, styles.tipRowTitle, { fontFamily: fonts.displayBold, color: colors.fg }]}
+                    >
+                      {dot.item.title}
+                    </Text>
+                    <Text style={[styles.tipRowMeta, chromeText]}>{dueLine(dot)}</Text>
+                  </View>
+                ))
+              )}
             </PixelFrame>
             <View
               testID="orbit-tip-tail-top"
@@ -270,8 +265,13 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
 }
 
 const styles = StyleSheet.create({
-  frame: { height: HOME.orbitHeight, marginTop: HOME.orbitTop, marginBottom: HOME.orbitBottom, marginHorizontal: SIDE },
-  raised: { zIndex: 1 },
+  frame: {
+    height: HOME.orbitHeight,
+    marginTop: HOME.orbitTop,
+    marginBottom: HOME.orbitBottom,
+    marginHorizontal: SIDE,
+    zIndex: 1,
+  },
   rail: { position: 'absolute', top: LINE_TOP, left: 0, right: 0 },
   passed: { position: 'absolute', top: LINE_TOP, left: 0, height: 2 },
   end: { position: 'absolute', top: END_TOP, fontSize: 11, lineHeight: 17 },
@@ -285,5 +285,9 @@ const styles = StyleSheet.create({
   tipBox: { paddingVertical: 8, paddingHorizontal: 12 },
   tipTitle: { fontSize: 14, lineHeight: 20 },
   tipMeta: { fontSize: 12, lineHeight: 17, marginTop: 2 },
+  tipRow: { flexDirection: 'row', alignItems: 'center', columnGap: 8 },
+  tipRowNext: { marginTop: 2 },
+  tipRowTitle: { flexShrink: 1 },
+  tipRowMeta: { fontSize: 12, lineHeight: 17, flexShrink: 0 },
   tail: { position: 'absolute' },
 });

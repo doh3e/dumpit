@@ -1,5 +1,5 @@
 import type { PlanningResponse, TaskResponse } from '../api/types';
-import { formatDueLabel, isSameLocalDate, parseDate } from './dates';
+import { formatDueLabel, hhmm, isSameLocalDate, parseDate } from './dates';
 import { firstLine, heroFallbackTask, nextTaskText } from './taskTabs';
 
 export type HeroState = 'task' | 'done' | 'empty';
@@ -12,7 +12,6 @@ export type HeroModel = {
   nextText: string;
 };
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
 const isOpen = (task: TaskResponse | null | undefined): task is TaskResponse =>
   task != null && task.status !== 'DONE' && task.status !== 'CANCELLED';
 
@@ -42,7 +41,7 @@ export function heroModel(planning: PlanningResponse, focusTaskId: string | null
   const state: HeroState = allDoneToday && !focus ? 'done' : task ? 'task' : 'empty';
   const deadline = parseDate(task?.deadline);
   const dueText = deadline
-    ? (isSameLocalDate(deadline, now) ? `${pad2(deadline.getHours())}:${pad2(deadline.getMinutes())}` : formatDueLabel(task?.deadline, now))
+    ? (isSameLocalDate(deadline, now) ? hhmm(deadline) : formatDueLabel(task?.deadline, now))
     : null;
 
   return {

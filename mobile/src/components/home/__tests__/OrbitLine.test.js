@@ -19,7 +19,7 @@ const { resolveFonts } = require('../../../theme/typography');
 const { HOME } = require('../../../layout/homeMetrics');
 const { PLANET_SPRITES } = require('../../../shop/spriteRegistry');
 const { touchExtent } = require('../../../test/touch');
-const { MIN_TOUCH, MIN_TOUCH_TIGHT } = require('../../common/hit');
+const { MIN_TOUCH } = require('../../common/hit');
 const { default: PixelDots } = require('../../common/PixelDots');
 const { default: PixelFrame } = require('../../common/PixelFrame');
 const { crispDp } = require('../../common/PixelGlyph');
@@ -81,10 +81,11 @@ async function press(node) {
   await act(async () => { node.props.onPress(); });
 }
 
-/** 누르는 영역의 틀 왼쪽 기준 dp 구간. left는 %, marginLeft는 dp */
+/** 틀 왼쪽 기준 dp 구간. left가 %면 틀 폭으로 바꾸고 marginLeft(dp)를 더한다 */
 function span(node) {
   const style = flat(node);
-  const left = (parseFloat(style.left) / 100) * WIDTH + (style.marginLeft ?? 0);
+  const base = typeof style.left === 'string' ? (parseFloat(style.left) / 100) * WIDTH : style.left;
+  const left = base + (style.marginLeft ?? 0);
   return { left, right: left + style.width };
 }
 
@@ -94,8 +95,9 @@ describe('OrbitLine', () => {
     const { colors, fonts } = mockTheme;
 
     const frame = host(tree, 'home-orbit');
+    // zIndex는 말풍선 여닫이와 상관없이 늘 1 — 열 때마다 쌓임 맥락을 바꾸지 않는다
     expect(flat(frame)).toEqual(expect.objectContaining({
-      height: HOME.orbitHeight, marginTop: HOME.orbitTop, marginBottom: HOME.orbitBottom, marginHorizontal: 2,
+      height: HOME.orbitHeight, marginTop: HOME.orbitTop, marginBottom: HOME.orbitBottom, marginHorizontal: 2, zIndex: 1,
     }));
 
     const startLabel = textOf(tree, '9시');
@@ -177,9 +179,9 @@ describe('OrbitLine', () => {
     expect(flat(textOf(tree, '18:00')).opacity).toBe(1);
     expect(flat(textOf(tree, '18:30')).opacity).toBe(0);
     expect(host(tree, 'orbit-dot-late')).toBeTruthy();
+    // 12.6dp 떨어진 두 점은 48dp 영역 하나로 묶이고, 이름에 둘 다 들어간다
     expect(dotsOf(tree).map((n) => n.props.accessibilityLabel)).toEqual([
-      '할 일 early, 18:00 마감',
-      '할 일 late, 18:30 마감, 25분 소요, 끝냄',
+      '할 일 early, 18:00 마감 / 할 일 late, 18:30 마감, 25분 소요, 끝냄',
     ]);
     act(() => tree.unmount());
   });
@@ -191,6 +193,31 @@ describe('OrbitLine', () => {
     expect(flat(textOf(tree, '19:30')).opacity).toBe(0);
     expect(flat(textOf(tree, '18:00')).width).toBe(59);
     expect(flat(textOf(tree, '18:00')).marginLeft).toBe(-29.5);
+    act(() => tree.unmount());
+  });
+
+  it('글자 200%에서 줄 끝 시각·"지금"은 화면 안(틀 ±18)에 머문다', async () => {
+    mockWindow = { ...mockWindow, fontScale: 2 };
+    const inside = (node, textWidth) => {
+      const { left, right } = span(node);
+      const center = (left + right) / 2;
+      expect(center - textWidth / 2).toBeGreaterThanOrEqual(-18 - 1e-6);
+      expect(center + textWidth / 2).toBeLessThanOrEqual(WIDTH + 18 + 1e-6);
+    };
+    const start = await render({ now: at(8, 30), items: [item('a', 8), item('b', 23)] });
+    inside(textOf(start, '08:00'), 55);
+    inside(textOf(start, '23:00'), 55);
+    inside(textOf(start, '지금'), 48);
+    act(() => start.unmount());
+
+    const end = await render({ now: at(22, 30) });
+    inside(textOf(end, '지금'), 48);
+    act(() => end.unmount());
+  });
+
+  it('기본 글자에서 줄 끝 시각은 점 가운데 그대로(옮기지 않음)', async () => {
+    const tree = await render({ items: [item('a', 8)] });
+    expect(flat(textOf(tree, '08:00'))).toEqual(expect.objectContaining({ left: '0%', marginLeft: -20, width: 40 }));
     act(() => tree.unmount());
   });
 
@@ -266,6 +293,11 @@ describe('OrbitLine', () => {
     // 다른 곳을 누르면 닫는다
     await press(dotNamed(tree, '할 일 a, 18:00 마감, 25분 소요'));
     expect(flat(host(tree, 'home-orbit')).zIndex).toBe(1);
+    // 닫는 층은 점 영역보다 앞(아래)에 그려야 점 누름을 가로채지 않는다
+    const stack = host(tree, 'home-orbit')
+      .findAll((n) => typeof n.type === 'string' && (n.props.testID === 'orbit-dismiss' || n.props.accessibilityRole === 'button'))
+      .map((n) => n.props.testID === 'orbit-dismiss' ? 'dismiss' : 'dot');
+    expect(stack).toEqual(['dismiss', 'dot', 'dot']);
     const [dismiss] = dismissOf(tree);
     expect(dismiss.props.accessible).toBe(false);
     expect(dismiss.props.importantForAccessibility).toBe('no');
@@ -298,35 +330,62 @@ describe('OrbitLine', () => {
     act(() => tree.unmount());
   });
 
-  it('가까운 점의 누르는 영역은 겹치지 않고, 줄 끝에서도 화면 안에 48dp를 지킨다', async () => {
+  it('가까운 점은 48dp 영역 하나로 묶고, 영역은 겹치지 않으며 줄 끝에서도 화면 안에 둔다', async () => {
     const tree = await render({
       items: [item('first', 8), item('a', 17), item('b', 17, 30), item('c', 17, 30), item('d', 20), item('last', 23)],
     });
-    const spans = dotsOf(tree).map(span);
-    expect(spans).toHaveLength(6);
+    const dots = dotsOf(tree);
+    // 17:00·17:30·17:30은 사슬로 한 묶음, 20:00과 줄 끝으로 민 23:00은 영역이 겹쳐 한 묶음
+    expect(dots.map((n) => n.props.accessibilityLabel)).toEqual([
+      '할 일 first, 08:00 마감',
+      '할 일 a, 17:00 마감 / 할 일 b, 17:30 마감 / 할 일 c, 17:30 마감',
+      '할 일 d, 20:00 마감 / 할 일 last, 23:00 마감',
+    ]);
+    const spans = dots.map(span);
+    for (const dot of dots) expect(touchExtent(dot)).toEqual({ width: MIN_TOUCH, height: MIN_TOUCH });
     for (let i = 1; i < spans.length; i++) expect(spans[i].left).toBeGreaterThanOrEqual(spans[i - 1].right - 1e-6);
-    for (const s of spans) expect(s.right - s.left).toBeGreaterThan(0);
-
-    // 줄 끝 점: 홈 좌우 여백(16)+틀 여백(2) 안으로 민다
+    // 줄 끝: 홈 좌우 여백(16)+틀 여백(2) 안으로 민다
     expect(spans[0].left).toBeCloseTo(-18);
-    expect(spans[0].right - spans[0].left).toBeCloseTo(MIN_TOUCH);
-    expect(spans[5].right).toBeCloseTo(WIDTH + 18);
+    expect(spans[2].right).toBeLessThanOrEqual(WIDTH + 18);
+    // 묶음 영역은 첫·끝 점 가운데에 놓인다
+    const mid = ((0.615 + 0.654) / 2) * WIDTH;
+    expect((spans[1].left + spans[1].right) / 2).toBeCloseTo(mid);
 
-    // 17:00 점은 자기 가운데를 덮고, 17:30과는 두 점 가운데에서 나뉜다
-    const a = 0.615 * WIDTH;
-    const b = 0.654 * WIDTH;
-    expect(spans[1].left).toBeLessThan(a);
-    expect(spans[1].right).toBeCloseTo((a + b) / 2);
-    // 같은 시각 두 점은 묶음 영역을 반씩 나눈다
-    expect(spans[2].right - spans[2].left).toBeCloseTo(spans[3].right - spans[3].left);
-    // 20:00과 줄 끝(안으로 민) 23:00 점은 겹침을 반씩 나눠 둘 다 44dp 이상이고 각자 자기 점을 덮는다
-    const d = 0.846 * WIDTH;
-    expect(spans[4].right - spans[4].left).toBeGreaterThanOrEqual(MIN_TOUCH_TIGHT);
-    expect(spans[5].right - spans[5].left).toBeGreaterThanOrEqual(MIN_TOUCH_TIGHT);
-    expect(spans[4].right - spans[4].left).toBeCloseTo(spans[5].right - spans[5].left);
-    expect(spans[4].left).toBeLessThan(d);
-    expect(spans[4].right).toBeGreaterThan(d);
-    expect(spans[5].right).toBeGreaterThan(WIDTH);
+    // 그림은 점마다 제자리
+    expect(flat(host(tree, 'orbit-dot-b')).left).toBe('65.4%');
+    expect(flat(host(tree, 'orbit-dot-c')).left).toBe('65.4%');
+    expect(flat(host(tree, 'orbit-dot-last')).left).toBe('100%');
+    act(() => tree.unmount());
+  });
+
+  it('묶음을 누르면 말풍선 하나에 묶인 할 일을 한 줄씩 모두 보이고, 묶인 점마다 고리', async () => {
+    const tree = await render({ items: [item('a', 17), item('b', 17, 30, { minutes: 25 }), item('c', 17, 30)] });
+    const { colors, fonts } = mockTheme;
+    const [cluster] = dotsOf(tree);
+    await press(cluster);
+    for (const [title, meta] of [['할 일 a', '17:00 마감'], ['할 일 b', '17:30 마감 · 25분 소요'], ['할 일 c', '17:30 마감']]) {
+      const titleText = textOf(tree, title);
+      expect(flat(titleText)).toEqual(expect.objectContaining({ fontFamily: fonts.displayBold, fontSize: 14, lineHeight: 20, color: colors.fg }));
+      expect(flat(textOf(tree, meta))).toEqual(expect.objectContaining({ fontFamily: fonts.chrome, fontSize: 12, lineHeight: 17, color: colors.sub }));
+      // 할 일마다 한 줄: 제목(한 줄로 줄임) 옆에 마감·소요
+      expect(titleText.props.numberOfLines).toBe(1);
+      const row = titleText.parent;
+      expect(flat(row).flexDirection).toBe('row');
+      expect(row.findAll((n) => n.type === Text && n.props.children === meta)).toHaveLength(1);
+    }
+    expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'orbit-tip')).toHaveLength(1);
+    for (const id of ['a', 'b', 'c']) {
+      expect(flat(host(tree, `orbit-ring-${id}`)).backgroundColor).toBe(colors.accentSoft);
+    }
+    // 말풍선과 꼬리는 묶음 가운데를 가리킨다
+    await act(async () => { host(tree, 'orbit-tip').props.onLayout(layout(120, 120)); });
+    const mid = ((0.615 + 0.654) / 2) * WIDTH;
+    const x = flat(host(tree, 'orbit-tip')).transform[0].translateX + flat(host(tree, 'orbit-tip-layer')).left;
+    expect(x).toBeCloseTo(mid - 60);
+    expect(flat(host(tree, 'orbit-tip-tail-top')).left).toBeCloseTo(60 - 4);
+
+    await press(cluster);
+    expect(hostOrNull(tree, 'orbit-tip')).toBeNull();
     act(() => tree.unmount());
   });
 
