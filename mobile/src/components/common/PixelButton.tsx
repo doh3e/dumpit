@@ -1,7 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 import PixelFrame from './PixelFrame';
-import { hitSlopFor } from './hit';
+import { MIN_TOUCH } from './hit';
 
 type Props = {
   label: string;
@@ -13,34 +13,34 @@ type Props = {
 
 const LINE = 16;
 const PAD_V = 8;
+const BAND_MIN = LINE + PAD_V * 2;
 
 export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel }: Props) {
   const { colors, fonts } = useTheme();
   const inactive = disabled || busy;
   return (
-    <PixelFrame color={colors.accentFill} style={styles.wrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={{ disabled: !!inactive, busy: !!busy }}
-        onPress={inactive ? undefined : onPress}
-        hitSlop={hitSlopFor(0, LINE + PAD_V * 2, 0)}
-        style={[
-          styles.btn,
-          { backgroundColor: colors.accentFill, opacity: disabled ? 0.5 : 1, minHeight: LINE + PAD_V * 2, height: LINE + PAD_V * 2 },
-        ]}
-      >
-        {busy ? (
-          <ActivityIndicator color={colors.onAccent} />
-        ) : (
-          <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: colors.onAccent }}>{label}</Text>
-        )}
-      </Pressable>
-    </PixelFrame>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!inactive, busy: !!busy }}
+      onPress={inactive ? undefined : onPress}
+      style={styles.target}
+    >
+      <PixelFrame color={colors.accentFill} style={{ opacity: disabled ? 0.5 : 1 }}>
+        <View style={[styles.band, { backgroundColor: colors.accentFill }]}>
+          {busy ? (
+            <ActivityIndicator color={colors.onAccent} />
+          ) : (
+            <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: colors.onAccent }}>{label}</Text>
+          )}
+        </View>
+      </PixelFrame>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignSelf: 'flex-start' },
-  btn: { paddingVertical: PAD_V, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  // 터치 영역은 자기 박스가 48dp여야 한다(hitSlop은 부모 밖에서 안 먹는다). 띠는 글자 크기에 따라 자란다.
+  target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center' },
+  band: { minHeight: BAND_MIN, paddingVertical: PAD_V, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
 });

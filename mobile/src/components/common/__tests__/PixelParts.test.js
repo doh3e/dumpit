@@ -96,6 +96,18 @@ describe('PixelFrame', () => {
   });
 });
 
+describe('PixelFrame thickness', () => {
+  it('thickness 4는 막대 두께와 바깥 오프셋에 모두 반영된다', () => {
+    const tree = render(<PixelFrame color="#222" thickness={4}><></></PixelFrame>);
+    const bars = tree.root.findAll((n) => n.props.pointerEvents === 'none' && typeof n.type === 'string').map(flat);
+    expect(bars[0]).toEqual(expect.objectContaining({ top: -4, height: 4 }));
+    expect(bars[1]).toEqual(expect.objectContaining({ bottom: -4, height: 4 }));
+    expect(bars[2]).toEqual(expect.objectContaining({ left: -4, width: 4 }));
+    expect(bars[3]).toEqual(expect.objectContaining({ right: -4, width: 4 }));
+    act(() => tree.unmount());
+  });
+});
+
 describe('PixelDots', () => {
   it('onLayout 너비 328이면 82개, 기본 색 pxDot', () => {
     const tree = render(<PixelDots testID="d" />);
@@ -128,31 +140,46 @@ describe('Highlighter', () => {
 });
 
 describe('PixelButton', () => {
-  it('채움색·글자색, 터치 높이 48 이상', () => {
+  const RN = require('react-native');
+  const bandOf = (tree) => tree.root.find((n) => typeof n.type === 'string' && flat(n).minHeight === 32);
+
+  it('채움색·글자색, 자기 박스가 48dp 이상이고 hitSlop에 기대지 않는다', () => {
     const onPress = jest.fn();
     const tree = render(<PixelButton label="저장" onPress={onPress} />);
     const btn = tree.root.findByProps({ accessibilityRole: 'button' });
-    expect(flat(btn)).toEqual(expect.objectContaining({ backgroundColor: colors.accentFill }));
     expect(touchExtent(btn).height).toBeGreaterThanOrEqual(48);
-    const label = tree.root.findByType(require('react-native').Text);
-    expect(flat(label)).toEqual(expect.objectContaining({ color: colors.onAccent, fontSize: 14, lineHeight: 16 }));
+    expect(btn.props.hitSlop).toBeUndefined();
+    expect(flat(bandOf(tree)).backgroundColor).toBe(colors.accentFill);
+    expect(flat(tree.root.findByType(RN.Text))).toEqual(
+      expect.objectContaining({ color: colors.onAccent, fontSize: 14, lineHeight: 16 }),
+    );
     act(() => btn.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
   });
 
-  it('disabled면 opacity .5이고 onPress가 없다', () => {
-    const tree = render(<PixelButton label="저장" onPress={jest.fn()} disabled />);
-    const btn = tree.root.findByProps({ accessibilityRole: 'button' });
-    expect(flat(btn).opacity).toBe(0.5);
-    expect(btn.props.onPress).toBeUndefined();
+  it('띠에 고정 height가 없어 글자 크기에 따라 자란다', () => {
+    const tree = render(<PixelButton label="저장" onPress={jest.fn()} />);
+    expect(flat(bandOf(tree)).height).toBeUndefined();
     act(() => tree.unmount());
   });
 
-  it('busy면 ActivityIndicator를 onAccent로 보여준다', () => {
+  it('disabled면 프레임 막대까지 포함해 opacity .5이고 onPress가 없다', () => {
+    const tree = render(<PixelButton label="저장" onPress={jest.fn()} disabled />);
+    const btn = tree.root.findByProps({ accessibilityRole: 'button' });
+    expect(btn.props.onPress).toBeUndefined();
+    expect(btn.props.accessibilityState).toEqual({ disabled: true, busy: false });
+    const faded = tree.root.find((n) => typeof n.type === 'string' && flat(n).opacity === 0.5);
+    expect(faded.findAll((n) => typeof n.type === 'string' && n.props.pointerEvents === 'none')).toHaveLength(4);
+    act(() => tree.unmount());
+  });
+
+  it('busy면 ActivityIndicator를 onAccent로 보여주고 onPress를 막고 busy 상태를 알린다', () => {
     const tree = render(<PixelButton label="저장" onPress={jest.fn()} busy />);
-    const spin = tree.root.findByType(require('react-native').ActivityIndicator);
-    expect(spin.props.color).toBe(colors.onAccent);
+    const btn = tree.root.findByProps({ accessibilityRole: 'button' });
+    expect(tree.root.findByType(RN.ActivityIndicator).props.color).toBe(colors.onAccent);
+    expect(btn.props.onPress).toBeUndefined();
+    expect(btn.props.accessibilityState.busy).toBe(true);
     act(() => tree.unmount());
   });
 });
