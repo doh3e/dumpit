@@ -120,6 +120,12 @@ export default function MiniCalendar({ tasks = [], onTaskAdded }) {
       if (onTaskAdded) onTaskAdded()
     } catch (err) {
       notifyToast(getApiErrorMessage(err, '태스크 추가에 실패했어요'))
+      // 응답 없음·5xx(504 포함)는 서버가 이미 저장했을 수 있다 — 바로 풀면 다시 눌러 중복 생성·AI 사용량 이중 차감이 된다.
+      // 다시 불러와 tasks에 생겼으면 "가져왔어요"가 된 뒤에 잠금을 푼다.
+      const status = err?.response?.status
+      if (!err?.response || status >= 500) {
+        try { await onTaskAdded?.() } catch { /* 다시 불러오기 실패는 부모가 처리한다 */ }
+      }
     } finally {
       if (!imported) lockedIds.current.delete(event.id)
       setAddingIds((prev) => withoutId(prev, event.id))

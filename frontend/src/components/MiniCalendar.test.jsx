@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
+import { useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MiniCalendar from './MiniCalendar'
@@ -186,6 +187,47 @@ describe('MiniCalendar', () => {
     fireEvent.click(importButton(pinned))
     await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(2))
     window.removeEventListener(TOAST_EVENT, onToast)
+  })
+
+  it('응답 없음·5xx 실패는 서버가 저장했을 수 있어 다시 불러온 뒤에야 잠금을 풀고, 저장됐으면 "가져왔어요"가 된다', async () => {
+    mocks.get.mockResolvedValue({ data: [EVENT] })
+    mocks.post.mockRejectedValueOnce({ response: { status: 504, data: {} } })
+    const refetch = deferred()
+    const onTaskAdded = vi.fn(() => refetch.promise)
+    function Parent() {
+      const [tasks, setTasks] = useState([])
+      return (
+        <MiniCalendar
+          tasks={tasks}
+          onTaskAdded={() => onTaskAdded().then(() => setTasks([IMPORTED_TASK]))}
+        />
+      )
+    }
+    render(<Parent />)
+
+    const pinned = await openPinned()
+    fireEvent.click(importButton(pinned))
+    await waitFor(() => expect(onTaskAdded).toHaveBeenCalledTimes(1))
+    // 다시 불러오는 동안은 여전히 진행 중이라 다시 누를 수 없다
+    expect(importButton(pinned)).toHaveTextContent('가져오는 중…')
+    act(() => { importButton(pinned).click() })
+    expect(mocks.post).toHaveBeenCalledTimes(1)
+
+    await act(async () => { refetch.resolve() })
+    await waitFor(() => expect(importButton(pinned)).toHaveTextContent(/^태스크로 가져왔어요$/))
+    expect(mocks.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('400 같은 분명한 실패는 다시 불러오지 않는다', async () => {
+    const onTaskAdded = vi.fn()
+    mocks.get.mockResolvedValue({ data: [EVENT] })
+    mocks.post.mockRejectedValueOnce({ response: { status: 400, data: { error: '제목이 너무 길어요' } } })
+    render(<MiniCalendar onTaskAdded={onTaskAdded} />)
+
+    const pinned = await openPinned()
+    fireEvent.click(importButton(pinned))
+    await waitFor(() => expect(importButton(pinned)).toHaveTextContent('+ 태스크로 가져오기'))
+    expect(onTaskAdded).not.toHaveBeenCalled()
   })
 
   it('실패 응답에 문구가 없으면 기본 문구로 알린다', async () => {
