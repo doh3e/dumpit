@@ -1,17 +1,25 @@
+import type { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { PixelIconName } from '../../assets/pixel/icons.generated';
 import { SHELL } from '../../layout/homeMetrics';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { useTheme } from '../../theme/useTheme';
-import { PixelIcon, type PixelIconName } from '../common/PixelIcon';
+import PixelFrame from '../common/PixelFrame';
+import PixelGlyph from '../common/PixelGlyph';
 import { TiledImage } from '../common/TiledImage';
 
-const TAB_META: Record<string, { icon: PixelIconName; label: string }> = {
+const TAB_META: Record<string, { icon: PixelIconName; tone?: 'mono'; label: string }> = {
   index: { icon: 'home', label: '홈' },
-  routine: { icon: 'loop', label: '루틴' },
-  ideas: { icon: 'bulb', label: '아이디어' },
+  routine: { icon: 'routine', tone: 'mono', label: '루틴' },
+  ideas: { icon: 'idea', label: '아이디어' },
   my: { icon: 'user', label: 'MY' },
 };
+
+// 위 선까지 합친 줄 높이가 SHELL.tabBar여야 한 화면 규칙 계산과 맞는다
+const LINE = 2;
+const ROW = SHELL.tabBar - LINE;
 
 /** @react-navigation/bottom-tabs BottomTabBarProps 중 사용하는 최소 형태 (타입 미호이스팅 대응) */
 type TabBarProps = {
@@ -25,14 +33,19 @@ type TabBarProps = {
 type Props = TabBarProps & {
   onFabPress: () => void;
   fabOpen: boolean;
+  /** 명령창이 항목 없이 닫힐 때 TalkBack 포커스를 돌려받는 ＋ */
+  fabRef?: Ref<View>;
 };
 
-/** 4탭 + 중앙 FAB. 탭 순서: 홈 · 루틴 · ＋ · 아이디어 · MY (2:2 대칭) */
-export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
+/** 4탭 + 가운데 ＋. 탭 순서: 홈 · 루틴 · ＋ · 아이디어 · MY (2:2 대칭) */
+export function RetroTabBar({ state, navigation, onFabPress, fabOpen, fabRef }: Props) {
   const { colors, fonts, chromeDeco } = useTheme();
   const insets = useSafeAreaInsets();
   const contentFrameStyle = useContentFrame(4);
-  const addLabel = fabOpen ? '닫기' : '추가';
+  const spin = useAnimatedStyle(
+    () => ({ transform: [{ rotate: withTiming(fabOpen ? '45deg' : '0deg', { duration: 120 }) }] }),
+    [fabOpen],
+  );
 
   const renderTab = (routeName: string) => {
     const route = state.routes.find((r) => r.name === routeName);
@@ -50,12 +63,18 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
         accessibilityRole="tab"
         accessibilityLabel={meta.label}
         accessibilityState={{ selected: focused }}
-        style={({ pressed }) => [styles.tab, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
+        style={({ pressed }) => [styles.cell, styles.tab, pressed ? { backgroundColor: colors.chip } : null]}
       >
-        <PixelIcon name={meta.icon} size={20} style={{ opacity: focused ? 1 : 0.55 }} />
-        <Text style={[styles.label, { fontFamily: fonts.chrome, color: focused ? colors.accentText : colors.sub }]}>
-          {meta.label}
-        </Text>
+        {({ pressed }) => {
+          // chip 위에서는 sub·accentText가 4.5:1을 못 지키는 테마가 있다(TaskRow와 같은 교체)
+          const tint = focused ? (pressed ? colors.fg : colors.accentText) : pressed ? colors.subOnChip : colors.sub;
+          return (
+            <>
+              <PixelGlyph name={meta.icon} tone={meta.tone} size={24} color={tint} />
+              <Text style={[styles.label, { fontFamily: fonts.chrome, color: tint }]}>{meta.label}</Text>
+            </>
+          );
+        }}
       </Pressable>
     );
   };
@@ -64,7 +83,7 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
     <View
       style={[
         styles.bar,
-        { backgroundColor: colors.chromeBg, borderTopColor: colors.chromeLine, paddingBottom: insets.bottom },
+        { backgroundColor: colors.chromeBg, borderTopColor: colors.pxLine, paddingBottom: insets.bottom },
         contentFrameStyle,
       ]}
     >
@@ -73,21 +92,22 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
       {renderTab('index')}
       {renderTab('routine')}
       <Pressable
+        ref={fabRef}
         onPress={onFabPress}
         accessibilityRole="button"
-        accessibilityLabel={addLabel}
+        accessibilityLabel={fabOpen ? '닫기' : '추가'}
         accessibilityState={{ expanded: fabOpen }}
-        style={({ pressed }) => [
-          styles.tab,
-          styles.addTab,
-          { backgroundColor: pressed ? colors.card : colors.chip },
-        ]}
+        style={styles.cell}
       >
-        <View style={styles.addGlyph} accessible={false}>
-          <View style={[styles.addGlyphLine, fabOpen ? styles.addGlyphCloseFirst : styles.addGlyphPlusFirst, { backgroundColor: colors.accentText }]} />
-          <View style={[styles.addGlyphLine, fabOpen ? styles.addGlyphCloseSecond : styles.addGlyphPlusSecond, { backgroundColor: colors.accentText }]} />
-        </View>
-        <Text style={[styles.label, { color: colors.fg, fontFamily: fonts.chrome }]}>{addLabel}</Text>
+        <PixelFrame
+          color={colors.accentFill}
+          drop={{ color: colors.accentDrop, height: 5 }}
+          style={[styles.fab, { backgroundColor: colors.accentFill }]}
+        >
+          <Animated.View style={spin}>
+            <PixelGlyph name="plus" size={24} color={colors.onAccent} />
+          </Animated.View>
+        </PixelFrame>
       </Pressable>
       {renderTab('ideas')}
       {renderTab('my')}
@@ -96,14 +116,10 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: 1, paddingHorizontal: 4 },
-  tab: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 4, minHeight: SHELL.tabBar },
-  label: { fontSize: 10 },
-  addTab: { flexDirection: 'row', justifyContent: 'center', paddingTop: 0, paddingBottom: 0 },
-  addGlyph: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
-  addGlyphLine: { position: 'absolute', width: 14, height: 2 },
-  addGlyphPlusFirst: { transform: [{ rotate: '0deg' }] },
-  addGlyphPlusSecond: { transform: [{ rotate: '90deg' }] },
-  addGlyphCloseFirst: { transform: [{ rotate: '45deg' }] },
-  addGlyphCloseSecond: { transform: [{ rotate: '-45deg' }] },
+  bar: { flexDirection: 'row', borderTopWidth: LINE },
+  cell: { flex: 1, height: ROW, alignItems: 'center', justifyContent: 'center' },
+  tab: { gap: 2 },
+  label: { fontSize: 10, lineHeight: 13 },
+  // 시안 .fab margin-top:-14 — 가운데 정렬과 합쳐 상자 위가 탭바 위 선에 걸친다
+  fab: { width: 44, height: 44, marginTop: -14, alignItems: 'center', justifyContent: 'center' },
 });

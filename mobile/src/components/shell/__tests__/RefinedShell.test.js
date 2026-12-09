@@ -22,28 +22,39 @@ jest.mock('react-native-reanimated', () => {
   const ReactNative = require('react-native');
   return {
     __esModule: true,
-    default: { Text: ReactNative.Text },
+    default: { Text: ReactNative.Text, View: ReactNative.View },
     useAnimatedStyle: (factory) => factory(),
-    withTiming: (value) => value,
+    withTiming: (value, config) => {
+      mockTimings.push({ value, config });
+      return value;
+    },
   };
 });
+
+let mockTimings = [];
 
 const { composeTheme } = require('../../../theme/compose');
 const { contrastRatio } = require('../../../theme/contrast');
 const { BG_SKINS, CHROME_SKINS } = require('../../../theme/skins');
 const { resolveFonts } = require('../../../theme/typography');
+const { SHELL } = require('../../../layout/homeMetrics');
+const { touchExtent } = require('../../../test/touch');
+const { default: PixelGlyph } = require('../../common/PixelGlyph');
+const { default: PixelFrame } = require('../../common/PixelFrame');
 const { ScreenHeader } = require('../ScreenHeader');
 const { RetroTabBar } = require('../RetroTabBar');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
+const TAB_ORDER = ['홈', '루틴', '추가', '아이디어', 'MY'];
+
 function setTheme(scheme = 'light', equipments = null, highContrast = false) {
   mockTheme = { ...composeTheme(scheme, equipments, { highContrast }), fonts: resolveFonts(false), scheme };
 }
 
-function tabState() {
+function tabState(index = 0) {
   return {
-    index: 0,
+    index,
     routes: [
       { key: 'index-key', name: 'index' },
       { key: 'routine-key', name: 'routine' },
@@ -53,25 +64,43 @@ function tabState() {
   };
 }
 
-async function renderTabBar(fabOpen) {
+function tabBarElement({ fabOpen = false, index = 0, fabRef } = {}) {
+  return (
+    <RetroTabBar
+      state={tabState(index)}
+      navigation={{ emit: mockEmit, navigate: mockNavigate }}
+      onFabPress={mockFabPress}
+      fabOpen={fabOpen}
+      fabRef={fabRef}
+    />
+  );
+}
+
+async function renderTabBar(options) {
   let tree;
-  await act(async () => {
-    tree = create(
-      <RetroTabBar
-        state={tabState()}
-        navigation={{ emit: mockEmit, navigate: mockNavigate }}
-        onFabPress={mockFabPress}
-        fabOpen={fabOpen}
-      />,
-    );
-  });
+  await act(async () => { tree = create(tabBarElement(options)); });
   return tree;
 }
+
+const flat = (style) => StyleSheet.flatten(style) || {};
+const styleOf = (node, pressed = false) =>
+  flat(typeof node.props.style === 'function' ? node.props.style({ pressed }) : node.props.style);
+const barOf = (tree) => tree.root.find((node) => node.type === View && flat(node.props.style).borderTopWidth === 2);
+// Pressable과 그 안 호스트 View가 같은 이름을 가진다. 가장 바깥(Pressable)만 고른다.
+const controls = (tree) => {
+  const named = (n) => n.props.accessibilityRole === 'tab' || n.props.accessibilityRole === 'button';
+  return tree.root.findAll((n) => named(n) && !(n.parent && named(n.parent)));
+};
+const control = (tree, label) => controls(tree).find((n) => n.props.accessibilityLabel === label);
+const fabSpin = (tree) => tree.root.findByType(PixelFrame).find(
+  (n) => n.type === View && Array.isArray(flat(n.props.style).transform),
+);
 
 beforeEach(() => {
   setTheme();
   mockWindowWidth = 320;
   mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  mockTimings = [];
   mockBack.mockReset();
   mockFabPress.mockReset();
   mockEmit.mockClear();
@@ -79,159 +108,164 @@ beforeEach(() => {
 });
 
 describe('하단 탐색', () => {
-  it('창 크기 변경에도 같은 탭바에서 읽기 폭과 선택·탐색 상태를 유지한다', async () => {
+  it('탭 순서는 홈·루틴·추가·아이디어·MY', async () => {
+    const tree = await renderTabBar();
+    expect(controls(tree).map((n) => n.props.accessibilityLabel)).toEqual(TAB_ORDER);
+    expect(controls(tree).map((n) => n.props.accessibilityRole)).toEqual(['tab', 'tab', 'button', 'tab', 'tab']);
+    await act(async () => tree.unmount());
+  });
+
+  it('창 크기 변경에도 읽기 폭과 선택 상태를 유지한다', async () => {
     mockInsets = { top: 12, right: 0, bottom: 10, left: 0 };
-    const state = { ...tabState(), index: 1 };
-    const navigation = { emit: mockEmit, navigate: mockNavigate };
-    const tabBar = () => (
-      <RetroTabBar
-        state={state}
-        navigation={navigation}
-        onFabPress={mockFabPress}
-        fabOpen={false}
-      />
-    );
     let tree;
-    await act(async () => { tree = create(tabBar()); });
-    const barStyle = () => StyleSheet.flatten(tree.root.find(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.borderTopWidth === 1,
-    ).props.style);
+    await act(async () => { tree = create(tabBarElement({ index: 1 })); });
+    const barStyle = () => flat(barOf(tree).props.style);
     const expectSelection = () => {
-      expect(tree.root.find((node) => node.props.accessibilityLabel === '홈').props.accessibilityState)
-        .toEqual({ selected: false });
-      expect(tree.root.find((node) => node.props.accessibilityLabel === '루틴').props.accessibilityState)
-        .toEqual({ selected: true });
+      expect(control(tree, '홈').props.accessibilityState).toEqual({ selected: false });
+      expect(control(tree, '루틴').props.accessibilityState).toEqual({ selected: true });
     };
 
-    expect(barStyle()).toMatchObject({ paddingLeft: 4, paddingRight: 4, paddingBottom: 10 });
+    expect(barStyle()).toMatchObject({
+      paddingLeft: 4, paddingRight: 4, paddingBottom: 10,
+      backgroundColor: mockTheme.colors.chromeBg, borderTopColor: mockTheme.colors.pxLine,
+    });
     expectSelection();
 
     mockWindowWidth = 1200;
-    await act(async () => tree.update(tabBar()));
+    await act(async () => tree.update(tabBarElement({ index: 1 })));
     expect(barStyle()).toMatchObject({ paddingLeft: 224, paddingRight: 224, paddingBottom: 10 });
     expectSelection();
 
     mockWindowWidth = 600;
-    await act(async () => tree.update(tabBar()));
+    await act(async () => tree.update(tabBarElement({ index: 1 })));
     expect(barStyle()).toMatchObject({ paddingLeft: 4, paddingRight: 4, paddingBottom: 10 });
     expectSelection();
 
-    for (const label of ['홈', '루틴', '추가', '아이디어', 'MY']) {
-      const control = tree.root.find((node) => node.props.accessibilityLabel === label);
-      const style = StyleSheet.flatten(
-        typeof control.props.style === 'function' ? control.props.style({ pressed: false }) : control.props.style,
-      );
-      expect(style.minHeight).toBeGreaterThanOrEqual(48);
-    }
-    await act(async () => tree.root.find((node) => node.props.accessibilityLabel === '아이디어').props.onPress());
+    await act(async () => control(tree, '아이디어').props.onPress());
     expect(mockEmit).toHaveBeenCalledWith({ type: 'tabPress', target: 'ideas-key', canPreventDefault: true });
     expect(mockNavigate).toHaveBeenCalledWith('ideas');
     await act(async () => tree.unmount());
   });
 
-  it('추가 조작은 라벨을 보이고 기존 탭 이동과 열기 콜백을 보존한다', async () => {
-    let tree;
-    await act(async () => {
-      tree = create(
-        <RetroTabBar
-          state={{
-            index: 0,
-            routes: [
-              { key: 'index-key', name: 'index' },
-              { key: 'routine-key', name: 'routine' },
-              { key: 'ideas-key', name: 'ideas' },
-              { key: 'my-key', name: 'my' },
-            ],
-          }}
-          navigation={{ emit: mockEmit, navigate: mockNavigate }}
-          onFabPress={mockFabPress}
-          fabOpen={false}
-        />,
-      );
-    });
+  it('탭 아이콘은 PixelGlyph 24, 선택 accentText·비선택 sub, 루틴은 tone mono', async () => {
+    const tree = await renderTabBar({ index: 1 });
+    const { colors, fonts } = mockTheme;
+    const expected = [
+      ['홈', 'home', undefined, colors.sub],
+      ['루틴', 'routine', 'mono', colors.accentText],
+      ['아이디어', 'idea', undefined, colors.sub],
+      ['MY', 'user', undefined, colors.sub],
+    ];
+    for (const [label, name, tone, color] of expected) {
+      const tab = control(tree, label);
+      const glyph = tab.findByType(PixelGlyph);
+      expect(glyph.props).toMatchObject({ name, size: 24, color });
+      expect(glyph.props.tone).toBe(tone);
+      expect(glyph.props.accessibilityLabel).toBeUndefined();
+      const text = tab.findByType(Text);
+      expect(text.props.children).toBe(label);
+      expect(flat(text.props.style)).toMatchObject({ fontFamily: fonts.chrome, fontSize: 10, lineHeight: 13, color });
+      expect(flat(text.props.style).fontWeight).toBeUndefined();
+      expect(styleOf(tab)).toMatchObject({ alignItems: 'center', justifyContent: 'center', gap: 2 });
 
-    const add = tree.root.find((node) => node.props.accessibilityLabel === '추가');
-    const addLabel = add.find((node) => node.type === Text && node.props.children === '추가');
-    const indexIcon = tree.root.find((node) => node.props.name === 'home');
-    let index = indexIcon.parent;
-    while (typeof index.props.style !== 'function') index = index.parent;
-    const addIcon = add.find(
-      (node) => node.type === View
-        && StyleSheet.flatten(node.props.style)?.width === 20
-        && StyleSheet.flatten(node.props.style)?.height === 20,
-    );
-    const addLines = addIcon.findAll(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.width === 14,
-    );
-    const routine = tree.root.find((node) => node.props.accessibilityRole === 'tab' && node.props.accessibilityLabel === '루틴');
-    const bar = tree.root.find(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.borderTopWidth === 1,
-    );
-    const barStyle = StyleSheet.flatten(bar.props.style);
-    const addStyle = StyleSheet.flatten(add.props.style({ pressed: false }));
-    const indexStyle = StyleSheet.flatten(index.props.style({ pressed: false }));
-
-    expect(addLabel).toBeTruthy();
-    expect(indexIcon.props.size).toBe(20);
-    expect(addLines).toHaveLength(2);
-    expect(StyleSheet.flatten(addLines[0].props.style).transform).toEqual([{ rotate: '0deg' }]);
-    expect(StyleSheet.flatten(addLines[1].props.style).transform).toEqual([{ rotate: '90deg' }]);
-    expect(addStyle.minHeight).toBe(indexStyle.minHeight);
-    expect(barStyle.paddingTop ?? 0).toBe(0);
-    expect(indexStyle.paddingTop).toBe(12);
-    expect(addStyle).toMatchObject({
-      flexDirection: 'row',
-      justifyContent: 'center',
-      paddingTop: 0,
-      paddingBottom: 0,
-    });
-    expect(addStyle.borderWidth ?? 0).toBe(0);
-    expect(addStyle.borderRadius ?? 0).toBe(0);
-    expect(add.props.accessibilityState).toEqual({ expanded: false });
-    await act(async () => add.props.onPress());
-    await act(async () => routine.props.onPress());
-    expect(mockFabPress).toHaveBeenCalledTimes(1);
-    expect(mockEmit).toHaveBeenCalledWith({ type: 'tabPress', target: 'routine-key', canPreventDefault: true });
-    expect(mockNavigate).toHaveBeenCalledWith('routine');
-    await act(async () => {
-      tree.update(
-        <RetroTabBar
-          state={{
-            index: 0,
-            routes: [
-              { key: 'index-key', name: 'index' },
-              { key: 'routine-key', name: 'routine' },
-              { key: 'ideas-key', name: 'ideas' },
-              { key: 'my-key', name: 'my' },
-            ],
-          }}
-          navigation={{ emit: mockEmit, navigate: mockNavigate }}
-          onFabPress={mockFabPress}
-          fabOpen
-        />,
-      );
-    });
-    const close = tree.root.find((node) => node.props.accessibilityLabel === '닫기');
-    const closeLabel = close.find((node) => node.type === Text && node.props.children === '닫기');
-    const closeIcon = close.find(
-      (node) => node.type === View
-        && StyleSheet.flatten(node.props.style)?.width === 20
-        && StyleSheet.flatten(node.props.style)?.height === 20,
-    );
-    const closeLines = closeIcon.findAll(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.width === 14,
-    );
-    expect(closeLabel).toBeTruthy();
-    expect(closeLines).toHaveLength(2);
-    expect(StyleSheet.flatten(closeLines[0].props.style).transform).toEqual([{ rotate: '45deg' }]);
-    expect(StyleSheet.flatten(closeLines[1].props.style).transform).toEqual([{ rotate: '-45deg' }]);
-    expect(close.props.accessibilityState).toEqual({ expanded: true });
-    await act(async () => close.props.onPress());
-    expect(mockFabPress).toHaveBeenCalledTimes(2);
+      // 누름 바탕 chip 위에서는 sub 대신 subOnChip, accentText 대신 fg(TaskRow와 같은 규칙)
+      expect(styleOf(tab, true).backgroundColor).toBe(colors.chip);
+      let pressed;
+      act(() => { pressed = create(<>{tab.props.children({ pressed: true })}</>); });
+      const pressedColor = color === colors.sub ? colors.subOnChip : colors.fg;
+      expect(pressed.root.findByType(PixelGlyph).props.color).toBe(pressedColor);
+      expect(flat(pressed.root.findByType(Text).props.style).color).toBe(pressedColor);
+      expect(contrastRatio(pressedColor, colors.chip)).toBeGreaterThanOrEqual(4.5);
+      act(() => pressed.unmount());
+    }
     await act(async () => tree.unmount());
   });
 
-  it.each(['light', 'dark'])('%s 기본·고대비와 기존 스킨에서 추가·닫기 라벨은 모든 표면에서 4.5:1을 지킨다', async (scheme) => {
+  it('＋는 accentFill 44 상자에 plus, 열리면 45deg와 이름 닫기·expanded', async () => {
+    const fabRef = React.createRef();
+    const tree = await renderTabBar({ fabRef });
+    const { colors } = mockTheme;
+
+    const add = control(tree, '추가');
+    expect(add.props.accessibilityState).toEqual({ expanded: false });
+    expect(add.findAll((n) => n.type === Text)).toHaveLength(0);
+    expect(fabRef.current?.props?.accessibilityLabel).toBe('추가');
+
+    const frame = add.findByType(PixelFrame);
+    expect(frame.props.color).toBe(colors.accentFill);
+    expect(frame.props.drop).toEqual({ color: colors.accentDrop, height: 5 });
+    expect(flat(frame.props.style)).toMatchObject({
+      width: 44, height: 44, marginTop: -14, backgroundColor: colors.accentFill,
+      alignItems: 'center', justifyContent: 'center',
+    });
+    const plus = frame.findByType(PixelGlyph);
+    expect(plus.props).toMatchObject({ name: 'plus', size: 24, color: colors.onAccent });
+    expect(flat(fabSpin(tree).props.style).transform).toEqual([{ rotate: '0deg' }]);
+    expect(mockTimings.at(-1)).toEqual({ value: '0deg', config: { duration: 120 } });
+
+    await act(async () => add.props.onPress());
+    expect(mockFabPress).toHaveBeenCalledTimes(1);
+
+    await act(async () => tree.update(tabBarElement({ fabOpen: true, fabRef })));
+    const close = control(tree, '닫기');
+    expect(close.props.accessibilityState).toEqual({ expanded: true });
+    expect(close.findAll((n) => n.type === Text)).toHaveLength(0);
+    expect(flat(fabSpin(tree).props.style).transform).toEqual([{ rotate: '45deg' }]);
+    expect(mockTimings.at(-1)).toEqual({ value: '45deg', config: { duration: 120 } });
+    expect(fabRef.current?.props?.accessibilityLabel).toBe('닫기');
+    await act(async () => close.props.onPress());
+    expect(mockFabPress).toHaveBeenCalledTimes(2);
+
+    for (const n of tree.root.findAll((node) => typeof node.type === 'string' || node.type === View)) {
+      const s = flat(n.props.style);
+      expect(s.borderRadius).toBeUndefined();
+      expect(s.elevation).toBeUndefined();
+      expect(s.shadowOpacity).toBeUndefined();
+      expect(s.boxShadow).toBeUndefined();
+    }
+    await act(async () => tree.unmount());
+  });
+
+  it('＋를 빠르게 열고 닫아도 아이콘이 돈 채·이름이 닫기인 채 남지 않는다', async () => {
+    const tree = await renderTabBar();
+    for (const fabOpen of [true, false, true, false, true, false]) {
+      await act(async () => tree.update(tabBarElement({ fabOpen })));
+    }
+    const add = control(tree, '추가');
+    expect(add.props.accessibilityState).toEqual({ expanded: false });
+    expect(flat(fabSpin(tree).props.style).transform).toEqual([{ rotate: '0deg' }]);
+    expect(mockTimings.at(-1).value).toBe('0deg');
+    await act(async () => tree.unmount());
+  });
+
+  it('모든 탭과 ＋ 칸은 48dp 이상', async () => {
+    for (const width of [320, 360, 1200]) {
+      mockWindowWidth = width;
+      const tree = await renderTabBar();
+      const bar = barOf(tree);
+      const barStyle = flat(bar.props.style);
+      const all = controls(tree);
+      expect(all).toHaveLength(5);
+      for (const c of all) {
+        const s = styleOf(c);
+        expect(touchExtent({ props: { style: s } }).height).toBeGreaterThanOrEqual(48);
+        // 다섯 칸이 같은 너비로 나눈다 — 고정 너비가 있으면 안 된다
+        expect(s.flex).toBe(1);
+        expect(s.width).toBeUndefined();
+        expect(s.maxWidth).toBeUndefined();
+        for (let p = c.parent; p; p = p.parent) {
+          if (typeof p.type === 'string' || p.type === View) expect(flat(p.props.style).overflow).not.toBe('hidden');
+        }
+        // 탭바 줄(위 선 포함)이 한 화면 규칙의 SHELL.tabBar와 같다
+        expect(barStyle.borderTopWidth + s.height).toBe(SHELL.tabBar);
+      }
+      const cellWidth = (width - barStyle.paddingLeft - barStyle.paddingRight) / 5;
+      expect(cellWidth).toBeGreaterThanOrEqual(48);
+      await act(async () => tree.unmount());
+    }
+  });
+
+  it.each(['light', 'dark'])('%s 기본·고대비·스킨에서 accentFill이 chromeBg 위 3:1, 탭 글자 sub가 chromeBg 위 4.5:1', async (scheme) => {
     const equipmentCases = [
       null,
       ...Object.keys(BG_SKINS).map((skin) => ({ BACKGROUND: `bg.${skin}` })),
@@ -242,21 +276,20 @@ describe('하단 탐색', () => {
     for (const equipments of equipmentCases) {
       for (const highContrast of [false, true]) {
         setTheme(scheme, equipments, highContrast);
-        for (const fabOpen of [false, true]) {
-          const label = fabOpen ? '닫기' : '추가';
-          const tree = await renderTabBar(fabOpen);
-          const control = tree.root.find((node) => node.props.accessibilityLabel === label);
-          const text = control.find((node) => node.type === Text && node.props.children === label);
-          const idle = StyleSheet.flatten(control.props.style({ pressed: false }));
-          const pressed = StyleSheet.flatten(control.props.style({ pressed: true }));
-          const textStyle = StyleSheet.flatten(text.props.style);
+        const tree = await renderTabBar();
+        const chrome = flat(barOf(tree).props.style).backgroundColor;
+        const fill = flat(tree.root.findByType(PixelFrame).props.style).backgroundColor;
+        const idle = flat(control(tree, '루틴').findByType(Text).props.style).color;
+        const selected = flat(control(tree, '홈').findByType(Text).props.style).color;
+        const plus = tree.root.findByType(PixelFrame).findByType(PixelGlyph).props.color;
+        const where = `${scheme} ${JSON.stringify(equipments)} hc=${highContrast}`;
 
-          expect(idle.backgroundColor).toBe(mockTheme.colors.chip);
-          expect(pressed.backgroundColor).toBe(mockTheme.colors.card);
-          expect(contrastRatio(textStyle.color, idle.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(textStyle.color, pressed.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-          await act(async () => tree.unmount());
-        }
+        expect(chrome).toBe(mockTheme.colors.chromeBg);
+        expect([where, contrastRatio(fill, chrome) >= 3]).toEqual([where, true]);
+        expect([where, contrastRatio(idle, chrome) >= 4.5]).toEqual([where, true]);
+        expect([where, contrastRatio(selected, chrome) >= 4.5]).toEqual([where, true]);
+        expect([where, contrastRatio(plus, fill) >= 3]).toEqual([where, true]);
+        await act(async () => tree.unmount());
       }
     }
   });
