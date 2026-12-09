@@ -791,6 +791,19 @@ body {
   .px-seg { display: flex; gap: 3px; }
   .px-seg > i { display: block; width: 16px; height: 16px; background: var(--line); }
   .px-seg > i[data-on] { background: var(--accent-fill); }
+  /* 20칸 막대(16px 칸 + 3px 간격 = 377px)가 안 들어가는 좁은 자리에서는 칸을 정수 px로 줄여 가로 넘침을 막는다.
+     칸 크기·간격을 바꾸면 아래 경계(한 단계 큰 막대 폭 - 1: 377·278·238px)도 같이 바꾼다 */
+  .process-log { container: process-log / inline-size; }
+  @container process-log (max-width: 376px) {
+    .px-seg { gap: 2px; }
+    .px-seg > i { width: 12px; height: 12px; }
+  }
+  @container process-log (max-width: 277px) {
+    .px-seg > i { width: 10px; height: 10px; }
+  }
+  @container process-log (max-width: 237px) {
+    .px-seg > i { width: 8px; height: 8px; }
+  }
 
   /* 체크 그림은 직계 자식 하나(PixelMark 등) — 상태는 그 자식의 opacity로 그린다 */
   .px-check {
