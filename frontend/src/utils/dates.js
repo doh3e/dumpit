@@ -28,6 +28,18 @@ export function isSameLocalDate(a, b) {
     && a.getDate() === b.getDate()
 }
 
+const WEEKDAYS = '일월화수목금토'
+
+export function formatDueLabel(value, now = new Date()) {
+  const date = parseDate(value)
+  if (!date) return '언젠가'
+  const time = formatTime(date)
+  if (isSameLocalDate(date, now)) return `오늘 ${time}`
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  if (isSameLocalDate(date, tomorrow)) return `내일 ${time}`
+  return `${date.getMonth() + 1}/${date.getDate()}(${WEEKDAYS[date.getDay()]}) ${time}`
+}
+
 export function isToday(value) {
   const date = parseDate(value)
   return date != null && isSameLocalDate(date, new Date())

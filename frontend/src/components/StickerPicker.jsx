@@ -44,11 +44,12 @@ const POPOVER_WIDTH = 224 // w-56
 const POPOVER_EST_HEIGHT = 214 // 플립 판단용 추정치 (두 줄 격자 + 떼기 버튼 + 패딩)
 const VIEWPORT_MARGIN = 8
 
-export default function StickerPicker({ current, onSelect }) {
+export default function StickerPicker({ current, onSelect, align = 'end' }) {
   const [open, setOpen] = useState(false)
   const [owned, setOwned] = useState(ownedCache || [])
   const [loading, setLoading] = useState(false)
   const [popoverPos, setPopoverPos] = useState(null)
+  const [portalHost, setPortalHost] = useState(null)
   const triggerRef = useRef(null)
   const popoverRef = useRef(null)
 
@@ -81,7 +82,7 @@ export default function StickerPicker({ current, onSelect }) {
     const rect = triggerRef.current?.getBoundingClientRect()
     if (!rect) return null
 
-    let left = rect.right - POPOVER_WIDTH
+    let left = align === 'start' ? rect.left : rect.right - POPOVER_WIDTH
     left = Math.min(left, window.innerWidth - POPOVER_WIDTH - VIEWPORT_MARGIN)
     left = Math.max(left, VIEWPORT_MARGIN)
 
@@ -101,6 +102,8 @@ export default function StickerPicker({ current, onSelect }) {
       return
     }
     setPopoverPos(computePosition())
+    // 모달 <dialog>(showModal) 안에서 body로 띄우면 top layer 아래에 깔리고 inert라 눌리지 않는다
+    setPortalHost(triggerRef.current?.closest('dialog') ?? document.body)
     loadOwned()
     setOpen(true)
   }
@@ -139,7 +142,7 @@ export default function StickerPicker({ current, onSelect }) {
         )}
       </button>
 
-      {open && popoverPos && createPortal(
+      {open && popoverPos && portalHost && createPortal(
         <div
           ref={popoverRef}
           role="presentation"
@@ -206,7 +209,7 @@ export default function StickerPicker({ current, onSelect }) {
             )}
           </div>
         </div>,
-        document.body
+        portalHost
       )}
     </div>
   )

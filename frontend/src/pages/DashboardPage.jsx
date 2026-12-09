@@ -6,7 +6,6 @@ import { notifyToast } from '../services/notifyToast'
 import MiniCalendar from '../components/MiniCalendar'
 import AddTaskModal from '../components/AddTaskModal'
 import EditTaskModal from '../components/EditTaskModal'
-import TaskBoardModal from '../components/TaskBoardModal'
 import NowHeroCard from '../components/dashboard/NowHeroCard'
 import TaskListCard from '../components/dashboard/TaskListCard'
 import AccountRestoredModal from '../components/AccountRestoredModal'
@@ -65,7 +64,6 @@ export default function DashboardPage() {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
-  const [showTaskBoard, setShowTaskBoard] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
   const [coinToast, setCoinToast] = useState(null)
   const [planning, setPlanning] = useState(null)
@@ -110,19 +108,26 @@ export default function DashboardPage() {
   }, [fetchTasks])
 
   const handleStickerChange = useCallback(async (task, code) => {
+    // 스티커는 수정 모달 안에서 고른다 — 열린 모달의 task(editingTask)도 같이 바꿔야 고른 값이 바로 보인다
+    const syncEditing = (updated) => setEditingTask((prev) => (
+      prev?.taskId === updated?.taskId ? { ...prev, stickerCode: updated.stickerCode ?? null } : prev
+    ))
     const previousCode = task.stickerCode ?? null
     const optimisticTask = { ...task, stickerCode: code }
     setTasks((prev) => replaceTask(prev, optimisticTask))
     setPlanning((prev) => replacePlanningTask(prev, optimisticTask))
+    syncEditing(optimisticTask)
     try {
       const res = await api.put(`/tasks/${task.taskId}/sticker`, { code })
       setTasks((prev) => replaceTask(prev, res.data))
       setPlanning((prev) => replacePlanningTask(prev, res.data))
+      syncEditing(res.data)
       window.dispatchEvent(new CustomEvent('dumpit:tasks-updated'))
     } catch (err) {
       const rollbackTask = { ...task, stickerCode: previousCode }
       setTasks((prev) => replaceTask(prev, rollbackTask))
       setPlanning((prev) => replacePlanningTask(prev, rollbackTask))
+      syncEditing(rollbackTask)
       notifyToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
     }
   }, [])
@@ -242,14 +247,6 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setShowTaskBoard(true)}
-            disabled={!sections}
-            className="btn-refined btn-refined-text text-sm"
-            aria-label="태스크 전체 보기"
-          >
-            태스크 전체 보기 <span aria-hidden="true">→</span>
-          </button>
           <button onClick={() => setShowAddModal(true)} className="btn-refined btn-refined-primary text-sm">
             태스크 추가
           </button>
@@ -292,7 +289,6 @@ export default function DashboardPage() {
               sections={sections}
               onToggle={toggleStatus}
               onEdit={setEditingTask}
-              onStickerChange={handleStickerChange}
             />
 
             <div className="surface-refined p-5">
@@ -313,23 +309,12 @@ export default function DashboardPage() {
         />
       )}
 
-      {showTaskBoard && sections && (
-        <TaskBoardModal
-          sections={sections}
-          onClose={() => setShowTaskBoard(false)}
-          onEditTask={(task) => {
-            setShowTaskBoard(false)
-            setEditingTask(task)
-          }}
-          onToggleTask={toggleStatus}
-        />
-      )}
-
       {editingTask && (
         <EditTaskModal
           task={editingTask}
           onClose={() => setEditingTask(null)}
           onUpdated={handleTaskUpdated}
+          onStickerChange={handleStickerChange}
         />
       )}
 

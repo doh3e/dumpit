@@ -6,6 +6,7 @@ import SubtaskProposalModal from './SubtaskProposalModal'
 import AiUsageBadge from './AiUsageBadge'
 import { EstimatedMinutesField, TaskDateTimeField } from './TaskTimeInputs'
 import DeadlineModeField from './DeadlineModeField'
+import StickerPicker from './StickerPicker'
 import { getTodayDeadline } from '../utils/deadlineMode'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { effectivePriority } from '../utils/priority'
@@ -21,7 +22,7 @@ function getMinDeadlineInput() {
   return formatDateTimeInput(new Date())
 }
 
-export default function EditTaskModal({ task, onClose, onUpdated }) {
+export default function EditTaskModal({ task, onClose, onUpdated, onStickerChange }) {
   const aiUsage = useAiUsage()
   const titleId = useId()
   const descriptionId = useId()
@@ -157,6 +158,14 @@ export default function EditTaskModal({ task, onClose, onUpdated }) {
             className="input-refined resize-none font-semibold"
           />
         </div>
+
+        {onStickerChange && (
+          <div>
+            <span className="block text-xs font-bold text-sub mb-1">스티커</span>
+            {/* 폼 상태로 복사하지 않는다 — 열린 동안 부모가 바꾼 stickerCode(낙관 갱신·롤백)를 그대로 보여야 한다 */}
+            <StickerPicker current={task.stickerCode} onSelect={(code) => onStickerChange(task, code)} align="start" />
+          </div>
+        )}
 
         <div className="space-y-3">
           <DeadlineModeField

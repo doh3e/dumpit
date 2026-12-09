@@ -706,6 +706,34 @@ body {
     text-underline-offset: 3px;
   }
 
+  /* 행마다 따로 격자다 — 코인 칸 최소폭(아이콘+"+50")을 고정해야 행끼리 마감 끝이 맞는다.
+     좁은 목록(.task-rows가 28rem 미만, 글자 크기 설정을 따른다)에서는 마감·코인을 제목 아래 줄로 내린다(설계 §4.1-7 모바일).
+     .task-rows 조상이 없으면 늘 넓은 배치다 */
+  .task-rows { container-type: inline-size; }
+  .task-row {
+    display: grid;
+    grid-template-columns: 20px 24px minmax(0, 1fr) auto auto 34px;
+    grid-template-areas: "chk cat main due coin edit";
+    align-items: center;
+    column-gap: 12px;
+    padding: 12px 4px;
+  }
+  .task-row[data-sub] { margin-left: 24px; }
+  .task-row-chk { grid-area: chk; }
+  .task-row-cat { grid-area: cat; }
+  .task-row-main { grid-area: main; min-width: 0; }
+  .task-row-due { grid-area: due; white-space: nowrap; }
+  .task-row-coin { grid-area: coin; display: inline-flex; align-items: center; gap: 2px; min-width: calc(26px + 3ch); }
+  .task-row-edit { grid-area: edit; justify-self: end; }
+  @container (max-width: 28rem) {
+    .task-row {
+      grid-template-columns: 20px 24px auto minmax(0, 1fr) 34px;
+      grid-template-areas: "chk cat main main edit" "chk cat due coin edit";
+      column-gap: 8px;
+      row-gap: 4px;
+    }
+  }
+
   /* 궤도선: 점·행성 left %는 OrbitLine이 0~100으로 잘라 넣으므로 줄 밖으로 나가지 않는다 */
   .orbit-line { position: relative; isolation: isolate; height: 80px; margin: 24px 6px 4px; }
   .orbit-line .orbit-rail { position: absolute; left: 0; right: 0; top: 44px; border-top: 2px dotted var(--sub); pointer-events: none; }

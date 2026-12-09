@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { TASK_TABS, countOpen, doneToday, groupByParent, tabRows } from './taskTabs'
+
+const t = (taskId, extra = {}) => ({ taskId, title: `일${taskId}`, status: 'TODO', ...extra })
+
+const sections = {
+  overdue: [t(10, { deadline: '2026-09-12T09:00:00' })],
+  today: [t(11, { deadline: '2026-09-13T18:00:00' })],
+  tomorrow: [t(12, { deadline: '2026-09-14T12:00:00' })],
+  next7Days: [t(13, { deadline: '2026-09-16T12:00:00' })],
+  later: [t(14, { deadline: '2026-09-30T12:00:00' })],
+  someday: [t(15)],
+  recentDone: [],
+}
+
+const ids = (rows) => rows.map((r) => r.task.taskId)
+
+describe('taskTabs', () => {
+  it('탭은 오늘·내일·일주일·언젠가·전부이고 id를 유지한다', () => {
+    expect(TASK_TABS).toEqual([
+      { id: 'today', label: '오늘' },
+      { id: 'tomorrow', label: '내일' },
+      { id: 'week', label: '일주일' },
+      { id: 'someday', label: '언젠가' },
+      { id: 'all', label: '전부' },
+    ])
+  })
+
+  it('기한 초과는 모든 탭 맨 위에 overdue로 온다', () => {
+    expect(ids(tabRows(sections, 'today'))).toEqual([10, 11])
+    expect(ids(tabRows(sections, 'tomorrow'))).toEqual([10, 12])
+    expect(ids(tabRows(sections, 'someday'))).toEqual([10, 15])
+    expect(ids(tabRows(sections, 'all'))).toEqual([10, 11, 12, 13, 14, 15])
+    for (const tab of TASK_TABS) {
+      const rows = tabRows(sections, tab.id)
+      expect(rows[0]).toEqual({ task: sections.overdue[0], overdue: true })
+      expect(rows.slice(1).every((r) => r.overdue === false)).toBe(true)
+    }
+  })
+
+  it('일주일은 오늘·내일·7일 안을 마감순으로 합친다', () => {
+    const shuffled = {
+      ...sections,
+      today: [t(21, { deadline: '2026-09-13T20:00:00' })],
+      tomorrow: [t(22, { deadline: '2026-09-14T08:00:00' })],
+      next7Days: [t(23, { deadline: '2026-09-15T09:00:00' }), t(24, { deadline: '2026-09-13T19:00:00' })],
+    }
+    expect(ids(tabRows(shuffled, 'week'))).toEqual([10, 24, 21, 22, 23])
+  })
+
+  it('서브태스크는 같은 목록의 부모 바로 뒤에 온다', () => {
+    const list = [t(1), t(2), t(3, { parentTaskId: 1 }), t(4, { parentTaskId: 99 })]
+    expect(groupByParent(list).map((x) => x.taskId)).toEqual([1, 3, 2, 4])
+    expect(ids(tabRows({ today: list }, 'today'))).toEqual([1, 3, 2, 4])
+  })
+
+  it('sections가 없거나 구간이 비어도 빈 목록이다', () => {
+    expect(tabRows(null, 'today')).toEqual([])
+    expect(tabRows({}, 'all')).toEqual([])
+  })
+
+  it('개수는 끝나지 않은 행 수다(마감 지남 포함)', () => {
+    expect(countOpen(tabRows(sections, 'today'))).toBe(2)
+    expect(countOpen(tabRows(sections, 'all'))).toBe(6)
+    const withDone = { today: [t(1), t(2, { status: 'DONE' })] }
+    expect(countOpen(tabRows(withDone, 'today'))).toBe(1)
+  })
+
+  it('오늘 끝낸 일은 recentDone 중 오늘 끝낸 DONE만이다', () => {
+    const now = new Date(2026, 8, 13, 15, 0)
+    const recentDone = [
+      t(31, { status: 'DONE', completedAt: '2026-09-13T09:00:00' }),
+      t(32, { status: 'DONE', completedAt: '2026-09-12T23:00:00' }),
+      t(33, { status: 'TODO', completedAt: '2026-09-13T10:00:00' }),
+      t(34, { status: 'DONE', completedAt: [2026, 9, 13, 11, 0] }),
+    ]
+    expect(doneToday({ recentDone }, now).map((x) => x.taskId)).toEqual([31, 34])
+    expect(doneToday(null, now)).toEqual([])
+  })
+})
