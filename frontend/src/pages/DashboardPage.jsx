@@ -15,6 +15,8 @@ import CoinPop from '../components/dashboard/CoinPop'
 import OrbitLine from '../components/dashboard/OrbitLine'
 import { toOrbitItem } from '../components/dashboard/orbitItems'
 import TaskListCard from '../components/dashboard/TaskListCard'
+import { nextTaskText } from '../components/dashboard/taskTabs'
+import { centerOf, originOf, returnFocusToHero } from '../components/dashboard/completionEffects'
 import AccountRestoredModal from '../components/AccountRestoredModal'
 import PixelBurst from '../components/PixelBurst'
 import RocketLaunch from '../components/RocketLaunch'
@@ -24,7 +26,6 @@ import { parseDate, isSameLocalDate, formatTime, formatDueLabel } from '../utils
 import { calcCompletionCoins } from '../utils/taskRewards'
 
 const SECTION_KEYS = ['overdue', 'today', 'tomorrow', 'next7Days', 'later', 'someday', 'recentDone']
-const NEXT_SECTION_KEYS = ['tomorrow', 'next7Days', 'later']
 const MAX_EFFECTS = 3
 
 function replaceTask(list, patch) {
@@ -55,27 +56,6 @@ function findTask(planning, tasks, taskId) {
     if (found) return found
   }
   return null
-}
-
-function centerOf(rect) {
-  if (!rect) return null
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-}
-
-// 키보드로 누른 click은 clientX/Y가 0이라 누른 칸의 가운데를 쓴다.
-function originOf(event) {
-  const rect = event?.currentTarget?.getBoundingClientRect?.()
-  if (rect) return centerOf(rect)
-  return event?.clientX != null ? { x: event.clientX, y: event.clientY } : null
-}
-
-function nextTaskText(sections, now) {
-  const upcoming = NEXT_SECTION_KEYS
-    .flatMap((key) => sections?.[key] ?? [])
-    .filter((task) => isOpen(task) && parseDate(task.deadline))
-    .sort((a, b) => parseDate(a.deadline) - parseDate(b.deadline))
-  const next = upcoming[0]
-  return next ? `다음은 ${formatDueLabel(next.deadline, now)} ${next.title}` : '남은 할 일이 없어요'
 }
 
 function useMinuteClock() {
@@ -258,15 +238,8 @@ export default function DashboardPage() {
       .finally(() => setHeroFocusRequest((n) => n + 1))
   }
 
-  // 되돌린 뒤 알림이 사라지면 포커스가 body로 빠진다 — 다시 그린 히어로의 체크로 돌려보낸다(사용자가 다른 곳으로 옮겼으면 두기).
   useEffect(() => {
-    if (!heroFocusRequest) return
-    const hero = heroRef.current
-    const active = document.activeElement
-    if (!hero || (active && active !== document.body && !hero.contains(active))) return
-    const check = hero.querySelector('button')
-    if (check && !check.disabled) check.focus()
-    else hero.querySelector('[tabindex="-1"]')?.focus()
+    if (heroFocusRequest) returnFocusToHero(heroRef.current)
   }, [heroFocusRequest])
 
   const taskList = useMemo(() => (Array.isArray(tasks) ? tasks : []), [tasks])

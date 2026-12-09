@@ -1,5 +1,6 @@
 import { isSameLocalDate, parseDate } from '../../utils/dates'
 import { toOrbitItem } from '../dashboard/orbitItems'
+import { sortByDeadline } from '../dashboard/taskTabs'
 import { DEMO_EVENTS, DEMO_TASKS, demoDate } from './sandboxData'
 
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -53,4 +54,44 @@ export function demoOrbitItems(tasks, now) {
       return at != null && isSameLocalDate(at, now)
     })
     .map(toOrbitItem)
+}
+
+function endOfDay(now, days) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 23, 59, 59, 999)
+}
+
+// 백엔드 TaskPlanningServiceImpl.bucketOf와 같은 규칙이다 — 바뀌면 같이 바꾼다.
+// 다른 점 하나: 체험판은 끝낸 일도 제 칸에 남겨 줄 그어 보인다(시안 .lr.ok, 목록 체크 ↔ 해제). 그래서 끝낸 일은 마감 지남으로 보내지 않는다
+function bucketOf(task, now) {
+  const deadline = parseDate(task.deadline)
+  if (!deadline) return 'someday'
+  if (task.status !== 'DONE' && deadline < now) return 'overdue'
+  if (deadline <= endOfDay(now, 0)) return 'today'
+  if (deadline <= endOfDay(now, 1)) return 'tomorrow'
+  if (deadline <= endOfDay(now, 7)) return 'next7Days'
+  return 'later'
+}
+
+/** taskTabs(tabRows·countOpen·nextTaskText)가 읽는 대시보드 sections 모양. 칸마다 마감순이고 recentDone은 늘 비어 있다 */
+export function demoSections(tasks, now) {
+  const sections = { overdue: [], today: [], tomorrow: [], next7Days: [], later: [], someday: [], recentDone: [] }
+  for (const task of sortByDeadline(tasks)) sections[bucketOf(task, now)].push(task)
+  return sections
+}
+
+/** 실제 가져오기(MiniCalendar)처럼 마감 = 끝 시각, 시작·끝을 남겨 isEventImported가 알아본다. gc = 구글 캘린더에서 온 일 */
+export function importedTask(event, taskId) {
+  return {
+    taskId,
+    title: event.summary,
+    category: event.category,
+    deadline: event.end ?? event.start,
+    startTime: event.start,
+    endTime: event.end,
+    estimatedMinutes: event.estimatedMinutes,
+    status: 'TODO',
+    parentTaskId: null,
+    routineId: null,
+    gc: true,
+  }
 }

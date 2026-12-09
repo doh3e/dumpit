@@ -4,7 +4,10 @@ import { formatTime, parseDate } from '../../utils/dates'
 
 const DAYS = ['일', '월', '화', '수', '목', '금', '토']
 // 웹 달력 칸(196px)보다 상자(244px)가 넓다 — 화면 가장자리에서 이만큼 안쪽으로 밀어 가로 스크롤을 막는다.
+// [data-pop-bound] 조상(랜딩 체험판 창)이 있으면 그 상자 안에 둔다: 가로로 밀고, 아래로 넘치면 날짜 위로 연다.
 const VIEWPORT_EDGE = 8
+// index.css .cal-pop의 top·bottom calc(100% + 6px)와 같아야 한다
+const POP_GAP = 6
 
 function groupByDay(items, dateOf, year, month) {
   const map = new Map()
@@ -125,14 +128,21 @@ export default function CalendarView({
     const pop = popRef.current
     if (!pop) return
     pop.style.setProperty('--pop-shift', '0px')
+    pop.removeAttribute('data-above')
     const viewport = document.documentElement.clientWidth
     if (!viewport) return
-    const { left, right } = pop.getBoundingClientRect()
+    const bound = pop.closest('[data-pop-bound]')?.getBoundingClientRect()
+    const minX = Math.max(0, bound?.left ?? 0) + VIEWPORT_EDGE
+    const maxX = Math.min(viewport, bound?.right ?? viewport) - VIEWPORT_EDGE
+    const { left, right, bottom, height } = pop.getBoundingClientRect()
     let shift = 0
-    if (right > viewport - VIEWPORT_EDGE) shift = viewport - VIEWPORT_EDGE - right
-    if (left + shift < VIEWPORT_EDGE) shift = VIEWPORT_EDGE - left
+    if (right > maxX) shift = maxX - right
+    if (left + shift < minX) shift = minX - left
     pop.style.setProperty('--pop-shift', `${Math.round(shift)}px`)
-  }, [shownDay, monthKey])
+    if (!bound || bottom <= bound.bottom - VIEWPORT_EDGE) return
+    const cellTop = pop.parentElement.getBoundingClientRect().top
+    if (cellTop - POP_GAP - height >= bound.top + VIEWPORT_EDGE) pop.setAttribute('data-above', '')
+  }, [shownDay, pinned, monthKey, tasksByDay, eventsByDay])
 
   function enter(day) {
     setHoverDay(day)

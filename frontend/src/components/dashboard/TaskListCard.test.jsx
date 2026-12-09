@@ -184,6 +184,37 @@ describe('TaskListCard', () => {
     expect(screen.getAllByText('루틴')).toHaveLength(1)
   })
 
+  it('now를 주면 마감 글자와 오늘 끝낸 일을 그 시각 기준으로 고른다', () => {
+    const now = new Date(2026, 8, 14, 15, 12)
+    renderCard({
+      now,
+      sections: {
+        ...sections,
+        today: [{ ...task, deadline: '2026-09-14T18:00:00' }],
+        tomorrow: [{ ...task, taskId: 5, title: '내일 회의', deadline: '2026-09-15T10:00:00' }],
+        recentDone: [{ ...task, taskId: 6, title: '그날 끝낸 일', status: 'DONE', completedAt: '2026-09-14T09:00:00' }],
+      },
+    })
+    const dueOf = (title) => screen.getByRole('checkbox', { name: `${title} 완료` }).closest('.task-row').querySelector('.task-row-due')
+    expect(dueOf('보고서 쓰기')).toHaveTextContent(/^오늘 18:00$/)
+    fireEvent.click(tab('내일'))
+    expect(dueOf('내일 회의')).toHaveTextContent(/^내일 10:00$/)
+    expect(screen.getByRole('button', { name: '오늘 끝낸 일 1개 보기' })).toBeInTheDocument()
+  })
+
+  it('rowProps(task)가 돌려준 TaskRow props(코인·출처)를 행마다 넘긴다', () => {
+    const rowProps = vi.fn((t) => ({ coins: 38, sourceLabel: t.taskId === 1 ? '구글 캘린더' : undefined }))
+    renderCard({
+      rowProps,
+      sections: { ...sections, today: [task, { ...task, taskId: 7, title: '그냥 일' }] },
+    })
+    expect(screen.getAllByRole('img', { name: '완료하면 코인 38개' })).toHaveLength(2)
+    const rowOf = (title) => screen.getByRole('checkbox', { name: `${title} 완료` }).closest('.task-row')
+    expect(rowOf('보고서 쓰기')).toHaveTextContent('업무 · 구글 캘린더')
+    expect(rowOf('그냥 일')).not.toHaveTextContent('구글 캘린더')
+    expect(rowProps).toHaveBeenCalledWith(task)
+  })
+
   it('레거시 ROUTINE 카테고리 루틴 태스크는 루틴을 한 번만 보인다', () => {
     renderCard({
       sections: { ...sections, today: [{ ...task, taskId: 23, title: '옛 루틴', category: 'ROUTINE', routineId: 6 }] },

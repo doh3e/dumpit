@@ -899,6 +899,8 @@ body {
   .cal-pop[data-align="start"] { left: 0; transform: translateX(var(--pop-shift, 0px)); }
   .cal-pop[data-align="end"] { right: 0; transform: translateX(var(--pop-shift, 0px)); }
   .cal-pop[data-align="center"] { left: 50%; transform: translateX(calc(-50% + var(--pop-shift, 0px))); }
+  /* CalendarView가 [data-pop-bound](체험판 창) 아래로 넘칠 때만 단다 */
+  .cal-pop[data-above] { top: auto; bottom: calc(100% + 6px); }
   .cal-pop[data-peek] { pointer-events: none; }
   .cal-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
   .cal-item { display: grid; grid-template-columns: 6px minmax(0, 1fr); column-gap: 8px; padding: 7px 0; }
@@ -1560,12 +1562,41 @@ body {
 /* 다크 테마 창 바탕 위에서는 어두운 번호 칸이 묻힌다 — 색을 뒤집는다 */
 [data-theme="dark"] .sbx-hot, [data-theme="dark"] .sbx-tip-n { background: var(--land-big); color: var(--land-hot); }
 
+/* ③ 오늘 하루: 실제 대시보드 부품을 창 안에 그대로 놓는다 */
+.sbx-dtop {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px;
+  margin: -6px 0 14px; padding-bottom: 10px;
+  border-bottom: 2px solid var(--px-line);
+}
+.sbx-stats { display: flex; align-items: center; gap: 18px; font-size: 1.0625rem; line-height: 1; }
+.sbx-stats > span { display: inline-flex; align-items: center; gap: 4px; }
+.sbx-title-row { display: flex; align-items: flex-start; gap: 10px; }
+.sbx-title-row > .sbx-hot-wrap { flex: none; margin-top: 2px; }
+/* DashboardPage 궤도선 감싸개와 같은 이유 — 줄 끝 행성·시각 글자·점 44px 영역을 창 안(.sbx-pane 패딩 끝)에서 가로로만 자른다.
+   좌우 값은 .sbx-pane 좌우 패딩(26px, 479px 이하 14px)과 같아야 한다. 번호 칸 4·5는 히어로와 궤도선 사이 24px 틈에 둔다 */
+.sbx-orbit { position: relative; margin: 0 -26px; padding: 0 26px; overflow-x: clip; }
+.sbx-orbit > .sbx-hot-wrap { position: absolute; top: 2px; }
+.sbx-hot-check { right: 26px; }
+.sbx-hot-orbit { left: 26px; }
+/* 2열/1열은 화면 폭이 아니라 체험판 창 폭을 따른다. 목록 칸이 28rem(행이 접히는 폭)을 넘을 만큼 넓을 때 2열이다.
+   되돌리기 알림(fixed)이 이 container 안에 들면 container가 기준 상자가 되므로 알림은 이 밖에 둔다 */
+.sbx-grid-wrap { container: sbx-today / inline-size; margin-top: 34px; }
+.sbx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.sbx-cal { width: 100%; min-width: 0; max-width: 360px; }
+@container sbx-today (min-width: 42rem) {
+  .sbx-grid { grid-template-columns: minmax(0, 1fr) 196px; }
+  .sbx-cal { max-width: none; }
+}
+
 @media (min-width: 768px) {
   .sbx-res { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 479px) {
   .sbx-step { padding: 7px 10px; }
   .sbx-pane { padding: 18px 14px 20px; }
+  .sbx-orbit { margin: 0 -14px; padding: 0 14px; }
+  .sbx-hot-check { right: 14px; }
+  .sbx-hot-orbit { left: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sbx-tr { transition: none; }

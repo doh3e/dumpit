@@ -218,6 +218,61 @@ describe('CalendarView 미리보기·고정', () => {
   })
 })
 
+describe('CalendarView 상자 자리', () => {
+  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top })
+  let popRect
+  const BOUND = rect(100, 0, 400, 600)
+  const CELL = rect(300, 400, 28, 26)
+
+  function stubLayout() {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1280 })
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measure() {
+      if (this.matches('[data-pop-bound]')) return BOUND
+      if (this.classList.contains('cal-pop')) return popRect
+      if (this.classList.contains('cal-cell')) return CELL
+      return rect(0, 0, 0, 0)
+    })
+  }
+
+  afterEach(() => { delete document.documentElement.clientWidth })
+
+  const renderBounded = () => render(
+    <div data-pop-bound>
+      <CalendarView year={2026} month={11} today={TODAY} tasks={[TASK]} events={[EVENT]} />
+    </div>,
+  )
+
+  it('[data-pop-bound] 안에서는 상자를 그 가장자리 8px 안으로 민다', () => {
+    stubLayout()
+    popRect = rect(300, 432, 244, 90)
+    renderBounded()
+    fireEvent.mouseEnter(day(16))
+    const pop = screen.getByRole('tooltip')
+    expect(pop.style.getPropertyValue('--pop-shift')).toBe('-52px')
+    expect(pop).not.toHaveAttribute('data-above')
+  })
+
+  it('[data-pop-bound] 아래로 넘치면 날짜 위로 연다', () => {
+    stubLayout()
+    popRect = rect(120, 432, 244, 200)
+    renderBounded()
+    fireEvent.click(day(16))
+    const pop = screen.getByRole('group', { name: '12월 16일 일정' })
+    expect(pop).toHaveAttribute('data-above')
+    expect(pop.style.getPropertyValue('--pop-shift')).toBe('0px')
+  })
+
+  it('경계가 없으면(대시보드) 화면 가로만 보고 위로 열지 않는다', () => {
+    stubLayout()
+    popRect = rect(1100, 432, 244, 900)
+    renderView()
+    fireEvent.mouseEnter(day(16))
+    const pop = screen.getByRole('tooltip')
+    expect(pop.style.getPropertyValue('--pop-shift')).toBe('-72px')
+    expect(pop).not.toHaveAttribute('data-above')
+  })
+})
+
 describe('CalendarView 가져오기 버튼', () => {
   const importButton = () => within(screen.getByRole('group', { name: '12월 16일 일정' }))
     .getByRole('button', { name: /태스크로|가져오는/ })
@@ -304,6 +359,7 @@ describe('달력 스타일', () => {
 
   it('팝오버는 244px, 미리보기는 pointer-events: none이다', () => {
     expect(declarationsFor('.cal-pop')).toMatchObject({ width: '244px' })
+    expect(declarationsFor('.cal-pop[data-above]')).toMatchObject({ top: 'auto', bottom: 'calc(100% + 6px)' })
     expect(declarationsFor('.cal-pop[data-peek]')).toMatchObject({ 'pointer-events': 'none' })
     expect(declarationsFor('.cal-item > i')).toMatchObject({ width: '6px', height: '6px' })
   })

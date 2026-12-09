@@ -1,4 +1,4 @@
-import { isSameLocalDate, parseDate } from '../../utils/dates'
+import { formatDueLabel, isSameLocalDate, parseDate } from '../../utils/dates'
 
 export const TASK_TABS = [
   { id: 'today', label: '오늘' },
@@ -71,4 +71,17 @@ export function doneToday(sections, now = new Date()) {
     const at = parseDate(t.completedAt)
     return at != null && isSameLocalDate(at, now)
   })
+}
+
+const NEXT_KEYS = ['tomorrow', 'next7Days', 'later']
+const isOpen = (task) => task != null && task.status !== 'DONE' && task.status !== 'CANCELLED'
+
+/** 히어로 완주·빈 상태의 설명 줄 — 내일 이후 칸에서 마감이 가장 이른 끝나지 않은 일 */
+export function nextTaskText(sections, now = new Date()) {
+  const upcoming = NEXT_KEYS
+    .flatMap((key) => sections?.[key] ?? [])
+    .filter((task) => isOpen(task) && parseDate(task.deadline))
+    .sort((a, b) => parseDate(a.deadline) - parseDate(b.deadline))
+  const next = upcoming[0]
+  return next ? `다음은 ${formatDueLabel(next.deadline, now)} ${next.title}` : '남은 할 일이 없어요'
 }

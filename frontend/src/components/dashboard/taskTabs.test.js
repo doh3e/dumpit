@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TASK_TABS, countOpen, doneToday, groupByParent, sortByDeadline, tabRows } from './taskTabs'
+import { TASK_TABS, countOpen, doneToday, groupByParent, nextTaskText, sortByDeadline, tabRows } from './taskTabs'
 
 const t = (taskId, extra = {}) => ({ taskId, title: `일${taskId}`, status: 'TODO', ...extra })
 
@@ -87,5 +87,20 @@ describe('taskTabs', () => {
     ]
     expect(sortByDeadline(list).map((x) => x.taskId)).toEqual([43, 42, 44, 41])
     expect(list.map((x) => x.taskId)).toEqual([41, 42, 43, 44])
+  })
+
+  it('nextTaskText는 내일 이후 칸에서 마감이 가장 이른 끝나지 않은 일이다', () => {
+    const now = new Date(2026, 8, 14, 15, 12)
+    const next = {
+      overdue: [t(50, { deadline: '2026-09-13T09:00:00' })],
+      today: [t(51, { deadline: '2026-09-14T18:00:00' })],
+      tomorrow: [t(52, { title: '끝낸 회의', status: 'DONE', deadline: '2026-09-15T09:00:00' }), t(53, { title: '팀 회의', deadline: '2026-09-15T10:00:00' })],
+      next7Days: [t(54, { title: '취소한 일', status: 'CANCELLED', deadline: '2026-09-15T08:00:00' })],
+      later: [],
+      someday: [t(55)],
+    }
+    expect(nextTaskText(next, now)).toBe('다음은 내일 10:00 팀 회의')
+    expect(nextTaskText({ ...next, tomorrow: [], next7Days: [] }, now)).toBe('남은 할 일이 없어요')
+    expect(nextTaskText(null, now)).toBe('남은 할 일이 없어요')
   })
 })

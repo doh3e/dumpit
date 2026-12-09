@@ -264,14 +264,61 @@ describe('② AI 정리', () => {
   })
 })
 
+describe('③ 오늘 하루 연결', () => {
+  const hero = () => screen.getByRole('region', { name: '지금 할 일' })
+
+  it('②에서 고른 할 일만 ③의 데모 태스크가 되고 포커스는 ③ 화면으로 간다', () => {
+    openResult()
+    fireEvent.click(screen.getByRole('checkbox', { name: '발표 자료 만들기 추가' }))
+    fireEvent.click(screen.getByRole('button', { name: ADD_PREFIX }))
+
+    expect(screen.getByRole('group', { name: '3단계 오늘 하루' })).toHaveFocus()
+    expect(within(hero()).getByText('헬스장 가기')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '전부', exact: true }))
+    expect(screen.queryByRole('checkbox', { name: '발표 자료 만들기 완료' })).toBeNull()
+    expect(screen.getByRole('heading', { name: /^해야 할 일/ })).toHaveTextContent(/^해야 할 일 5$/)
+  })
+
+  it('3단계 버튼으로 바로 가면 6개 모두로 시작하고, 주입한 now 기준이다', () => {
+    render(<LandingSandbox now={NOW} />)
+    fireEvent.click(stepButton(3))
+    expect(within(hero()).getByText('발표 자료 만들기')).toBeInTheDocument()
+    expect(screen.getByText('낮엔 일, 저녁엔 나를 챙기는 하루')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '9월 14일, 할 일 3개' })).toHaveAttribute('aria-current', 'date')
+    // 달력 상자는 체험판 창 안에 머문다(CalendarView가 [data-pop-bound] 안으로 민다)
+    expect(screen.getByRole('button', { name: '9월 14일, 할 일 3개' }).closest('[data-pop-bound]')).toHaveClass('px-window')
+  })
+
+  it('③의 번호 칸도 체험판 묶음 안이라 하나만 열린다', () => {
+    render(<LandingSandbox now={NOW} />)
+    fireEvent.click(stepButton(3))
+    const three = screen.getByRole('button', { name: '설명 3: 하루 제목' })
+    const seven = screen.getByRole('button', { name: '설명 7: 달력' })
+    fireEvent.click(three)
+    fireEvent.click(seven)
+    expect(three).toHaveAttribute('aria-expanded', 'false')
+    expect(seven).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
 describe('API', () => {
-  it('처음부터 ③까지 가도 API를 한 번도 부르지 않는다', () => {
+  it('처음부터 ③까지 가서 완료·되돌리기·목록·탭·가져오기를 해도 API를 한 번도 부르지 않는다', async () => {
     vi.useFakeTimers()
     render(<LandingSandbox now={NOW} />)
     fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
     act(() => { vi.advanceTimersByTime(90 * 22 + 160 * 6) })
     fireEvent.click(screen.getAllByRole('checkbox')[2])
     fireEvent.click(screen.getByRole('button', { name: ADD_PREFIX }))
+
+    fireEvent.click(screen.getByRole('button', { name: '완료하기 지금 할 일' }))
+    await act(async () => {})
+    act(() => { vi.advanceTimersByTime(550) })
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '헬스장 가기 완료' }))
+    fireEvent.click(screen.getByRole('button', { name: '내일', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: '9월 15일, 할 일 1개, 일정 1개' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ 태스크로 가져오기' }))
+    expect(screen.getByRole('button', { name: '태스크로 가져왔어요' })).toBeDisabled()
     for (const fn of Object.values(api)) expect(fn).not.toHaveBeenCalled()
   })
 })

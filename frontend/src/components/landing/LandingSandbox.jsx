@@ -5,6 +5,7 @@ import { HotSpotGroup } from './HotSpot'
 import PixelWindow from './PixelWindow'
 import SandboxDump from './SandboxDump'
 import SandboxResult from './SandboxResult'
+import SandboxToday from './SandboxToday'
 import { demoTasks } from './sandboxAdapter'
 import { demoNow } from './sandboxData'
 
@@ -112,7 +113,7 @@ export default function LandingSandbox({ now: nowProp }) {
                 onAdd={() => go('today', { moveFocus: true })}
               />
             )}
-            {/* TODO(Task 17): view === 'today'이면 <SandboxToday picked={tasks.filter((t) => picked.has(t.taskId))} />를 그린다 */}
+            {view === 'today' && <SandboxToday picked={tasks.filter((task) => picked.has(task.taskId))} now={now} />}
           </div>
         </PixelWindow>
       </div>

@@ -10,13 +10,14 @@ function doneDueText(task) {
 }
 
 // 목록을 상자나 max-h 스크롤로 감싸지 않는다(설계 §2-2) — 행 구분은 점선뿐이다.
-export default function TaskListCard({ sections, onToggle, onEdit, actions }) {
+// now·rowProps는 랜딩 체험판용이다: 가짜 날짜 기준 마감 글자, 행마다 더 넘길 TaskRow props(coins·sourceLabel).
+export default function TaskListCard({ sections, onToggle, onEdit, actions, now: nowProp, rowProps }) {
   const headingId = useId()
   const [tab, setTab] = useState('today')
   const [doneOpen, setDoneOpen] = useState(false)
   const rows = useMemo(() => tabRows(sections, tab), [sections, tab])
-  const doneRows = useMemo(() => doneToday(sections), [sections])
-  const now = new Date()
+  const doneRows = useMemo(() => doneToday(sections, nowProp), [sections, nowProp])
+  const now = nowProp ?? new Date()
 
   return (
     <section aria-labelledby={headingId} className="min-w-0">
@@ -48,6 +49,7 @@ export default function TaskListCard({ sections, onToggle, onEdit, actions }) {
               onToggle={onToggle}
               onEdit={onEdit}
               className={i > 0 ? 'px-dots' : ''}
+              {...rowProps?.(task)}
             />
           ))}
         </div>
@@ -74,6 +76,7 @@ export default function TaskListCard({ sections, onToggle, onEdit, actions }) {
                   onToggle={onToggle}
                   onEdit={onEdit}
                   className={i > 0 ? 'px-dots' : ''}
+                  {...rowProps?.(task)}
                 />
               ))}
             </div>

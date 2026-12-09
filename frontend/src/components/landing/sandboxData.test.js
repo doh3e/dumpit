@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_DUMP_PARTS, DEMO_DUMP_TEXT, DEMO_EVENTS, DEMO_TASKS, demoDate, demoNow } from './sandboxData'
 import { sortByDeadline } from '../dashboard/taskTabs'
-import { demoEvents, demoOrbitItems, demoTasks } from './sandboxAdapter'
+import { isEventImported } from '../../utils/calendarImport'
+import { demoEvents, demoOrbitItems, demoSections, demoTasks, importedTask } from './sandboxAdapter'
 
 // 시안의 "오늘" = 2026-09-14(월)
 const MONDAY = new Date(2026, 8, 14, 9, 0)
@@ -93,5 +94,60 @@ describe('sandboxAdapter', () => {
 
   it('급한 순서(마감순, 언젠가는 끝)는 시안 ORDER와 같다', () => {
     expect(sortByDeadline(demoTasks(now)).map((t) => t.taskId - 1)).toEqual([0, 1, 2, 4, 3, 5])
+  })
+
+  it('demoSections는 백엔드 bucketOf와 같은 칸에 마감순으로 나눈다', () => {
+    const ids = (list) => list.map((t) => t.taskId)
+    const sections = demoSections(demoTasks(now), now)
+    expect(Object.fromEntries(Object.entries(sections).map(([key, list]) => [key, ids(list)]))).toEqual({
+      overdue: [], today: [1, 2, 3], tomorrow: [5], next7Days: [4], later: [], someday: [6], recentDone: [],
+    })
+  })
+
+  it('demoSections 경계: 지난 마감은 overdue, 그날 끝·내일 끝·7일 뒤 끝까지가 각 칸이다', () => {
+    const at = (taskId, deadline, status = 'TODO') => ({ taskId, title: `일${taskId}`, deadline, status })
+    const sections = demoSections([
+      at(1, '2026-09-21T23:59:00'),
+      at(2, '2026-09-22T00:00:00'),
+      at(3, '2026-09-14T15:11:00'),
+      at(4, '2026-09-14T23:59:00'),
+      at(5, '2026-09-15T23:59:00'),
+      at(6, '2026-09-16T00:00:00'),
+    ], now)
+    expect(sections.overdue.map((t) => t.taskId)).toEqual([3])
+    expect(sections.today.map((t) => t.taskId)).toEqual([4])
+    expect(sections.tomorrow.map((t) => t.taskId)).toEqual([5])
+    expect(sections.next7Days.map((t) => t.taskId)).toEqual([6, 1])
+    expect(sections.later.map((t) => t.taskId)).toEqual([2])
+  })
+
+  it('demoSections: 끝낸 일도 제 칸에 남는다(목록에서 줄 그어 보인다) — recentDone은 늘 비어 있다', () => {
+    const tasks = demoTasks(now).map((t) => (t.taskId === 2 ? { ...t, status: 'DONE' } : t))
+    const sections = demoSections(tasks, now)
+    expect(sections.today.map((t) => [t.taskId, t.status])).toEqual([[1, 'TODO'], [2, 'DONE'], [3, 'TODO']])
+    expect(sections.recentDone).toEqual([])
+    const early = demoSections([{ taskId: 9, title: '이미 끝낸 일', deadline: '2026-09-14T09:00:00', status: 'DONE' }], now)
+    expect(early.overdue).toEqual([])
+    expect(early.today.map((t) => t.taskId)).toEqual([9])
+  })
+
+  it('importedTask는 실제 가져오기처럼 마감 = 끝 시각, 카테고리·분을 지키고 gc 표시를 단다', () => {
+    const event = demoEvents(now)[0]
+    const task = importedTask(event, 7)
+    expect(task).toEqual({
+      taskId: 7,
+      title: '치과 정기 검진',
+      category: 'HEALTH',
+      deadline: '2026-09-15T15:30:00',
+      startTime: '2026-09-15T15:00:00',
+      endTime: '2026-09-15T15:30:00',
+      estimatedMinutes: 30,
+      status: 'TODO',
+      parentTaskId: null,
+      routineId: null,
+      gc: true,
+    })
+    expect(isEventImported(event, [task])).toBe(true)
+    expect(isEventImported(demoEvents(now)[1], [task])).toBe(false)
   })
 })
