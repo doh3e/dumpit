@@ -12,7 +12,7 @@ import TaskListCard from '../components/dashboard/TaskListCard'
 import AccountRestoredModal from '../components/AccountRestoredModal'
 import PixelBurst from '../components/PixelBurst'
 import RocketLaunch from '../components/RocketLaunch'
-import { parseDate, isSameLocalDate } from '../utils/dates'
+import { parseDate, isSameLocalDate, isToday, formatTime, formatDeadline } from '../utils/dates'
 import { calcCompletionCoins } from '../utils/taskRewards'
 import { getPomodoroFocus, subscribePomodoroFocus } from '../services/pomodoroFocus'
 
@@ -194,7 +194,8 @@ export default function DashboardPage() {
   const heroAllDone = allDoneToday && !focusTask
 
   // 전부 완료 상태에선 히어로에 태스크가 안 보이므로 최상위 추천을 큐에서 빼지 않는다 (모바일 홈과 동일 규칙)
-  const heroTaskId = heroAllDone ? null : heroSuggestion?.task?.taskId ?? null
+  const heroTask = heroAllDone ? null : heroSuggestion?.task || null
+  const heroTaskId = heroTask?.taskId ?? null
   // 미니 큐: 오늘 남은 일(마감순) 우선, 모자라면 추천 상위로 채움
   const heroQueue = useMemo(() => {
     const seen = new Set(heroTaskId != null ? [heroTaskId] : [])
@@ -269,14 +270,20 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {/* TODO(Task 13): state·dueText·nextText 계산을 새 대시보드 규칙으로 완성한다 */}
           <NowHeroCard
-            nowSuggestion={heroSuggestion}
-            queue={heroQueue}
-            todayDone={todayDone}
-            todayTotal={todayTotal}
-            allDone={heroAllDone}
-            onComplete={toggleStatus}
-            onEdit={setEditingTask}
+            state={heroAllDone ? 'done' : heroTask ? 'task' : 'empty'}
+            task={heroTask}
+            dueText={heroTask?.deadline
+              ? (isToday(heroTask.deadline) ? formatTime(heroTask.deadline) : formatDeadline(heroTask.deadline))
+              : null}
+            overdue={(parseDate(heroTask?.deadline)?.getTime() ?? Infinity) < Date.now()}
+            description={heroTask?.description}
+            nextText={heroQueue[0] ? `다음은 ${heroQueue[0].task.title}` : '남은 할 일이 없어요'}
+            onComplete={(task, rect) => toggleStatus(task, {
+              clientX: rect.left + rect.width / 2,
+              clientY: rect.top + rect.height / 2,
+            })}
           />
 
           {/* 사이드바 몫을 빼면 lg에선 칸이 너무 좁아 달력이 비좁다 — xl부터 2열 */}

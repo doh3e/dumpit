@@ -48,7 +48,6 @@ ICONS = {
     'clipboard': ('ui_clipboard.png', [16]),
     'tomato': ('ui_tomato.png', [16]),
     'party': ('ui_party.png', [14]),
-    'rocket': ('ui_rocket.png', [24]),
 }
 DPRS = [1, 1.25, 1.5, 2, 3]
 

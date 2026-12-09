@@ -1,110 +1,109 @@
-import OrbitProgress from '../OrbitProgress'
-import { formatDeadline, formatTime, isToday } from '../../utils/dates'
-import { iconProps } from '../../assets/icons'
+import { useEffect, useId, useRef, useState } from 'react'
+import { BigCheckButton } from '../common/PixelCheckbox'
+import PixelArt from '../common/PixelArt'
+import useReducedMotion from '../../hooks/useReducedMotion'
 
-const QUEUE_BUCKET_LABEL = {
-  OVERDUE: '마감 지남',
-  TODAY: '오늘',
-  TOMORROW: '내일',
-  NEXT_7_DAYS: '일주일 내',
-  LATER: '그 외',
-  SOMEDAY: '언젠가',
+const CHECK_HOLD_MS = 550
+
+function firstLine(text) {
+  if (typeof text !== 'string') return ''
+  return text.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? ''
 }
 
-export default function NowHeroCard({
-  nowSuggestion,
-  queue = [],
-  todayDone,
-  todayTotal,
-  allDone,
-  onComplete,
-  onEdit,
-}) {
-  const task = allDone ? null : nowSuggestion?.task || null
-  const heroTime = task
-    ? (isToday(task.deadline) ? formatTime(task.deadline) : formatDeadline(task.deadline))
-    : null
-  // 오늘 몫을 일과시간 안에 다 비웠으면 "내일 만나요" 대신 다음 일을 미리 권한다.
-  // 활동시간 판정은 서버가 단일 소스 — nowSuggestion.type이 SLEEP이 아니면 아직 일과시간.
-  const bonusTime = allDone && nowSuggestion?.type !== 'SLEEP' && queue.length > 0
+export default function NowHeroCard({ state, task, dueText, overdue, description, nextText, onComplete }) {
+  const reducedMotion = useReducedMotion()
+  const labelId = useId()
+  const heroRef = useRef(null)
+  const titleRef = useRef(null)
+  const busyRef = useRef(false)
+  const mountedRef = useRef(false)
+  const timerRef = useRef(null)
+  const releasedRef = useRef(false)
+  // 끝내는 동안은 누른 순간의 할 일을 붙잡는다 — 부모가 먼저 다음 일로 바꿔도 체크 연출이 끝날 때까지 넘기지 않는다.
+  const [held, setHeld] = useState(null)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  const view = held ?? { state, task, dueText, overdue, description }
+  const viewState = view.state === 'task' && !view.task ? 'empty' : view.state
+  const checking = held !== null
+
+  // 체크 버튼이 사라지거나 비활성이 되면 포커스가 body로 빠지므로 제목으로 옮긴다.
+  useEffect(() => {
+    if (held || !releasedRef.current) return
+    releasedRef.current = false
+    if (viewState === 'task') return
+    const active = document.activeElement
+    if (!active || active === document.body || heroRef.current?.contains(active)) titleRef.current?.focus()
+  }, [held, viewState])
+
+  async function handleComplete(event) {
+    if (busyRef.current || viewState !== 'task') return
+    busyRef.current = true
+    const current = view.task
+    const originRect = event.currentTarget.getBoundingClientRect()
+    setHeld({ state: 'task', task: current, dueText: view.dueText, overdue: view.overdue, description: view.description })
+
+    let completed = true
+    try {
+      await onComplete?.(current, originRect)
+    } catch {
+      completed = false
+    }
+    if (!mountedRef.current) return
+
+    const release = () => {
+      busyRef.current = false
+      releasedRef.current = true
+      setHeld(null)
+    }
+    if (!completed || reducedMotion) release()
+    else timerRef.current = setTimeout(release, CHECK_HOLD_MS)
+  }
+
+  const title = viewState === 'task'
+    ? view.task.title
+    : viewState === 'done' ? '오늘 할 일을 완주했어요' : '지금 할 일이 없어요'
+  const subLine = viewState === 'task' ? firstLine(view.description) : nextText
 
   return (
-    <div className="surface-refined border border-line p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex-1 min-w-[220px]">
-          <p className="label-retro mb-2">지금 할 일</p>
-          {allDone ? (
-            <>
-              {/* inline-flex면 inline-block인 label-retro와 한 줄로 붙는다 — 블록 flex로 제 줄 확보 */}
-              <p className="flex items-center gap-2 font-galmuri font-bold text-[1.5rem] max-sm:text-[1.1875rem] leading-tight text-dark">
-                오늘 다 비웠어요
-                <img {...iconProps('rocket', 24)} alt="" className="w-6 h-6 object-contain" />
-              </p>
-              <p className="text-xs text-sub mt-1">
-                {bonusTime
-                  ? '아직 일과시간이네요. 여유가 되면 다음 일을 미리 당겨볼까요?'
-                  : '머릿속이 가벼워졌네요. 내일 또 만나요.'}
-              </p>
-            </>
-          ) : task ? (
-            <>
-              <p
-                className="min-w-0 break-words font-galmuri font-bold text-[1.5rem] max-sm:text-[1.1875rem] leading-tight text-dark"
-                title={task.title}
-              >
-                {task.title}
-              </p>
-              {heroTime && (
-                <p className="font-dungeon text-[1.1875rem] text-primary mt-1">{heroTime} 마감</p>
-              )}
-              <p className="text-xs text-sub mt-1">{nowSuggestion.message}</p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" onClick={(e) => onComplete(task, e)} className="btn-refined btn-refined-primary text-xs">
-                  완료하기
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="font-galmuri font-bold text-[1.5rem] max-sm:text-[1.1875rem] leading-tight text-dark">
-                {nowSuggestion?.title || '지금은 비어 있는 시간이에요.'}
-              </p>
-              <p className="text-xs text-sub mt-1">
-                {nowSuggestion?.message || '가벼운 일부터 하나 시작해볼까요?'}
-              </p>
-            </>
-          )}
-        </div>
-        <OrbitProgress done={todayDone} total={todayTotal} />
+    <section
+      ref={heroRef}
+      aria-labelledby={labelId}
+      aria-busy={checking ? 'true' : undefined}
+      className="hero-box px-frame bg-card"
+    >
+      <div className="min-w-0">
+        <p id={labelId} className="font-galmuri text-sm font-bold text-primary">지금 할 일</p>
+        <p
+          ref={titleRef}
+          tabIndex={-1}
+          className={`mt-[6px] break-words font-galmuri text-[1.625rem] font-bold leading-[1.25] ${checking ? 'line-through text-sub' : 'text-dark'}`}
+        >
+          {title}
+        </p>
+        {viewState === 'task' && view.dueText && (
+          <p className={`mt-[8px] font-dungeon text-[.9375rem] ${view.overdue ? 'text-danger' : 'text-warn'}`}>
+            {view.overdue ? `${view.dueText} 마감 지남` : `${view.dueText} 마감`}
+          </p>
+        )}
+        {subLine && <p className="mt-[6px] truncate text-sm text-sub">{subLine}</p>}
       </div>
-
-      {(!allDone || bonusTime) && queue.length > 0 && (
-        <div className="mt-4 border-t border-line pt-3">
-          <p className="text-[0.625rem] font-bold text-sub mb-2">{allDone ? '미리 해볼 일' : '다음에 할 일'}</p>
-          <div className="flex flex-wrap gap-2">
-            {queue.map((recommendation) => (
-              <button
-                key={recommendation.task.taskId}
-                type="button"
-                onClick={() => onEdit(recommendation.task)}
-                className="btn-refined !flex items-center gap-2 !px-3 !py-1.5 text-left"
-              >
-                <span className="text-[0.625rem] font-bold px-1.5 py-0.5 rounded-full border border-line bg-chip text-dark flex-shrink-0">
-                  {QUEUE_BUCKET_LABEL[recommendation.bucket] || '추천'}
-                </span>
-                <span className="text-xs font-extrabold text-dark truncate max-w-[180px]">
-                  {recommendation.task.title}
-                </span>
-                {formatTime(recommendation.task.deadline) && (
-                  <span className="text-[0.625rem] font-bold text-sub flex-shrink-0">
-                    {formatTime(recommendation.task.deadline)}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+      <div className="hero-side">
+        {viewState === 'done' ? (
+          <PixelArt name="finish" scale={2} />
+        ) : (
+          <BigCheckButton label="지금 할 일" done={checking} disabled={viewState !== 'task'} onClick={handleComplete}>
+            <span className="font-galmuri text-sm font-bold text-primary">완료하기</span>
+          </BigCheckButton>
+        )}
+      </div>
+    </section>
   )
 }
