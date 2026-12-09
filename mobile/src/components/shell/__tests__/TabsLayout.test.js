@@ -14,19 +14,28 @@ const mockInitPomodoro = jest.fn();
 const mockReconcile = jest.fn();
 const mockEmit = jest.fn(() => ({ defaultPrevented: false }));
 const mockNavigate = jest.fn();
+let mockScreenListeners = null;
+let mockSession = null;
+const mockListeners = new Set();
 
 jest.mock('expo-router', () => {
   const React = require('react');
   const { View } = require('react-native');
   // 실제 bottom-tabs처럼 탭바를 내비게이터 안에 그린다 — 감싼 View의 숨김이 탭바까지 덮는지 보려면 필요하다
-  function Tabs({ tabBar }) {
+  // emit은 react-navigation처럼 screenListeners에도 전한다
+  function Tabs({ tabBar, screenListeners }) {
+    mockScreenListeners = screenListeners;
     const state = {
       index: 0,
       routes: ['index', 'routine', 'ideas', 'my'].map((name) => ({ key: `${name}-key`, name })),
     };
+    const emit = (event) => {
+      screenListeners?.[event.type]?.(event);
+      return mockEmit(event);
+    };
     return React.createElement(View, { testID: 'tabs-navigator' }, tabBar({
       state,
-      navigation: { emit: (...a) => mockEmit(...a), navigate: (...a) => mockNavigate(...a) },
+      navigation: { emit, navigate: (...a) => mockNavigate(...a) },
     }));
   }
   Tabs.Screen = function MockTabsScreen() { return null; };
@@ -53,7 +62,16 @@ jest.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ me: mockMe }) 
 jest.mock('../../../pomodoro/store', () => ({
   initPomodoro: (...a) => mockInitPomodoro(...a),
   reconcile: (...a) => mockReconcile(...a),
+  getSession: () => mockSession,
+  subscribe: (fn) => {
+    mockListeners.add(fn);
+    return () => mockListeners.delete(fn);
+  },
+  pauseSession: jest.fn(),
+  resumeSession: jest.fn(),
+  resetSession: jest.fn(async () => true),
 }));
+jest.mock('../../retro/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: jest.fn() }) }));
 jest.mock('../../task/AddTaskSheet', () => {
   const React = require('react');
   return {
@@ -69,6 +87,7 @@ const { composeTheme } = require('../../../theme/compose');
 const { resolveFonts } = require('../../../theme/typography');
 const { SHELL } = require('../../../layout/homeMetrics');
 const { RetroTabBar } = require('../RetroTabBar');
+const { PomodoroStrip } = require('../PomodoroStrip');
 const TabsLayout = require('../../../../app/(tabs)/_layout').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -105,6 +124,11 @@ beforeEach(() => {
   mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   mockPush.mockReset();
   mockPresent.mockReset();
+  mockEmit.mockClear();
+  mockNavigate.mockReset();
+  mockSession = null;
+  mockListeners.clear();
+  mockScreenListeners = null;
   jest.useFakeTimers();
   // 명령창이 열리면 50ms 뒤 첫 줄로 포커스를 옮긴다. jest의 View는 네이티브 태그가 없어 태그를 꾸며 준다.
   jest.spyOn(ReactNative, 'findNodeHandle', 'get').mockReturnValue(
@@ -270,6 +294,62 @@ describe('탭 레이아웃 ＋ 명령창', () => {
     press(fab(tree));
     expect(layer(tree)).not.toBeNull();
     expect(flat(fabSpin(tree).props.style).transform).toEqual([{ rotate: '45deg' }]);
+  });
+
+  it('실행 중이면 탭바 바로 위에 줄을 그리고, 창 아래 끝을 줄 위로 올린다', () => {
+    const now = new Date(2026, 11, 9, 14, 0, 0).getTime();
+    jest.setSystemTime(now);
+    mockInsets = { top: 0, right: 0, bottom: 24, left: 0 };
+    mockSession = {
+      settings: { focusMin: 25, breakMin: 5, setsTarget: 1, longBreakMin: 15, longBreakEvery: 4 },
+      anchor: now - 60_000, pausedAt: null, taskId: null, taskTitle: null, lastSettled: 0,
+    };
+    const tree = render();
+    const navigator = tree.root.findByProps({ testID: 'tabs-navigator' });
+    const wrapper = viewAbove(navigator.findByType(RetroTabBar));
+    expect(viewAbove(wrapper)).toBe(navigator);
+    expect(wrapper.findByType(PomodoroStrip)).toBeTruthy();
+    // TalkBack 순서: 줄(본문·❚❚·■) → 탭바
+    expect(controls(wrapper).map((n) => n.props.accessibilityLabel)).toEqual([
+      '집중 24분 0초 남음', '일시정지', '그만하기', '홈', '루틴', '추가', '아이디어', 'MY',
+    ]);
+
+    const plus = () => controls(navigator).find((n) => n.props.accessibilityState?.expanded !== undefined);
+    press(plus());
+    expect(flat(layer(tree).props.style).bottom).toBe(SHELL.tabBar + SHELL.strip + 24);
+
+    // 세션이 끝나면 줄이 빠지고 창도 탭바 위로 내려온다
+    mockSession = null;
+    act(() => { mockListeners.forEach((fn) => fn()); });
+    expect(wrapper.findAllByType(RetroTabBar)).toHaveLength(1);
+    expect(controls(wrapper).map((n) => n.props.accessibilityLabel)).toEqual(['홈', '루틴', '닫기', '아이디어', 'MY']);
+    expect(flat(layer(tree).props.style).bottom).toBe(SHELL.tabBar + 24);
+  });
+
+  it('창이 열린 채 탭을 누르거나 화면을 떠나면 창을 닫고 ＋로 포커스를 돌리지 않는다', () => {
+    const tree = render();
+    const tab = (label) => controls(tree.root.findByProps({ testID: 'tabs-navigator' }))
+      .find((n) => n.props.accessibilityLabel === label);
+
+    press(fab(tree));
+    press(tab('루틴'));
+    expect(mockNavigate).toHaveBeenCalledWith('routine');
+    expect(layer(tree)).toBeNull();
+    expect(tabsHost(tree).props.importantForAccessibility).toBe('auto');
+
+    // 이미 선택된 탭도 닫는다
+    press(fab(tree));
+    press(tab('홈'));
+    expect(layer(tree)).toBeNull();
+
+    // 줄을 눌러 뽀모도로 화면으로 가는 등 이 탭 묶음이 가려질 때(blur)
+    press(fab(tree));
+    act(() => { mockScreenListeners.blur({ type: 'blur', target: 'index-key' }); });
+    expect(layer(tree)).toBeNull();
+    expect(fab(tree).props.accessibilityLabel).toBe('추가');
+
+    act(() => { jest.advanceTimersByTime(200); });
+    expect(AccessibilityInfo.sendAccessibilityEvent).not.toHaveBeenCalled();
   });
 
   it('로그인 정보가 없으면 아무것도 그리지 않는다', () => {

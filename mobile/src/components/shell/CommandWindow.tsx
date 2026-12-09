@@ -13,7 +13,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   items: CommandItem[];
-  /** 겹의 아래 끝 = 탭바 줄 높이 + 아래 안전 영역. 탭바(＋)는 덮지 않는다 */
+  /** 겹의 아래 끝 = 탭바 줄 높이(+ 실행 중 하단 줄) + 아래 안전 영역. 탭바(＋)와 줄은 덮지 않는다 */
   bottom: number;
 };
 

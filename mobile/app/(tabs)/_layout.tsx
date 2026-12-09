@@ -8,9 +8,11 @@ import { useAuth } from '../../src/auth/AuthContext';
 import { NoticePopup } from '../../src/components/notice/NoticePopup';
 import { AddTaskSheet } from '../../src/components/task/AddTaskSheet';
 import { CommandWindow, type CommandItem } from '../../src/components/shell/CommandWindow';
+import { PomodoroStrip } from '../../src/components/shell/PomodoroStrip';
 import { RetroTabBar } from '../../src/components/shell/RetroTabBar';
 import { SHELL } from '../../src/layout/homeMetrics';
 import { initPomodoro, reconcile } from '../../src/pomodoro/store';
+import { usePomodoroStripVisible } from '../../src/pomodoro/useSessionClock';
 
 const HELP_SEEN_KEY = 'dumpit_help_seen';
 
@@ -21,8 +23,9 @@ export default function TabsLayout() {
   const addSheetRef = useRef<BottomSheetModal>(null);
   const fabRef = useRef<View>(null);
   const wasOpen = useRef(false);
-  // 항목으로 닫히면 이동한 화면·시트가 포커스를 가져가므로 ＋로 돌리지 않는다
+  // 항목·탭·화면 이동으로 닫히면 이동한 화면·시트가 포커스를 가져가므로 ＋로 돌리지 않는다
   const leftByItem = useRef(false);
+  const stripVisible = usePomodoroStripVisible();
 
   // 연타가 한 프레임에 몰려도 열림·닫힘이 번갈아 쌓이도록 이전 값으로 뒤집는다
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
@@ -103,8 +106,11 @@ export default function TabsLayout() {
             // Stack의 contentStyle과 짝이며, 한쪽만 빠지면 그 화면만 배경 스킨이 안 먹는다.
             sceneStyle: { backgroundColor: 'transparent' },
           }}
+          // 겹은 탭바·줄을 덮지 않아 열린 채 탭·줄을 누를 수 있다 — 탭을 누르거나 이 탭 묶음이 가려지면(blur는 부모에서도 전해진다) 창을 닫는다
+          screenListeners={{ tabPress: leaveMenu, blur: leaveMenu }}
           tabBar={(props) => (
             <View>
+              <PomodoroStrip />
               <RetroTabBar {...props} fabOpen={menuOpen} onFabPress={toggleMenu} fabRef={fabRef} />
             </View>
           )}
@@ -116,7 +122,12 @@ export default function TabsLayout() {
         </Tabs>
       </View>
       {/* 늘 마운트해 둔다 — 닫힐 때 CommandWindow가 null을 돌려 뿌리 Animated.View만 빠져야 exiting(FadeOut)이 돈다 */}
-      <CommandWindow open={menuOpen} onClose={closeMenu} items={menuItems} bottom={SHELL.tabBar + insets.bottom} />
+      <CommandWindow
+        open={menuOpen}
+        onClose={closeMenu}
+        items={menuItems}
+        bottom={SHELL.tabBar + (stripVisible ? SHELL.strip : 0) + insets.bottom}
+      />
       <AddTaskSheet ref={addSheetRef} />
       <NoticePopup />
     </View>

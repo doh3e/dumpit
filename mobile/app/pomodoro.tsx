@@ -15,14 +15,14 @@ import { useToast } from '../src/components/retro/ToastProvider';
 import { PixelIcon } from '../src/components/common/PixelIcon';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { useContentFrame } from '../src/layout/useContentFrame';
-import { DEFAULT_SETTINGS, deriveState, type PomodoroSettings } from '../src/pomodoro/engine';
+import { DEFAULT_SETTINGS, deriveState, phaseTotalSec, type PomodoroSettings } from '../src/pomodoro/engine';
 import {
   checkExactAlarm, openAlarmSettings, requestNotificationPermission,
 } from '../src/pomodoro/notifications';
 import { loadSettings, saveSettings } from '../src/pomodoro/persistence';
-import {
-  getSession, pauseSession, reconcile, resetSession, resumeSession, startSession, subscribe,
-} from '../src/pomodoro/store';
+import { pauseSession, reconcile, resumeSession, startSession } from '../src/pomodoro/store';
+import { resetPomodoro, useResetConfirm } from '../src/pomodoro/useResetConfirm';
+import { usePomodoroClock } from '../src/pomodoro/useSessionClock';
 import { keys } from '../src/query/keys';
 import { useTheme } from '../src/theme/useTheme';
 
@@ -32,8 +32,7 @@ export default function PomodoroScreen() {
   const frame = useContentFrame(24);
   const toast = useToast();
   const qc = useQueryClient();
-  // 렌더 중 Date.now() 직접 읽기는 React Compiler가 캐시해 시간이 멈춰 보인다 — now를 상태로 관리
-  const [now, setNow] = useState(() => Date.now());
+  const { session, now } = usePomodoroClock();
 
   const [settings, setSettings] = useState<PomodoroSettings>(DEFAULT_SETTINGS);
   const [picked, setPicked] = useState<PickedTask | null>(null);
@@ -41,14 +40,11 @@ export default function PomodoroScreen() {
   const settingsSheet = useRef<BottomSheetModal>(null);
   const pickerSheet = useRef<BottomSheetModal>(null);
 
-  useEffect(() => subscribe(() => setNow(Date.now())), []);
   useEffect(() => {
     loadSettings().then(setSettings);
   }, []);
 
-  const session = getSession();
   const derived = session ? deriveState(session, now) : null;
-  const running = !!session && session.pausedAt == null && derived?.phase !== 'DONE';
 
   const phase = derived?.phase ?? null;
   const longBreak = derived?.long ?? false;
@@ -62,13 +58,6 @@ export default function PomodoroScreen() {
     }
     prevPhase.current = phase;
   }, [phase, longBreak]);
-
-  // 화면에 보이는 동안만 1초 틱 — 시간 자체는 앵커 재계산이라 틱은 표시용
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [running]);
 
   // 정산 결과 표시는 홈의 보류 소비가 담당(전역 토스트) — 여기선 정산·알림 재계획만 트리거
   useFocusEffect(
@@ -108,17 +97,7 @@ export default function PomodoroScreen() {
     await doStart();
   }, [doStart, toast]);
 
-  const doReset = useCallback(async () => {
-    const ok = await resetSession();
-    if (!ok) toast.error('오프라인이라 완료 세트를 정산하지 못했어요. 연결 후 다시 리셋해주세요.');
-  }, [toast]);
-
-  const onReset = useCallback(() => {
-    Alert.alert('타이머 리셋', '지금까지 완료한 세트는 정산돼요.', [
-      { text: '취소', style: 'cancel' },
-      { text: '리셋', style: 'destructive', onPress: () => { doReset(); } },
-    ]);
-  }, [doReset]);
+  const onReset = useResetConfirm(toast);
 
   const applySettings = useCallback((s: PomodoroSettings) => {
     setSettings(s);
@@ -131,10 +110,7 @@ export default function PomodoroScreen() {
     pickerSheet.current?.dismiss();
   }, []);
 
-  const totalSec = derived
-    ? (derived.phase === 'FOCUS' ? session!.settings.focusMin
-      : derived.long ? session!.settings.longBreakMin : session!.settings.breakMin) * 60
-    : settings.focusMin * 60;
+  const totalSec = session && derived ? phaseTotalSec(session.settings, derived) : settings.focusMin * 60;
 
   return (
     <View style={styles.screen}>
@@ -158,9 +134,9 @@ export default function PomodoroScreen() {
             {derived.phase === 'DONE' ? (
               <RetroCard appearance="refined" style={styles.doneCard}>
                 <Text style={[styles.doneText, { color: colors.fg, fontFamily: fonts.display }]}>
-                  <PixelIcon name="party" size={13} /> 모든 세트 완료! 정산이 안 됐다면 네트워크 연결 후 다시 열어주세요.
+                  <PixelIcon name="party" size={13} /> 모든 세트를 마쳤어요. 정산이 안 됐다면 네트워크 연결 후 다시 열어주세요.
                 </Text>
-                <RetroButton appearance="refined" label="타이머 정리" onPress={() => { doReset(); }} />
+                <RetroButton appearance="refined" label="타이머 정리" onPress={() => { void resetPomodoro(toast); }} />
               </RetroCard>
             ) : (
               <View style={styles.controls}>

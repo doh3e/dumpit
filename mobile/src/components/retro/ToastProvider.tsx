@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { announce } from '../../a11y/announce';
+import { SHELL } from '../../layout/homeMetrics';
+import { usePomodoroStripVisible } from '../../pomodoro/useSessionClock';
 import { retroShadow } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 
@@ -19,6 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastState>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stripVisible = usePomodoroStripVisible();
 
   const show = useCallback((message: string, options: ShowOptions = {}) => {
     if (timer.current) clearTimeout(timer.current);
@@ -41,7 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             entering={FadeInDown.duration(180)}
             exiting={FadeOutDown.duration(160)}
             pointerEvents={toast.sticky ? 'box-none' : 'none'}
-            style={[styles.wrap, { bottom: insets.bottom + 84 }]}
+            style={[styles.wrap, { bottom: insets.bottom + 84 + (stripVisible ? SHELL.strip : 0) }]}
           >
             <View
               accessibilityRole={toast.sticky ? 'alert' : undefined}

@@ -93,6 +93,12 @@ export function deriveState(session: Session, now: number): DerivedState {
   return { phase: 'DONE', long: false, remainingSec: 0, phaseEndAt: last?.endsAt ?? effectiveNow, completedFocusCount: completed };
 }
 
+/** 이번 페이즈 전체 길이(초). DONE은 집중 길이로 둔다(남은 시간이 0이라 비율은 늘 끝) */
+export function phaseTotalSec(settings: PomodoroSettings, state: Pick<DerivedState, 'phase' | 'long'>): number {
+  if (state.phase !== 'BREAK') return settings.focusMin * 60;
+  return (state.long ? settings.longBreakMin : settings.breakMin) * 60;
+}
+
 /** 현재(진행 중) 페이즈부터 최대 count개 — 알림 계획용. DONE에 닿으면 거기서 끝 */
 export function phasesFrom(session: Session, now: number, count: number): Phase[] {
   const effectiveNow = session.pausedAt ?? now;

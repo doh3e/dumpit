@@ -1,4 +1,6 @@
-import { DEFAULT_SETTINGS, clampSettings, deriveState, pause, phaseProgress, phasesFrom, resume, type Session } from '../engine';
+import {
+  DEFAULT_SETTINGS, clampSettings, deriveState, pause, phaseProgress, phaseTotalSec, phasesFrom, resume, type Session,
+} from '../engine';
 
 const MIN = 60_000;
 const base: Session = {
@@ -106,6 +108,16 @@ describe('phaseProgress', () => {
     expect(p.focusTotal).toBeNull();
     expect(p.done).toBeGreaterThan(0);
     expect(p.focusDone).toBeGreaterThan(0);
+  });
+});
+
+describe('phaseTotalSec', () => {
+  it('집중·휴식·긴 휴식은 각 설정 길이, 일시정지해도 같다', () => {
+    const s = { ...base, settings: { ...base.settings, setsTarget: 0, longBreakEvery: 2 } };
+    expect(phaseTotalSec(s.settings, deriveState(s, at(10)))).toBe(25 * 60);
+    expect(phaseTotalSec(s.settings, deriveState(s, at(27)))).toBe(5 * 60);
+    expect(phaseTotalSec(s.settings, deriveState(s, at(56)))).toBe(15 * 60); // 25+5+25 뒤 긴 휴식
+    expect(phaseTotalSec(s.settings, deriveState({ ...s, pausedAt: at(27) }, at(90)))).toBe(5 * 60);
   });
 });
 
