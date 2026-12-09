@@ -33,6 +33,19 @@ export function isSameLocalDate(a: Date, b: Date): boolean {
     && a.getDate() === b.getDate();
 }
 
+const WEEKDAYS = '일월화수목금토';
+
+/** 웹 utils/dates.js formatDueLabel과 같은 출력이어야 한다 */
+export function formatDueLabel(value: string | number[] | null | undefined, now: Date = new Date()): string {
+  const date = parseDate(value);
+  if (!date) return '언젠가';
+  const time = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  if (isSameLocalDate(date, now)) return `오늘 ${time}`;
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (isSameLocalDate(date, tomorrow)) return `내일 ${time}`;
+  return `${date.getMonth() + 1}/${date.getDate()}(${WEEKDAYS[date.getDay()]}) ${time}`;
+}
+
 export function isToday(value: string | null | undefined): boolean {
   const date = parseDate(value);
   return date != null && isSameLocalDate(date, new Date());
