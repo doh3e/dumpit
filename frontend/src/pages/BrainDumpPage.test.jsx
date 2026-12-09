@@ -303,19 +303,25 @@ describe('BrainDumpPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
 
       expect(bar()).toHaveAttribute('aria-valuenow', '0')
+      expect(bar()).toHaveAccessibleName('AI가 정리하는 중')
       expect(screen.getByText('문장을 나누는 중…')).toBeInTheDocument()
+      expect(screen.getByText('문장을 나누는 중…').closest('ul')).not.toHaveAttribute('aria-live')
+      expect(mocks.announce.mock.calls).toEqual([['문장을 나누는 중…']])
       expect(screen.queryByText('할 일을 찾는 중…')).not.toBeInTheDocument()
 
       await act(async () => { vi.advanceTimersByTime(1250) })
       expect(bar()).toHaveAttribute('aria-valuenow', '5')
       expect(screen.getByText('할 일을 찾는 중…')).toBeInTheDocument()
       expect(screen.queryByText('마감과 걸리는 시간을 붙이는 중…')).not.toBeInTheDocument()
+      expect(mocks.announce.mock.calls).toEqual([['문장을 나누는 중…'], ['할 일을 찾는 중…']])
 
       await act(async () => { vi.advanceTimersByTime(1250) })
       expect(screen.getByText('마감과 걸리는 시간을 붙이는 중…')).toBeInTheDocument()
+      expect(mocks.announce).toHaveBeenCalledTimes(3)
 
       await act(async () => { vi.advanceTimersByTime(60000) })
       expect(bar()).toHaveAttribute('aria-valuenow', '16')
+      expect(mocks.announce).toHaveBeenCalledTimes(3)
       expect(screen.getByRole('button', { name: '분석 중...' })).toBeDisabled()
 
       request.resolve({ data: analysis })
@@ -331,7 +337,13 @@ describe('BrainDumpPage', () => {
       await act(async () => { await Promise.resolve() })
 
       expect(bar()).toHaveAttribute('aria-valuenow', '20')
+      expect(bar()).toHaveAccessibleName('AI가 정리했어요')
       expect(screen.getByText('할 일 2개를 찾았어요')).toBeInTheDocument()
+      expect(screen.getByText('할 일 2개를 찾았어요').closest('ul')).not.toHaveAttribute('aria-live')
+      expect(mocks.announce.mock.calls).toEqual([
+        ['문장을 나누는 중…'],
+        ['분석이 끝났어요. 후보 2개'],
+      ])
       expect(screen.getByRole('heading', { name: '정리한 할 일' })).toBeInTheDocument()
 
       const request = deferred()
@@ -339,6 +351,7 @@ describe('BrainDumpPage', () => {
       fireEvent.click(screen.getByRole('button', { name: '다시 분석' }))
       expect(bar()).toHaveAttribute('aria-valuenow', '0')
       expect(screen.queryByText('할 일 2개를 찾았어요')).not.toBeInTheDocument()
+      expect(mocks.announce).toHaveBeenLastCalledWith('문장을 나누는 중…')
 
       request.resolve({ data: analysis })
       await act(async () => { await Promise.resolve() })
@@ -346,11 +359,14 @@ describe('BrainDumpPage', () => {
 
     it('실패하면 막대를 지우고 오류를 보이며 타이머를 남기지 않는다', async () => {
       vi.useFakeTimers()
-      mocks.post.mockRejectedValueOnce({ response: { data: { error: '분석 서버가 바빠요.' } } })
+      const request = deferred()
+      mocks.post.mockReturnValueOnce(request.promise)
       renderPage()
       const baseline = vi.getTimerCount()
       enterText()
       fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+      expect(bar()).toBeInTheDocument()
+      request.reject({ response: { data: { error: '분석 서버가 바빠요.' } } })
       await act(async () => { await Promise.resolve() })
 
       expect(bar()).not.toBeInTheDocument()

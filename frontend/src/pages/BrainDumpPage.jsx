@@ -30,8 +30,12 @@ const PROCESS_STEPS = [
   { at: 10, text: '마감과 걸리는 시간을 붙이는 중…' },
 ]
 
+function runningSteps(filled) {
+  return PROCESS_STEPS.filter((step) => filled >= step.at).map((step) => step.text)
+}
+
 function processSteps(bar) {
-  const steps = PROCESS_STEPS.filter((step) => bar.filled >= step.at).map((step) => step.text)
+  const steps = runningSteps(bar.filled)
   if (bar.count != null) steps.push(`할 일 ${bar.count}개를 찾았어요`)
   return steps
 }
@@ -95,6 +99,7 @@ function AccountBrainDumpPage({ accountKey }) {
   const writeGenerationRef = useRef(0)
   const mountedRef = useRef(true)
   const barTimerRef = useRef(null)
+  const announcedStepsRef = useRef(0)
   const isBusy = isAnalyzing || isSaving
   const resultTasks = result?.tasks ?? []
   const selectedCount = selected.filter(Boolean).length
@@ -109,6 +114,14 @@ function AccountBrainDumpPage({ accountKey }) {
       setFocusRestoreIndex(null)
     }
   }, [editingIndex, focusRestoreIndex])
+
+  // 단계 낭독은 알림기로만 한다(ProcessLog는 live=false). 성공의 마지막 줄은 완료 안내가 대신한다.
+  const runningStepCount = bar && bar.count == null ? runningSteps(bar.filled).length : 0
+  useEffect(() => {
+    const steps = runningSteps(BAR_TOTAL)
+    for (let i = announcedStepsRef.current; i < runningStepCount; i += 1) announce(steps[i])
+    announcedStepsRef.current = Math.max(announcedStepsRef.current, runningStepCount)
+  }, [runningStepCount])
 
   useEffect(() => {
     mountedRef.current = true
@@ -149,6 +162,7 @@ function AccountBrainDumpPage({ accountKey }) {
     setIsAnalyzing(true)
     setError(null)
     stopBarTimer()
+    announcedStepsRef.current = 0
     setBar({ filled: reducedMotion ? BAR_WAIT_CAP : 0, count: null })
     if (!reducedMotion) {
       barTimerRef.current = setInterval(() => {
@@ -349,8 +363,8 @@ function AccountBrainDumpPage({ accountKey }) {
           steps={processSteps(bar)}
           filled={bar.filled}
           total={BAR_TOTAL}
-          label="AI가 정리하는 중"
-          live={bar.count == null}
+          label={bar.count == null ? 'AI가 정리하는 중' : 'AI가 정리했어요'}
+          live={false}
         />
       )}
 
