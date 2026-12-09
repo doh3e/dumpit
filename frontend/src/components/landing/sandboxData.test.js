@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { DEMO_DUMP_PARTS, DEMO_DUMP_TEXT, DEMO_EVENTS, DEMO_TASKS, demoDate, demoNow } from './sandboxData'
+import { byDeadline, demoEvents, demoTasks, toOrbitItem } from './sandboxAdapter'
+
+// 시안의 "오늘" = 2026-09-14(월)
+const MONDAY = new Date(2026, 8, 14, 9, 0)
+const now = demoNow(MONDAY)
+
+describe('sandboxData', () => {
+  it('demoNow는 base 날의 15:12다', () => {
+    expect(now).toEqual(new Date(2026, 8, 14, 15, 12))
+  })
+
+  it('demoDate는 now 기준 날짜 차이와 시각으로 만든다(월말 넘김 포함)', () => {
+    expect(demoDate(0, '18:00', now)).toEqual(new Date(2026, 8, 14, 18, 0))
+    expect(demoDate(1, '10:00', now)).toEqual(new Date(2026, 8, 15, 10, 0))
+    expect(demoDate(17, '09:30', now)).toEqual(new Date(2026, 9, 1, 9, 30))
+  })
+
+  it('시안 값 그대로다: 할 일 6개·일정 4개·원문 6조각', () => {
+    expect(DEMO_TASKS.map((t) => t.title)).toEqual([
+      '발표 자료 만들기', '헬스장 가기', '도서관 책 반납', '엄마 생신 선물 사기', '팀 회의', '기타 배워 보기',
+    ])
+    expect(DEMO_TASKS.map((t) => t.category)).toEqual(['WORK', 'HEALTH', 'STUDY', 'OTHER', 'WORK', 'HOBBY'])
+    expect(DEMO_TASKS.map((t) => t.minutes)).toEqual([90, 60, 15, 30, 60, 30])
+    expect(DEMO_EVENTS.map((e) => [e.id, e.summary, e.day, e.start, e.end, e.category, e.minutes])).toEqual([
+      ['g1', '치과 정기 검진', 1, '15:00', '15:30', 'HEALTH', 30],
+      ['g2', '동아리 정기 모임', 3, '19:00', '21:00', 'APPOINTMENT', 120],
+      ['g3', '친구 결혼식', 5, '12:30', '14:00', 'APPOINTMENT', 90],
+      ['g4', '영화 보기', 11, '20:00', '21:30', 'HOBBY', 90],
+    ])
+    expect(DEMO_DUMP_PARTS.map((p) => p.i)).toEqual([4, 0, 1, 3, 2, 5])
+  })
+
+  it('원문 조각을 빈칸으로 이어 붙인 글이 ① 예시 글이다', () => {
+    expect(DEMO_DUMP_TEXT).toBe(
+      '내일 오전 10시에 팀 회의가 있어서 오늘 6시까지 발표 자료 끝내야 함. 퇴근하고 7시 반에 헬스장 가기로 했고… '
+      + '엄마 생신 선물은 금요일까지 사야 하는데 아직 못 골랐다. 아 맞다, 도서관 책 반납 오늘 9시까지! 언젠가 기타도 배워 보고 싶다.',
+    )
+  })
+})
+
+describe('sandboxAdapter', () => {
+  it('할 일은 TaskRow·CalendarView·taskTabs가 읽는 서버 태스크 모양이다', () => {
+    const tasks = demoTasks(now)
+    expect(tasks[0]).toEqual({
+      taskId: 1,
+      title: '발표 자료 만들기',
+      category: 'WORK',
+      deadline: '2026-09-14T18:00:00',
+      estimatedMinutes: 90,
+      status: 'TODO',
+      parentTaskId: null,
+      routineId: null,
+    })
+    expect(tasks.map((t) => t.deadline)).toEqual([
+      '2026-09-14T18:00:00', '2026-09-14T19:30:00', '2026-09-14T21:00:00',
+      '2026-09-18T18:00:00', '2026-09-15T10:00:00', null,
+    ])
+  })
+
+  it('"금요일까지" 할 일은 다가오는 금요일이다(오늘이 금요일이면 다음 주)', () => {
+    const giftOn = (base) => demoTasks(demoNow(base))[3].deadline
+    expect(giftOn(new Date(2026, 8, 14))).toBe('2026-09-18T18:00:00')
+    expect(giftOn(new Date(2026, 8, 17))).toBe('2026-09-18T18:00:00')
+    expect(giftOn(new Date(2026, 8, 18))).toBe('2026-09-25T18:00:00')
+    expect(giftOn(new Date(2026, 11, 9))).toBe('2026-12-11T18:00:00')
+  })
+
+  it('일정은 CalendarView events 모양이다', () => {
+    expect(demoEvents(now)[0]).toEqual({
+      id: 'g1',
+      summary: '치과 정기 검진',
+      start: '2026-09-15T15:00:00',
+      end: '2026-09-15T15:30:00',
+      category: 'HEALTH',
+      estimatedMinutes: 30,
+    })
+    expect(demoEvents(now)[3].start).toBe('2026-09-25T20:00:00')
+  })
+
+  it('궤도 점은 OrbitLine items 모양이다', () => {
+    const [first] = demoTasks(now)
+    expect(toOrbitItem(first)).toEqual({ id: 1, title: '발표 자료 만들기', at: new Date(2026, 8, 14, 18, 0), minutes: 90, done: false })
+    expect(toOrbitItem({ ...first, status: 'DONE' }).done).toBe(true)
+  })
+
+  it('급한 순서(마감순, 언젠가는 끝)는 시안 ORDER와 같다', () => {
+    expect(byDeadline(demoTasks(now)).map((t) => t.taskId - 1)).toEqual([0, 1, 2, 4, 3, 5])
+  })
+})

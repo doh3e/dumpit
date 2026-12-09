@@ -59,6 +59,13 @@ describe('공개 페이지', () => {
     }
   })
 
+  it('체험판은 따로 불러와 체험판 구역 안에 그린다', async () => {
+    renderPage(<HomePage />)
+    const region = screen.getByRole('region', { name: '체험판' })
+    expect(await within(region).findByRole('button', { name: '1단계 쏟아내기' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(region).getByText('덤핏 체험')).toBeInTheDocument()
+  })
+
   it('로그인 실패는 상자 없이 알림 글자로 알린다', () => {
     renderPage(<HomePage />, '/?error=oauth')
     expect(screen.getByRole('alert')).toHaveTextContent('로그인에 실패했어요. 다시 시도해주세요.')

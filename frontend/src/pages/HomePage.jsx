@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { Suspense, lazy, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { API_BASE_URL } from '../services/api'
 import LandingStars from '../components/landing/LandingStars'
@@ -6,6 +6,8 @@ import PixelIcon from '../components/common/PixelIcon'
 import PixelLogo from '../components/common/PixelLogo'
 import WithdrawalPendingModal from '../components/WithdrawalPendingModal'
 import useDocumentTitle, { titleFor } from '../hooks/useDocumentTitle'
+
+const LandingSandbox = lazy(() => import('../components/landing/LandingSandbox'))
 
 const FEATURES = [
   { icon: 'home', title: '대시보드', desc: '오늘 할 일과 궤도를 한눈에' },
@@ -79,6 +81,9 @@ export default function HomePage() {
         <section aria-label="체험판" id="sandbox" data-land-solid className="land-sbx">
           <h2 className="font-galmuri">로그인 전에 미리 체험해보세요</h2>
           <p className="land-note">미리보기이므로 가상의 데이터를 사용합니다.</p>
+          <Suspense fallback={<div aria-hidden="true" className="min-h-[420px]" />}>
+            <LandingSandbox />
+          </Suspense>
         </section>
       </main>
 

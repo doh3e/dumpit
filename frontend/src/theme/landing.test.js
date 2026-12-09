@@ -39,6 +39,33 @@ describe('랜딩 토큰', () => {
   })
 })
 
+describe('체험판 색', () => {
+  it.each([
+    ['아직 안 간 단계 글자', 'sub', 'ink'],
+    ['지난 단계 글자', 'gold', 'ink'],
+    ['선택 단계 글자', 'btn-ink', 'big'],
+    ['번호 칸 글자', 'big', 'hot'],
+  ])('%s(--land-%s / --land-%s)는 4.5:1 이상이다', (_label, fg, bg) => {
+    expect(contrastRatio(land[`--land-${fg}`], land[`--land-${bg}`])).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('번호 칸 깜빡임은 px- 이름 keyframes이고 reduced motion에서 멈춘다', () => {
+    const names = []
+    stylesheet.walkAtRules('keyframes', (rule) => { names.push(rule.params) })
+    expect(names).toContain('px-hot-blink')
+    let animation
+    let stopped = false
+    stylesheet.walkRules('.sbx-hot', (rule) => {
+      const decl = rule.nodes.find((node) => node.type === 'decl' && node.prop === 'animation')
+      if (!decl) return
+      if (rule.parent.type === 'atrule' && rule.parent.params === '(prefers-reduced-motion: reduce)') stopped = decl.value === 'none'
+      else animation = decl.value
+    })
+    expect(animation).toBe('px-hot-blink 1.4s steps(2) infinite')
+    expect(stopped).toBe(true)
+  })
+})
+
 describe('index.html', () => {
   it('랜딩 로고 preload가 없다', () => {
     expect(html).not.toContain('logo.webp')
