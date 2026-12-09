@@ -40,6 +40,72 @@ describe('UndoToast', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('포커스가 알림 안에 있는 동안 멈추고, 밖으로 나가면 처음부터 다시 센다', () => {
+    vi.useFakeTimers()
+    const onClose = vi.fn()
+    render(
+      <>
+        <button type="button">밖</button>
+        <UndoToast message="완료" onUndo={vi.fn()} onClose={onClose} />
+      </>,
+    )
+    act(() => { vi.advanceTimersByTime(3000) })
+    act(() => { screen.getByRole('button', { name: '되돌리기' }).focus() })
+    act(() => { vi.advanceTimersByTime(10000) })
+    expect(onClose).not.toHaveBeenCalled()
+
+    act(() => { screen.getByRole('button', { name: '밖' }).focus() })
+    act(() => { vi.advanceTimersByTime(3999) })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('마우스가 올라가 있는 동안 멈추고, 벗어나면 다시 센다', () => {
+    vi.useFakeTimers()
+    const onClose = vi.fn()
+    render(<UndoToast message="완료" onUndo={vi.fn()} onClose={onClose} />)
+    const toast = screen.getByRole('status')
+    act(() => { vi.advanceTimersByTime(3000) })
+    fireEvent.mouseEnter(toast)
+    act(() => { vi.advanceTimersByTime(10000) })
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.mouseLeave(toast)
+    act(() => { vi.advanceTimersByTime(3999) })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('포커스와 hover가 겹치면 둘 다 풀려야 다시 센다', () => {
+    vi.useFakeTimers()
+    const onClose = vi.fn()
+    render(<UndoToast message="완료" onUndo={vi.fn()} onClose={onClose} />)
+    const toast = screen.getByRole('status')
+    const undo = screen.getByRole('button', { name: '되돌리기' })
+    act(() => { undo.focus() })
+    fireEvent.mouseEnter(toast)
+    fireEvent.mouseLeave(toast)
+    act(() => { vi.advanceTimersByTime(10000) })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { undo.blur() })
+    act(() => { vi.advanceTimersByTime(4000) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('message가 바뀌면 타이머를 처음부터 다시 센다', () => {
+    vi.useFakeTimers()
+    const onClose = vi.fn()
+    const { rerender } = render(<UndoToast message={'"가" 완료'} onUndo={vi.fn()} onClose={onClose} />)
+    act(() => { vi.advanceTimersByTime(3000) })
+    rerender(<UndoToast message={'"나" 완료'} onUndo={vi.fn()} onClose={onClose} />)
+    act(() => { vi.advanceTimersByTime(3999) })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('부모가 다시 그려도(새 콜백) 타이머를 처음부터 다시 세지 않는다', () => {
     vi.useFakeTimers()
     const onClose = vi.fn()

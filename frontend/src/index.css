@@ -780,7 +780,9 @@ body {
   button:not(:disabled):hover > .px-check-lg:not([data-state="done"]) > * { opacity: .5; }
   .px-check-lg[data-state="done"] { background: var(--accent-soft); color: var(--on-accent-soft); }
   .px-check-lg[data-state="done"] > * { opacity: 1; }
-  .px-check-lg:disabled { opacity: .35; }
+  /* 상자는 보통 span이라 :disabled가 안 걸린다 — 감싼 button의 비활성으로도 흐리게 한다 */
+  .px-check-lg:disabled,
+  button:disabled > .px-check-lg { opacity: .35; }
 
   .px-clamp2 {
     display: -webkit-box;

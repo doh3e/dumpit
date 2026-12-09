@@ -213,6 +213,10 @@ describe('도트 부품', () => {
     })
   })
 
+  it('비활성 큰 체크는 흐리다(상자는 span이라 감싼 button의 :disabled로 잡는다)', () => {
+    expect(declarationsFor('button:disabled > .px-check-lg').opacity).toBe('.35')
+  })
+
   it('조작 영역 확장은 44px 이상', () => {
     const hit = declarationsFor('.px-hit::before')
     expect(hit.width).toBe('max(100%, 44px)')

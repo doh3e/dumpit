@@ -45,4 +45,15 @@ describe('CoinPop', () => {
     act(() => { vi.advanceTimersByTime(1) })
     expect(onDone).toHaveBeenCalledTimes(1)
   })
+
+  it('1.1초 전에 사라지면 onDone을 부르지 않는다', () => {
+    vi.useFakeTimers()
+    const onDone = vi.fn()
+    const { unmount } = render(<CoinPop x={0} y={0} amount={5} onDone={onDone} />)
+    act(() => { vi.advanceTimersByTime(500) })
+    unmount()
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(onDone).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

@@ -172,6 +172,36 @@ describe('NowHeroCard', () => {
     expect(screen.getByText(TASK.title)).not.toHaveClass('line-through')
   })
 
+  it('붙잡는 도중 사라지면 타이머를 지우고 경고 없이 끝난다', async () => {
+    vi.useFakeTimers()
+    const consoleError = vi.spyOn(console, 'error')
+    const onComplete = vi.fn(() => Promise.resolve())
+    const { unmount } = renderTask({ onComplete })
+    fireEvent.click(screen.getByRole('button', { name: BUTTON_NAME }))
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(vi.getTimerCount()).toBe(1)
+
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it('onComplete를 기다리는 도중 사라지면 끝난 뒤에도 타이머를 걸지 않는다', async () => {
+    vi.useFakeTimers()
+    const consoleError = vi.spyOn(console, 'error')
+    let resolve
+    const onComplete = vi.fn(() => new Promise((r) => { resolve = r }))
+    const { unmount } = renderTask({ onComplete })
+    fireEvent.click(screen.getByRole('button', { name: BUTTON_NAME }))
+    unmount()
+
+    await act(async () => { resolve() })
+    expect(vi.getTimerCount()).toBe(0)
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
   it('마지막 일을 끝내 완주로 바뀌면 포커스를 히어로 제목으로 옮긴다', async () => {
     vi.useFakeTimers()
     const onComplete = vi.fn(() => Promise.resolve())
