@@ -36,7 +36,7 @@ export const SubtaskProposalSheet = forwardRef<SubtaskProposalSheetHandle, Props
     const scrollRef = useRef<(BottomSheetScrollViewMethods & NativeMethods) | null>(null);
     const { keyboardOverlap, onViewportLayout, resetKeyboardOverlap } = useSheetKeyboardOverlap(scrollRef);
     const presentedIdRef = useRef<string | null>(null);
-    const { headingRef, onChange } = useSheetFocus();
+    const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
 
     const [task, setTask] = useState<TaskResponse | null>(null);
     const [items, setItems] = useState<Item[]>([]);

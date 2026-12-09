@@ -29,12 +29,11 @@ export const CalendarSheet = forwardRef<BottomSheetModal, Props>(
     const topInset = insets.top + 12;
     // 날짜를 고르면 목록이 격자 아래로 붙는다 — 화면 비율로 자르지 않고 남은 높이까지 키운다
     const maxContentHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
-    const { headingRef, onChange } = useSheetFocus();
-    // 시트 내용은 닫힐 때 언마운트된다 — 가져오기 잠금은 여기(항상 마운트)에 둬야 닫았다 열어도 남는다
-    const { importStateOf, onImport } = useCalendarImport({ tasks, onTaskAdded, syncKey });
-
     // gorhom은 렌더마다 새 핸들을 내준다 — 위임 객체를 한 번 내줘서 콜백 ref·객체 ref 모두 최신 시트를 부르게 한다
     const sheetRef = useRef<BottomSheetModal>(null);
+    const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
+    // 시트 내용은 닫힐 때 언마운트된다 — 가져오기 잠금은 여기(항상 마운트)에 둬야 닫았다 열어도 남는다
+    const { importStateOf, onImport } = useCalendarImport({ tasks, onTaskAdded, syncKey });
     useImperativeHandle(ref, (): BottomSheetModal => ({
       present: (...args) => sheetRef.current?.present(...args),
       dismiss: (...args) => sheetRef.current?.dismiss(...args),

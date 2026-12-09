@@ -693,6 +693,28 @@ describe('CalendarSheet', () => {
     expect(mockDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('열린 동안 하드웨어 뒤로가기는 화면을 떠나지 않고 시트를 닫는다', async () => {
+    const handlers = [];
+    const remove = jest.fn();
+    jest.spyOn(ReactNative.BackHandler, 'addEventListener').mockImplementation((event, handler) => {
+      handlers.push({ event, handler });
+      return { remove };
+    });
+    const { tree, present } = await renderSheet({}, { open: false });
+    expect(handlers).toHaveLength(0);
+
+    await present();
+    expect(handlers).toHaveLength(1);
+    expect(handlers[0].event).toBe('hardwareBackPress');
+    let consumed;
+    await act(async () => { consumed = handlers[0].handler(); });
+    await flush();
+    expect(consumed).toBe(true);
+    expect(mockDismiss).toHaveBeenCalledTimes(1);
+    expect(isMounted(tree, 'cal-head')).toBe(false);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
   it('열리면 50ms 뒤 제목으로 TalkBack 포커스(useSheetFocus)', async () => {
     jest.useFakeTimers();
     const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => {});

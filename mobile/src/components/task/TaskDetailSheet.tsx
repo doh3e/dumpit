@@ -49,7 +49,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
   const splitRef = useRef<SubtaskProposalSheetHandle>(null);
   const scrollRef = useRef<(BottomSheetScrollViewMethods & NativeMethods) | null>(null);
   const { keyboardOverlap, onViewportLayout, resetKeyboardOverlap } = useSheetKeyboardOverlap(scrollRef);
-  const { headingRef, onChange } = useSheetFocus();
+  const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
   // 지금 열려 있는 태스크 id — 늦게 도착한 응답이 다른 태스크 상태를 오염시키지 않게 가드
   const presentedIdRef = useRef<string | null>(null);
 
