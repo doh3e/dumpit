@@ -14,6 +14,7 @@ const mockTheme = {
     colors: {
       accent: '#aa0000', starlight: '#0000aa', card: '#fff', edge: '#222',
       shadowHero: '#333', shadowSm: '#444', fg: '#111', sub: '#555',
+      accentText: '#990000', dangerText: '#b00020',
     },
     fonts: { chrome: 'Chrome', displayBold: 'Display', body: 'Body' },
   },
@@ -49,7 +50,7 @@ jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme.current 
 
 const { TOTAL_MS } = require('../../../celebration/motions');
 const { CelebrationOverlay } = require('../CelebrationOverlay');
-const { CoinToast } = require('../CoinToast');
+const { CoinPop } = require('../CoinPop');
 const { PixelBurst } = require('../PixelBurst');
 
 describe('완료 효과 수명', () => {
@@ -69,7 +70,7 @@ describe('완료 효과 수명', () => {
   });
 
   it.each([
-    ['코인 토스트', CoinToast, { coins: 5, taskTitle: '완료 일', duration: 2500 }],
+    ['코인 튀김', CoinPop, { x: 10, y: 10, amount: 38, duration: 1100 }],
     ['전체 완주', CelebrationOverlay, { duration: TOTAL_MS }],
   ])('%s는 callback 교체로 타이머를 재시작하지 않고 종료 시 최신 callback만 호출한다', (_name, Component, props) => {
     const first = jest.fn();
@@ -103,7 +104,7 @@ describe('완료 효과 수명', () => {
     let coin;
     let celebration;
     act(() => {
-      coin = create(<CoinToast coins={3} taskTitle="완료" onDone={coinDone} />);
+      coin = create(<CoinPop x={10} y={10} amount={3} onDone={coinDone} />);
       celebration = create(<CelebrationOverlay onDone={celebrationDone} />);
     });
     act(() => {
@@ -174,6 +175,81 @@ describe('완료 효과 수명', () => {
     act(() => { callbacks.forEach((callback) => callback(true)); });
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(mockCancelAnimation).toHaveBeenCalled();
+  });
+});
+
+describe('코인 튀김', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    mockAnimations.length = 0;
+    mockSharedValues.length = 0;
+    mockReduceMotion = false;
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  const popOf = (tree) => tree.root.find((n) => n.type === 'AnimatedView');
+  const amountOf = (tree) => tree.root.findByType(Text);
+
+  it('(x, y) 가운데에 코인과 +N을 accentText로 띄우고 1100ms 동안 28dp 떠오르며 사라진다', () => {
+    const onDone = jest.fn();
+    let tree;
+    act(() => { tree = create(<CoinPop x={200} y={300} amount={38} onDone={onDone} />); });
+    const pop = popOf(tree);
+    const box = StyleSheet.flatten(pop.props.style);
+    expect(pop.props.pointerEvents).toBe('none');
+    expect(pop.props.accessibilityElementsHidden).toBe(true);
+    expect(pop.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(box.position).toBe('absolute');
+    expect(box.left + box.width / 2).toBe(200);
+    expect(box.top + 26 / 2).toBe(300);
+    expect(tree.root.findAllByType('Svg')).toHaveLength(1);
+    expect(amountOf(tree).props.children).toBe('+38');
+    expect(StyleSheet.flatten(amountOf(tree).props.style)).toEqual(expect.objectContaining({
+      fontFamily: 'Chrome', fontSize: 22, lineHeight: 26, color: '#990000',
+    }));
+
+    expect(mockAnimations).toHaveLength(1);
+    expect(mockAnimations[0].toValue).toBe(1);
+    expect(mockAnimations[0].config.duration).toBe(1100);
+    const at = (value) => {
+      mockSharedValues[0].value = value;
+      act(() => { tree.update(<CoinPop x={200} y={300} amount={38} onDone={onDone} />); });
+      return StyleSheet.flatten(popOf(tree).props.style);
+    };
+    expect(at(0)).toEqual(expect.objectContaining({ opacity: 1, transform: [{ translateY: 0 }] }));
+    expect(at(1)).toEqual(expect.objectContaining({ opacity: 0, transform: [{ translateY: -28 }] }));
+
+    act(() => { jest.advanceTimersByTime(1099); });
+    expect(onDone).not.toHaveBeenCalled();
+    act(() => { jest.advanceTimersByTime(1); });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
+  it('음수는 ASCII -N을 dangerText로', () => {
+    let tree;
+    act(() => { tree = create(<CoinPop x={0} y={0} amount={-38} onDone={jest.fn()} />); });
+    expect(amountOf(tree).props.children).toBe('-38');
+    expect(StyleSheet.flatten(amountOf(tree).props.style).color).toBe('#b00020');
+    act(() => tree.unmount());
+  });
+
+  it('동작 줄이기면 움직이지 않고 1100ms 뒤 onDone', () => {
+    mockReduceMotion = true;
+    const onDone = jest.fn();
+    let tree;
+    act(() => { tree = create(<CoinPop x={0} y={0} amount={5} onDone={onDone} />); });
+    expect(mockAnimations).toHaveLength(0);
+    expect(StyleSheet.flatten(popOf(tree).props.style)).toEqual(expect.objectContaining({ opacity: 1, transform: [{ translateY: 0 }] }));
+    act(() => { jest.advanceTimersByTime(1100); });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
 

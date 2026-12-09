@@ -1,156 +1,134 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { NowSuggestion, TaskRecommendation, TaskResponse } from '../../api/types';
-import { formatDeadline, formatTime, isToday } from '../../tasks/dates';
-import { QUEUE_BUCKET_LABEL } from '../../tasks/constants';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import type { TaskResponse } from '../../api/types';
+import { useReduceMotion } from '../../hooks/useAccessibilityFlag';
+import { HOME } from '../../layout/homeMetrics';
+import type { HeroModel } from '../../tasks/heroModel';
 import { useTheme } from '../../theme/useTheme';
-import { PixelIcon } from '../common/PixelIcon';
-import { RetroBadge } from '../retro/RetroBadge';
-import { RetroButton } from '../retro/RetroButton';
-import { RetroCard } from '../retro/RetroCard';
-import { OrbitProgress, orbitProgressLabel } from './OrbitProgress';
+import { pressOrigin, type PressOrigin } from '../common/hit';
+import PixelArt from '../common/PixelArt';
+import { BigCheckButton } from '../common/PixelCheckbox';
+import PixelFrame from '../common/PixelFrame';
 
-type Props = {
-  nowSuggestion: NowSuggestion;
-  queue: TaskRecommendation[];
-  todayDone: number;
-  todayTotal: number;
-  allDone: boolean;
-  /** 뽀모도로 집중 중이면 히어로가 그 태스크를 표시 (웹 pomodoroFocus 패리티) */
-  focus?: { title: string } | null;
-  onComplete: (task: TaskResponse) => void;
-  onEdit: (task: TaskResponse) => void;
+const CHECK_HOLD_MS = 550;
+
+type Props = HeroModel & {
+  onComplete: (task: TaskResponse, origin: PressOrigin | null) => Promise<unknown>;
 };
+type Held = { task: TaskResponse; dueText: string | null; overdue: boolean; description: string | null };
 
-/** "지금 할 일" 히어로 — 웹 NowHeroCard 3상태(전부 완료/제안/빈 시간) 이식 */
-export function NowHeroCard({ nowSuggestion, queue, todayDone, todayTotal, allDone, focus, onComplete, onEdit }: Props) {
+/** "지금 할 일" 히어로 — 홈에서 테두리를 두른 유일한 상자. 웹 NowHeroCard.jsx와 같은 흐름이다. */
+export function NowHeroCard({ state, task, dueText, overdue, description, nextText, onComplete }: Props) {
   const { colors, fonts } = useTheme();
-  const task = allDone ? null : nowSuggestion?.task ?? null;
-  // 오늘 몫을 일과시간 안에 다 비웠으면 "내일 만나요" 대신 다음 일을 미리 권한다.
-  // 활동시간 판정은 서버가 단일 소스 — nowSuggestion.type이 SLEEP이 아니면 아직 일과시간.
-  const bonusTime = allDone && nowSuggestion?.type !== 'SLEEP' && queue.length > 0;
+  const reduceMotion = useReduceMotion();
+  const textRef = useRef<View>(null);
+  const busyRef = useRef(false);
+  const mountedRef = useRef(false);
+  const releasedRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 끝내는 동안은 누른 순간의 할 일을 붙잡는다 — 낙관 갱신이 먼저 다음 일로 바꿔도 체크 연출이 끝날 때까지 넘기지 않는다(웹 F25).
+  const [held, setHeld] = useState<Held | null>(null);
 
-  if (focus) {
-    return (
-      <RetroCard appearance="refined" hero>
-        <View style={styles.top}>
-          <View style={styles.main}>
-            <Text style={[styles.eyebrow, { color: colors.accentText, fontFamily: fonts.chrome }]}>집중 타임</Text>
-            <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]} numberOfLines={2}>
-              지금은 「{focus.title}」 중이에요 <PixelIcon name="tomato" size={18} />
-            </Text>
-            <Text style={[styles.message, { color: colors.sub, fontFamily: fonts.body }]}>
-              타이머가 끝날 때까지 이 일에만 몰입해요.
-            </Text>
-          </View>
-          <View accessible accessibilityLabel={orbitProgressLabel(todayDone, todayTotal)}>
-            <OrbitProgress done={todayDone} total={todayTotal} />
-          </View>
-        </View>
-      </RetroCard>
-    );
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const view = held ?? { task: state === 'task' ? task : null, dueText, overdue, description };
+  const shown = view.task;
+  const viewState = shown ? 'task' : state === 'done' ? 'done' : 'empty';
+  const checking = held !== null;
+
+  // 체크 버튼이 완주 그림으로 바뀌면 TalkBack 초점이 갈 곳을 잃으므로 글자 묶음으로 옮긴다.
+  useEffect(() => {
+    if (held || !releasedRef.current) return;
+    releasedRef.current = false;
+    if (viewState === 'task' || !textRef.current) return;
+    AccessibilityInfo.sendAccessibilityEvent(textRef.current, 'focus');
+  }, [held, viewState]);
+
+  async function handleComplete(event: GestureResponderEvent) {
+    if (busyRef.current || !shown) return;
+    busyRef.current = true;
+    const current = shown;
+    setHeld({ task: current, dueText: view.dueText, overdue: view.overdue, description: view.description });
+
+    let completed = true;
+    try {
+      await onComplete(current, pressOrigin(event));
+    } catch {
+      completed = false;
+    }
+    if (!mountedRef.current) return;
+
+    const release = () => {
+      timerRef.current = null;
+      busyRef.current = false;
+      releasedRef.current = true;
+      setHeld(null);
+    };
+    if (!completed || reduceMotion) release();
+    else timerRef.current = setTimeout(release, CHECK_HOLD_MS);
   }
-  const heroTime = task?.deadline
-    ? (isToday(task.deadline) ? `${formatTime(task.deadline)} 마감` : `${formatDeadline(task.deadline)} 마감`)
-    : null;
-  const progressLabel = orbitProgressLabel(todayDone, todayTotal);
-  const allDoneTitle = '오늘 다 비웠어요';
-  const allDoneMessage = bonusTime
-    ? '아직 일과시간이네요. 여유가 되면 다음 일을 미리 당겨볼까요?'
-    : '머릿속이 가벼워졌네요. 내일 또 만나요.';
-  const heroLabel = allDone
-    ? [allDoneTitle, allDoneMessage].join(', ')
-    : task
-      ? null
-      : [nowSuggestion?.title ?? '지금은 비어 있는 시간이에요.', nowSuggestion?.message ?? '가벼운 일부터 하나 시작해볼까요?'].join(', ');
+
+  const title = shown ? shown.title : viewState === 'done' ? '오늘 할 일을 완주했어요' : '지금 할 일이 없어요';
+  const dueLine = shown && view.dueText ? (view.overdue ? `${view.dueText} 마감 지남` : `${view.dueText} 마감`) : null;
+  const subLine = shown ? view.description : nextText || null;
+  const groupLabel = ['지금 할 일', title, dueLine, subLine].filter(Boolean).join(', ');
 
   return (
-    <RetroCard appearance="refined" hero>
-      <View style={styles.top}>
-        <View style={styles.main} accessible={heroLabel != null} accessibilityLabel={heroLabel ?? undefined}>
-          <Text style={[styles.eyebrow, { color: colors.accentText, fontFamily: fonts.chrome }]}>지금 할 일</Text>
-          {allDone ? (
-            <>
-              <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                {allDoneTitle} <PixelIcon name="rocket" size={18} />
-              </Text>
-              <Text style={[styles.message, { color: colors.sub, fontFamily: fonts.body }]}>
-                {allDoneMessage}
-              </Text>
-            </>
-          ) : task ? (
-            <>
-              <Text style={[styles.title, styles.titleCopy, { color: colors.fg, fontFamily: fonts.displayBold }]} numberOfLines={3}>
-                {task.title}
-              </Text>
-              {heroTime && (
-                <Text style={[styles.time, { color: colors.warnText, fontFamily: fonts.chrome }]}>{heroTime}</Text>
-              )}
-              <Text style={[styles.message, { color: colors.sub, fontFamily: fonts.body }]} numberOfLines={2}>
-                {nowSuggestion.message}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]} numberOfLines={2}>
-                {nowSuggestion?.title ?? '지금은 비어 있는 시간이에요.'}
-              </Text>
-              <Text style={[styles.message, { color: colors.sub, fontFamily: fonts.body }]} numberOfLines={2}>
-                {nowSuggestion?.message ?? '가벼운 일부터 하나 시작해볼까요?'}
-              </Text>
-            </>
-          )}
-        </View>
-        <View accessible accessibilityLabel={progressLabel}>
-          <OrbitProgress done={todayDone} total={todayTotal} />
-        </View>
-      </View>
-
-      {task && (
-        <View style={styles.actions}>
-          <RetroButton appearance="refined" label="완료하기" size="sm" onPress={() => onComplete(task)} />
-        </View>
-      )}
-
-      {(!allDone || bonusTime) && queue.length > 0 && (
-        <View style={[styles.queue, { borderTopColor: colors.line }]}>
-          <Text style={[styles.queueTitle, { color: colors.sub, fontFamily: fonts.chrome }]}>
-            {allDone ? '미리 해볼 일' : '다음에 할 일'}
+    <PixelFrame testID="home-hero" color={colors.pxLine} style={[styles.box, { backgroundColor: colors.card }]}>
+      <View ref={textRef} accessible accessibilityLabel={groupLabel} style={styles.text}>
+        <Text style={[styles.label, { fontFamily: fonts.displayBold, color: colors.accentText }]}>지금 할 일</Text>
+        <Text
+          numberOfLines={2}
+          style={[styles.title, { fontFamily: fonts.displayBold, color: checking ? colors.sub : colors.fg }, checking && styles.struck]}
+        >
+          {title}
+        </Text>
+        {dueLine ? (
+          <Text style={[styles.due, { fontFamily: fonts.chrome, color: view.overdue ? colors.dangerText : colors.warnText }]}>
+            {dueLine}
           </Text>
-          {queue.slice(0, 3).map((r) => (
-            <Pressable
-              key={r.task.taskId}
-              onPress={() => onEdit(r.task)}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={`${QUEUE_BUCKET_LABEL[r.bucket] ?? '추천'}, ${r.task.title}`}
-              style={({ pressed }) => [styles.queueRow, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <View style={styles.queueBadge}>
-                <RetroBadge text={QUEUE_BUCKET_LABEL[r.bucket] ?? '추천'} tone="sub" />
-              </View>
-              <Text style={[styles.queueText, { color: colors.fg, fontFamily: fonts.body }]} numberOfLines={1}>
-                {r.task.title}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-    </RetroCard>
+        ) : null}
+        {subLine ? (
+          <Text numberOfLines={1} style={[styles.desc, { fontFamily: fonts.body, color: colors.sub }]}>{subLine}</Text>
+        ) : null}
+      </View>
+      <View style={styles.side}>
+        {viewState === 'done' ? (
+          <PixelArt name="finish" scale={2} />
+        ) : (
+          <BigCheckButton
+            box={44}
+            label={shown?.title}
+            done={checking}
+            disabled={!shown}
+            onPress={handleComplete}
+          />
+        )}
+      </View>
+    </PixelFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  main: { flex: 1, gap: 5 },
-  eyebrow: { fontSize: 11 },
-  title: { fontSize: 20, lineHeight: 27 },
-  titleCopy: { alignSelf: 'stretch', minWidth: 0 },
-  time: { fontSize: 11 },
-  message: { fontSize: 13, lineHeight: 19 },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 14 },
-  queue: { borderTopWidth: 1.5, marginTop: 14, paddingTop: 10, gap: 7 },
-  queueTitle: { fontSize: 11 },
-  queueRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  queueBadge: { flexShrink: 0 },
-  queueText: { fontSize: 13, flex: 1, minWidth: 0 },
+  box: {
+    flexDirection: 'row',
+    columnGap: 10,
+    paddingTop: HOME.heroPad,
+    paddingRight: HOME.heroPad,
+    paddingBottom: HOME.heroPad,
+    paddingLeft: 14,
+  },
+  text: { flex: 1, minWidth: 0 },
+  label: { fontSize: 12.5, lineHeight: HOME.heroLabelLine },
+  title: { fontSize: 20, lineHeight: HOME.heroTitleLine, marginTop: HOME.heroGap },
+  due: { fontSize: 14, lineHeight: HOME.heroDueLine, marginTop: HOME.heroGap },
+  desc: { fontSize: 12.5, lineHeight: HOME.heroDescLine, marginTop: HOME.heroGap },
+  side: { justifyContent: 'center', alignItems: 'center', gap: 6 },
+  struck: { textDecorationLine: 'line-through' },
 });

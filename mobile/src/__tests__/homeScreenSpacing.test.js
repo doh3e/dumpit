@@ -72,7 +72,6 @@ jest.mock('../components/task/TaskDetailSheet', () => {
   const React = require('react');
   return { TaskDetailSheet: React.forwardRef(function MockTaskDetailSheet() { return null; }) };
 });
-jest.mock('../components/fx/CoinToast', () => ({ CoinToast: () => null }));
 jest.mock('../components/fx/PixelBurst', () => ({ PixelBurst: () => null }));
 jest.mock('../components/fx/CelebrationOverlay', () => ({ CelebrationOverlay: () => null }));
 

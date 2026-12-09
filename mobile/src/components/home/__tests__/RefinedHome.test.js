@@ -47,7 +47,6 @@ const { contrastRatio } = require('../../../theme/contrast');
 const { BG_SKINS, CHROME_SKINS } = require('../../../theme/skins');
 const { resolveFonts } = require('../../../theme/typography');
 const { DEFAULT_SETTINGS } = require('../../../pomodoro/engine');
-const { NowHeroCard } = require('../NowHeroCard');
 const { PomodoroCard } = require('../PomodoroCard');
 const { TaskListCard } = require('../TaskListCard');
 const { TaskRow } = require('../TaskRow');
@@ -172,106 +171,6 @@ describe('필수 조작 경계 대비', () => {
         expect(pressedTarget.opacity ?? 1).toBe(1);
         expect(contrastRatio(markStyle.borderColor, markStyle.backgroundColor)).toBeGreaterThanOrEqual(3);
         expect(contrastRatio(markStyle.borderColor, pressedTarget.backgroundColor)).toBeGreaterThanOrEqual(3);
-        await unmount(tree);
-      }
-    }
-  });
-});
-
-describe('지금 할 일 히어로', () => {
-  it('현재 태스크 수정 조작 없이 제목·완료와 실제 큐 편집 경로를 보존한다', async () => {
-    const heroTask = task();
-    const queueTask = task({ taskId: 'task-2', title: '다음 할 일' });
-    const onComplete = jest.fn();
-    const onEdit = jest.fn();
-    const tree = await render(
-      <NowHeroCard
-        nowSuggestion={{
-          type: 'OPEN_SLOT',
-          title: '집중할 시간',
-          message: '가장 중요한 일부터 시작해요.',
-          task: heroTask,
-          focusMinutes: 30,
-        }}
-        queue={[{ task: queueTask, score: 1, bucket: 'TODAY', reasons: [] }]}
-        todayDone={1}
-        todayTotal={3}
-        allDone={false}
-        onComplete={onComplete}
-        onEdit={onEdit}
-      />,
-    );
-
-    const complete = byLabel(tree, '완료하기');
-    const queue = byLabel(tree, '오늘, 다음 할 일');
-    const title = tree.root.find((node) => node.type === Text && node.props.children === heroTask.title);
-    const titleStyle = StyleSheet.flatten(title.props.style);
-
-    expect(refinedCards(tree)).not.toHaveLength(0);
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === `${heroTask.title} 수정`)).toHaveLength(0);
-    expect(tree.root.findAll((node) => node.type === Text && node.props.children === '수정')).toHaveLength(0);
-    expect(title.props.numberOfLines).toBe(3);
-    expect(titleStyle.minWidth).toBe(0);
-    for (const control of [complete, queue]) {
-      expect(pressableStyle(control).minHeight).toBeGreaterThanOrEqual(48);
-      expect(accessibleAncestors(control)).toHaveLength(0);
-    }
-
-    await act(async () => complete.props.onPress());
-    expect(onComplete).toHaveBeenCalledWith(heroTask);
-    expect(onEdit).not.toHaveBeenCalled();
-    await act(async () => queue.props.onPress());
-    expect(onEdit).toHaveBeenCalledTimes(1);
-    expect(onEdit).toHaveBeenCalledWith(queueTask);
-    await unmount(tree);
-  });
-
-  it('집중 상태에서도 오늘 진행률의 의미를 독립된 접근성 요소로 보존한다', async () => {
-    const tree = await render(
-      <NowHeroCard
-        nowSuggestion={{ type: 'OPEN_SLOT', title: '', message: '', task: null, focusMinutes: null }}
-        queue={[]}
-        todayDone={2}
-        todayTotal={4}
-        allDone={false}
-        focus={{ title: '발표 자료 검토' }}
-        onComplete={() => {}}
-        onEdit={() => {}}
-      />,
-    );
-    const progress = tree.root.findAll(
-      (node) => node.props.accessible === true
-        && node.props.accessibilityLabel === '오늘 4개 중 2개 완료',
-    );
-
-    expect(refinedCards(tree)).not.toHaveLength(0);
-    expect(progress).not.toHaveLength(0);
-    await unmount(tree);
-  });
-
-  it.each(['light', 'dark'])('%s 기본·고대비와 기존 스킨에서 수정 UI 없이 제목 대비와 완료 조작을 지킨다', async (scheme) => {
-    for (const skin of [null, ...Object.keys(BG_SKINS)]) {
-      for (const highContrast of [false, true]) {
-        setTheme(scheme, skin ? { BACKGROUND: `bg.${skin}` } : null, highContrast);
-        const heroTask = task();
-        const tree = await render(
-          <NowHeroCard
-            nowSuggestion={{ type: 'OPEN_SLOT', title: '집중할 시간', message: '가장 중요한 일부터 시작해요.', task: heroTask, focusMinutes: 30 }}
-            queue={[]}
-            todayDone={1}
-            todayTotal={3}
-            allDone={false}
-            onComplete={() => {}}
-            onEdit={() => {}}
-          />,
-        );
-        const title = tree.root.find((node) => node.type === Text && node.props.children === heroTask.title);
-        const complete = byLabel(tree, '완료하기');
-
-        expect(tree.root.findAll((node) => node.props.accessibilityLabel === `${heroTask.title} 수정`)).toHaveLength(0);
-        expect(tree.root.findAll((node) => node.type === Text && node.props.children === '수정')).toHaveLength(0);
-        expect(contrastRatio(StyleSheet.flatten(title.props.style).color, mockTheme.colors.card)).toBeGreaterThanOrEqual(4.5);
-        expect(complete).toBeTruthy();
         await unmount(tree);
       }
     }

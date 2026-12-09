@@ -11,11 +11,10 @@ import { PomodoroCard } from '../../src/components/home/PomodoroCard';
 import { TaskListCard } from '../../src/components/home/TaskListCard';
 import type { TogglePos } from '../../src/components/home/TaskRow';
 import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
-import { CoinToast } from '../../src/components/fx/CoinToast';
 import { PixelBurst } from '../../src/components/fx/PixelBurst';
 import { CelebrationOverlay } from '../../src/components/fx/CelebrationOverlay';
+import { useMinuteClock } from '../../src/hooks/useMinuteClock';
 import { useContentFrame } from '../../src/layout/useContentFrame';
-import { calcCompletionCoins } from '../../src/tasks/rewards';
 import { RetroButton } from '../../src/components/retro/RetroButton';
 import { RetroCard } from '../../src/components/retro/RetroCard';
 import { useToast } from '../../src/components/retro/ToastProvider';
@@ -23,7 +22,7 @@ import { deriveState } from '../../src/pomodoro/engine';
 import { getSession, reconcile, subscribe, takePendingSettleResult } from '../../src/pomodoro/store';
 import { useAiUsage, usePlanning, useToggleTask } from '../../src/query/hooks';
 import { isToday } from '../../src/tasks/dates';
-import { buildHeroQueue } from '../../src/tasks/heroQueue';
+import { heroModel } from '../../src/tasks/heroModel';
 import { useTheme } from '../../src/theme/useTheme';
 
 export default function HomeScreen() {
@@ -35,8 +34,8 @@ export default function HomeScreen() {
   const aiUsage = useAiUsage();
   const toggle = useToggleTask();
 
+  const now = useMinuteClock();
   const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
-  const [coinToast, setCoinToast] = useState<{ id: number; coins: number; taskTitle: string } | null>(null);
   const [showRocket, setShowRocket] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -47,7 +46,7 @@ export default function HomeScreen() {
   }, []);
 
   // 오늘 진행률 (웹 DashboardPage 파생 로직 이식)
-  const { todayDone, todayTotal, allDone } = useMemo(() => {
+  const { allDone } = useMemo(() => {
     const todayTasks = (planning.data?.tasks ?? []).filter(
       (t) => isToday(t.deadline) && t.status !== 'CANCELLED',
     );
@@ -66,12 +65,6 @@ export default function HomeScreen() {
         { taskId: task.taskId, status: next },
         {
           onError: (e) => toast.error(getApiErrorMessage(e, '상태 변경에 실패했어요.')),
-          onSuccess: (data) => {
-            if (next !== 'DONE') return;
-            // 서버 실지급액 신뢰 — 점감으로 0이면 토스트 생략 (|| 폴백 금지)
-            const coins = data.coinsGranted ?? calcCompletionCoins(task);
-            if (coins > 0) setCoinToast({ id: Date.now(), coins, taskTitle: task.title });
-          },
         },
       );
     },
@@ -88,8 +81,9 @@ export default function HomeScreen() {
     prevAllDone.current = allDone;
   }, [allDone, planning.isLoading, planning.data, reduceMotion]);
 
+  // TODO(Task 14): 완료 연출(되돌리기·코인 튀김)과 실제 완료 Promise를 여기에 잇는다.
   const completeTask = useCallback(
-    (task: TaskResponse) => toggleTask(task, 'DONE'),
+    async (task: TaskResponse) => toggleTask(task, 'DONE'),
     [toggleTask],
   );
 
@@ -115,17 +109,17 @@ export default function HomeScreen() {
     [toast, refresh],
   );
   const pomoSession = getSession();
-  const heroFocus =
-    pomoSession && pomoSession.pausedAt == null && pomoSession.taskTitle
+  const heroFocusId =
+    pomoSession && pomoSession.pausedAt == null && pomoSession.taskId
     && deriveState(pomoSession, pomoNow).phase === 'FOCUS'
-      ? { title: pomoSession.taskTitle }
+      ? pomoSession.taskId
       : null;
   // 페이즈 전환은 store 이벤트가 없으므로(시간 경과) 집중 표시 중에만 가볍게 재파생
   useEffect(() => {
-    if (!heroFocus) return;
+    if (!heroFocusId) return;
     const t = setInterval(() => setPomoNow(Date.now()), 15_000);
     return () => clearInterval(t);
-  }, [heroFocus != null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [heroFocusId != null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 탭 재진입 시 리페치 + 백그라운드 경과 세트 정산 — 정산 결과 표시는 위 구독(보류 소비)이 담당
   const { refetch: refetchPlanning } = planning;
@@ -173,19 +167,7 @@ export default function HomeScreen() {
         )}
         {planning.data && (
           <>
-            <NowHeroCard
-              nowSuggestion={planning.data.nowSuggestion}
-              queue={buildHeroQueue(
-                planning.data,
-                allDone ? null : planning.data.nowSuggestion?.task?.taskId ?? null,
-              )}
-              todayDone={todayDone}
-              todayTotal={todayTotal}
-              allDone={allDone}
-              focus={heroFocus}
-              onComplete={completeTask}
-              onEdit={editTask}
-            />
+            <NowHeroCard {...heroModel(planning.data, heroFocusId, now)} onComplete={completeTask} />
             <PomodoroCard />
             <TaskListCard
               sections={planning.data.sections}
@@ -206,14 +188,6 @@ export default function HomeScreen() {
           onDone={() => setBursts((prev) => prev.filter((p) => p.id !== b.id))}
         />
       ))}
-      {coinToast && (
-        <CoinToast
-          key={coinToast.id}
-          coins={coinToast.coins}
-          taskTitle={coinToast.taskTitle}
-          onDone={() => setCoinToast(null)}
-        />
-      )}
       {showRocket && <CelebrationOverlay onDone={() => setShowRocket(false)} />}
 
       <TaskDetailSheet ref={detailRef} />

@@ -82,7 +82,7 @@ export function BigCheckButton({ visibleLabel = '완료하기', label, done = fa
             <PixelMark name="check" size={box - 14} color={done ? colors.onAccentSoft : colors.accentFill} />
           </View>
         </PixelFrame>
-        <Text style={{ fontFamily: fonts.display, fontSize: 13, lineHeight: 17, color: colors.fg }}>{visibleLabel}</Text>
+        <Text style={{ fontFamily: fonts.displayBold, fontSize: 12, lineHeight: 18, color: colors.accentText }}>{visibleLabel}</Text>
       </View>
     </Pressable>
   );
