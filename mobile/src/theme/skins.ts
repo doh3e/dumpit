@@ -9,19 +9,24 @@
  * 주의: 웹 BACKGROUND 스킨은 `--fg`/`--sub`를 건드리지 않는다(본문 색은 기본 유지).
  * 앱도 동일하게 두어 웹과 화면이 갈리지 않게 한다.
  */
-import type { Palette } from './tokens';
+import type { BasePalette } from './tokens';
 
 /** 아이템 코드(`bg.ocean` / `chrome.ocean` / `pomo.ocean`) 공통 접미사 */
 export type SkinKey = 'ocean' | 'lavender' | 'rose' | 'sprout' | 'galaxy' | 'wood' | 'candy';
 export type Scheme = 'light' | 'dark';
 
 export type ChromeColors = { chromeBg: string; chromeLine: string };
-/** restLine = 휴식 진행 링·선(웹 --pomo-break-line). 고대비에선 restText가 채움 위 글자(크림)가 되므로 따로 둔다 */
-export type PomoColors = { focus: string; rest: string; restText: string; restLine: string; ring: string; soft: string };
+/**
+ * restLine = 휴식 진행 링·선(웹 --pomo-break-line). 고대비에선 restText가 채움 위 글자(크림)가 되므로 따로 둔다.
+ * onFocus = focus 채움 위 글자(웹 --on-pomo-focus).
+ */
+export type PomoColors = {
+  focus: string; onFocus: string; rest: string; restText: string; restLine: string; ring: string; soft: string;
+};
 
 type BgSkin = {
-  light: Partial<Palette>;
-  dark: Partial<Palette>;
+  light: Partial<BasePalette>;
+  dark: Partial<BasePalette>;
   /** 배경 타일 무늬 (--bg-pattern) */
   pattern?: { light: number; dark: number };
 };
@@ -201,32 +206,32 @@ export const CHROME_SKINS: Record<SkinKey, ChromeSkin> = {
 
 export const POMO_SKINS: Record<SkinKey, PomoSkin> = {
   ocean: {
-    light: { focus: '#2E7D8A', rest: '#DBE9EB', restText: '#286E79', soft: '#E4EFEC' },
-    dark: { focus: '#5FB8C9', rest: '#2C4F5E', restText: '#81C7D5', soft: '#1E3240' },
+    light: { focus: '#2E7D8A', onFocus: '#F4FBF9', rest: '#DBE9EB', restText: '#286E79', soft: '#E4EFEC' },
+    dark: { focus: '#5FB8C9', onFocus: '#0F1D26', rest: '#2C4F5E', restText: '#81C7D5', soft: '#1E3240' },
   },
   lavender: {
-    light: { focus: '#875FC3', rest: '#EAE3F5', restText: '#794DBB', soft: '#EEEAF4' },
-    dark: { focus: '#B79CE8', rest: '#4F4270', restText: '#C6B1ED', soft: '#32294E' },
+    light: { focus: '#875FC3', onFocus: '#FBF9FF', rest: '#EAE3F5', restText: '#794DBB', soft: '#EEEAF4' },
+    dark: { focus: '#B79CE8', onFocus: '#1D1630', rest: '#4F4270', restText: '#C6B1ED', soft: '#32294E' },
   },
   rose: {
-    light: { focus: '#BD4D62', rest: '#F4E0E3', restText: '#AA3F53', soft: '#F5E9EA' },
-    dark: { focus: '#E8899B', rest: '#603D46', restText: '#EDA3B1', soft: '#3A282E' },
+    light: { focus: '#BD4D62', onFocus: '#FFF7F8', rest: '#F4E0E3', restText: '#AA3F53', soft: '#F5E9EA' },
+    dark: { focus: '#E8899B', onFocus: '#251318', rest: '#603D46', restText: '#EDA3B1', soft: '#3A282E' },
   },
   sprout: {
-    light: { focus: '#547F37', rest: '#E0EAD8', restText: '#4A7031', soft: '#EAF2E3' },
-    dark: { focus: '#8FBF6F', rest: '#3D5331', restText: '#A5CC8B', soft: '#1B2617' },
+    light: { focus: '#547F37', onFocus: '#F7FCF0', rest: '#E0EAD8', restText: '#4A7031', soft: '#EAF2E3' },
+    dark: { focus: '#8FBF6F', onFocus: '#131C0E', rest: '#3D5331', restText: '#A5CC8B', soft: '#1B2617' },
   },
   galaxy: {
-    light: { focus: '#636BC5', rest: '#E4E6F6', restText: '#545CC0', soft: '#E9EAF6' },
-    dark: { focus: '#8F97E8', rest: '#383863', restText: '#9CA3EB', soft: '#151329' },
+    light: { focus: '#636BC5', onFocus: '#F8F9FF', rest: '#E4E6F6', restText: '#545CC0', soft: '#E9EAF6' },
+    dark: { focus: '#8F97E8', onFocus: '#12102A', rest: '#383863', restText: '#9CA3EB', soft: '#151329' },
   },
   wood: {
-    light: { focus: '#976A38', rest: '#EDE1D1', restText: '#815A2F', soft: '#F1E5D2' },
-    dark: { focus: '#C99B5C', rest: '#513F26', restText: '#D1A973', soft: '#241B10' },
+    light: { focus: '#976A38', onFocus: '#FFF9EC', rest: '#EDE1D1', restText: '#815A2F', soft: '#F1E5D2' },
+    dark: { focus: '#C99B5C', onFocus: '#1D150A', rest: '#513F26', restText: '#D1A973', soft: '#241B10' },
   },
   candy: {
-    light: { focus: '#D62A66', rest: '#F8D9E4', restText: '#B72357', ring: '#F0C4D8', soft: '#FBE4EE' },
-    dark: { focus: '#F08CAE', rest: '#62394C', restText: '#F29EBB', ring: '#5A3A48', soft: '#402832' },
+    light: { focus: '#D62A66', onFocus: '#FFF6FA', rest: '#F8D9E4', restText: '#B72357', ring: '#F0C4D8', soft: '#FBE4EE' },
+    dark: { focus: '#F08CAE', onFocus: '#2A1220', rest: '#62394C', restText: '#F29EBB', ring: '#5A3A48', soft: '#402832' },
   },
 };
 

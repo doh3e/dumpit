@@ -1,9 +1,9 @@
-import { highContrast, palettes, retroShadow, type Palette } from '../tokens';
+import { highContrast, palettes, retroShadow, type BasePalette } from '../tokens';
 import { BG_SKINS, type SkinKey } from '../skins';
 import { composeTheme } from '../compose';
 import { contrastRatio } from '../contrast';
 
-const TEXT_KEYS: (keyof Palette)[] = ['sub', 'accentText', 'warnText', 'dangerText'];
+const TEXT_KEYS: (keyof BasePalette)[] =['sub', 'accentText', 'warnText', 'dangerText'];
 const SKIN_KEYS = Object.keys(BG_SKINS) as SkinKey[];
 const SCHEMES = ['light', 'dark'] as const;
 
@@ -26,15 +26,19 @@ describe('palettes', () => {
     expect(palettes.dark.accent).toBe('#F09355');
     expect(palettes.light.sub).toBe('#726553');
   });
+  it('구글 캘린더 고정색이 웹 .gcal-dot과 같다', () => {
+    expect(palettes.light.gcal).toBe('#5B84AE');
+    expect(palettes.dark.gcal).toBe('#7FA8D0');
+  });
   it('palettes에 accent2 키가 없다', () => {
-    const sets: Partial<Palette>[] = [
+    const sets: Partial<BasePalette>[] = [
       palettes.light, palettes.dark, highContrast.light, highContrast.dark,
       ...SKIN_KEYS.flatMap((k) => [BG_SKINS[k].light, BG_SKINS[k].dark]),
     ];
     for (const p of sets) expect(Object.keys(p).filter((key) => key.startsWith('accent2'))).toEqual([]);
   });
   it('기본 값이 설계 표와 같다', () => {
-    const pick = (p: Palette) => ({
+    const pick = (p: BasePalette) => ({
       accentFill: p.accentFill, accentText: p.accentText, accentSoft: p.accentSoft, onAccentSoft: p.onAccentSoft,
     });
     expect(pick(palettes.light)).toEqual({

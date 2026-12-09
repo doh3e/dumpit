@@ -1,5 +1,6 @@
 import { composeTheme } from '../compose';
 import { contrastRatio } from '../contrast';
+import { mixHex } from '../mix';
 import { BG_SKINS, CHROME_SKINS, POMO_SKINS, skinKey, type SkinKey } from '../skins';
 import { highContrast, palettes, pomoDefaults, type Palette } from '../tokens';
 
@@ -35,14 +36,114 @@ describe('skinKey', () => {
 
 describe('composeTheme', () => {
   it('미장착이면 기본 팔레트 그대로', () => {
-    const { colors, pomo, bgPattern, chromeDeco } = composeTheme('light', null);
-    expect(colors).toEqual(palettes.light);
+    const { colors, pomo, bgPattern, chromeDeco, chromeEquipped } = composeTheme('light', null);
+    const p = palettes.light;
+    expect(colors).toMatchObject(p);
+    expect({
+      pxLine: colors.pxLine, pxDot: colors.pxDot, highlight: colors.highlight,
+      accentDrop: colors.accentDrop, gcal: colors.gcal,
+    }).toEqual({
+      pxLine: p.edge,
+      pxDot: mixHex(p.line, p.edge, 0.8),
+      highlight: mixHex(p.accent, p.card, 0.42),
+      accentDrop: mixHex(p.accentFill, p.edge, 0.62),
+      gcal: '#5B84AE',
+    });
     expect(pomo).toEqual({
-      focus: palettes.light.accentFill, rest: palettes.light.accentSoft, restText: palettes.light.onAccentSoft,
-      restLine: palettes.light.accentText, ring: pomoDefaults.light.ring, soft: pomoDefaults.light.soft,
+      focus: p.accentFill, onFocus: p.onAccent, rest: p.accentSoft, restText: p.onAccentSoft,
+      restLine: p.accentText, ring: pomoDefaults.light.ring, soft: pomoDefaults.light.soft,
     });
     expect(bgPattern).toBeNull();
     expect(chromeDeco).toBeNull();
+    expect(chromeEquipped).toBe(false);
+  });
+
+  it('pxLine: 라이트 = edge, 다크 = 크림 50%, 다크 고대비 = 크림 78%', () => {
+    expect(composeTheme('light', null).colors.pxLine).toBe('#3A2C21');
+    expect(composeTheme('light', null, { highContrast: true }).colors.pxLine).toBe('#1A120C');
+    expect(composeTheme('dark', null).colors.pxLine).toBe('#8F878D');
+    expect(composeTheme('dark', null, { highContrast: true }).colors.pxLine).toBe('#C6BEB7');
+    // 배경 스킨이 card를 바꾸므로 파생은 합성 뒤에 계산된다
+    expect(composeTheme('dark', { BACKGROUND: 'bg.ocean' }).colors.pxLine).toBe('#888E8C');
+    expect(composeTheme('light', { BACKGROUND: 'bg.ocean' }).colors.pxLine).toBe(BG_SKINS.ocean.light.edge);
+  });
+
+  // 목록은 bg 위에 놓이므로 체크 상자·계단 테두리의 실제 이웃은 bg다
+  it('8 배경 × 라이트/다크 × 일반/고대비에서 pxLine이 bg 위 3:1 이상', () => {
+    const failures: string[] = [];
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const hc of [false, true]) {
+          const c = composeTheme(scheme, background ? { BACKGROUND: background } : null, { highContrast: hc }).colors;
+          const ratio = contrastRatio(c.pxLine, c.bg);
+          if (ratio < 3) {
+            failures.push(`${background ?? 'default'}/${scheme}/${hc ? 'high' : 'normal'} ${c.pxLine} on ${c.bg} = ${ratio.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('8 배경 × 라이트/다크 × 일반/고대비에서 fg가 highlight 위 4.5:1(고대비 7:1) 이상', () => {
+    const failures: string[] = [];
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const hc of [false, true]) {
+          const c = composeTheme(scheme, background ? { BACKGROUND: background } : null, { highContrast: hc }).colors;
+          expect(c.highlight).toBe(mixHex(c.accent, c.card, hc ? 0.31 : 0.42));
+          const min = hc ? 7 : 4.5;
+          const ratio = contrastRatio(c.fg, c.highlight);
+          if (ratio < min) {
+            failures.push(`${background ?? 'default'}/${scheme}/${hc ? 'high' : 'normal'} ${c.fg} on ${c.highlight} = ${ratio.toFixed(2)} < ${min}`);
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('CHROME 스킨을 끼웠을 때만 chromeEquipped', () => {
+    expect(composeTheme('light', null).chromeEquipped).toBe(false);
+    expect(composeTheme('light', { BACKGROUND: 'bg.ocean', POMODORO: 'pomo.ocean' }).chromeEquipped).toBe(false);
+    expect(composeTheme('light', { CHROME: 'chrome.deleted-skin' }).chromeEquipped).toBe(false);
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const name of SKIN_KEYS) {
+        expect(composeTheme(scheme, { CHROME: `chrome.${name}` }).chromeEquipped).toBe(true);
+        expect(composeTheme(scheme, { CHROME: `chrome.${name}` }, { highContrast: true }).chromeEquipped).toBe(true);
+      }
+    }
+  });
+
+  it('pomo.onFocus는 스킨 없으면 onAccent, 스킨이면 표 값이고 focus 위 4.5:1 이상', () => {
+    for (const background of BACKGROUNDS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const hc of [false, true]) {
+          const { colors: c, pomo } = composeTheme(
+            scheme, background ? { BACKGROUND: background } : null, { highContrast: hc },
+          );
+          const label = `${background ?? 'default'} ${scheme} ${hc ? 'hc' : 'normal'}`;
+          expect({ label, onFocus: pomo.onFocus }).toEqual({ label, onFocus: c.onAccent });
+          expectMin(pomo.onFocus, pomo.focus, 4.5, `${label} onFocus/focus`);
+        }
+      }
+    }
+    const table: Record<SkinKey, Record<'light' | 'dark', string>> = {
+      ocean: { light: '#F4FBF9', dark: '#0F1D26' },
+      lavender: { light: '#FBF9FF', dark: '#1D1630' },
+      sprout: { light: '#F7FCF0', dark: '#131C0E' },
+      galaxy: { light: '#F8F9FF', dark: '#12102A' },
+      rose: { light: '#FFF7F8', dark: '#251318' },
+      wood: { light: '#FFF9EC', dark: '#1D150A' },
+      candy: { light: '#FFF6FA', dark: '#2A1220' },
+    };
+    for (const name of SKIN_KEYS) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const { pomo } = composeTheme(scheme, { POMODORO: `pomo.${name}` });
+        expect(pomo.onFocus).toBe(table[name][scheme]);
+        expectMin(pomo.onFocus, pomo.focus, 4.5, `pomo.${name} ${scheme} onFocus/focus`);
+      }
+    }
   });
 
   it('BACKGROUND 스킨이 기본 팔레트를 덮는다', () => {
@@ -102,21 +203,17 @@ describe('composeTheme', () => {
 
   it('POMODORO는 전역 팔레트에 섞이지 않는다', () => {
     const { colors, pomo } = composeTheme('light', { POMODORO: 'pomo.rose' });
-    expect(colors).toEqual(palettes.light);
+    expect(colors).toEqual(composeTheme('light', null).colors);
     expect(pomo.focus).toBe('#BD4D62');
     expect(pomo.rest).toBe('#F4E0E3');
     expect(pomo.restText).toBe('#AA3F53');
   });
 
-  it('뽀모도로 restText/rest 4.5:1, focus 위 onAccent 4.5:1', () => {
+  it('뽀모도로 restText/rest 4.5:1', () => {
     for (const scheme of ['light', 'dark'] as const) {
       for (const name of [null, ...SKIN_KEYS]) {
         const { pomo } = composeTheme(scheme, name ? { POMODORO: `pomo.${name}` } : null);
-        // 웹 --on-pomo-focus = 같은 이름 테마의 on-accent
-        const onFocus = name ? BG_SKINS[name][scheme].onAccent! : palettes[scheme].onAccent;
-        const label = `${name ?? 'default'} ${scheme}`;
-        expectMin(pomo.restText, pomo.rest, 4.5, `${label} restText/rest`);
-        expectMin(onFocus, pomo.focus, 4.5, `${label} onAccent/focus`);
+        expectMin(pomo.restText, pomo.rest, 4.5, `${name ?? 'default'} ${scheme} restText/rest`);
       }
     }
   });
@@ -132,8 +229,8 @@ describe('composeTheme', () => {
           expect({ label, pomo }).toEqual({
             label,
             pomo: {
-              focus: c.accentFill, rest: c.accentSoft, restText: c.onAccentSoft, restLine: c.accentText,
-              ring: pomoDefaults[scheme].ring, soft: pomoDefaults[scheme].soft,
+              focus: c.accentFill, onFocus: c.onAccent, rest: c.accentSoft, restText: c.onAccentSoft,
+              restLine: c.accentText, ring: pomoDefaults[scheme].ring, soft: pomoDefaults[scheme].soft,
             },
           });
           expectMin(pomo.restText, pomo.rest, 4.5, `${label} restText/rest`);
@@ -180,7 +277,8 @@ describe('composeTheme', () => {
 
   it('미지 코드가 장착돼 있어도 기본값으로 떨어진다', () => {
     const { colors } = composeTheme('light', { BACKGROUND: 'bg.deleted-skin' });
-    expect(colors).toEqual(palettes.light);
+    expect(colors).toEqual(composeTheme('light', null).colors);
+    expect(colors).toMatchObject(palettes.light);
   });
 });
 

@@ -14,9 +14,16 @@ export type Palette = {
   onWarn: string;
   /** 탭바·앱바 크롬 (웹 --chrome-bg/--chrome-line) — CHROME 스킨 미장착 시 card/line과 같다 */
   chromeBg: string; chromeLine: string;
+  /** 구글 캘린더 고정색(웹 .gcal-dot) — 테마·스킨과 무관 */
+  gcal: string;
+  /** composeTheme이 스킨·고대비 합성 뒤 계산하는 파생 토큰: 계단 테두리(pxLine)·점선(pxDot)·형광펜 띠(highlight)·큰 체크와 ＋ 받침(accentDrop) */
+  pxLine: string; pxDot: string; highlight: string; accentDrop: string;
 };
 
-export const palettes: { light: Palette; dark: Palette } = {
+/** 파생 토큰을 뺀 원본 팔레트 — 스킨·고대비는 이 값만 덮는다 */
+export type BasePalette = Omit<Palette, 'pxLine' | 'pxDot' | 'highlight' | 'accentDrop'>;
+
+export const palettes: { light: BasePalette; dark: BasePalette } = {
   light: {
     bg: '#F7EFDF', card: '#FFFDF6', fg: '#33271E', sub: '#726553',
     line: '#E0D2B6', edge: '#3A2C21', chip: '#F0DFBB',
@@ -26,6 +33,7 @@ export const palettes: { light: Palette; dark: Palette } = {
     accentText: '#B53528', accentFill: '#D13F30', accentSoft: '#F8DFD6', onAccentSoft: '#B53528',
     warnText: '#8C5A19', dangerText: '#9E3E32', subOnChip: '#5F5445', onWarn: '#33271E',
     chromeBg: '#FFFDF6', chromeLine: '#E0D2B6',
+    gcal: '#5B84AE',
   },
   dark: {
     bg: '#1F1B2E', card: '#2B2442', fg: '#F2E9D8', sub: '#9E94A9',
@@ -37,11 +45,12 @@ export const palettes: { light: Palette; dark: Palette } = {
     // subOnChip은 더 밝은 다크 chip에서도 정적 보조 글자 대비를 유지한다.
     warnText: '#E9B44C', dangerText: '#EA9585', subOnChip: '#B5ABC0', onWarn: '#241E14',
     chromeBg: '#2B2442', chromeLine: '#413966',
+    gcal: '#7FA8D0',
   },
 };
 
 /** 사용자 선택 고대비 — 스킨 합성 뒤 마지막에 덮는다 (웹 [data-contrast="high"] 대응). accentSoft·onAccentSoft는 composeTheme이 accentFill·onAccent로 맞춘다 */
-export const highContrast: { light: Partial<Palette>; dark: Partial<Palette> } = {
+export const highContrast: { light: Partial<BasePalette>; dark: Partial<BasePalette> } = {
   light: {
     fg: '#1A120C', sub: '#53493C', line: '#987B40', edge: '#1A120C',
     accentText: '#932B20', accentFill: '#932B20',

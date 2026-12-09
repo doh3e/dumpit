@@ -13,6 +13,8 @@ type ThemeValue = {
   scheme: 'light' | 'dark';
   bgPattern: number | null;
   chromeDeco: number | null;
+  /** CHROME 스킨 장착 여부 — 미장착이면 앱바를 투명하게 둔다 */
+  chromeEquipped: boolean;
 };
 
 export function useTheme(): ThemeValue {
@@ -21,9 +23,9 @@ export function useTheme(): ThemeValue {
   if (ctx) {
     return {
       colors: ctx.colors, pomo: ctx.pomo, fonts: ctx.fonts, scheme: ctx.scheme,
-      bgPattern: ctx.bgPattern, chromeDeco: ctx.chromeDeco,
+      bgPattern: ctx.bgPattern, chromeDeco: ctx.chromeDeco, chromeEquipped: ctx.chromeEquipped,
     };
   }
-  const { colors, pomo, bgPattern, chromeDeco } = composeTheme(system, null);
-  return { colors, pomo, fonts: defaultFonts, scheme: system, bgPattern, chromeDeco };
+  const { colors, pomo, bgPattern, chromeDeco, chromeEquipped } = composeTheme(system, null);
+  return { colors, pomo, fonts: defaultFonts, scheme: system, bgPattern, chromeDeco, chromeEquipped };
 }

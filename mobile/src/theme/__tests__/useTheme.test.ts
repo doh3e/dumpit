@@ -20,22 +20,25 @@ const mocked = jest.requireMock<{
 function themePomo(scheme: 'light' | 'dark') {
   const p = palettes[scheme];
   return {
-    focus: p.accentFill, rest: p.accentSoft, restText: p.onAccentSoft, restLine: p.accentText,
+    focus: p.accentFill, onFocus: p.onAccent, rest: p.accentSoft, restText: p.onAccentSoft, restLine: p.accentText,
     ring: pomoDefaults[scheme].ring, soft: pomoDefaults[scheme].soft,
   };
 }
 
+// 파생 토큰(pxLine 등) 값은 compose.test가 검증한다 — 여기서는 폴백 경로의 모양만 본다
 it('dark 스킴이면 dark 팔레트', () => {
   mocked.mockReturnValue('dark');
   expect(useTheme()).toEqual({
-    colors: palettes.dark, pomo: themePomo('dark'), fonts, scheme: 'dark', bgPattern: null, chromeDeco: null,
+    colors: expect.objectContaining({ ...palettes.dark, pxLine: '#8F878D' }), pomo: themePomo('dark'), fonts,
+    scheme: 'dark', bgPattern: null, chromeDeco: null, chromeEquipped: false,
   });
 });
 
 it('light 스킴이면 light 팔레트', () => {
   mocked.mockReturnValue('light');
   expect(useTheme()).toEqual({
-    colors: palettes.light, pomo: themePomo('light'), fonts, scheme: 'light', bgPattern: null, chromeDeco: null,
+    colors: expect.objectContaining({ ...palettes.light, pxLine: palettes.light.edge }), pomo: themePomo('light'), fonts,
+    scheme: 'light', bgPattern: null, chromeDeco: null, chromeEquipped: false,
   });
 });
 
