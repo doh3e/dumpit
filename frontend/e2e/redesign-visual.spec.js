@@ -23,9 +23,10 @@ const PLANNING = {
   focusRecommendations: [],
 }
 
+// 서버(GoogleCalendarService.CalendarEvent)는 LocalDateTime이라 시간대 없는 문자열을 보낸다
 const EVENTS = [
-  { id: 'g1', summary: '팀 회의', start: '2026-12-09T09:00:00+09:00', end: '2026-12-09T10:00:00+09:00' },
-  { id: 'g2', summary: '치과 정기 검진', start: '2026-12-09T15:00:00+09:00', end: '2026-12-09T15:30:00+09:00' },
+  { id: 'g1', summary: '팀 회의', start: '2026-12-09T09:00:00', end: '2026-12-09T10:00:00' },
+  { id: 'g2', summary: '치과 정기 검진', start: '2026-12-09T15:00:00', end: '2026-12-09T15:30:00' },
 ]
 
 const MODES = [
