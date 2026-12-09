@@ -32,10 +32,25 @@ type Props = {
   size?: number;
   cat?: PixelCatKey;
   color?: string;
+  /** 'mono': line 층 하나만 color로 그린다(art 아이콘은 지원 안 함) */
+  tone?: 'mono';
   accessibilityLabel?: string;
 };
 
-function layersOf(icon: PixelIconData, name: PixelIconName, cat: PixelCatKey | undefined, mono: string): Layer[] {
+function layersOf(
+  icon: PixelIconData,
+  name: PixelIconName,
+  cat: PixelCatKey | undefined,
+  mono: string,
+  tone: 'mono' | undefined,
+): Layer[] {
+  if (tone === 'mono') {
+    if (icon.kind === 'art') {
+      console.error(`PixelGlyph: tone "mono" is not supported for art icon "${name}"`);
+    } else {
+      return [{ d: icon.line, color: mono }];
+    }
+  }
   switch (icon.kind) {
     case 'cat': {
       if (!cat) console.error(`PixelGlyph: cat color required for "${name}"`);
@@ -53,7 +68,7 @@ function layersOf(icon: PixelIconData, name: PixelIconName, cat: PixelCatKey | u
   }
 }
 
-export default function PixelGlyph({ name, size = PIXEL_GRID, cat, color, accessibilityLabel }: Props) {
+export default function PixelGlyph({ name, size = PIXEL_GRID, cat, color, tone, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   const icon: PixelIconData | undefined = PIXEL_ICONS[name];
   if (!icon) throw new Error(`PixelGlyph: unknown icon "${name}"`);
@@ -65,7 +80,7 @@ export default function PixelGlyph({ name, size = PIXEL_GRID, cat, color, access
 
   return (
     <Svg width={dp} height={dp} viewBox={`0 0 ${PIXEL_GRID} ${PIXEL_GRID}`} {...a11y}>
-      {layersOf(icon, name, cat, color ?? colors.fg)
+      {layersOf(icon, name, cat, color ?? colors.fg, tone)
         .filter((layer): layer is PixelArtLayer => Boolean(layer.d))
         .map((layer, i) => <Path key={i} d={layer.d} fill={layer.color} />)}
     </Svg>

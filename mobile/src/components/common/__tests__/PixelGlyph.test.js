@@ -132,6 +132,20 @@ describe('PixelGlyph', () => {
     act(() => tree.unmount());
   });
 
+  it('tone="mono"는 선 한 겹만 color로 그린다', () => {
+    const { paths, tree } = renderGlyph({ name: 'routine', tone: 'mono', color: '#123456' });
+    expect(paths).toEqual([{ d: PIXEL_ICONS.routine.line, fill: '#123456' }]);
+    act(() => tree.unmount());
+  });
+
+  it('art에 tone="mono"를 주면 console.error 후 원래 층으로 그린다', () => {
+    const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { paths, tree } = renderGlyph({ name: 'calendar', tone: 'mono' });
+    expect(err).toHaveBeenCalledWith('PixelGlyph: tone "mono" is not supported for art icon "calendar"');
+    expect(paths).toEqual(PIXEL_ICONS.calendar.layers.map(({ d, color }) => ({ d, fill: color })));
+    act(() => tree.unmount());
+  });
+
   it('없는 이름은 throw', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderGlyph({ name: 'nope' })).toThrow('PixelGlyph: unknown icon "nope"');
