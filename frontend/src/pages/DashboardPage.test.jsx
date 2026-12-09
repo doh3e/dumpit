@@ -369,6 +369,8 @@ describe('DashboardPage', () => {
     await heroRegion()
     fireEvent.click(heroCheck())
     await screen.findByRole('button', { name: '되돌리기' })
+    // 알림의 닫힘 타이머는 effect에서 시작한다 — 시간을 돌리기 전에 effect를 비운다
+    await act(async () => {})
 
     act(() => { vi.advanceTimersByTime(3900) })
     expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument()

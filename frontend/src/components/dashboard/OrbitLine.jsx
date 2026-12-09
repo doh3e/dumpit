@@ -20,6 +20,14 @@ function dotName(item, time) {
   return `${item.title}, ${time} 마감${minutes ? `, ${minutes}` : ''}${item.done ? ', 끝냄' : ''}`
 }
 
+// 행성 상자(지금 위치 가운데 ± 반폭)가 끝 글자와 가로로 겹치는지. 세로는 늘 겹친다(행성 8~40px, 끝 글자 22px부터).
+// 둘 다 .orbit-line 왼쪽 끝 기준 px다. 아직 재지 못했으면(폭 0) 겹치지 않는 것으로 본다.
+function coversLabel(planetCenter, planetSize, label) {
+  if (!label || label.width <= 0) return false
+  const half = planetSize / 2
+  return planetCenter - half < label.left + label.width && planetCenter + half > label.left
+}
+
 function layoutDots(items, start, end, minGap) {
   const dots = (items ?? [])
     .filter((item) => item?.at instanceof Date && !Number.isNaN(item.at.getTime()))
@@ -43,6 +51,9 @@ export default function OrbitLine({ startHour = DEFAULT_START_HOUR, endHour = DE
 
   const lineRef = useRef(null)
   const probeRef = useRef(null)
+  const startLabelRef = useRef(null)
+  const endLabelRef = useRef(null)
+  const [ends, setEnds] = useState({ width: 0, start: null, end: null })
   const tipRef = useRef(null)
   const pinnedDotRef = useRef(null)
   const [hoverId, setHoverId] = useState(null)
@@ -79,22 +90,28 @@ export default function OrbitLine({ startHour = DEFAULT_START_HOUR, endHour = DE
     return () => document.removeEventListener('mousedown', onMouseDown)
   }, [pinnedId])
 
-  // 글자 크기 설정(rem)도 글자 너비를 바꾸므로 줄과 견본 글자를 함께 지켜본다.
+  // 글자 크기 설정(rem)도 글자 너비를 바꾸므로 줄과 견본 글자·끝 글자를 함께 지켜본다.
   useLayoutEffect(() => {
     const line = lineRef.current
     const probe = probeRef.current
+    const startLabel = startLabelRef.current
+    const endLabel = endLabelRef.current
     if (!line || !probe) return undefined
+    const box = (el) => (el ? { left: el.offsetLeft, width: el.offsetWidth } : null)
     const measure = () => {
       const width = line.getBoundingClientRect().width
       const labelWidth = probe.offsetWidth
       const needed = width > 0 && labelWidth > 0 ? ((labelWidth + LABEL_SPACE_PX) / width) * 100 : 0
       setLabelGap(Math.max(LABEL_MIN_GAP, needed))
+      setEnds({ width, start: box(startLabel), end: box(endLabel) })
     }
     measure()
     if (typeof ResizeObserver !== 'function') return undefined
     const observer = new ResizeObserver(measure)
     observer.observe(line)
     observer.observe(probe)
+    if (startLabel) observer.observe(startLabel)
+    if (endLabel) observer.observe(endLabel)
     return () => observer.disconnect()
   }, [])
 
@@ -134,6 +151,10 @@ export default function OrbitLine({ startHour = DEFAULT_START_HOUR, endHour = DE
   }
 
   const sprite = planet ?? PLANET_SPRITES.default
+  // 행성은 옮기지 않는다 — 9시 전·22시 뒤처럼 행성이 줄 끝 시각 글자를 덮으면 그 글자만 숨긴다(장식 글자, 시각은 점 이름이 전한다)
+  const planetCenter = ends.width > 0 ? (ends.width * nowPos) / 100 : null
+  const hideStart = planetCenter != null && coversLabel(planetCenter, planetSize, ends.start)
+  const hideEnd = planetCenter != null && coversLabel(planetCenter, planetSize, ends.end)
   const shownMinutes = shown ? minutesText(shown.item.minutes) : ''
 
   return (
@@ -141,8 +162,22 @@ export default function OrbitLine({ startHour = DEFAULT_START_HOUR, endHour = DE
       <div className="orbit-rail" aria-hidden="true" />
       <div className="orbit-passed" style={{ width: `${nowPos}%` }} aria-hidden="true" />
       <span ref={probeRef} className="orbit-probe font-dungeon text-xs" aria-hidden="true">00:00</span>
-      <span className="orbit-end orbit-end-start font-dungeon text-xs text-sub" aria-hidden="true">{start}시</span>
-      <span className="orbit-end orbit-end-end font-dungeon text-xs text-sub" aria-hidden="true">{end}시</span>
+      <span
+        ref={startLabelRef}
+        className="orbit-end orbit-end-start font-dungeon text-xs text-sub"
+        style={{ visibility: hideStart ? 'hidden' : undefined }}
+        aria-hidden="true"
+      >
+        {start}시
+      </span>
+      <span
+        ref={endLabelRef}
+        className="orbit-end orbit-end-end font-dungeon text-xs text-sub"
+        style={{ visibility: hideEnd ? 'hidden' : undefined }}
+        aria-hidden="true"
+      >
+        {end}시
+      </span>
       {dots.map(({ item, pos, time, labelHidden }) => (
         <Fragment key={item.id}>
           <button

@@ -240,6 +240,66 @@ describe('OrbitLine 가까운 시각(Review Focus 2)', () => {
   })
 })
 
+describe('OrbitLine 행성과 줄 끝 시각 글자', () => {
+  // 줄 폭 width, "9시" 30px(left -2px), "22시" 36px(right -2px), 행성 32px(dpr 1)
+  function mockLayout(width) {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function w() {
+      if (this.classList.contains('orbit-probe')) return 37
+      if (this.classList.contains('orbit-end-start')) return 30
+      if (this.classList.contains('orbit-end-end')) return 36
+      return 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function l() {
+      if (this.classList.contains('orbit-end-start')) return -2
+      if (this.classList.contains('orbit-end-end')) return width + 2 - 36
+      return 0
+    })
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      if (this.classList.contains('orbit-line')) return { left: 0, right: width, width, top: 0, bottom: 80, height: 80, x: 0, y: 0 }
+      return { left: 0, right: 0, width: 0, top: 0, bottom: 0, height: 0, x: 0, y: 0 }
+    })
+  }
+  const ends = (container) => ['.orbit-end-start', '.orbit-end-end']
+    .map((sel) => container.querySelector(sel).style.visibility)
+
+  it('지금이 시작 전이면 행성이 덮는 "9시"만 숨는다', () => {
+    mockLayout(316)
+    const { container } = renderOrbit({ now: at(8, 30) })
+    expect(ends(container)).toEqual(['hidden', ''])
+    expect(container.querySelector('.orbit-end-start')).toHaveTextContent('9시')
+  })
+
+  it('지금이 끝 뒤면 행성이 덮는 "22시"만 숨는다', () => {
+    mockLayout(316)
+    const { container } = renderOrbit({ now: at(22, 30) })
+    expect(ends(container)).toEqual(['', 'hidden'])
+  })
+
+  it('낮에는 둘 다 보이고 행성 위치는 그대로다', () => {
+    mockLayout(316)
+    const { container } = renderOrbit({ now: NOW })
+    expect(ends(container)).toEqual(['', ''])
+    expect(planetBox(container).style.left).toBe(`${orbitPos(NOW, 9, 22)}%`)
+  })
+
+  it('겹침은 px로 잰다 — 21:00은 좁은 줄에서는 덮어서 숨고 넓은 줄에서는 보인다', () => {
+    mockLayout(316)
+    const narrow = renderOrbit({ now: at(21) })
+    expect(ends(narrow.container)).toEqual(['', 'hidden'])
+    narrow.unmount()
+    vi.restoreAllMocks()
+
+    mockLayout(1004)
+    const { container } = renderOrbit({ now: at(21) })
+    expect(ends(container)).toEqual(['', ''])
+  })
+
+  it('아직 재지 못했으면(폭 0) 숨기지 않는다', () => {
+    const { container } = renderOrbit({ now: at(8, 30) })
+    expect(ends(container)).toEqual(['', ''])
+  })
+})
+
 describe('OrbitLine 말풍선', () => {
   const tooltip = () => screen.queryByRole('tooltip')
 
