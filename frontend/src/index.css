@@ -706,6 +706,59 @@ body {
     text-underline-offset: 3px;
   }
 
+  /* 궤도선: 점·행성 left %는 OrbitLine이 0~100으로 잘라 넣으므로 줄 밖으로 나가지 않는다 */
+  .orbit-line { position: relative; isolation: isolate; height: 80px; margin: 24px 6px 4px; }
+  .orbit-line .orbit-rail { position: absolute; left: 0; right: 0; top: 44px; border-top: 2px dotted var(--sub); pointer-events: none; }
+  .orbit-line .orbit-passed { position: absolute; left: 0; top: 44px; border-top: 2px solid var(--accent-fill); pointer-events: none; }
+  .orbit-line .orbit-end { position: absolute; top: 22px; pointer-events: none; }
+  .orbit-line .orbit-end-start { left: -2px; }
+  .orbit-line .orbit-end-end { right: -2px; }
+  /* 점은 .px-hit(:where, 특이도 0)보다 특이도가 높아 absolute가 이긴다 */
+  .orbit-line .orbit-dot {
+    position: absolute;
+    top: 39px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    padding: 0;
+    border: 0;
+    background: var(--card);
+    box-shadow: inset 0 0 0 2px var(--px-line);
+  }
+  .orbit-line .orbit-dot[data-done] { background: var(--accent-fill); box-shadow: inset 0 0 0 2px var(--accent-fill); }
+  /* 가까운 점끼리 44px 조작 영역이 겹친다 — 영역(::before)을 모든 점 상자 아래로 내려(.orbit-line이 쌓임 맥락)
+     점 위를 누르면 늘 그 점이 잡히게 한다. 없으면 뒤 점의 영역이 앞 점을 덮는다 */
+  .orbit-line .orbit-dot::before { z-index: -1; }
+  .orbit-line .orbit-time { position: absolute; top: 58px; transform: translateX(-50%); white-space: nowrap; pointer-events: none; }
+  .orbit-line .orbit-probe { position: absolute; top: 58px; left: 0; visibility: hidden; white-space: nowrap; pointer-events: none; }
+  .orbit-line .orbit-planet { position: absolute; top: 8px; pointer-events: none; }
+  .orbit-line .orbit-now { position: absolute; top: -14px; transform: translateX(-50%); white-space: nowrap; pointer-events: none; }
+  /* .px-pop의 margin 2px은 흐름 배치용이다 — 절대 위치에서는 가운데를 2px 밀므로 지운다.
+     bottom 54px: 상자 아래가 줄 틀 위에서 26px, 꼬리 끝이 34px로 점(39px) 5px 위다(시안 track7 간격) */
+  .orbit-line .orbit-tip {
+    position: absolute;
+    bottom: 54px;
+    z-index: 6;
+    width: max-content;
+    max-width: min(230px, calc(100% + 12px));
+    margin: 0;
+    padding: 8px 12px;
+    transform: translateX(calc(-50% + var(--tip-shift, 0px)));
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .orbit-line .orbit-tip::before {
+    content: "";
+    position: absolute;
+    bottom: -8px;
+    left: calc(50% - var(--tip-shift, 0px));
+    margin-left: -4px;
+    width: 8px;
+    height: 6px;
+    background: var(--px-line);
+    clip-path: polygon(0 0, 8px 0, 8px 4px, 6px 4px, 6px 6px, 2px 6px, 2px 4px, 0 4px);
+  }
+
   .px-btn {
     font-family: 'DungGeunMo', 'Malgun Gothic', monospace;
     font-size: .875rem;
