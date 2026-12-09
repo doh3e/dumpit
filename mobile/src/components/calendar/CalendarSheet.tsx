@@ -1,9 +1,10 @@
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { forwardRef } from 'react';
+import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetFocus } from '../../a11y/useSheetFocus';
 import type { TaskResponse } from '../../api/types';
+import { useCalendarImport } from '../../hooks/useCalendarImport';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
@@ -29,10 +30,25 @@ export const CalendarSheet = forwardRef<BottomSheetModal, Props>(
     // 날짜를 고르면 목록이 격자 아래로 붙는다 — 화면 비율로 자르지 않고 남은 높이까지 키운다
     const maxContentHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
     const { headingRef, onChange } = useSheetFocus();
+    // 시트 내용은 닫힐 때 언마운트된다 — 가져오기 잠금은 여기(항상 마운트)에 둬야 닫았다 열어도 남는다
+    const { importStateOf, onImport } = useCalendarImport({ tasks, onTaskAdded, syncKey });
+
+    // gorhom은 렌더마다 새 핸들을 내준다 — 위임 객체를 한 번 내줘서 콜백 ref·객체 ref 모두 최신 시트를 부르게 한다
+    const sheetRef = useRef<BottomSheetModal>(null);
+    useImperativeHandle(ref, (): BottomSheetModal => ({
+      present: (...args) => sheetRef.current?.present(...args),
+      dismiss: (...args) => sheetRef.current?.dismiss(...args),
+      snapToIndex: (...args) => sheetRef.current?.snapToIndex(...args),
+      snapToPosition: (...args) => sheetRef.current?.snapToPosition(...args),
+      expand: (...args) => sheetRef.current?.expand(...args),
+      collapse: (...args) => sheetRef.current?.collapse(...args),
+      close: (...args) => sheetRef.current?.close(...args),
+      forceClose: (...args) => sheetRef.current?.forceClose(...args),
+    }), []);
 
     return (
       <BottomSheetModal
-        ref={ref}
+        ref={sheetRef}
         enableDynamicSizing
         topInset={topInset}
         maxDynamicContentSize={maxContentHeight}
@@ -55,7 +71,7 @@ export const CalendarSheet = forwardRef<BottomSheetModal, Props>(
               달력
             </Text>
             <Pressable
-              onPress={() => (ref as React.RefObject<BottomSheetModal | null>)?.current?.dismiss()}
+              onPress={() => sheetRef.current?.dismiss()}
               accessibilityRole="button"
               accessibilityLabel="달력 닫기"
               style={styles.close}
@@ -65,7 +81,7 @@ export const CalendarSheet = forwardRef<BottomSheetModal, Props>(
               )}
             </Pressable>
           </View>
-          <MiniCalendar tasks={tasks} onTaskAdded={onTaskAdded} syncKey={syncKey} />
+          <MiniCalendar tasks={tasks} importStateOf={importStateOf} onImport={onImport} />
         </BottomSheetScrollView>
       </BottomSheetModal>
     );

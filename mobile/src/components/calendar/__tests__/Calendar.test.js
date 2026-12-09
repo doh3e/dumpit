@@ -19,15 +19,23 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWindowWidth, height: 780, scale: 1, fontScale: 1 }),
 }));
+// gorhom BottomSheetModal처럼 열린 동안만 내용을 마운트한다(닫으면 언마운트). onChange는 내용이 붙은 뒤에 부른다.
 jest.mock('@gorhom/bottom-sheet', () => {
   const React = require('react');
   const { View } = require('react-native');
   const Modal = React.forwardRef(function Modal({ children, onChange, ...props }, ref) {
+    const [open, setOpen] = React.useState(false);
+    const wasOpen = React.useRef(false);
     React.useImperativeHandle(ref, () => ({
-      present: () => onChange?.(0),
-      dismiss: () => { onChange?.(-1); mockDismiss(); },
+      present: () => setOpen(true),
+      dismiss: () => { setOpen(false); mockDismiss(); },
     }));
-    return <View testID="bottom-sheet-modal" {...props}>{children}</View>;
+    React.useEffect(() => {
+      if (open === wasOpen.current) return;
+      wasOpen.current = open;
+      onChange?.(open ? 0 : -1);
+    }, [open, onChange]);
+    return <View testID="bottom-sheet-modal" {...props}>{open ? children : null}</View>;
   });
   function Scroll({ children, contentContainerStyle, ...props }) {
     return <View testID="bottom-sheet-scroll-content" style={contentContainerStyle} {...props}>{children}</View>;
@@ -50,7 +58,6 @@ const { touchExtent } = require('../../../test/touch');
 const { default: PixelButton } = require('../../common/PixelButton');
 const { default: PixelDots } = require('../../common/PixelDots');
 const { default: PixelMark } = require('../../common/PixelMark');
-const { MiniCalendar } = require('../../home/MiniCalendar');
 const { CalendarSheet } = require('../CalendarSheet');
 const { CalendarView } = require('../CalendarView');
 
@@ -366,33 +373,46 @@ describe('CalendarView', () => {
   });
 });
 
-describe('MiniCalendar', () => {
-  function element(props) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        <MiniCalendar tasks={[]} onTaskAdded={jest.fn(async () => true)} syncKey={1} {...props} />
-      </QueryClientProvider>
-    );
-  }
+function sheetElement(props, ref) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <CalendarSheet ref={ref} tasks={[]} onTaskAdded={jest.fn(async () => true)} syncKey={1} {...props} />
+    </QueryClientProvider>
+  );
+}
 
-  async function renderMini(props = {}) {
-    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    let current = props;
-    const tree = await render(element(current));
+// 실제 경로 그대로 — 가져오기 상태는 시트 본문(useCalendarImport), 달력 내용은 열린 시트 안 MiniCalendar
+async function renderSheet(props = {}, { open = true } = {}) {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const ref = React.createRef();
+  let current = props;
+  const tree = await render(sheetElement(current, ref));
+  const present = async () => {
+    await act(async () => ref.current.present());
     await flush();
-    const update = async (next) => {
-      current = { ...current, ...next };
-      await act(async () => tree.update(element(current)));
-      await flush();
-    };
-    return { tree, update };
-  }
+  };
+  const dismiss = async () => {
+    await act(async () => ref.current.dismiss());
+    await flush();
+  };
+  const update = async (next) => {
+    current = { ...current, ...next };
+    await act(async () => tree.update(sheetElement(current, ref)));
+    await flush();
+  };
+  if (open) await present();
+  return { tree, ref, present, dismiss, update };
+}
 
-  async function openDay(tree, day = 10) {
-    await act(async () => pressableById(tree.root, `cal-day-${day}`).props.onPress());
-  }
+async function openDay(tree, day = 10) {
+  await act(async () => pressableById(tree.root, `cal-day-${day}`).props.onPress());
+}
 
-  const importButton = (tree, id = 'ev-1') => pressableById(tree.root, `cal-import-${id}`);
+const importButton = (tree, id = 'ev-1') => pressableById(tree.root, `cal-import-${id}`);
+const isMounted = (tree, id) => tree.root.findAll((n) => n.props.testID === id).length > 0;
+
+describe('MiniCalendar(시트 안) — 조회·가져오기', () => {
+  const renderMini = renderSheet;
 
   it('보이는 달의 1일 0시~말일 끝으로 일정을 불러온다', async () => {
     await renderMini();
@@ -570,17 +590,82 @@ describe('MiniCalendar', () => {
   });
 });
 
+describe('가져오기 상태는 시트를 닫았다 열어도·달을 바꿔도 남는다', () => {
+  it('진행 중에 닫았다 열면 그대로 busy이고 POST 1회, 닫힌 동안 끝난 성공은 열면 done', async () => {
+    const pending = deferred();
+    mockCreateTask.mockReturnValueOnce(pending.promise);
+    const { tree, present, dismiss } = await renderSheet({ onTaskAdded: jest.fn(async () => false) });
+    await openDay(tree);
+    await act(async () => { importButton(tree).props.onPress(); });
+    expect(mockCreateTask).toHaveBeenCalledTimes(1);
+
+    await dismiss();
+    expect(isMounted(tree, 'cal-head')).toBe(false);
+    await present();
+    await openDay(tree);
+    const busy = importButton(tree);
+    expect(texts(busy)).toEqual(['가져오는 중…']);
+    expect(busy.props.onPress).toBeUndefined();
+    expect(mockCreateTask).toHaveBeenCalledTimes(1);
+
+    await dismiss();
+    await act(async () => { pending.resolve({ taskId: 'new' }); });
+    await flush();
+    await present();
+    await openDay(tree);
+    // 성공 뒤 다시 불러오기가 실패해 tasks에 아직 없어도 done(importedIds)
+    expect(texts(importButton(tree))).toEqual(['태스크로 가져왔어요']);
+    expect(mockCreateTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('애매한 실패 뒤 잠금은 닫았다 열어도 남고, syncKey가 바뀌어야 풀린다', async () => {
+    mockCreateTask.mockRejectedValueOnce({ isAxiosError: true, response: { status: 504, data: {} } });
+    const { tree, present, dismiss, update } = await renderSheet({ onTaskAdded: jest.fn(async () => false) });
+    await openDay(tree);
+    await act(async () => importButton(tree).props.onPress());
+    await flush();
+    expect(texts(importButton(tree))).toEqual(['가져오는 중…']);
+
+    await dismiss();
+    await present();
+    await openDay(tree);
+    expect(texts(importButton(tree))).toEqual(['가져오는 중…']);
+    expect(importButton(tree).props.onPress).toBeUndefined();
+
+    await update({ syncKey: 2 });
+    expect(texts(importButton(tree))).toEqual(['+ 태스크로 가져오기']);
+    expect(mockCreateTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('진행 중에 달을 옮겼다 돌아와도 busy', async () => {
+    const pending = deferred();
+    mockCreateTask.mockReturnValueOnce(pending.promise);
+    const { tree } = await renderSheet();
+    await openDay(tree);
+    await act(async () => { importButton(tree).props.onPress(); });
+    await act(async () => pressableByLabel(tree.root, '다음 달').props.onPress());
+    await flush();
+    await act(async () => pressableByLabel(tree.root, '이전 달').props.onPress());
+    await flush();
+    await openDay(tree);
+    expect(texts(importButton(tree))).toEqual(['가져오는 중…']);
+    await act(async () => { pending.resolve({ taskId: 'new' }); });
+    await flush();
+  });
+});
+
 describe('CalendarSheet', () => {
-  async function renderSheet() {
+  it('콜백 ref로도 열고 닫힌다', async () => {
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    const ref = React.createRef();
-    const tree = await render(
-      <QueryClientProvider client={queryClient}>
-        <CalendarSheet ref={ref} tasks={[]} onTaskAdded={jest.fn(async () => true)} syncKey={1} />
-      </QueryClientProvider>,
-    );
-    return { tree, ref };
-  }
+    let handle = null;
+    const tree = await render(sheetElement({}, (instance) => { handle = instance; }));
+    expect(isMounted(tree, 'cal-head')).toBe(false);
+    await act(async () => handle.present());
+    await flush();
+    expect(isMounted(tree, 'cal-head')).toBe(true);
+    await act(async () => handle.dismiss());
+    expect(isMounted(tree, 'cal-head')).toBe(false);
+  });
 
   it('둥근 모서리 없음 — card 바탕, 위 2dp pxLine 선, 손잡이 line 40×4', async () => {
     const { tree } = await renderSheet();
@@ -614,7 +699,7 @@ describe('CalendarSheet', () => {
     jest.spyOn(ReactNative, 'findNodeHandle', 'get').mockReturnValue(
       (inst) => (inst?.props?.accessibilityRole === 'header' && inst?.props?.children === '달력' ? 101 : 999),
     );
-    const { ref } = await renderSheet();
+    const { ref } = await renderSheet({}, { open: false });
     act(() => ref.current.present());
     act(() => { jest.advanceTimersByTime(49); });
     expect(focus).not.toHaveBeenCalled();

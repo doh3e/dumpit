@@ -13,6 +13,7 @@ import { TaskListCard } from '../../src/components/home/TaskListCard';
 import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
 import { PixelBurst } from '../../src/components/fx/PixelBurst';
 import { CelebrationOverlay } from '../../src/components/fx/CelebrationOverlay';
+import { useCalendarImport } from '../../src/hooks/useCalendarImport';
 import { useMinuteClock } from '../../src/hooks/useMinuteClock';
 import { useContentFrame } from '../../src/layout/useContentFrame';
 import { RetroButton } from '../../src/components/retro/RetroButton';
@@ -138,6 +139,13 @@ export default function HomeScreen() {
     Promise.all([refetchPlanning(), refetchAiUsage()]).finally(() => setPulling(false));
   }, [refetchPlanning, refetchAiUsage]);
 
+  // TODO(Task 14): 본문 달력을 CalendarSheet로 옮기면 이 훅 호출도 지운다(시트가 안에서 부른다).
+  const calendarImport = useCalendarImport({
+    tasks: planning.data?.tasks ?? [],
+    onTaskAdded: async () => (await refetchPlanning()).isSuccess,
+    syncKey: planning.dataUpdatedAt,
+  });
+
   return (
     <View style={{ flex: 1 }}>
       <HomeAppBar me={me} aiUsage={aiUsage.data} />
@@ -179,8 +187,8 @@ export default function HomeScreen() {
             />
             <MiniCalendar
               tasks={planning.data.tasks}
-              onTaskAdded={async () => (await refetchPlanning()).isSuccess}
-              syncKey={planning.dataUpdatedAt}
+              importStateOf={calendarImport.importStateOf}
+              onImport={calendarImport.onImport}
             />
           </>
         )}
