@@ -44,6 +44,21 @@ describe('공개 페이지', () => {
     expect(screen.getByRole('link', { name: '문의하기' })).toHaveAttribute('href', 'mailto:dumpitadmin@gmail.com')
   })
 
+  it('400px 미만에서는 행성 로고를 ×2(224px)로 그린다', () => {
+    const original = window.matchMedia
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+    try {
+      renderPage(<HomePage />)
+      expect(screen.getByRole('img', { name: '덤핏' })).toHaveAttribute('width', '224')
+      cleanup()
+      window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+      renderPage(<HomePage />)
+      expect(screen.getByRole('img', { name: '덤핏' })).toHaveAttribute('width', '336')
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('로그인 실패는 상자 없이 알림 글자로 알린다', () => {
     renderPage(<HomePage />, '/?error=oauth')
     expect(screen.getByRole('alert')).toHaveTextContent('로그인에 실패했어요. 다시 시도해주세요.')

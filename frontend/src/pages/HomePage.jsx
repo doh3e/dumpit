@@ -43,14 +43,14 @@ export default function HomePage() {
       <WithdrawalPendingModal />
       <main className="land-inner flex-1 w-full">
         <section className="land-hero">
-          <PixelLogo variant="planet" scale={logoScale} />
+          <span data-land-solid className="flex"><PixelLogo variant="planet" scale={logoScale} /></span>
           {showLoginError && (
-            <p role="alert" className="land-err">로그인에 실패했어요. 다시 시도해주세요.</p>
+            <p role="alert" data-land-solid className="land-err">로그인에 실패했어요. 다시 시도해주세요.</p>
           )}
-          <h1 className="font-galmuri">생각을 쏟아내면, AI가 정리해드려요</h1>
-          <p className="land-sub">해야 할 일들이 우주먼지처럼 뒤엉켜 있나요?</p>
-          <p className="land-big font-dungeon"><span>그냥 다 쏟아내세요!</span></p>
-          <button type="button" onClick={handleGoogleLogin} className="land-gbtn font-galmuri">
+          <h1 data-land-solid className="font-galmuri">생각을 쏟아내면, AI가 정리해드려요</h1>
+          <p data-land-solid className="land-sub">해야 할 일들이 우주먼지처럼 뒤엉켜 있나요?</p>
+          <p data-land-solid className="land-big font-dungeon"><span>그냥 다 쏟아내세요!</span></p>
+          <button type="button" data-land-solid onClick={handleGoogleLogin} className="land-gbtn font-galmuri">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
               <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -59,14 +59,14 @@ export default function HomePage() {
             </svg>
             Google로 시작하기
           </button>
-          <p className="land-terms">
+          <p data-land-solid className="land-terms">
             로그인하면{' '}
             <Link to="/terms">서비스 이용약관</Link>과{' '}
             <Link to="/privacy">개인정보처리방침</Link>에 동의하는 것으로 봐요.
           </p>
         </section>
 
-        <ul className="land-feats" aria-label="기능">
+        <ul data-land-solid className="land-feats" aria-label="기능">
           {FEATURES.map(({ icon, title, desc }) => (
             <li key={title} className="land-ft">
               <span className="land-ico"><PixelIcon name={icon} tone="mono" /></span>
@@ -76,14 +76,14 @@ export default function HomePage() {
           ))}
         </ul>
 
-        <section aria-label="체험판" id="sandbox" className="land-sbx">
+        <section aria-label="체험판" id="sandbox" data-land-solid className="land-sbx">
           <h2 className="font-galmuri">로그인 전에 미리 체험해보세요</h2>
           <p className="land-note">미리보기이므로 가상의 데이터를 사용합니다.</p>
         </section>
       </main>
 
       <footer className="land-inner w-full">
-        <div className="land-foot">
+        <div data-land-solid className="land-foot">
           <span>&copy; 2026 Dumpit!</span>
           <Link to="/privacy">개인정보처리방침</Link>
           <Link to="/terms">서비스 이용약관</Link>
