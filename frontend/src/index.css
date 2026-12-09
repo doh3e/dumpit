@@ -1365,3 +1365,83 @@ body {
 .md-preview table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0.6em 0; }
 .md-preview th, .md-preview td { border: 1px solid var(--line); padding: 0.3em 0.6em; }
 .md-preview th { background: var(--chip); }
+
+/* ---- 랜딩(로그인 전): 밤하늘 고정색 — 테마·스킨과 무관. --land-* 토큰은 여기서만 정의한다 ---- */
+.landing {
+  --land-bg:#1A1628; --land-fg:#F2E9D8; --land-sub:#B9AFC6; --land-mute:#8E85A0;
+  --land-big:#FEEAA7; --land-gold:#E9B44C; --land-dot:#4F4373; --land-frame:#A79CC0;
+  --land-ink:#2B2442; --land-err:#F2A193;
+  --land-btn:#FFFDF6; --land-btn-ink:#33271E; --land-btn-base:#8E2A1F;
+  --land-rule:#3D3866; --land-hl:rgba(209,63,48,.55);
+  position: relative;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--land-bg);
+  color: var(--land-fg);
+  word-break: keep-all;
+}
+:root[data-contrast="high"] .landing { --land-mute: var(--land-sub); }
+.landing :focus-visible { outline-color: var(--land-big); }
+.land-star { position: absolute; display: block; background: var(--land-fg); pointer-events: none; }
+.land-star.s1 { width: 2px; height: 2px; opacity: .45; }
+.land-star.s2 { width: 3px; height: 3px; opacity: .75; }
+.land-star.s3 {
+  width: 3px; height: 3px; background: var(--land-gold);
+  box-shadow: 3px 0 0 var(--land-gold), -3px 0 0 var(--land-gold), 0 3px 0 var(--land-gold), 0 -3px 0 var(--land-gold);
+}
+.land-inner { position: relative; max-width: 960px; margin: 0 auto; }
+.land-hero { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 46px 24px 28px; text-align: center; }
+.land-hero h1 { margin: 0; font-size: 1.6875rem; line-height: 1.35; font-weight: 700; }
+.land-sub { margin: 0; color: var(--land-sub); font-size: .9375rem; line-height: 1.6; }
+.land-big { margin: 0; color: var(--land-big); font-size: 2.125rem; line-height: 1.2; }
+.land-big span {
+  padding: 0 6px;
+  background: linear-gradient(transparent 55%, var(--land-hl) 55%, var(--land-hl) 92%, transparent 92%);
+}
+.land-err { margin: 0; color: var(--land-err); font-size: .9375rem; font-weight: 600; }
+.land-gbtn {
+  display: flex; align-items: center; gap: 10px;
+  margin: 2px;
+  padding: 12px 22px;
+  border: 0;
+  background: var(--land-btn);
+  color: var(--land-btn-ink);
+  font-size: 1rem; font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 -2px 0 0 var(--land-btn), 0 2px 0 0 var(--land-btn), -2px 0 0 0 var(--land-btn), 2px 0 0 0 var(--land-btn),
+    0 6px 0 0 var(--land-btn-base);
+}
+.land-terms { margin: -8px 0 0; color: var(--land-mute); font-size: .75rem; line-height: 1.6; }
+.land-terms a { color: var(--land-sub); text-decoration: underline; text-underline-offset: 3px; }
+.land-feats {
+  display: grid; grid-template-columns: 1fr;
+  margin: 6px 36px 0; padding: 22px 0; list-style: none;
+  border-top: 2px dotted var(--land-dot); border-bottom: 2px dotted var(--land-dot);
+}
+.land-ft { display: flex; flex-direction: column; gap: 6px; padding: 4px 14px; }
+.land-ft + .land-ft { border-top: 2px dotted var(--land-dot); padding-top: 14px; margin-top: 10px; }
+.land-ft h2 { margin: 0; font-size: .9375rem; }
+.land-ft p { margin: 0; color: var(--land-sub); font-size: .78125rem; line-height: 1.5; }
+.land-ft .land-ico { color: var(--land-gold); }
+@media (min-width: 640px) {
+  .land-feats { grid-template-columns: repeat(2, 1fr); }
+  .land-ft + .land-ft { border-top: 0; padding-top: 4px; margin-top: 0; }
+  .land-ft:nth-child(even) { border-left: 2px dotted var(--land-dot); }
+  .land-ft:nth-child(n+3) { border-top: 2px dotted var(--land-dot); padding-top: 14px; margin-top: 10px; }
+}
+@media (min-width: 768px) {
+  .land-feats { grid-template-columns: repeat(5, 1fr); }
+  .land-ft:nth-child(n) { border-top: 0; padding-top: 4px; margin-top: 0; border-left: 2px dotted var(--land-dot); }
+  .land-ft:first-child { border-left: 0; }
+}
+.land-sbx { position: relative; margin: 40px 30px 36px; }
+.land-sbx h2 { margin: 0; text-align: center; font-size: 1.25rem; }
+.land-sbx .land-note { margin: 4px 0 14px; text-align: center; color: var(--land-mute); font-size: .78125rem; }
+.land-foot {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 22px;
+  margin: 16px 36px 0; padding: 0 0 16px;
+  border-top: 2px dotted var(--land-rule);
+  color: var(--land-mute); font-size: .75rem;
+}
+.land-foot a { display: inline-flex; align-items: center; min-height: max(44px, 2.75rem); color: inherit; }
+.land-foot a:hover { color: var(--land-fg); }

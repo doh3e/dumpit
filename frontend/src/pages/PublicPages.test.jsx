@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import HomePage from './HomePage'
@@ -8,7 +8,6 @@ import PrivacyPage from './PrivacyPage'
 import TermsPage from './TermsPage'
 import AccountDeletionPage from './AccountDeletionPage'
 
-vi.mock('../components/StarField', () => ({ default: () => null }))
 vi.mock('../components/WithdrawalPendingModal', () => ({ default: () => null }))
 vi.mock('../hooks/useDocumentTitle', () => ({
   default: () => {},
@@ -22,18 +21,32 @@ function renderPage(page, initialEntry = '/') {
 describe('공개 페이지', () => {
   afterEach(cleanup)
 
-  it('로그인 화면의 카피와 정책 링크 목적지를 유지한 refined 표면을 제공한다', () => {
+  it('로그인 화면의 카피·기능 줄·정책 링크 목적지를 제공한다', () => {
     renderPage(<HomePage />)
 
-    expect(screen.getByRole('heading', { name: '생각을 쏟아내면, AI가 정리해드려요' })).toHaveClass('page-refined-heading')
-    expect(screen.getByRole('button', { name: /Sign with Google/ })).toHaveClass('btn-refined', 'btn-refined-primary')
+    expect(screen.getByRole('heading', { level: 1, name: '생각을 쏟아내면, AI가 정리해드려요' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '덤핏' })).toBeInTheDocument()
+    expect(screen.getByText('그냥 다 쏟아내세요!')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Google로 시작하기' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: '서비스 이용약관' })).toEqual(
       expect.arrayContaining([expect.objectContaining({ pathname: '/terms' })]),
     )
     expect(screen.getAllByRole('link', { name: /개인정보.*처리방침/ })).toEqual(
       expect.arrayContaining([expect.objectContaining({ pathname: '/privacy' })]),
     )
-    expect(screen.getByRole('heading', { name: '대시보드' }).closest('.surface-refined')).toBeInTheDocument()
+    const features = screen.getByRole('list', { name: '기능' })
+    expect(within(features).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      '대시보드', '브레인덤프', '아이디어', '루틴', '마이페이지',
+    ])
+    expect(screen.queryByText(/브레인 덤프/)).toBeNull()
+    expect(screen.getByRole('region', { name: '체험판' })).toHaveAttribute('id', 'sandbox')
+    expect(screen.getByRole('heading', { name: '로그인 전에 미리 체험해보세요' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '문의하기' })).toHaveAttribute('href', 'mailto:dumpitadmin@gmail.com')
+  })
+
+  it('로그인 실패는 상자 없이 알림 글자로 알린다', () => {
+    renderPage(<HomePage />, '/?error=oauth')
+    expect(screen.getByRole('alert')).toHaveTextContent('로그인에 실패했어요. 다시 시도해주세요.')
   })
 
   it.each([
