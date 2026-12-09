@@ -14,6 +14,9 @@ import { watchSystemContrast } from '../../utils/a11y'
 import useDocumentTitle, { titleFor } from '../../hooks/useDocumentTitle'
 
 const HELP_SEEN_KEY = 'dumpit_help_seen'
+// 상자 없는 리디자인 화면에서는 다크 별 배경이 본문 사이로 흩어진 점처럼 보인다(확정 다크 시안엔 별이 없다).
+// 아직 상자가 남은 화면은 별을 유지하고, 화면을 리디자인할 때마다 여기에 더할지 정한다(6단계).
+const NO_STARFIELD = /^\/dashboard\/?$/
 
 export default function Layout() {
   const { user } = useAuth()
@@ -114,7 +117,7 @@ export default function Layout() {
       }}
     >
       <div id="a11y-announcer" role="status" aria-live="polite" aria-atomic="true" className="sr-only" />
-      <StarField />
+      {!NO_STARFIELD.test(pathname) && <StarField />}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn-retro">
         본문으로 건너뛰기
       </a>
