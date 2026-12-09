@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { fetchAiUsage } from '../api/aiUsage';
 import { fetchPlanning } from '../api/planning';
 import { patchTask } from '../api/tasks';
@@ -15,6 +16,23 @@ export function usePlanning() {
     // 위젯에서 체크하고 돌아온 직후 stale 판정과 무관하게 항상 재조회
     refetchOnWindowFocus: 'always',
   });
+}
+
+const PLANNING_HASH = hashKey(keys.planning);
+
+/**
+ * 서버에서 할 일 목록을 받아 올 때마다 1씩 오른다. 낙관 갱신(setQueryData, manual)에는 오르지 않는다.
+ * 달력 가져오기의 재확인 잠금(useCalendarImport syncKey)은 서버를 다시 봤을 때만 풀려야 한다 — dataUpdatedAt은 낙관 갱신에도 바뀐다.
+ */
+export function usePlanningSyncKey(): number {
+  const qc = useQueryClient();
+  const [syncKey, setSyncKey] = useState(0);
+  useEffect(() => qc.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.query.queryHash !== PLANNING_HASH) return;
+    if (event.action.type !== 'success' || event.action.manual) return;
+    setSyncKey((n) => n + 1);
+  }), [qc]);
+  return syncKey;
 }
 
 export function useAiUsage() {
