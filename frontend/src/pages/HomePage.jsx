@@ -1,4 +1,4 @@
-import { Suspense, lazy, useSyncExternalStore } from 'react'
+import { Component, Suspense, lazy, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { API_BASE_URL } from '../services/api'
 import LandingStars from '../components/landing/LandingStars'
@@ -8,6 +8,13 @@ import WithdrawalPendingModal from '../components/WithdrawalPendingModal'
 import useDocumentTitle, { titleFor } from '../hooks/useDocumentTitle'
 
 const LandingSandbox = lazy(() => import('../components/landing/LandingSandbox'))
+
+// 체험판 조각을 못 불러오거나 체험판이 던져도 앱 에러 바운더리까지 올라가면 로그인 버튼까지 랜딩 전체가 사라진다 — 체험판만 비운다
+class SandboxBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? null : this.props.children }
+}
 
 const FEATURES = [
   { icon: 'home', title: '대시보드', desc: '오늘 할 일과 궤도를 한눈에' },
@@ -81,9 +88,12 @@ export default function HomePage() {
         <section aria-label="체험판" id="sandbox" data-land-solid className="land-sbx">
           <h2 className="font-galmuri">로그인 전에 미리 체험해보세요</h2>
           <p className="land-note">미리보기이므로 가상의 데이터를 사용합니다.</p>
-          <Suspense fallback={<div aria-hidden="true" className="min-h-[420px]" />}>
-            <LandingSandbox />
-          </Suspense>
+          <SandboxBoundary>
+            {/* 자리 높이 = 불러온 ① 쏟아내기 화면 높이(기본 글자 크기, 390~1280px 폭 실측) — ①을 바꾸면 다시 잰다 */}
+            <Suspense fallback={<div aria-hidden="true" className="min-h-[461px]" />}>
+              <LandingSandbox />
+            </Suspense>
+          </SandboxBoundary>
         </section>
       </main>
 
