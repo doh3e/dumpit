@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Sidebar from './Sidebar'
 import * as appLinks from '../../constants/appLinks'
+import { PIXEL_ICONS } from '../../assets/pixel/icons.generated'
 
 let authValue
 const { pomodoroMock } = vi.hoisted(() => ({ pomodoroMock: vi.fn() }))
@@ -20,7 +21,7 @@ vi.mock('../../hooks/useAuth', () => ({
 
 vi.mock('../../constants/appLinks', () => ({
   DESKTOP_APP_URL: 'https://example.test/dumpit-setup.exe',
-  ANDROID_APP_URL: null,
+  ANDROID_APP_URL: 'https://play.google.com/store/apps/details?id=kr.dumpit.mobile',
 }))
 
 vi.mock('../PomodoroTimer', () => ({
@@ -112,15 +113,15 @@ describe('Sidebar', () => {
     expect(onOpenSettings).toHaveBeenCalledOnce()
   })
 
-  it('데스크톱 앱에서는 데스크톱 앱 받기를 숨기고, 안드로이드 주소가 없으면 안드로이드 링크를 숨긴다', () => {
+  it('데스크톱 앱에서는 데스크톱 앱 받기를 숨기고 안드로이드 링크는 계속 보인다', () => {
     const { unmount } = renderSidebar()
     expect(screen.getByRole('link', { name: '데스크톱 앱 받기' })).toHaveAttribute('href', appLinks.DESKTOP_APP_URL)
-    expect(screen.queryByRole('link', { name: '안드로이드 앱 받기' })).not.toBeInTheDocument()
     unmount()
 
     window.dumpitDesktop = true
     renderSidebar()
     expect(screen.queryByRole('link', { name: '데스크톱 앱 받기' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '안드로이드 앱 받기' })).toBeInTheDocument()
   })
 
   it('구역 순서는 주 메뉴, 구분, 플레이어, 구분, 보조 메뉴, 구분, 앱 받기이고 앱 받기 묶음은 맨 아래에 붙는다', () => {
@@ -150,10 +151,19 @@ describe('Sidebar', () => {
     expect(drawer.lastElementChild).toBe(group)
   })
 
-  it('안드로이드 주소가 있으면 안드로이드 앱 받기를 보인다', () => {
-    vi.spyOn(appLinks, 'ANDROID_APP_URL', 'get').mockReturnValue('https://play.test/dumpit')
+  it('안드로이드 앱 받기는 Play 스토어로 새 탭에서 열리고 android 아이콘을 쓴다', () => {
     renderSidebar()
-    expect(screen.getByRole('link', { name: '안드로이드 앱 받기' })).toHaveAttribute('href', 'https://play.test/dumpit')
+    const link = screen.getByRole('link', { name: '안드로이드 앱 받기' })
+    expect(link).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=kr.dumpit.mobile')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.getAttribute('rel')).toMatch(/noreferrer/)
+    expect(link.querySelector('svg path')).toHaveAttribute('d', PIXEL_ICONS.android.line)
+  })
+
+  it('안드로이드 주소가 없으면 안드로이드 앱 받기를 숨긴다', () => {
+    vi.spyOn(appLinks, 'ANDROID_APP_URL', 'get').mockReturnValue(null)
+    renderSidebar()
+    expect(screen.queryByRole('link', { name: '안드로이드 앱 받기' })).not.toBeInTheDocument()
   })
 
   it('관리자에게만 관리자 페이지 경로를 제공한다', () => {
