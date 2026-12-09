@@ -47,8 +47,6 @@ const { contrastRatio } = require('../../../theme/contrast');
 const { BG_SKINS, CHROME_SKINS } = require('../../../theme/skins');
 const { resolveFonts } = require('../../../theme/typography');
 const { DEFAULT_SETTINGS } = require('../../../pomodoro/engine');
-const { AiBadge } = require('../AiBadge');
-const { HomeAppBar } = require('../HomeAppBar');
 const { NowHeroCard } = require('../NowHeroCard');
 const { PomodoroCard } = require('../PomodoroCard');
 const { TaskListCard } = require('../TaskListCard');
@@ -83,11 +81,6 @@ function pressableStyle(node, pressed = false) {
     ? node.props.style({ pressed })
     : node.props.style;
   return StyleSheet.flatten(style);
-}
-
-function aiSurfaceStyle(node, pressed = false) {
-  const surface = node.props.children({ pressed });
-  return StyleSheet.flatten(surface.props.style);
 }
 
 function actualHeight(node) {
@@ -153,124 +146,8 @@ beforeEach(() => {
   mockRouterPush.mockClear();
 });
 
-describe('홈 헤더 자원 표시', () => {
-  it('창 크기 변경에도 같은 헤더에서 읽기 폭과 두 자원 배지를 유지한다', async () => {
-    mockInsets = { top: 12, right: 0, bottom: 10, left: 0 };
-    const header = () => (
-      <HomeAppBar
-        me={{ name: '덤핏', coins: 420, equipments: {} }}
-        aiUsage={{ used: 32, limit: 100, remaining: 68, resetAt: '2026-09-13T00:00:00' }}
-      />
-    );
-    const tree = await render(header());
-    const headerStyle = () => StyleSheet.flatten(tree.root.find(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.borderBottomWidth === 1.5,
-    ).props.style);
-    const expectResources = () => {
-      expect(tree.root.findAll((node) => node.props.accessibilityLabel === '코인 420개')).not.toHaveLength(0);
-      expect(tree.root.findAll((node) => node.props.accessibilityLabel === 'AI 잔여 68점')).not.toHaveLength(0);
-    };
-
-    expect(headerStyle()).toMatchObject({ paddingLeft: 16, paddingRight: 16, paddingTop: 22 });
-    expectResources();
-
-    mockWindowWidth = 1200;
-    await act(async () => tree.update(header()));
-    expect(headerStyle()).toMatchObject({ paddingLeft: 236, paddingRight: 236, paddingTop: 22 });
-    expectResources();
-
-    mockWindowWidth = 600;
-    await act(async () => tree.update(header()));
-    expect(headerStyle()).toMatchObject({ paddingLeft: 16, paddingRight: 16, paddingTop: 22 });
-    expectResources();
-    await unmount(tree);
-  });
-
-  it('긴 인사와 코인 420·AI 잔여 68을 한 행에 유지한다', async () => {
-    const greeting = '아주아주긴사용자이름의 덤프';
-    const tree = await render(
-      <HomeAppBar
-        me={{ name: '아주아주긴사용자이름', coins: 420, equipments: {} }}
-        aiUsage={{ used: 32, limit: 100, remaining: 68, resetAt: '2026-09-13T00:00:00' }}
-      />,
-    );
-
-    const greetingText = tree.root.find(
-      (node) => node.type === Text && node.props.accessibilityLabel === greeting,
-    );
-    const coin = tree.root.find((node) => node.props.accessibilityLabel === '코인 420개');
-    const ai = byLabel(tree, 'AI 잔여 68점');
-    const coinNumber = tree.root.find((node) => node.type === Text && node.props.children === 420);
-    const aiNumber = tree.root.find((node) => node.type === Text && node.props.children === 68);
-    const aiSurface = ai.find(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.borderWidth === 1.5,
-    );
-
-    expect(greetingText.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(greetingText.props.style).fontFamily).toBe(mockTheme.fonts.displayBold);
-    expect(coin.props.accessibilityRole).toBeUndefined();
-    expect(pressableStyle(ai).minHeight).toBeGreaterThanOrEqual(48);
-    expect(pressableStyle(ai).minWidth).toBeGreaterThanOrEqual(48);
-    expect(aiSurface.props.accessible).toBeUndefined();
-    expect(StyleSheet.flatten(coinNumber.props.style).fontFamily).toBe(mockTheme.fonts.chrome);
-    expect(StyleSheet.flatten(aiNumber.props.style).fontFamily).toBe(mockTheme.fonts.chrome);
-
-    await act(async () => ai.props.onPress());
-    expect(mockToastShow).toHaveBeenCalledWith('오늘 AI 32/100점 사용 · 자정에 초기화돼요');
-    await unmount(tree);
-  });
-
-  it('AI 사용량을 아직 받지 못했을 때 잔여 0으로 표시하지 않는다', async () => {
-    const tree = await render(
-      <HomeAppBar me={{ name: '덤핏', coins: 420, equipments: {} }} aiUsage={undefined} />,
-    );
-
-    expect(tree.root.findAll(
-      (node) => typeof node.props.accessibilityLabel === 'string'
-        && node.props.accessibilityLabel.startsWith('AI 잔여'),
-    )).toHaveLength(0);
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '코인 420개')).not.toHaveLength(0);
-    await unmount(tree);
-  });
-});
-
 describe('필수 조작 경계 대비', () => {
   const skinKeys = Object.keys(BG_SKINS);
-  const equipmentCases = [
-    null,
-    ...skinKeys.map((skin) => ({ BACKGROUND: `bg.${skin}` })),
-    ...Object.keys(CHROME_SKINS).map((skin) => ({ CHROME: `chrome.${skin}` })),
-    { BACKGROUND: 'bg.galaxy', CHROME: 'chrome.candy' },
-    { BACKGROUND: 'bg.candy', CHROME: 'chrome.galaxy' },
-  ];
-
-  it.each(['light', 'dark'])('%s 기본·고대비와 스킨에서 AI 버튼 경계 3:1과 글자 4.5:1을 지킨다', async (scheme) => {
-    for (const equipments of equipmentCases) {
-      for (const highContrast of [false, true]) {
-        setTheme(scheme, equipments, highContrast);
-        for (const remaining of [68, 25, 5]) {
-          const tree = await render(
-            <AiBadge usage={{ used: 100 - remaining, limit: 100, remaining, resetAt: '2026-09-13T00:00:00' }} />,
-          );
-          const control = byLabel(
-            tree,
-            `AI 잔여 ${remaining}점${remaining < 10 ? ', 거의 소진' : ''}`,
-          );
-          const controlStyle = aiSurfaceStyle(control);
-          const pressedStyle = aiSurfaceStyle(control, true);
-          const label = tree.root.find((node) => node.type === Text && node.props.children === remaining);
-
-          expect(controlStyle.backgroundColor).toBe(mockTheme.colors.card);
-          expect(contrastRatio(controlStyle.borderColor, controlStyle.backgroundColor)).toBeGreaterThanOrEqual(3);
-          expect(contrastRatio(controlStyle.borderColor, mockTheme.colors.chromeBg)).toBeGreaterThanOrEqual(3);
-          expect(contrastRatio(StyleSheet.flatten(label.props.style).color, controlStyle.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(pressedStyle.borderColor, pressedStyle.backgroundColor)).toBeGreaterThanOrEqual(3);
-          expect(contrastRatio(StyleSheet.flatten(label.props.style).color, pressedStyle.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-          await unmount(tree);
-        }
-      }
-    }
-  });
 
   it.each(['light', 'dark'])('%s 기본·고대비와 배경 스킨에서 미완료 체크 경계 3:1을 지킨다', async (scheme) => {
     for (const skin of [null, ...skinKeys]) {

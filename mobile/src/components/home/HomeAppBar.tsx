@@ -1,68 +1,47 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MeResponse } from '../../api/auth';
 import type { AiUsage } from '../../api/types';
-import { useContentFrame } from '../../layout/useContentFrame';
-import { PLANET_SPRITES, spriteFor } from '../../shop/spriteRegistry';
+import { HOME } from '../../layout/homeMetrics';
+import { contentFrame } from '../../layout/contentFrame';
 import { useTheme } from '../../theme/useTheme';
+import PixelLogo from '../common/PixelLogo';
 import { TiledImage } from '../common/TiledImage';
-import { PixelSprite } from '../shop/PixelSprite';
 import { AiBadge } from './AiBadge';
 import { CoinBadge } from './CoinBadge';
 
-const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
-
-/** 홈 상단 앱바 — 날짜·인사 + 코인/AI 배지 (웹 Header 대응) */
+/** 홈 상단 앱바 — 로고 ×1 · 에너지 · 코인. 그 밖의 글자는 없다 */
 export function HomeAppBar({ me, aiUsage }: { me: MeResponse | null; aiUsage: AiUsage | undefined }) {
-  const { colors, fonts, chromeDeco } = useTheme();
+  const { colors, chromeDeco, chromeEquipped } = useTheme();
   const insets = useSafeAreaInsets();
-  const contentFrameStyle = useContentFrame(16);
-  const now = new Date();
-  const dateLabel = `${now.getMonth() + 1}월 ${now.getDate()}일 ${DAY_NAMES[now.getDay()]}`;
-  const greeting = me?.name ? `${me.name}의 덤프` : 'DUMPIT!';
+  const { width } = useWindowDimensions();
+  const frame = contentFrame(width, insets.left, insets.right, 0);
 
   return (
     <View
       style={[
         styles.bar,
-        { paddingTop: insets.top + 10, backgroundColor: colors.chromeBg, borderBottomColor: colors.chromeLine },
-        contentFrameStyle,
+        {
+          height: HOME.appBar + insets.top,
+          paddingTop: insets.top,
+          paddingLeft: frame.paddingLeft + 16,
+          paddingRight: frame.paddingRight + 14,
+          backgroundColor: chromeEquipped ? colors.chromeBg : 'transparent',
+        },
       ]}
     >
       {/* CHROME 스킨 장식 타일 — 웹 .app-header background-image 대응 */}
-      {chromeDeco && <TiledImage source={chromeDeco} />}
-      <View style={styles.left}>
-        {/* 장착 행성 — 웹 대시보드 행성 패리티, 상점에서 바꾸면 refresh()로 반영 */}
-        <PixelSprite sprite={spriteFor(PLANET_SPRITES, me?.equipments?.PLANET)} size={34} />
-        <View style={styles.leftText}>
-          <Text style={[styles.date, { color: colors.sub, fontFamily: fonts.chrome }]}>{dateLabel}</Text>
-          {/* 안드로이드는 중첩 Text를 평탄화해 자식의 숨김 속성이 먹지 않는다 — 부모 라벨로 ★을 뺀다 */}
-          <Text
-            style={[styles.greeting, { color: colors.fg, fontFamily: fonts.displayBold }]}
-            numberOfLines={1}
-            accessibilityLabel={greeting}
-          >
-            {greeting}
-            <Text style={{ color: colors.starlight }}> ★</Text>
-          </Text>
-        </View>
-      </View>
+      {chromeEquipped && chromeDeco && <TiledImage source={chromeDeco} />}
+      <PixelLogo variant="text" scale={1} title="덤핏" />
       <View style={styles.resources}>
-        <CoinBadge coins={me?.coins ?? 0} />
         <AiBadge usage={aiUsage} />
+        <CoinBadge coins={me?.coins ?? 0} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1.5,
-  },
-  left: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  leftText: { flex: 1, minWidth: 0, gap: 2, flexShrink: 1 },
-  date: { fontSize: 11 },
-  greeting: { fontSize: 20 },
-  resources: { flexDirection: 'row', gap: 8, alignItems: 'center', flexShrink: 0 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  resources: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
 });

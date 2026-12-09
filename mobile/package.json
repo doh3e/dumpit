@@ -58,6 +58,7 @@
     "moduleNameMapper": {
       "^react-native-notify-kit$": "<rootDir>/src/test/mocks/notifyKit.ts",
       "^@react-native-async-storage/async-storage$": "@react-native-async-storage/async-storage/jest/async-storage-mock",
+      "^react-native-svg$": "<rootDir>/src/test/mocks/reactNativeSvg.js",
       "^@react-native-firebase/messaging$": "<rootDir>/src/test/mocks/firebaseMessaging.ts"
     }
   },

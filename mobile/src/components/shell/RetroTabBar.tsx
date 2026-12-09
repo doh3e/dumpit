@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SHELL } from '../../layout/homeMetrics';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { useTheme } from '../../theme/useTheme';
 import { PixelIcon, type PixelIconName } from '../common/PixelIcon';
@@ -96,7 +97,7 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen }: Props) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1, paddingHorizontal: 4 },
-  tab: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 4, minHeight: 56 },
+  tab: { flex: 1, alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 4, minHeight: SHELL.tabBar },
   label: { fontSize: 10 },
   addTab: { flexDirection: 'row', justifyContent: 'center', paddingTop: 0, paddingBottom: 0 },
   addGlyph: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },

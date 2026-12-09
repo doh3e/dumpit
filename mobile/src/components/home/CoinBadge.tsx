@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
 import { useTheme } from '../../theme/useTheme';
-import { CoinIcon } from '../common/CoinIcon';
+import PixelGlyph from '../common/PixelGlyph';
 
 const COUNT_STEPS = 7;
 const COUNT_MS = 240;
@@ -36,20 +36,17 @@ export function CoinBadge({ coins }: { coins: number }) {
 
   return (
     <Animated.View
-      style={[styles.badge, { backgroundColor: colors.chip, borderColor: colors.edge }, animStyle]}
+      style={[styles.badge, animStyle]}
       accessible
-      accessibilityLabel={`코인 ${coins}개`}
+      accessibilityLabel={`보유 코인 ${coins}개`}
     >
-      <CoinIcon size={13} />
-      <Text style={[styles.count, { color: colors.fg, fontFamily: fonts.chrome }]}>{shown}</Text>
+      <PixelGlyph name="coin" size={24} />
+      <Text numberOfLines={1} style={[styles.count, { color: colors.fg, fontFamily: fonts.chrome }]}>{shown}</Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5,
-  },
-  count: { fontSize: 12 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  count: { fontSize: 13, lineHeight: 20 },
 });

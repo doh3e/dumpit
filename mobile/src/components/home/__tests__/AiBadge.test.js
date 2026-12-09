@@ -26,7 +26,7 @@ async function renderBadge(remaining) {
   return tree;
 }
 
-describe('AiBadge 잔여량 색 단계', () => {
+describe('AiBadge 잔여량 색 단계·이름', () => {
   beforeEach(() => {
     mockTheme = { ...composeTheme('light', null, {}), fonts: resolveFonts(false), scheme: 'light' };
   });
@@ -36,9 +36,10 @@ describe('AiBadge 잔여량 색 단계', () => {
     [49, 'warnText'],
     [10, 'warnText'],
     [9, 'dangerText'],
-  ])('잔여 %i점은 %s 색', async (remaining, key) => {
+  ])('AI 사용량 %i/100은 %s 색',  async (remaining, key) => {
     const tree = await renderBadge(remaining);
     const text = tree.root.findAllByType(Text).find((n) => String(n.props.children) === String(remaining));
     expect(StyleSheet.flatten(text.props.style).color).toBe(mockTheme.colors[key]);
+    expect(tree.root.findAll((n) => n.props.accessibilityLabel === `AI 사용량 ${remaining}/100`)).not.toHaveLength(0);
   });
 });
