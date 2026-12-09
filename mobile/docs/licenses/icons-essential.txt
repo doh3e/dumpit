@@ -10,7 +10,7 @@
 
 DumpIt의 변경 사항: 원본 16×16 PNG의 불투명 픽셀 위치와 색상을 보존하고,
 각 픽셀을 SVG 사각형으로 변환했습니다. 화면 크기에 따라 SVG로 표시합니다.
-적용 파일: frontend/src/assets/icons/setting.svg
+적용 파일: mobile/assets/icons/setting.svg
 원본 경로: Icons_Essential/v1.2/Icons/Gear.png
 원본 PNG SHA-256: 92989874396321da1729cc274a24c83822d8277a2f723d7fd473fc0f0804e0e9
 
