@@ -156,7 +156,7 @@ export default function StickerPicker({ current, onSelect, align = 'end' }) {
               onClick={(event) => { event.stopPropagation(); setOpen(false) }}
               className="btn-refined btn-refined-text mt-2 !px-2 text-xs text-primary"
             >
-              상점에서 스티커를 구매해보세요
+              상점에서 스티커를 살 수 있어요
             </Link>
           </div>
         ) : (

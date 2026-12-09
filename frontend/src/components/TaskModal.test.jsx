@@ -264,6 +264,19 @@ describe('StickerPicker', () => {
     expect(sticker.parentElement).toHaveClass('gap-1.5')
   })
 
+  it('보유한 스티커가 없으면 권유형 없이 상점 링크를 보이고 그 링크로 포커스한다', async () => {
+    mocks.get.mockResolvedValue({ data: { items: [] } })
+    render(
+      <MemoryRouter>
+        <StickerPicker current={null} onSelect={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
+    const link = await screen.findByRole('link', { name: '상점에서 스티커를 살 수 있어요' })
+    await waitFor(() => expect(link).toHaveFocus())
+    expect(document.body).not.toHaveTextContent(/해보세요/)
+  })
+
   it('대화상자 밖에서는 팝오버를 body에 띄운다', async () => {
     mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
     const { container } = render(

@@ -9,7 +9,7 @@ vi.mock('./notifyToast', () => ({
   TOAST_EVENT: TEST_TOAST_EVENT,
 }))
 
-import api from './api'
+import api, { isErrorToasted } from './api'
 
 describe('API 응답 interceptor', () => {
   const originalAdapter = api.defaults.adapter
@@ -46,5 +46,19 @@ describe('API 응답 interceptor', () => {
       message: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
       type: 'error',
     })
+  })
+})
+
+describe('isErrorToasted', () => {
+  it('인터셉터가 알리는 403·5xx만 참이다 — 응답 없음·다른 4xx·/auth/me·캘린더 권한 안내는 호출부 몫', () => {
+    expect(isErrorToasted({ response: { status: 503 }, config: { url: '/tasks/1' } })).toBe(true)
+    expect(isErrorToasted({ response: { status: 403 }, config: { url: '/tasks/1' } })).toBe(true)
+    expect(isErrorToasted(new Error('Network Error'))).toBe(false)
+    expect(isErrorToasted({ response: { status: 400 }, config: { url: '/tasks/1' } })).toBe(false)
+    expect(isErrorToasted({ response: { status: 500 }, config: { url: '/auth/me' } })).toBe(false)
+    expect(isErrorToasted({
+      response: { status: 403, data: { code: 'CALENDAR_PERMISSION_REQUIRED' } },
+      config: { url: '/calendar/events' },
+    })).toBe(false)
   })
 })

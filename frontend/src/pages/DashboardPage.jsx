@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useId, useRef } from 'react'
-import api, { getApiErrorMessage } from '../services/api'
+import api, { getApiErrorMessage, isErrorToasted } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import { notifyToast } from '../services/notifyToast'
 import { getUserSettings, subscribeUserSettings } from '../services/userSettings'
@@ -46,6 +46,15 @@ function replacePlanningTask(planning, patch) {
 }
 
 const isOpen = (task) => task != null && task.status !== 'DONE' && task.status !== 'CANCELLED'
+
+function findTask(planning, tasks, taskId) {
+  const sections = Object.values(planning?.sections ?? {}).filter(Array.isArray)
+  for (const list of [tasks, ...sections]) {
+    const found = list?.find((task) => task.taskId === taskId)
+    if (found) return found
+  }
+  return null
+}
 
 function centerOf(rect) {
   if (!rect) return null
@@ -95,10 +104,12 @@ export default function DashboardPage() {
   const [coinPops, setCoinPops] = useState([])
   const [undo, setUndo] = useState(null)
   const [heroFocusRequest, setHeroFocusRequest] = useState(0)
+  const [syncKey, setSyncKey] = useState(0)
   const [showRocket, setShowRocket] = useState(false)
   const [settings, setSettings] = useState(getUserSettings)
   const now = useMinuteClock()
   const heroRef = useRef(null)
+  const loadedRef = useRef(false)
   const effectSeq = useRef(0)
   const togglingIds = useRef(new Set())
   const stickerSeq = useRef(new Map())
@@ -106,15 +117,23 @@ export default function DashboardPage() {
 
   useEffect(() => subscribeUserSettings(setSettings), [])
 
+  // 성공하면 true, 실패하면 false로 끝난다(reject하지 않는다).
   // 다시 불러오기 실패는 있던 목록을 지우지 않는다 — 달력(가져오기 중복 방지 상태를 품은 인스턴스)이 다시 마운트되지 않게 한다.
+  // 처음 불러오기 실패는 본문 문구가 알리고, 403·5xx는 인터셉터가 이미 알린다.
   const fetchTasks = useCallback(() => {
     return api.get('/dashboard/planning')
       .then((res) => {
         const data = res.data || {}
         setPlanning(data)
         setTasks(Array.isArray(data.tasks) ? data.tasks : [])
+        loadedRef.current = true
+        setSyncKey((n) => n + 1)
+        return true
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (loadedRef.current && !isErrorToasted(err)) notifyToast('목록을 새로 불러오지 못했어요')
+        return false
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -164,7 +183,7 @@ export default function DashboardPage() {
     } catch (err) {
       if (stickerSeq.current.get(taskId) !== seq) return
       sync(previous)
-      notifyToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
+      if (!isErrorToasted(err)) notifyToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
     }
   }
 
@@ -189,7 +208,7 @@ export default function DashboardPage() {
       try {
         res = await api.patch(`/tasks/${task.taskId}`, { status: next })
       } catch (err) {
-        notifyToast(getApiErrorMessage(err, '할 일 상태를 바꾸지 못했어요.'))
+        if (!isErrorToasted(err)) notifyToast(getApiErrorMessage(err, '할 일 상태를 바꾸지 못했어요.'))
         throw err
       }
       const updated = res.data?.taskId ? res.data : { taskId: task.taskId, status: next }
@@ -227,6 +246,12 @@ export default function DashboardPage() {
   const heroCheckOrigin = () => centerOf(heroRef.current?.querySelector('button')?.getBoundingClientRect())
 
   const handleUndo = (snapshot) => {
+    // 그사이 목록에서 이미 체크를 풀었으면 되돌릴 것이 없다 — PATCH·음수 코인 없이 알림만 닫는다
+    const current = findTask(planning, tasks, snapshot.taskId)
+    if (current && current.status !== 'DONE') {
+      setHeroFocusRequest((n) => n + 1)
+      return
+    }
     toggleStatus(snapshot, heroCheckOrigin())
       .catch(() => {})
       .finally(() => setHeroFocusRequest((n) => n + 1))
@@ -324,8 +349,10 @@ export default function DashboardPage() {
             />
           )}
 
-          {/* 줄 끝 점의 44px 조작 영역·행성이 궤도선 밖으로 나온다 — 좁은 폭에서 페이지 가로 스크롤이 생기지 않게 가로만 자른다(말풍선은 위로 뜬다) */}
-          <div data-testid="dashboard-orbit" className="overflow-x-clip">
+          {/* 줄 끝의 행성(반폭 16px)·시각 글자·점 44px 조작 영역(반폭 22px)이 궤도선 밖으로 나온다. 자르는 경계를 main 패딩 끝까지
+              넓혀(-mx + px) 보이는 것은 자르지 않고, 그 밖만 가로로 잘라 페이지 가로 스크롤을 막는다(말풍선은 위로 뜬다).
+              Layout <main>의 p-4 sm:p-6과 같아야 한다 */}
+          <div data-testid="dashboard-orbit" className="-mx-4 overflow-x-clip px-4 sm:-mx-6 sm:px-6">
             <OrbitLine
               startHour={settings.routineStartHour}
               endHour={settings.routineEndHour}
@@ -360,7 +387,7 @@ export default function DashboardPage() {
               {/* 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 — TaskListCard의 mt-[6px] + TabStrip 스크롤러 h-11(2.75rem)
                   가운데 36px 띠와 같은 식이다(기본 글자 크기에서 10px). 둘 중 하나를 바꾸면 여기도 바꾼다 */}
               <div className="mt-[calc(6px_+_(2.75rem_-_36px)_/_2)]">
-                <MiniCalendar tasks={taskList} onTaskAdded={fetchTasks} />
+                <MiniCalendar tasks={taskList} syncKey={syncKey} onTaskAdded={fetchTasks} />
               </div>
             </section>
           </div>

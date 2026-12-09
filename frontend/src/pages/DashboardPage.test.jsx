@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import DashboardPage from './DashboardPage'
+import { TOAST_EVENT } from '../services/notifyToast'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -57,6 +58,9 @@ function planningOf({ today = [REPORT, GROCERY], recentDone = [LAUNDRY], nowTask
 
 let planningQueue = []
 let lastPlanning = null
+let calendarEvents = []
+let toasts = []
+const collectToast = (event) => toasts.push(event.detail.message)
 
 function deferred() {
   let resolve
@@ -73,7 +77,7 @@ function handleGet(url) {
     lastPlanning = next.data
     return Promise.resolve({ data: next.data })
   }
-  if (url === '/calendar/events') return Promise.resolve({ data: [] })
+  if (url === '/calendar/events') return Promise.resolve({ data: calendarEvents })
   if (url === '/shop/catalog') {
     return Promise.resolve({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
   }
@@ -108,11 +112,15 @@ beforeEach(() => {
   mocks.put.mockReset()
   mocks.delete.mockReset().mockResolvedValue({ data: {} })
   mocks.refreshCoins.mockReset()
+  calendarEvents = []
+  toasts = []
+  window.addEventListener(TOAST_EVENT, collectToast)
   window.dispatchEvent(new Event('dumpit:catalog-updated'))
 })
 
 afterEach(() => {
   cleanup()
+  window.removeEventListener(TOAST_EVENT, collectToast)
   document.getElementById('a11y-announcer')?.remove()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -334,5 +342,131 @@ describe('DashboardPage', () => {
     expect(within(dialog).getByRole('button', { name: '스티커 붙이기' })).toBeInTheDocument()
     const rolledBack = screen.getByRole('checkbox', { name: '보고서 최종 마감 완료' }).closest('.task-row')
     expect(within(rolledBack).queryByRole('img', { name: '별' })).not.toBeInTheDocument()
+  })
+
+  it('히어로 마감: 오늘이 아니면 formatDueLabel, 지났으면 "마감 지남"', async () => {
+    renderPage(planningOf({ today: [], recentDone: [], nowTask: DENTIST }))
+    expect(within(await heroRegion()).getByText('내일 09:00 마감')).toBeInTheDocument()
+    cleanup()
+
+    const late = { ...REPORT, deadline: at(-1, 18) }
+    renderPage(planningOf({ today: [], recentDone: [], nowTask: late }))
+    const lateText = within(await heroRegion()).getByText('12/8(화) 18:00 마감 지남')
+    expect(lateText).toHaveClass('text-danger')
+    cleanup()
+
+    const earlier = { ...REPORT, deadline: at(0, 8) }
+    renderPage(planningOf({ today: [earlier], recentDone: [], nowTask: earlier }))
+    expect(within(await heroRegion()).getByText('08:00 마감 지남')).toHaveClass('text-danger')
+  })
+
+  it('되돌리기 알림은 4초 뒤 사라지고 되돌리지 않는다', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 11, 9, 10, 0, 0))
+    renderPage(planningOf(), planningOf({ today: [GROCERY], nowTask: GROCERY }))
+    mocks.patch.mockResolvedValueOnce({ data: { ...REPORT, status: 'DONE', coinsGranted: 3 } })
+    await heroRegion()
+    fireEvent.click(heroCheck())
+    await screen.findByRole('button', { name: '되돌리기' })
+
+    act(() => { vi.advanceTimersByTime(3900) })
+    expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument()
+    expect(document.querySelector('.undo-toast')).not.toBeInTheDocument()
+    expect(mocks.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it('목록에서 이미 체크를 푼 뒤 되돌리기는 PATCH·음수 코인 없이 알림만 닫는다', async () => {
+    const doneReport = { ...REPORT, status: 'DONE', completedAt: at(0, 10), coinsGranted: 3 }
+    renderPage(
+      planningOf(),
+      planningOf({ today: [GROCERY], recentDone: [LAUNDRY, doneReport], nowTask: GROCERY }),
+      planningOf(),
+    )
+    mocks.patch
+      .mockResolvedValueOnce({ data: { ...REPORT, status: 'DONE', coinsGranted: 3 } })
+      .mockResolvedValueOnce({ data: { ...REPORT, status: 'TODO', coinsGranted: 0 } })
+    await heroRegion()
+    fireEvent.click(heroCheck())
+    const undo = await screen.findByRole('button', { name: '되돌리기' })
+
+    fireEvent.click(screen.getByRole('button', { name: '오늘 끝낸 일 2개 보기' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '보고서 마감 완료', checked: true }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith('/tasks/1', { status: 'TODO' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: '보고서 마감 완료', checked: false })).toBeInTheDocument())
+    const negativePops = () => [...document.querySelectorAll('.coin-pop')].filter((el) => el.textContent === '-3').length
+    expect(negativePops()).toBe(1)
+
+    fireEvent.click(undo)
+    expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument()
+    await act(async () => {})
+    expect(mocks.patch).toHaveBeenCalledTimes(2)
+    expect(negativePops()).toBe(1)
+  })
+
+  it('상태 PATCH 실패: 403·5xx는 인터셉터가 알리므로 페이지는 알리지 않고, 응답이 없으면 한 번 알린다', async () => {
+    renderPage(planningOf())
+    await heroRegion()
+    mocks.patch
+      .mockRejectedValueOnce({ response: { status: 503, data: {} } })
+      .mockRejectedValueOnce({ response: { status: 403, data: {} } })
+      .mockRejectedValueOnce(new Error('Network Error'))
+
+    fireEvent.click(screen.getByRole('checkbox', { name: '장보기 완료' }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('checkbox', { name: '장보기 완료' }))
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    expect(toasts).toEqual([])
+
+    fireEvent.click(screen.getByRole('checkbox', { name: '장보기 완료' }))
+    await waitFor(() => expect(toasts).toEqual(['할 일 상태를 바꾸지 못했어요.']))
+  })
+
+  it('다시 불러오기가 응답 없이 실패하면 "목록을 새로 불러오지 못했어요"를 한 번 알린다(5xx는 인터셉터 몫)', async () => {
+    renderPage(planningOf())
+    await heroRegion()
+    planningQueue.push({ error: new Error('Network Error') })
+    await act(async () => { window.dispatchEvent(new CustomEvent('dumpit:tasks-updated')) })
+    await waitFor(() => expect(toasts).toEqual(['목록을 새로 불러오지 못했어요']))
+
+    planningQueue.push({ error: { response: { status: 502, data: {} } } })
+    await act(async () => { window.dispatchEvent(new CustomEvent('dumpit:tasks-updated')) })
+    await waitFor(() => expect(mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning')).toHaveLength(3))
+    await act(async () => {})
+    expect(toasts).toEqual(['목록을 새로 불러오지 못했어요'])
+  })
+
+  it('처음 불러오기 실패는 본문 문구만 보이고 알림은 띄우지 않는다', async () => {
+    mocks.get.mockImplementation((url) => (url === '/dashboard/planning' ? Promise.reject(new Error('down')) : handleGet(url)))
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+    await screen.findByText('할 일을 불러오지 못했어요')
+    expect(toasts).toEqual([])
+  })
+
+  it('달력 가져오기가 애매하게 실패하고 다시 불러오기도 실패하면 잠긴 채로 두고, 나중에 다시 불러오기가 성공하면 그때 판정한다', async () => {
+    calendarEvents = [{ id: 'g-1', summary: '팀 회의', start: at(0, 15), end: at(0, 16) }]
+    const imported = { taskId: 9, title: '팀 회의', status: 'TODO', category: 'APPOINTMENT', deadline: at(0, 16), startTime: at(0, 15), endTime: at(0, 16) }
+    renderPage(planningOf())
+    await heroRegion()
+    mocks.post.mockRejectedValueOnce({ response: { status: 504, data: {} } })
+    planningQueue.push({ error: new Error('Network Error') })
+
+    fireEvent.click(await screen.findByRole('button', { name: /^12월 9일/ }))
+    const pinned = screen.getByRole('group', { name: '12월 9일 일정' })
+    fireEvent.click(within(pinned).getByRole('button', { name: /태스크로 가져오기/ }))
+    await waitFor(() => expect(toasts).toContain('목록을 새로 불러오지 못했어요'))
+    await act(async () => {})
+    const button = () => within(screen.getByRole('group', { name: '12월 9일 일정' })).getByRole('button', { name: /태스크로|가져오는/ })
+    expect(button()).toHaveTextContent('가져오는 중…')
+    expect(button()).toBeDisabled()
+
+    // 나중에 다른 이유로 다시 불러오기가 성공 — 서버가 저장해 두었으면 "가져왔어요"
+    planningQueue.push({ data: { ...planningOf(), tasks: [...planningOf().tasks, imported] } })
+    await act(async () => { window.dispatchEvent(new CustomEvent('dumpit:tasks-updated')) })
+    await waitFor(() => expect(button()).toHaveTextContent(/^태스크로 가져왔어요$/))
+    expect(mocks.post).toHaveBeenCalledTimes(1)
   })
 })

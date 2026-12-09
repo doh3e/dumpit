@@ -42,8 +42,9 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
+// 날짜 버튼은 일정을 받기 전에도 있다 — 일정이 붙은 뒤(이름에 "일정 n개")에 눌러야 고정된다
 async function openPinned() {
-  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${month}월 16일`) }))
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${month}월 16일.*일정`) }))
   return screen.getByRole('group', { name: `${month}월 16일 일정` })
 }
 
@@ -216,6 +217,31 @@ describe('MiniCalendar', () => {
     await act(async () => { refetch.resolve() })
     await waitFor(() => expect(importButton(pinned)).toHaveTextContent(/^태스크로 가져왔어요$/))
     expect(mocks.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('애매한 실패 뒤 다시 불러오기도 실패하면 잠긴 채(진행 중)로 두고, 나중에 부모가 다시 불러오기에 성공하면(syncKey) 그때 푼다', async () => {
+    mocks.get.mockResolvedValue({ data: [EVENT] })
+    mocks.post.mockRejectedValueOnce(new Error('Network Error'))
+    const onTaskAdded = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('again'))
+    const view = render(<MiniCalendar tasks={[]} syncKey={1} onTaskAdded={onTaskAdded} />)
+
+    const pinned = await openPinned()
+    fireEvent.click(importButton(pinned))
+    await waitFor(() => expect(onTaskAdded).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(importButton(pinned)).toHaveTextContent('가져오는 중…')
+    expect(importButton(pinned)).toBeDisabled()
+    act(() => { importButton(pinned).click() })
+    expect(mocks.post).toHaveBeenCalledTimes(1)
+
+    // 같은 syncKey로 다시 그려도(목록만 바뀜) 풀지 않는다
+    view.rerender(<MiniCalendar tasks={[{ taskId: 1, title: '다른 일' }]} syncKey={1} onTaskAdded={onTaskAdded} />)
+    expect(importButton(pinned)).toHaveTextContent('가져오는 중…')
+
+    // 다시 불러오기 성공 — 서버에 없었으면 다시 가져올 수 있다
+    view.rerender(<MiniCalendar tasks={[]} syncKey={2} onTaskAdded={onTaskAdded} />)
+    await waitFor(() => expect(importButton(pinned)).toHaveTextContent('+ 태스크로 가져오기'))
+    expect(importButton(pinned)).toBeEnabled()
   })
 
   it('400 같은 분명한 실패는 다시 불러오지 않는다', async () => {

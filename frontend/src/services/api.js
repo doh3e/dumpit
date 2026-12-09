@@ -23,21 +23,23 @@ export function getApiErrorMessage(error, fallback = '요청을 처리하지 못
   return fallback
 }
 
+// 아래 인터셉터가 이미 알림을 띄우는 오류인지. 호출부는 이 판정으로 같은 오류를 두 번 알리지 않는다.
+export function isErrorToasted(error) {
+  const status = error?.response?.status
+  const url = error?.config?.url || ''
+  const isCalendarActionRequired = url.includes('/calendar/events')
+    && ['CALENDAR_PERMISSION_REQUIRED', 'GOOGLE_CALENDAR_RECONNECT_REQUIRED']
+      .includes(error?.response?.data?.code)
+  return !url.includes('/auth/me') && !isCalendarActionRequired && (status === 403 || status >= 500)
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     error.userMessage = getApiErrorMessage(error)
     const status = error.response?.status
     const url = error.config?.url || ''
-    const isCalendarActionRequired = url.includes('/calendar/events')
-      && ['CALENDAR_PERMISSION_REQUIRED', 'GOOGLE_CALENDAR_RECONNECT_REQUIRED']
-        .includes(error.response?.data?.code)
-    if (
-      typeof window !== 'undefined' &&
-      !url.includes('/auth/me') &&
-      !isCalendarActionRequired &&
-      (status === 403 || status >= 500)
-    ) {
+    if (typeof window !== 'undefined' && isErrorToasted(error)) {
       window.dispatchEvent(new CustomEvent(TOAST_EVENT, {
         detail: { message: error.userMessage, type: 'error' },
       }))
