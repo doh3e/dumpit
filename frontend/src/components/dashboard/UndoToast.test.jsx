@@ -18,6 +18,13 @@ describe('UndoToast', () => {
     expect(screen.getByRole('button', { name: '되돌리기' })).toHaveClass('px-hit')
   })
 
+  it('live={false}면 live region이 아니다(부모가 늘 떠 있는 알림 영역으로 읽힌다)', () => {
+    const { container } = render(<UndoToast message="완료" live={false} onUndo={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(container.querySelector('.undo-toast')).toHaveTextContent('완료')
+    expect(screen.getByRole('button', { name: '되돌리기' })).toBeInTheDocument()
+  })
+
   it('되돌리기를 누르면 onUndo와 onClose를 부르고 타이머는 다시 닫지 않는다', () => {
     vi.useFakeTimers()
     const onUndo = vi.fn()

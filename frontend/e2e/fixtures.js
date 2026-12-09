@@ -43,6 +43,8 @@ function createState() {
       aiMemory: null,
     },
     analysisResult: { dumpId: '11111111-1111-1111-1111-111111111111', tasks: DEFAULT_TASKS },
+    planning: { tasks: [], focusRecommendations: [] },
+    calendarEvents: [],
     dumps: new Map(),
     nextTaskSequence: 1,
     requests: [],
@@ -95,7 +97,7 @@ async function handleApi(route, state) {
     return route.fulfill({ status: 204 })
   }
   if (url.pathname === '/api/dashboard/planning' && request.method() === 'GET') {
-    return fulfillJson(route, 200, { tasks: [], focusRecommendations: [] })
+    return fulfillJson(route, 200, state.planning)
   }
   if (url.pathname === '/api/notices/unread' && request.method() === 'GET') {
     return fulfillJson(route, 200, [])
@@ -104,7 +106,7 @@ async function handleApi(route, state) {
     return fulfillJson(route, 200, [])
   }
   if (url.pathname === '/api/calendar/events' && request.method() === 'GET') {
-    return fulfillJson(route, 200, [])
+    return fulfillJson(route, 200, state.calendarEvents)
   }
   if (url.pathname === '/api/ai-usage' && request.method() === 'GET') {
     return fulfillJson(route, 200, { used: 0, remaining: 100, limit: 100 })
@@ -201,6 +203,12 @@ export const test = base.extend({
       state,
       setUser(email) {
         state.user = email ? userFor(email) : null
+      },
+      setPlanning(planning) {
+        state.planning = planning
+      },
+      setCalendarEvents(events) {
+        state.calendarEvents = events
       },
       failNext(key, status = 500, body = { error: '의도한 테스트 실패' }) {
         enqueue(state.failures, key, { status, body })

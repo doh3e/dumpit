@@ -61,7 +61,7 @@ CC BY 4.0 자료를 공유할 때에는 작가·원작·라이선스 링크와 �
 - 쓴 아이콘(regular): `bars`, `bolt`, `book-bookmark`, `briefcase`, `broom`, `bullhorn`, `clipboard`, `clock`, `comment-dots`, `comments`, `edit`, `face-thinking`, `grid`, `heart`, `home`, `lightbulb`, `music`, `refresh`, `seedlings`, `sparkles`, `thumbtack`, `user`
 - 쓴 아이콘(solid): `cog-solid`, `pause-solid`, `play-solid`, `plus-solid`
 
-**Streamline Pixel 무료 세트 — 코인**. 원본은 `frontend/scripts/pixel/sources/streamline/coin.svg`이다. 크레딧: [Streamline](https://www.streamlinehq.com), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt).
+**Streamline Pixel 무료 세트 — 코인**. 원본 아이콘은 `business-money-coin-currency`이고, Iconify의 Streamline Pixel 모음([모음 페이지](https://icon-sets.iconify.design/streamline-pixel/))에서 [원본 파일](https://api.iconify.design/streamline-pixel/business-money-coin-currency.svg)을 받았다. 저장소 사본은 `frontend/scripts/pixel/sources/streamline/coin.svg`이다. 크레딧: [Streamline](https://www.streamlinehq.com), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt).
 
 **pixelarticons 2.4.2**. [원작](https://github.com/halfmage/pixelarticons), Copyright (c) 2019 Gerrit Halfmann, MIT. [라이선스 전문](docs/licenses/assets/pixelarticons/LICENSE.txt)을 보존한다. 쓴 아이콘: `laptop`, `android`, `moon`, `party-popper`, `scissors`, `download`, `target`, `sun`, `smartphone`, `eye`, `brush`. `brush`는 팔레트 도트의 바탕이며, 변경: 붓털·쇠고리·손잡이 색 칠함.
 

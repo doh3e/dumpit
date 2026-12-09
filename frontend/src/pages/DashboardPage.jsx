@@ -1,75 +1,112 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, useMemo, useCallback, useId, useRef } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import { notifyToast } from '../services/notifyToast'
+import { getUserSettings, subscribeUserSettings } from '../services/userSettings'
+import { getPomodoroFocus, subscribePomodoroFocus } from '../services/pomodoroFocus'
+import { PLANET_SPRITES, spriteFor } from '../shop/registry'
 import MiniCalendar from '../components/MiniCalendar'
 import AddTaskModal from '../components/AddTaskModal'
 import EditTaskModal from '../components/EditTaskModal'
+import DayTitle from '../components/dashboard/DayTitle'
 import NowHeroCard from '../components/dashboard/NowHeroCard'
+import UndoToast from '../components/dashboard/UndoToast'
+import CoinPop from '../components/dashboard/CoinPop'
+import OrbitLine from '../components/dashboard/OrbitLine'
 import TaskListCard from '../components/dashboard/TaskListCard'
 import AccountRestoredModal from '../components/AccountRestoredModal'
 import PixelBurst from '../components/PixelBurst'
 import RocketLaunch from '../components/RocketLaunch'
-import { parseDate, isSameLocalDate, isToday, formatTime, formatDeadline } from '../utils/dates'
+import { announce } from '../utils/announce'
+import { dayTitle } from '../utils/dayTitle'
+import { parseDate, isSameLocalDate, formatTime, formatDueLabel } from '../utils/dates'
 import { calcCompletionCoins } from '../utils/taskRewards'
-import { getPomodoroFocus, subscribePomodoroFocus } from '../services/pomodoroFocus'
 
 const SECTION_KEYS = ['overdue', 'today', 'tomorrow', 'next7Days', 'later', 'someday', 'recentDone']
+const NEXT_SECTION_KEYS = ['tomorrow', 'next7Days', 'later']
+const MAX_EFFECTS = 3
 
-function replaceTask(list, updatedTask) {
-  if (!Array.isArray(list) || !updatedTask?.taskId) return list
-  return list.map((task) => task.taskId === updatedTask.taskId ? { ...task, ...updatedTask } : task)
+function replaceTask(list, patch) {
+  if (!Array.isArray(list) || !patch?.taskId) return list
+  return list.map((task) => task.taskId === patch.taskId ? { ...task, ...patch } : task)
 }
 
-function replacePlanningTask(planning, updatedTask) {
-  if (!planning || !updatedTask?.taskId) return planning
-
-  const nextSections = planning.sections
+function replacePlanningTask(planning, patch) {
+  if (!planning || !patch?.taskId) return planning
+  const sections = planning.sections
     ? {
         ...planning.sections,
-        ...Object.fromEntries(
-          SECTION_KEYS.map((key) => [key, replaceTask(planning.sections[key], updatedTask)])
-        ),
+        ...Object.fromEntries(SECTION_KEYS.map((key) => [key, replaceTask(planning.sections[key], patch)])),
       }
     : planning.sections
-
-  const nowSuggestion = planning.nowSuggestion?.task?.taskId === updatedTask.taskId
-    ? {
-        ...planning.nowSuggestion,
-        title: planning.nowSuggestion.type === 'CURRENT_EVENT'
-          ? `지금은 ${updatedTask.title} 중이에요.`
-          : planning.nowSuggestion.title,
-        task: { ...planning.nowSuggestion.task, ...updatedTask },
-      }
+  const nowSuggestion = planning.nowSuggestion?.task?.taskId === patch.taskId
+    ? { ...planning.nowSuggestion, task: { ...planning.nowSuggestion.task, ...patch } }
     : planning.nowSuggestion
+  return { ...planning, tasks: replaceTask(planning.tasks, patch), sections, nowSuggestion }
+}
 
-  return {
-    ...planning,
-    tasks: replaceTask(planning.tasks, updatedTask),
-    sections: nextSections,
-    nowSuggestion,
-    focusRecommendations: Array.isArray(planning.focusRecommendations)
-      ? planning.focusRecommendations.map((recommendation) => (
-          recommendation.task?.taskId === updatedTask.taskId
-            ? { ...recommendation, task: { ...recommendation.task, ...updatedTask } }
-            : recommendation
-        ))
-      : planning.focusRecommendations,
-  }
+const isOpen = (task) => task != null && task.status !== 'DONE' && task.status !== 'CANCELLED'
+
+function centerOf(rect) {
+  if (!rect) return null
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+// 키보드로 누른 click은 clientX/Y가 0이라 누른 칸의 가운데를 쓴다.
+function originOf(event) {
+  const rect = event?.currentTarget?.getBoundingClientRect?.()
+  if (rect) return centerOf(rect)
+  return event?.clientX != null ? { x: event.clientX, y: event.clientY } : null
+}
+
+function nextTaskText(sections, now) {
+  const upcoming = NEXT_SECTION_KEYS
+    .flatMap((key) => sections?.[key] ?? [])
+    .filter((task) => isOpen(task) && parseDate(task.deadline))
+    .sort((a, b) => parseDate(a.deadline) - parseDate(b.deadline))
+  const next = upcoming[0]
+  return next ? `다음은 ${formatDueLabel(next.deadline, now)} ${next.title}` : '남은 할 일이 없어요'
+}
+
+function useMinuteClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    let timer
+    const schedule = () => {
+      timer = setTimeout(() => {
+        setNow(new Date())
+        schedule()
+      }, 60_000 - (Date.now() % 60_000))
+    }
+    schedule()
+    return () => clearTimeout(timer)
+  }, [])
+  return now
 }
 
 export default function DashboardPage() {
-  const { refreshCoins } = useAuth()
+  const { user, refreshCoins } = useAuth()
   const [tasks, setTasks] = useState([])
+  const [planning, setPlanning] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
-  const [coinToast, setCoinToast] = useState(null)
-  const [planning, setPlanning] = useState(null)
   const [bursts, setBursts] = useState([])
+  const [coinPops, setCoinPops] = useState([])
+  const [undo, setUndo] = useState(null)
+  const [heroFocusRequest, setHeroFocusRequest] = useState(0)
   const [showRocket, setShowRocket] = useState(false)
+  const [settings, setSettings] = useState(getUserSettings)
+  const now = useMinuteClock()
+  const heroRef = useRef(null)
+  const effectSeq = useRef(0)
+  const togglingIds = useRef(new Set())
+  const stickerSeq = useRef(new Map())
+  const calendarHeadingId = useId()
 
+  useEffect(() => subscribeUserSettings(setSettings), [])
+
+  // 다시 불러오기 실패는 있던 목록을 지우지 않는다 — 달력(가져오기 중복 방지 상태를 품은 인스턴스)이 다시 마운트되지 않게 한다.
   const fetchTasks = useCallback(() => {
     return api.get('/dashboard/planning')
       .then((res) => {
@@ -77,10 +114,7 @@ export default function DashboardPage() {
         setPlanning(data)
         setTasks(Array.isArray(data.tasks) ? data.tasks : [])
       })
-      .catch(() => {
-        setPlanning(null)
-        setTasks([])
-      })
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
 
@@ -97,133 +131,148 @@ export default function DashboardPage() {
   const [pomodoroFocus, setPomodoroFocusState] = useState(getPomodoroFocus)
   useEffect(() => subscribePomodoroFocus(setPomodoroFocusState), [])
 
+  const applyTaskPatch = useCallback((patch) => {
+    setTasks((prev) => replaceTask(prev, patch))
+    setPlanning((prev) => replacePlanningTask(prev, patch))
+  }, [])
+
   const handleTaskUpdated = useCallback((updatedTask) => {
     setEditingTask(null)
     if (updatedTask?.taskId) {
-      setTasks((prev) => replaceTask(prev, updatedTask))
-      setPlanning((prev) => replacePlanningTask(prev, updatedTask))
+      applyTaskPatch(updatedTask)
       window.dispatchEvent(new CustomEvent('dumpit:tasks-updated'))
     }
     fetchTasks()
-  }, [fetchTasks])
+  }, [applyTaskPatch, fetchTasks])
 
-  const handleStickerChange = useCallback(async (task, code) => {
-    // 스티커는 수정 모달 안에서 고른다 — 열린 모달의 task(editingTask)도 같이 바꿔야 고른 값이 바로 보인다
-    const syncEditing = (updated) => setEditingTask((prev) => (
-      prev?.taskId === updated?.taskId ? { ...prev, stickerCode: updated.stickerCode ?? null } : prev
-    ))
-    const previousCode = task.stickerCode ?? null
-    const optimisticTask = { ...task, stickerCode: code }
-    setTasks((prev) => replaceTask(prev, optimisticTask))
-    setPlanning((prev) => replacePlanningTask(prev, optimisticTask))
-    syncEditing(optimisticTask)
+  // 열린 모달의 스냅샷(editingTask)을 목록에 덮지 않는다 — 그사이 다시 불러온 제목 등이 옛 값으로 돌아간다.
+  // 응답·되돌리기는 같은 태스크의 가장 최근 요청 것만 반영한다.
+  const handleStickerChange = async ({ taskId, stickerCode }) => {
+    const previous = editingTask?.taskId === taskId ? (editingTask.stickerCode ?? null) : null
+    const seq = (stickerSeq.current.get(taskId) ?? 0) + 1
+    stickerSeq.current.set(taskId, seq)
+    const sync = (code) => {
+      applyTaskPatch({ taskId, stickerCode: code })
+      setEditingTask((prev) => (prev?.taskId === taskId ? { ...prev, stickerCode: code } : prev))
+    }
+    sync(stickerCode)
     try {
-      const res = await api.put(`/tasks/${task.taskId}/sticker`, { code })
-      setTasks((prev) => replaceTask(prev, res.data))
-      setPlanning((prev) => replacePlanningTask(prev, res.data))
-      syncEditing(res.data)
+      const res = await api.put(`/tasks/${taskId}/sticker`, { code: stickerCode })
+      if (stickerSeq.current.get(taskId) !== seq) return
+      sync(res.data?.stickerCode !== undefined ? res.data.stickerCode : stickerCode)
       window.dispatchEvent(new CustomEvent('dumpit:tasks-updated'))
     } catch (err) {
-      const rollbackTask = { ...task, stickerCode: previousCode }
-      setTasks((prev) => replaceTask(prev, rollbackTask))
-      setPlanning((prev) => replacePlanningTask(prev, rollbackTask))
-      syncEditing(rollbackTask)
+      if (stickerSeq.current.get(taskId) !== seq) return
+      sync(previous)
       notifyToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
     }
-  }, [])
-
-  const toggleStatus = async (task, event) => {
-    const next = task.status === 'DONE' ? 'TODO' : 'DONE'
-    const clickX = event?.clientX
-    const clickY = event?.clientY
-    try {
-      const res = await api.patch(`/tasks/${task.taskId}`, { status: next })
-      fetchTasks()
-      refreshCoins()
-
-      if (next === 'DONE') {
-        // 픽셀 버스트 — 체크 위치에서, 연타 시 동시 3개까지만
-        if (clickX != null) {
-          setBursts((prev) => prev.length >= 3 ? prev : [...prev, { id: Date.now(), x: clickX, y: clickY }])
-        }
-        // 서버가 확정한 실지급액(일일 점감 반영) — 프론트 재계산과 다를 수 있다
-        const coins = res.data?.coinsGranted ?? calcCompletionCoins(task)
-        if (coins > 0) {
-          setCoinToast({ coins, taskTitle: task.title })
-          setTimeout(() => setCoinToast(null), 2500)
-        }
-      }
-    } catch { /* ignore */ }
   }
+
+  const showEffects = (origin, amount, burst) => {
+    if (!origin) return
+    if (burst) {
+      setBursts((prev) => prev.length >= MAX_EFFECTS ? prev : [...prev, { id: ++effectSeq.current, ...origin }])
+    }
+    if (amount) {
+      setCoinPops((prev) => prev.length >= MAX_EFFECTS ? prev : [...prev, { id: ++effectSeq.current, ...origin, amount }])
+    }
+  }
+
+  // 다시 불러오기까지 끝난 뒤에 resolve한다 — 히어로의 체크 연출(550ms)이 그 뒤에 시작해야 끝낸 일이 미완료로 되돌아 보이지 않는다.
+  // 같은 태스크가 진행 중이면 null(연타 무시), PATCH 실패는 알리고 다시 던진다.
+  const toggleStatus = async (task, origin) => {
+    if (togglingIds.current.has(task.taskId)) return null
+    togglingIds.current.add(task.taskId)
+    try {
+      const next = task.status === 'DONE' ? 'TODO' : 'DONE'
+      let res
+      try {
+        res = await api.patch(`/tasks/${task.taskId}`, { status: next })
+      } catch (err) {
+        notifyToast(getApiErrorMessage(err, '할 일 상태를 바꾸지 못했어요.'))
+        throw err
+      }
+      const updated = res.data?.taskId ? res.data : { taskId: task.taskId, status: next }
+      applyTaskPatch(updated)
+      refreshCoins?.()
+      if (next === 'DONE') {
+        // 서버가 확정한 실지급액(일일 점감 반영) — 프론트 재계산과 다를 수 있다
+        showEffects(origin, res.data?.coinsGranted ?? calcCompletionCoins(task), true)
+      } else if (task.coinsGranted > 0) {
+        showEffects(origin, -task.coinsGranted, false)
+      }
+      await fetchTasks()
+      return updated
+    } finally {
+      togglingIds.current.delete(task.taskId)
+    }
+  }
+
+  const handleListToggle = (task, event) => {
+    toggleStatus(task, originOf(event)).catch(() => {})
+  }
+
+  const handleHeroComplete = async (task, rect) => {
+    const updated = await toggleStatus(task, centerOf(rect))
+    if (!updated) throw new Error('이미 바꾸는 중인 할 일')
+    const message = `"${task.title}" 완료`
+    setUndo({
+      key: ++effectSeq.current,
+      message,
+      task: { ...task, ...updated, status: 'DONE', coinsGranted: updated.coinsGranted ?? calcCompletionCoins(task) },
+    })
+    announce(message)
+  }
+
+  const heroCheckOrigin = () => centerOf(heroRef.current?.querySelector('button')?.getBoundingClientRect())
+
+  const handleUndo = (snapshot) => {
+    toggleStatus(snapshot, heroCheckOrigin())
+      .catch(() => {})
+      .finally(() => setHeroFocusRequest((n) => n + 1))
+  }
+
+  // 되돌린 뒤 알림이 사라지면 포커스가 body로 빠진다 — 다시 그린 히어로의 체크로 돌려보낸다(사용자가 다른 곳으로 옮겼으면 두기).
+  useEffect(() => {
+    if (!heroFocusRequest) return
+    const hero = heroRef.current
+    const active = document.activeElement
+    if (!hero || (active && active !== document.body && !hero.contains(active))) return
+    const check = hero.querySelector('button')
+    if (check && !check.disabled) check.focus()
+    else hero.querySelector('[tabindex="-1"]')?.focus()
+  }, [heroFocusRequest])
 
   const taskList = useMemo(() => (Array.isArray(tasks) ? tasks : []), [tasks])
   const sections = planning?.sections || null
 
   const focusTask = useMemo(() => {
     if (!pomodoroFocus) return null
-    return taskList.find((t) =>
-      String(t.taskId) === String(pomodoroFocus.taskId)
-      && t.status !== 'DONE' && t.status !== 'CANCELLED'
-    ) || null
+    return taskList.find((t) => String(t.taskId) === String(pomodoroFocus.taskId) && isOpen(t)) || null
   }, [pomodoroFocus, taskList])
 
-  const heroSuggestion = useMemo(() => {
-    if (!focusTask) return planning?.nowSuggestion
-    const topTaskId = planning?.nowSuggestion?.task?.taskId
-    const isTopPick = topTaskId != null && String(topTaskId) === String(focusTask.taskId)
-    return {
-      type: 'FOCUS_SESSION',
-      title: `지금은 ${focusTask.title} 중이에요.`,
-      message: isTopPick
-        ? '뽀모도로 타이머가 돌고 있어요. 끝까지 화이팅!'
-        : '추천은 잠시 뒤로 — 지금 집중하는 일을 먼저 끝내요.',
-      task: focusTask,
-      availableFocusMinutes: null,
-    }
-  }, [focusTask, planning])
-
-  // 오늘 진행률 (궤도 링) — 마감이 오늘인 태스크 기준
-  const { todayDone, todayTotal } = useMemo(() => {
-    const now = new Date()
-    const todayAll = taskList.filter((t) => {
-      if (t.status === 'CANCELLED') return false
-      const d = parseDate(t.deadline)
-      return d && isSameLocalDate(d, now)
-    })
-    return {
-      todayDone: todayAll.filter((t) => t.status === 'DONE').length,
-      todayTotal: todayAll.length,
-    }
-  }, [taskList])
-  const allDoneToday = todayTotal > 0 && todayDone === todayTotal
+  const todayTasks = useMemo(() => taskList.filter((t) => {
+    if (t.status === 'CANCELLED') return false
+    const d = parseDate(t.deadline)
+    return d && isSameLocalDate(d, now)
+  }), [taskList, now])
+  const allDoneToday = todayTasks.length > 0 && todayTasks.every((t) => t.status === 'DONE')
   const heroAllDone = allDoneToday && !focusTask
 
-  // 전부 완료 상태에선 히어로에 태스크가 안 보이므로 최상위 추천을 큐에서 빼지 않는다 (모바일 홈과 동일 규칙)
-  const heroTask = heroAllDone ? null : heroSuggestion?.task || null
-  const heroTaskId = heroTask?.taskId ?? null
-  // 미니 큐: 오늘 남은 일(마감순) 우선, 모자라면 추천 상위로 채움
-  const heroQueue = useMemo(() => {
-    const seen = new Set(heroTaskId != null ? [heroTaskId] : [])
-    const queue = []
-    const todayByDeadline = [...(planning?.sections?.today || [])].sort((a, b) => {
-      const ad = parseDate(a.deadline)?.getTime() ?? Number.MAX_SAFE_INTEGER
-      const bd = parseDate(b.deadline)?.getTime() ?? Number.MAX_SAFE_INTEGER
-      return ad - bd
-    })
-    for (const task of todayByDeadline) {
-      if (queue.length >= 2) break
-      if (seen.has(task.taskId)) continue
-      seen.add(task.taskId)
-      queue.push({ task, bucket: 'TODAY' })
-    }
-    for (const recommendation of planning?.focusRecommendations || []) {
-      if (queue.length >= 2) break
-      if (!recommendation.task || seen.has(recommendation.task.taskId)) continue
-      seen.add(recommendation.task.taskId)
-      queue.push(recommendation)
-    }
-    return queue
-  }, [planning, heroTaskId])
+  const suggested = planning?.nowSuggestion?.task
+  const heroTask = focusTask ?? (isOpen(suggested) ? suggested : null)
+  const heroDeadline = parseDate(heroTask?.deadline)
+  const heroDueText = heroDeadline
+    ? (isSameLocalDate(heroDeadline, now) ? formatTime(heroDeadline) : formatDueLabel(heroDeadline, now))
+    : null
+
+  const orbitItems = useMemo(() => todayTasks.map((t) => ({
+    id: t.taskId,
+    title: t.title,
+    at: parseDate(t.deadline),
+    minutes: t.estimatedMinutes ?? null,
+    done: t.status === 'DONE',
+  })), [todayTasks])
 
   // 하루 전체 완료 → 로켓 발사 (거짓→참 전환마다 매번, 페이지 로드 시 이미 전체 완료 상태면 재생 안 함)
   const prevAllDone = useRef(null)
@@ -238,66 +287,82 @@ export default function DashboardPage() {
   }, [allDoneToday, loading])
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="page-refined-heading">대시보드</h1>
-          <p className="mt-2 text-sm font-semibold text-sub">
-            오늘의 할 일을 확인하고 시간을 효율적으로 관리해보세요
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setShowAddModal(true)} className="btn-refined btn-refined-primary text-sm">
-            태스크 추가
-          </button>
-          <Link to="/brain-dump" className="btn-refined text-sm">
-            브레인덤프
-          </Link>
-        </div>
-      </div>
+    <div>
+      <h1 className="sr-only">대시보드</h1>
 
       {loading ? (
-        <div className="surface-refined px-5 py-12 text-center">
-          <p className="font-bold text-sub">불러오는 중...</p>
-        </div>
+        <p className="py-12 text-center text-sm text-sub">불러오는 중...</p>
       ) : !planning ? (
-        <div className="surface-refined px-5 py-12 text-center">
-          <p className="font-extrabold text-dark text-base">할 일을 불러오지 못했어요</p>
-          <p className="text-xs text-sub mt-2">잠시 후 새로고침 해주세요</p>
+        <div className="py-12 text-center">
+          <p className="text-sm text-sub">할 일을 불러오지 못했어요</p>
+          <p className="mt-2 text-xs text-sub">잠시 후 새로고침 해주세요</p>
         </div>
       ) : (
         <>
-          {/* TODO(Task 13): state·dueText·nextText 계산을 새 대시보드 규칙으로 완성한다 */}
-          <NowHeroCard
-            state={heroAllDone ? 'done' : heroTask ? 'task' : 'empty'}
-            task={heroTask}
-            dueText={heroTask?.deadline
-              ? (isToday(heroTask.deadline) ? formatTime(heroTask.deadline) : formatDeadline(heroTask.deadline))
-              : null}
-            overdue={(parseDate(heroTask?.deadline)?.getTime() ?? Infinity) < Date.now()}
-            description={heroTask?.description}
-            nextText={heroQueue[0] ? `다음은 ${heroQueue[0].task.title}` : '남은 할 일이 없어요'}
-            onComplete={(task, rect) => toggleStatus(task, {
-              clientX: rect.left + rect.width / 2,
-              clientY: rect.top + rect.height / 2,
-            })}
-          />
+          <DayTitle text={dayTitle(taskList, now)} />
 
-          {/* 사이드바 몫을 빼면 lg에선 칸이 너무 좁아 달력이 비좁다 — xl부터 2열 */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <TaskListCard
-              sections={sections}
-              onToggle={toggleStatus}
-              onEdit={setEditingTask}
+          <div ref={heroRef} data-testid="dashboard-hero">
+            <NowHeroCard
+              state={heroAllDone ? 'done' : heroTask ? 'task' : 'empty'}
+              task={heroTask}
+              dueText={heroDueText}
+              overdue={heroDeadline != null && heroDeadline < now}
+              description={heroTask?.description}
+              nextText={nextTaskText(sections, now)}
+              onComplete={handleHeroComplete}
             />
+          </div>
 
-            <div className="surface-refined p-5">
-              <div className="flex items-baseline gap-2 mb-4">
-                <h3 className="font-galmuri font-bold text-dark">달력</h3>
-                <span className="text-[0.625rem] text-sub font-medium">날짜를 클릭해서 일정을 태스크로 추가해보세요!</span>
-              </div>
-              <MiniCalendar tasks={taskList} onTaskAdded={fetchTasks} />
+          {/* 키보드 순서상 히어로 바로 뒤 — 끝낸 직후 Tab 한 번으로 되돌리기에 닿는다. 보이는 자리는 화면 아래(fixed)다 */}
+          {undo && (
+            <UndoToast
+              key={undo.key}
+              live={false}
+              message={undo.message}
+              onUndo={() => handleUndo(undo.task)}
+              onClose={() => setUndo(null)}
+            />
+          )}
+
+          {/* 줄 끝 점의 44px 조작 영역·행성이 궤도선 밖으로 나온다 — 좁은 폭에서 페이지 가로 스크롤이 생기지 않게 가로만 자른다(말풍선은 위로 뜬다) */}
+          <div data-testid="dashboard-orbit" className="overflow-x-clip">
+            <OrbitLine
+              startHour={settings.routineStartHour}
+              endHour={settings.routineEndHour}
+              now={now}
+              items={orbitItems}
+              planet={spriteFor(PLANET_SPRITES, user?.equipments?.PLANET)}
+            />
+          </div>
+
+          <div className="mt-[34px] grid grid-cols-1 gap-[32px] lg:grid-cols-[minmax(0,1fr)_196px]">
+            <div data-testid="dashboard-tasks" className="min-w-0">
+              <TaskListCard
+                sections={sections}
+                onToggle={handleListToggle}
+                onEdit={setEditingTask}
+                actions={(
+                  <button type="button" onClick={() => setShowAddModal(true)} className="px-btn px-hit shrink-0">
+                    <span aria-hidden="true">+</span> 태스크 추가
+                  </button>
+                )}
+              />
             </div>
+
+            <section
+              data-testid="dashboard-calendar"
+              aria-labelledby={calendarHeadingId}
+              className="w-full min-w-0 max-w-[360px] lg:max-w-none"
+            >
+              <div className="flex min-h-[40px] items-center">
+                <h2 id={calendarHeadingId} className="font-galmuri text-[1.125rem] font-bold text-dark">달력</h2>
+              </div>
+              {/* 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 — TaskListCard의 mt-[6px] + TabStrip 스크롤러 h-11(2.75rem)
+                  가운데 36px 띠와 같은 식이다(기본 글자 크기에서 10px). 둘 중 하나를 바꾸면 여기도 바꾼다 */}
+              <div className="mt-[calc(6px_+_(2.75rem_-_36px)_/_2)]">
+                <MiniCalendar tasks={taskList} onTaskAdded={fetchTasks} />
+              </div>
+            </section>
           </div>
         </>
       )}
@@ -327,21 +392,19 @@ export default function DashboardPage() {
         />
       ))}
 
+      {coinPops.map((pop) => (
+        <CoinPop
+          key={pop.id}
+          x={pop.x}
+          y={pop.y}
+          amount={pop.amount}
+          onDone={() => setCoinPops((prev) => prev.filter((p) => p.id !== pop.id))}
+        />
+      ))}
+
       {showRocket && <RocketLaunch onDone={() => setShowRocket(false)} />}
 
       <AccountRestoredModal />
-
-      {coinToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] max-w-[calc(100%-2rem)] animate-bounce">
-          <div className="card-retro !py-3 !px-5 bg-starlight text-on-warn flex items-center gap-3">
-            <span className="font-dungeon text-2xl text-on-warn shrink-0">+{coinToast.coins} C</span>
-            <div className="min-w-0">
-              <p className="text-[0.625rem] font-bold text-on-warn opacity-70">완료!</p>
-              <p className="text-xs font-extrabold text-on-warn truncate max-w-[200px]">{coinToast.taskTitle}</p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

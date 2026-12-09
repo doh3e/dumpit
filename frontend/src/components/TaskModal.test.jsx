@@ -8,7 +8,6 @@ import AddTaskModal from './AddTaskModal'
 import EditTaskModal from './EditTaskModal'
 import StickerPicker from './StickerPicker'
 import SubtaskProposalModal from './SubtaskProposalModal'
-import TaskBoardModal from './TaskBoardModal'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -80,7 +79,7 @@ describe('할 일 모달', () => {
     expect(mocks.patch.mock.calls[0][1]).toHaveProperty('category', 'WORK')
   })
 
-  it('onStickerChange가 있으면 메모 아래 스티커 줄에서 고른 스티커를 (task, code)로 넘긴다', async () => {
+  it('onStickerChange가 있으면 메모 아래 스티커 줄에서 고른 스티커를 { taskId, stickerCode }로만 넘긴다', async () => {
     mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
     const task = {
       taskId: 6, title: '스티커 붙일 일', description: '', deadline: null, startTime: null,
@@ -103,8 +102,41 @@ describe('할 일 모달', () => {
     // 모달 <dialog> 밖(body)으로 띄우면 inert라 눌리지 않는다 — 대화상자 안에 떠야 한다
     expect(screen.getByRole('dialog', { name: '일정 수정' })).toContainElement(star)
     fireEvent.click(star)
-    expect(onStickerChange).toHaveBeenCalledWith(task, 'sticker.star')
+    expect(onStickerChange).toHaveBeenCalledWith({ taskId: 6, stickerCode: 'sticker.star' })
     expect(mocks.patch).not.toHaveBeenCalled()
+  })
+
+  it('수정 모달 안 스티커 팝오버: 트리거 바로 뒤에 열리고 첫 스티커로 포커스, Esc는 팝오버만 닫고 트리거로 돌아간다', async () => {
+    mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
+    const task = {
+      taskId: 10, title: '키보드로 붙일 일', description: '', deadline: null, startTime: null,
+      estimatedMinutes: null, category: 'WORK', aiPriorityScore: 0.5, userPriorityScore: null, isLocked: false,
+      stickerCode: null,
+    }
+    const onClose = vi.fn()
+    render(
+      <MemoryRouter>
+        <EditTaskModal task={task} onClose={onClose} onUpdated={vi.fn()} onStickerChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    const trigger = screen.getByRole('button', { name: '스티커 붙이기' })
+    fireEvent.click(trigger)
+    const star = await screen.findByRole('button', { name: '별' })
+    expect(trigger.compareDocumentPosition(star) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(star.compareDocumentPosition(screen.getByRole('button', { name: '저장' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await waitFor(() => expect(star).toHaveFocus())
+
+    // preventDefault가 네이티브 <dialog>의 Esc 닫기(cancel)를 막는다
+    expect(fireEvent.keyDown(star, { key: 'Escape' })).toBe(false)
+    expect(screen.queryByRole('button', { name: '별' })).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: '일정 수정' })).toBeInTheDocument()
+
+    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByRole('button', { name: '별' }))
+    expect(trigger).toHaveFocus()
   })
 
   it('onStickerChange가 없으면 스티커 줄을 숨긴다', () => {
@@ -190,43 +222,6 @@ describe('할 일 모달', () => {
     expect(screen.getByLabelText('예상 시간 (선택)')).toHaveClass('input-refined')
     expect(screen.getByRole('button', { name: '삭제' })).toHaveClass('btn-refined', 'btn-refined-danger')
     expect(screen.getByRole('button', { name: '저장' })).toHaveClass('btn-refined', 'btn-refined-primary')
-  })
-
-  it('크게 보기의 정렬 선택·완료·편집 조작이 refined 계약을 따른다', () => {
-    const task = { taskId: 9, title: '보드 할 일', status: 'TODO', category: 'WORK', deadline: null }
-    const onToggleTask = vi.fn()
-    const onEditTask = vi.fn()
-    const sections = { today: [task] }
-    const view = render(<TaskBoardModal sections={sections} onClose={vi.fn()} onEditTask={onEditTask} onToggleTask={onToggleTask} />)
-
-    const priority = screen.getByRole('button', { name: '중요도순' })
-    expect(priority).toHaveClass('btn-refined', 'btn-refined-underline')
-    expect(priority).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: '마감순' })).toHaveAttribute('aria-pressed', 'false')
-
-    const complete = screen.getByRole('button', { name: '완료' })
-    expect(complete).toHaveClass('btn-refined')
-    expect(complete).toHaveAttribute('aria-pressed', 'false')
-    expect(complete.firstElementChild).toHaveClass('h-5', 'w-5', 'border-edge')
-    fireEvent.click(complete)
-    expect(onToggleTask).toHaveBeenCalledWith(task)
-
-    const edit = screen.getByRole('button', { name: /보드 할 일/ })
-    expect(edit).toHaveClass('btn-refined')
-    fireEvent.click(edit)
-    expect(onEditTask).toHaveBeenCalledWith(task)
-
-    view.rerender(
-      <TaskBoardModal
-        sections={{ recentDone: [{ ...task, status: 'DONE' }] }}
-        onClose={vi.fn()}
-        onEditTask={onEditTask}
-        onToggleTask={onToggleTask}
-      />,
-    )
-    const doneButton = screen.getByRole('button', { name: '완료 취소' })
-    expect(doneButton).toHaveAttribute('aria-pressed', 'true')
-    expect(doneButton.firstElementChild).toHaveClass('h-5', 'w-5', 'bg-primary', 'text-on-accent')
   })
 
   it('서브태스크 제안의 체크 본체는 작게 유지하고 라벨로 44px 조작 영역을 제공한다', async () => {

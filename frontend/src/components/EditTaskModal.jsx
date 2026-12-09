@@ -163,7 +163,11 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
           <div>
             <span className="block text-xs font-bold text-sub mb-1">스티커</span>
             {/* 폼 상태로 복사하지 않는다 — 열린 동안 부모가 바꾼 stickerCode(낙관 갱신·롤백)를 그대로 보여야 한다 */}
-            <StickerPicker current={task.stickerCode} onSelect={(code) => onStickerChange(task, code)} align="start" />
+            <StickerPicker
+              current={task.stickerCode}
+              onSelect={(code) => onStickerChange({ taskId: task.taskId, stickerCode: code })}
+              align="start"
+            />
           </div>
         )}
 

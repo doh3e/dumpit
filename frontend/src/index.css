@@ -215,27 +215,6 @@ body {
     outline-offset: 2px;
   }
   .btn-refined:disabled { cursor: not-allowed; opacity: .5; }
-  .btn-refined-underline {
-    position: relative;
-    flex-shrink: 0;
-    padding: .625rem .5rem;
-    border-color: transparent;
-    background: transparent;
-    color: var(--sub);
-    white-space: nowrap;
-  }
-  .btn-refined-underline::after {
-    content: '';
-    position: absolute;
-    bottom: 2px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 18px;
-    height: 2px;
-    background: transparent;
-  }
-  .btn-refined-underline[aria-pressed="true"] { color: var(--fg); }
-  .btn-refined-underline[aria-pressed="true"]::after { background: var(--accent-text); }
 
   .surface-refined {
     background: var(--card);
@@ -556,11 +535,6 @@ body {
   body:has(dialog[open]) { overflow: hidden; }
 
   /* 섹션/카드 톤 변형 */
-  .tone-today { border-color: var(--accent); background: var(--card); }
-  .tone-soon { border-color: var(--warn); background: var(--card); }
-  .tone-chip { border-color: var(--warn); background: var(--chip); }
-  .tone-later { border-color: var(--line); background: var(--card); }
-  .tone-done { border-color: var(--line); background: var(--chip); }
   .tone-overdue {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 8%, var(--card));
