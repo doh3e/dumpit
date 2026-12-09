@@ -120,6 +120,14 @@ export default function DashboardPage() {
 
   useEffect(() => { fetchTasks() }, [fetchTasks])
 
+  // 서버 sections(오늘·마감 지남 칸)는 불러온 시각 기준이다 — 자정을 넘기면 한 번 다시 받는다
+  const dayRef = useRef(now)
+  useEffect(() => {
+    if (isSameLocalDate(dayRef.current, now)) return
+    dayRef.current = now
+    fetchTasks()
+  }, [now, fetchTasks])
+
   // 타이머(사이드바·모바일 팝업)가 IN_PROGRESS 전환 후 쏘는 이벤트 — 뱃지·섹션 갱신
   useEffect(() => {
     const handler = () => fetchTasks()
@@ -335,6 +343,7 @@ export default function DashboardPage() {
             <div data-testid="dashboard-tasks" className="min-w-0">
               <TaskListCard
                 sections={sections}
+                now={now}
                 onToggle={handleListToggle}
                 onEdit={setEditingTask}
                 actions={(

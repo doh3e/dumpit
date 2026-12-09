@@ -10,7 +10,8 @@ function doneDueText(task) {
 }
 
 // 목록을 상자나 max-h 스크롤로 감싸지 않는다(설계 §2-2) — 행 구분은 점선뿐이다.
-// now·rowProps는 랜딩 체험판용이다: 가짜 날짜 기준 마감 글자, 행마다 더 넘길 TaskRow props(coins·sourceLabel).
+// now는 "오늘" 마감 글자·오늘 끝낸 일의 기준 시계다 — 부모 화면과 같은 시계를 넘긴다(대시보드는 분 시계, 체험판은 가짜 날짜).
+// rowProps는 랜딩 체험판용이다: 행마다 더 넘길 TaskRow props(coins·sourceLabel).
 export default function TaskListCard({ sections, onToggle, onEdit, actions, now: nowProp, rowProps }) {
   const headingId = useId()
   const [tab, setTab] = useState('today')

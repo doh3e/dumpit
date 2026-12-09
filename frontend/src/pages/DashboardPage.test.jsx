@@ -423,6 +423,30 @@ describe('DashboardPage', () => {
     expect(mocks.patch).toHaveBeenCalledTimes(1)
   })
 
+  it('자정을 넘기면 목록을 한 번 다시 불러오고, 목록의 "오늘"·"오늘 끝낸 일"도 같은 시계를 따른다', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 59, 30))
+    const refetch = deferred()
+    renderPage(planningOf({ recentDone: [{ ...LAUNDRY, completedAt: at(0, 23, 30) }] }), refetch.promise)
+    await heroRegion()
+    const planningCalls = () => mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning').length
+    const groceryDue = () => screen.getByRole('checkbox', { name: '장보기 완료' }).closest('.task-row').querySelector('.task-row-due')
+    expect(planningCalls()).toBe(1)
+    expect(groceryDue()).toHaveTextContent('오늘 20:00')
+    expect(screen.getByRole('button', { name: '오늘 끝낸 일 1개 보기' })).toBeInTheDocument()
+
+    act(() => { vi.advanceTimersByTime(30_000) })
+    await waitFor(() => expect(planningCalls()).toBe(2))
+    // 다시 불러오기가 오기 전에도 목록은 새 날짜 기준이다 — 어제 끝낸 일은 "오늘 끝낸 일"이 아니다
+    expect(groceryDue()).toHaveTextContent('12/9(수) 20:00')
+    expect(screen.queryByRole('button', { name: /^오늘 끝낸 일/ })).not.toBeInTheDocument()
+
+    act(() => { vi.advanceTimersByTime(120_000) })
+    await act(async () => {})
+    expect(planningCalls()).toBe(2)
+  })
+
   it('목록에서 이미 체크를 푼 뒤 되돌리기는 PATCH·음수 코인 없이 알림만 닫는다', async () => {
     const doneReport = { ...REPORT, status: 'DONE', completedAt: at(0, 10), coinsGranted: 3 }
     renderPage(
