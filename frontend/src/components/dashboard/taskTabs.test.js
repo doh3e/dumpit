@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TASK_TABS, countOpen, doneToday, groupByParent, nextTaskText, sortByDeadline, tabRows } from './taskTabs'
+import { TASK_TABS, countOpen, doneToday, groupByParent, heroFallbackTask, nextTaskText, sortByDeadline, tabRows } from './taskTabs'
 
 const t = (taskId, extra = {}) => ({ taskId, title: `일${taskId}`, status: 'TODO', ...extra })
 
@@ -89,18 +89,39 @@ describe('taskTabs', () => {
     expect(list.map((x) => x.taskId)).toEqual([41, 42, 43, 44])
   })
 
-  it('nextTaskText는 내일 이후 칸에서 마감이 가장 이른 끝나지 않은 일이다', () => {
+  it('nextTaskText는 마감 지남·오늘 남은 일(히어로 제외)을 내일 이후보다 먼저, 마감이 가장 이른 끝나지 않은 일이다', () => {
     const now = new Date(2026, 8, 14, 15, 12)
+    const late = t(50, { title: '어제 보고서', deadline: '2026-09-13T09:00:00' })
+    const report = t(51, { title: '보고서', deadline: '2026-09-14T18:00:00' })
+    const gym = t(56, { title: '헬스장', deadline: '2026-09-14T19:30:00' })
     const next = {
-      overdue: [t(50, { deadline: '2026-09-13T09:00:00' })],
-      today: [t(51, { deadline: '2026-09-14T18:00:00' })],
+      overdue: [late],
+      today: [gym, report],
       tomorrow: [t(52, { title: '끝낸 회의', status: 'DONE', deadline: '2026-09-15T09:00:00' }), t(53, { title: '팀 회의', deadline: '2026-09-15T10:00:00' })],
       next7Days: [t(54, { title: '취소한 일', status: 'CANCELLED', deadline: '2026-09-15T08:00:00' })],
       later: [],
       someday: [t(55)],
     }
-    expect(nextTaskText(next, now)).toBe('다음은 내일 10:00 팀 회의')
-    expect(nextTaskText({ ...next, tomorrow: [], next7Days: [] }, now)).toBe('남은 할 일이 없어요')
+    expect(nextTaskText(next, now)).toBe('다음은 9/13(일) 09:00 어제 보고서')
+    expect(nextTaskText({ ...next, overdue: [] }, now, report)).toBe('다음은 오늘 19:30 헬스장')
+    expect(nextTaskText({ ...next, overdue: [] }, now, gym)).toBe('다음은 오늘 18:00 보고서')
+    expect(nextTaskText({ ...next, overdue: [], today: [report] }, now, report)).toBe('다음은 내일 10:00 팀 회의')
+    expect(nextTaskText({ ...next, overdue: [], today: [], tomorrow: [], next7Days: [] }, now)).toBe('남은 할 일이 없어요')
     expect(nextTaskText(null, now)).toBe('남은 할 일이 없어요')
+  })
+
+  it('heroFallbackTask는 마감 지남·오늘 칸에서 끝나지 않은 일 중 마감이 가장 이른 것이다', () => {
+    const late = t(60, { deadline: '2026-09-13T09:00:00' })
+    const report = t(61, { deadline: '2026-09-14T18:00:00' })
+    const gym = t(62, { deadline: '2026-09-14T19:30:00' })
+    const done = t(63, { status: 'DONE', deadline: '2026-09-14T10:00:00' })
+    const tomorrow = t(64, { deadline: '2026-09-15T08:00:00' })
+    const base = { overdue: [], today: [gym, done, report], tomorrow: [tomorrow], next7Days: [], later: [], someday: [t(65)] }
+
+    expect(heroFallbackTask(base)).toBe(report)
+    expect(heroFallbackTask({ ...base, overdue: [late] })).toBe(late)
+    expect(heroFallbackTask({ ...base, today: [], overdue: [late] })).toBe(late)
+    expect(heroFallbackTask({ ...base, today: [done] })).toBeNull()
+    expect(heroFallbackTask(null)).toBeNull()
   })
 })

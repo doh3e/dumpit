@@ -73,14 +73,23 @@ export function doneToday(sections, now = new Date()) {
   })
 }
 
-const NEXT_KEYS = ['tomorrow', 'next7Days', 'later']
+const HERO_KEYS = ['overdue', 'today']
+const NEXT_KEYS = [...HERO_KEYS, 'tomorrow', 'next7Days', 'later']
 const isOpen = (task) => task != null && task.status !== 'DONE' && task.status !== 'CANCELLED'
 
-/** 히어로 완주·빈 상태의 설명 줄 — 내일 이후 칸에서 마감이 가장 이른 끝나지 않은 일 */
-export function nextTaskText(sections, now = new Date()) {
+/**
+ * 추천(nowSuggestion.task)이 없을 때 히어로에 올릴 일 — 마감 지남·오늘 칸에서 끝나지 않은 일 중 마감이 가장 이른 것.
+ * 서버는 활동시간 밖(SLEEP)이면 추천을 비워 보내므로 이것이 없으면 남은 일이 있어도 히어로가 비어 보인다. 대시보드와 체험판 ③이 같이 쓴다.
+ */
+export function heroFallbackTask(sections) {
+  return sortByDeadline(HERO_KEYS.flatMap((key) => sections?.[key] ?? []).filter(isOpen))[0] ?? null
+}
+
+/** 히어로 완주·빈 상태의 설명 줄 — 히어로에 보이는 일을 빼고, 마감이 가장 이른 끝나지 않은 일(마감 지남·오늘이 내일 이후보다 앞선다) */
+export function nextTaskText(sections, now = new Date(), hero = null) {
   const upcoming = NEXT_KEYS
     .flatMap((key) => sections?.[key] ?? [])
-    .filter((task) => isOpen(task) && parseDate(task.deadline))
+    .filter((task) => isOpen(task) && parseDate(task.deadline) && task.taskId !== hero?.taskId)
     .sort((a, b) => parseDate(a.deadline) - parseDate(b.deadline))
   const next = upcoming[0]
   return next ? `다음은 ${formatDueLabel(next.deadline, now)} ${next.title}` : '남은 할 일이 없어요'

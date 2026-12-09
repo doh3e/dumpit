@@ -47,14 +47,19 @@ const LAUNDRY = {
   deadline: at(0, 9), completedAt: at(0, 9, 30), coinsGranted: 7,
 }
 
-function planningOf({ today = [REPORT, GROCERY], recentDone = [LAUNDRY], nowTask = REPORT, tomorrow = [DENTIST] } = {}) {
+function planningOf({
+  overdue = [], today = [REPORT, GROCERY], recentDone = [LAUNDRY], nowTask = REPORT, tomorrow = [DENTIST], suggestion,
+} = {}) {
   return {
-    tasks: [...today, ...tomorrow, ...recentDone],
-    sections: { overdue: [], today, tomorrow, next7Days: [], later: [], someday: [], recentDone },
-    nowSuggestion: nowTask ? { type: 'TOP_PICK', title: '', task: nowTask } : null,
+    tasks: [...overdue, ...today, ...tomorrow, ...recentDone],
+    sections: { overdue, today, tomorrow, next7Days: [], later: [], someday: [], recentDone },
+    nowSuggestion: suggestion !== undefined ? suggestion : nowTask ? { type: 'TOP_PICK', title: '', task: nowTask } : null,
     focusRecommendations: [],
   }
 }
+
+// 활동시간 밖이면 서버는 할 일 없이 SLEEP만 보낸다(TaskPlanningServiceImpl.nowSuggestion)
+const SLEEP = { type: 'SLEEP', title: '아직 안 주무시는 거 아니죠?', task: null }
 
 let planningQueue = []
 let lastPlanning = null
@@ -197,6 +202,44 @@ describe('DashboardPage', () => {
     const hero = await heroRegion()
     expect(within(hero).getByText('지금 할 일이 없어요')).toBeInTheDocument()
     expect(within(hero).getByText('남은 할 일이 없어요')).toBeInTheDocument()
+  })
+
+  it('활동시간 밖(SLEEP)이나 추천이 없어도 오늘 남은 일이 있으면 히어로는 마감이 가장 이른 일이다', async () => {
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 10))
+    const late = { ...GROCERY, taskId: 5, title: '설거지', deadline: at(0, 22) }
+    const night = { ...GROCERY, taskId: 6, title: '일기 쓰기', deadline: at(0, 23, 50) }
+    const night2 = { ...REPORT, taskId: 7, title: '내일 준비', deadline: at(0, 23, 40) }
+    renderPage(planningOf({ overdue: [late], today: [night, night2], recentDone: [], suggestion: SLEEP }))
+    const hero = await heroRegion()
+    expect(within(hero).getByText('설거지')).toBeInTheDocument()
+    expect(within(hero).getByText('22:00 마감 지남')).toHaveClass('text-danger')
+    expect(within(hero).queryByText('지금 할 일이 없어요')).not.toBeInTheDocument()
+    expect(heroCheck()).toBeEnabled()
+    cleanup()
+    document.getElementById('a11y-announcer')?.remove()
+
+    renderPage(planningOf({ today: [night, night2], recentDone: [], nowTask: null }))
+    const again = await heroRegion()
+    expect(within(again).getByText('내일 준비')).toBeInTheDocument()
+    expect(within(again).getByText('23:40 마감')).toHaveClass('text-warn')
+  })
+
+  it('마감 지난 일만 남아도 히어로는 그중 가장 이른 일이다', async () => {
+    const older = { ...REPORT, taskId: 8, title: '서류 제출', deadline: at(-2, 9) }
+    const newer = { ...GROCERY, taskId: 9, title: '택배 반품', deadline: at(-1, 18) }
+    renderPage(planningOf({ overdue: [newer, older], today: [], recentDone: [], suggestion: SLEEP }))
+    const hero = await heroRegion()
+    expect(within(hero).getByText('서류 제출')).toBeInTheDocument()
+    expect(within(hero).getByText('12/7(월) 09:00 마감 지남')).toHaveClass('text-danger')
+  })
+
+  it('오늘 일을 다 끝냈으면 마감 지난 일이 남아도 완주 상태이고, 다음 줄이 그 일을 알린다', async () => {
+    const done = (task) => ({ ...task, status: 'DONE', completedAt: at(0, 9, 40) })
+    const older = { ...REPORT, taskId: 8, title: '서류 제출', deadline: at(-1, 18) }
+    renderPage(planningOf({ overdue: [older], today: [done(REPORT), done(GROCERY)], recentDone: [], suggestion: SLEEP }))
+    const hero = await heroRegion()
+    expect(within(hero).getByText('오늘 할 일을 완주했어요')).toBeInTheDocument()
+    expect(within(hero).getByText('다음은 12/8(화) 18:00 서류 제출')).toBeInTheDocument()
   })
 
   it('히어로 완료 → PATCH DONE → 되돌리기 → PATCH TODO, 되돌린 뒤 포커스는 히어로 체크', async () => {

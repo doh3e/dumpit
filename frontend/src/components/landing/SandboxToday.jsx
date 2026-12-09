@@ -13,7 +13,7 @@ import OrbitLine from '../dashboard/OrbitLine'
 import TaskListCard from '../dashboard/TaskListCard'
 import UndoToast from '../dashboard/UndoToast'
 import { centerOf, originOf, returnFocusToHero } from '../dashboard/completionEffects'
-import { nextTaskText, sortByDeadline } from '../dashboard/taskTabs'
+import { heroFallbackTask, nextTaskText } from '../dashboard/taskTabs'
 import HotSpot from './HotSpot'
 import { demoEvents, demoOrbitItems, demoSections, importedTask } from './sandboxAdapter'
 import { demoNow } from './sandboxData'
@@ -53,8 +53,9 @@ export default function SandboxToday({ picked, now: nowProp }) {
   const sections = useMemo(() => demoSections(tasks, now), [tasks, now])
   const orbitItems = useMemo(() => demoOrbitItems(tasks, now), [tasks, now])
   const todayTasks = tasks.filter((task) => isTodayTask(task, now))
-  const heroTask = sortByDeadline(todayTasks.filter((task) => task.status !== 'DONE'))[0] ?? null
+  const heroTask = heroFallbackTask(sections)
   const allDoneToday = todayTasks.length > 0 && todayTasks.every((task) => task.status === 'DONE')
+  const heroState = allDoneToday ? 'done' : heroTask ? 'task' : 'empty'
   const heroDeadline = parseDate(heroTask?.deadline)
 
   useEffect(() => {
@@ -142,12 +143,12 @@ export default function SandboxToday({ picked, now: nowProp }) {
 
       <div ref={heroRef}>
         <NowHeroCard
-          state={allDoneToday ? 'done' : heroTask ? 'task' : 'empty'}
+          state={heroState}
           task={heroTask}
           dueText={heroDeadline ? formatTime(heroDeadline) : null}
           overdue={heroDeadline != null && heroDeadline < now}
           description={heroTask?.description}
-          nextText={nextTaskText(sections, now)}
+          nextText={nextTaskText(sections, now, heroState === 'task' ? heroTask : null)}
           onComplete={handleHeroComplete}
         />
       </div>

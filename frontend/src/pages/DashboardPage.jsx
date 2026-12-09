@@ -15,7 +15,7 @@ import CoinPop from '../components/dashboard/CoinPop'
 import OrbitLine from '../components/dashboard/OrbitLine'
 import { toOrbitItem } from '../components/dashboard/orbitItems'
 import TaskListCard from '../components/dashboard/TaskListCard'
-import { nextTaskText } from '../components/dashboard/taskTabs'
+import { heroFallbackTask, nextTaskText } from '../components/dashboard/taskTabs'
 import { centerOf, originOf, returnFocusToHero } from '../components/dashboard/completionEffects'
 import AccountRestoredModal from '../components/AccountRestoredModal'
 import PixelBurst from '../components/PixelBurst'
@@ -259,7 +259,8 @@ export default function DashboardPage() {
   const heroAllDone = allDoneToday && !focusTask
 
   const suggested = planning?.nowSuggestion?.task
-  const heroTask = focusTask ?? (isOpen(suggested) ? suggested : null)
+  const heroTask = focusTask ?? (isOpen(suggested) ? suggested : null) ?? heroFallbackTask(sections)
+  const heroState = heroAllDone ? 'done' : heroTask ? 'task' : 'empty'
   const heroDeadline = parseDate(heroTask?.deadline)
   const heroDueText = heroDeadline
     ? (isSameLocalDate(heroDeadline, now) ? formatTime(heroDeadline) : formatDueLabel(heroDeadline, now))
@@ -296,12 +297,12 @@ export default function DashboardPage() {
 
           <div ref={heroRef} data-testid="dashboard-hero">
             <NowHeroCard
-              state={heroAllDone ? 'done' : heroTask ? 'task' : 'empty'}
+              state={heroState}
               task={heroTask}
               dueText={heroDueText}
               overdue={heroDeadline != null && heroDeadline < now}
               description={heroTask?.description}
-              nextText={nextTaskText(sections, now)}
+              nextText={nextTaskText(sections, now, heroState === 'task' ? heroTask : null)}
               onComplete={handleHeroComplete}
             />
           </div>
