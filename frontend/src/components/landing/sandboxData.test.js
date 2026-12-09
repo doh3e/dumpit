@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_DUMP_PARTS, DEMO_DUMP_TEXT, DEMO_EVENTS, DEMO_TASKS, demoDate, demoNow } from './sandboxData'
-import { byDeadline, demoEvents, demoTasks, toOrbitItem } from './sandboxAdapter'
+import { sortByDeadline } from '../dashboard/taskTabs'
+import { demoEvents, demoOrbitItems, demoTasks } from './sandboxAdapter'
 
 // 시안의 "오늘" = 2026-09-14(월)
 const MONDAY = new Date(2026, 8, 14, 9, 0)
@@ -59,11 +60,12 @@ describe('sandboxAdapter', () => {
     ])
   })
 
-  it('"금요일까지" 할 일은 다가오는 금요일이다(오늘이 금요일이면 다음 주)', () => {
+  it('"금요일까지" 할 일은 다가오는 금요일이다(오늘이 금요일이면 오늘)', () => {
     const giftOn = (base) => demoTasks(demoNow(base))[3].deadline
     expect(giftOn(new Date(2026, 8, 14))).toBe('2026-09-18T18:00:00')
     expect(giftOn(new Date(2026, 8, 17))).toBe('2026-09-18T18:00:00')
-    expect(giftOn(new Date(2026, 8, 18))).toBe('2026-09-25T18:00:00')
+    expect(giftOn(new Date(2026, 8, 18))).toBe('2026-09-18T18:00:00')
+    expect(giftOn(new Date(2026, 8, 19))).toBe('2026-09-25T18:00:00')
     expect(giftOn(new Date(2026, 11, 9))).toBe('2026-12-11T18:00:00')
   })
 
@@ -79,13 +81,17 @@ describe('sandboxAdapter', () => {
     expect(demoEvents(now)[3].start).toBe('2026-09-25T20:00:00')
   })
 
-  it('궤도 점은 OrbitLine items 모양이다', () => {
-    const [first] = demoTasks(now)
-    expect(toOrbitItem(first)).toEqual({ id: 1, title: '발표 자료 만들기', at: new Date(2026, 8, 14, 18, 0), minutes: 90, done: false })
-    expect(toOrbitItem({ ...first, status: 'DONE' }).done).toBe(true)
+  it('궤도 점은 now와 같은 날 마감인 할 일만 OrbitLine items 모양으로 바꾼다', () => {
+    expect(demoOrbitItems(demoTasks(now), now)).toEqual([
+      { id: 1, title: '발표 자료 만들기', at: new Date(2026, 8, 14, 18, 0), minutes: 90, done: false },
+      { id: 2, title: '헬스장 가기', at: new Date(2026, 8, 14, 19, 30), minutes: 60, done: false },
+      { id: 3, title: '도서관 책 반납', at: new Date(2026, 8, 14, 21, 0), minutes: 15, done: false },
+    ])
+    const friday = demoNow(new Date(2026, 8, 18))
+    expect(demoOrbitItems(demoTasks(friday), friday).map((item) => item.id)).toEqual([1, 2, 3, 4])
   })
 
   it('급한 순서(마감순, 언젠가는 끝)는 시안 ORDER와 같다', () => {
-    expect(byDeadline(demoTasks(now)).map((t) => t.taskId - 1)).toEqual([0, 1, 2, 4, 3, 5])
+    expect(sortByDeadline(demoTasks(now)).map((t) => t.taskId - 1)).toEqual([0, 1, 2, 4, 3, 5])
   })
 })

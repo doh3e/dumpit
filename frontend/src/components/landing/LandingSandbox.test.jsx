@@ -33,6 +33,11 @@ function openResult() {
 }
 
 const logLines = () => screen.getAllByRole('listitem').map((li) => li.textContent)
+// React가 0ms 작업을 하나 예약한다 — 체험판이 남긴 타이머만 세려고 먼저 흘려보낸다
+const pendingTimers = () => {
+  act(() => { vi.advanceTimersByTime(0) })
+  return vi.getTimerCount()
+}
 
 afterEach(() => {
   cleanup()
@@ -112,14 +117,50 @@ describe('처리 과정', () => {
     expect(screen.getByText('찾아낸 할 일 6개')).toBeInTheDocument()
   })
 
-  it('처리 중 1단계를 누르면 멈추고 ①로 돌아간다', () => {
+  it('처리 중 1단계를 누르면 타이머를 지우고 ①로 돌아간다', () => {
     vi.useFakeTimers()
     render(<LandingSandbox now={NOW} />)
     fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+    expect(pendingTimers()).toBe(1)
     fireEvent.click(stepButton(1))
+    expect(pendingTimers()).toBe(0)
     act(() => { vi.advanceTimersByTime(90 * 30) })
     expect(screen.getByText(DEMO_DUMP_TEXT)).toBeInTheDocument()
     expect(stepButton(1)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('처리 중에 언마운트하면 타이머가 남지 않는다', () => {
+    vi.useFakeTimers()
+    const { unmount } = render(<LandingSandbox now={NOW} />)
+    fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+    act(() => { vi.advanceTimersByTime(90 * 7) })
+    expect(pendingTimers()).toBe(1)
+    unmount()
+    expect(pendingTimers()).toBe(0)
+  })
+
+  it('② 결과가 나오는 중에 언마운트해도 행 타이머가 남지 않는다', () => {
+    vi.useFakeTimers()
+    const { unmount } = openResult()
+    expect(pendingTimers()).toBeGreaterThan(0)
+    unmount()
+    expect(pendingTimers()).toBe(0)
+  })
+
+  it('처리 중 ①로 돌아갔다가 다시 돌리면 처음부터 한 번만 센다', () => {
+    vi.useFakeTimers()
+    render(<LandingSandbox now={NOW} />)
+    fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+    act(() => { vi.advanceTimersByTime(90 * 7) })
+    fireEvent.click(stepButton(1))
+    fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+
+    const bar = screen.getByRole('progressbar', { name: '정리하는 중' })
+    expect(bar).toHaveAttribute('aria-valuenow', '0')
+    expect(logLines()).toEqual(['문장을 나누는 중…'])
+    expect(pendingTimers()).toBe(1)
+    act(() => { vi.advanceTimersByTime(90) })
+    expect(bar).toHaveAttribute('aria-valuenow', '1')
   })
 })
 

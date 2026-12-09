@@ -4,7 +4,7 @@ export const DEMO_TASKS = [
   { category: 'WORK', title: '발표 자료 만들기', day: 0, time: '18:00', minutes: 90 },
   { category: 'HEALTH', title: '헬스장 가기', day: 0, time: '19:30', minutes: 60 },
   { category: 'STUDY', title: '도서관 책 반납', day: 0, time: '21:00', minutes: 15 },
-  // 원문이 "금요일까지"라 날짜 차이 대신 다가오는 금요일(오늘이 금요일이면 다음 주)로 잡는다. 시안의 오늘(월)에서는 4일 뒤다
+  // 원문이 "금요일까지"라 날짜 차이 대신 다가오는 금요일(오늘이 금요일이면 오늘)로 잡는다. 시안의 오늘(월)에서는 4일 뒤다
   { category: 'OTHER', title: '엄마 생신 선물 사기', weekday: 5, time: '18:00', minutes: 30 },
   { category: 'WORK', title: '팀 회의', day: 1, time: '10:00', minutes: 60 },
   { category: 'HOBBY', title: '기타 배워 보기', day: null, time: null, minutes: 30 },

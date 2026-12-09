@@ -1,4 +1,5 @@
-import { parseDate } from '../../utils/dates'
+import { isSameLocalDate, parseDate } from '../../utils/dates'
+import { toOrbitItem } from '../dashboard/orbitItems'
 import { DEMO_EVENTS, DEMO_TASKS, demoDate } from './sandboxData'
 
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -10,7 +11,7 @@ function localIso(date) {
 
 function dayOffsetOf(seed, now) {
   if (seed.weekday == null) return seed.day
-  return (seed.weekday - now.getDay() + 7) % 7 || 7
+  return (seed.weekday - now.getDay() + 7) % 7
 }
 
 /** 서버 태스크 모양(TaskRow·CalendarView tasks·taskTabs). taskId는 DEMO_TASKS 순번 + 1이다 */
@@ -44,19 +45,12 @@ export function demoEvents(now) {
   }))
 }
 
-/** OrbitLine items 모양 — DashboardPage의 orbitItems와 같은 변환이다 */
-export function toOrbitItem(task) {
-  return {
-    id: task.taskId,
-    title: task.title,
-    at: parseDate(task.deadline),
-    minutes: task.estimatedMinutes ?? null,
-    done: task.status === 'DONE',
-  }
-}
-
-/** 급한 순서 — 마감순, 마감 없는 일은 끝(같으면 원래 순서) */
-export function byDeadline(tasks) {
-  const at = (task) => parseDate(task.deadline)?.getTime() ?? Number.MAX_SAFE_INTEGER
-  return [...tasks].sort((a, b) => at(a) - at(b))
+/** 궤도선 점 — now와 같은 날 마감인 할 일만, 대시보드와 같은 변환(toOrbitItem)으로 */
+export function demoOrbitItems(tasks, now) {
+  return tasks
+    .filter((task) => {
+      const at = parseDate(task.deadline)
+      return at != null && isSameLocalDate(at, now)
+    })
+    .map(toOrbitItem)
 }

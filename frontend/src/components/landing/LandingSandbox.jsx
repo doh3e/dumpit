@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useReducedMotion from '../../hooks/useReducedMotion'
 import ProcessLog from '../common/ProcessLog'
+import { HotSpotGroup } from './HotSpot'
 import PixelWindow from './PixelWindow'
 import SandboxDump from './SandboxDump'
 import SandboxResult from './SandboxResult'
@@ -69,50 +70,52 @@ export default function LandingSandbox({ now: nowProp }) {
 
   const current = STEPS[step - 1]
   return (
-    <div className="sbx">
-      <div role="group" aria-label="체험 단계" className="sbx-steps">
-        {STEPS.map(({ n, label }) => (
-          <button
-            key={n}
-            type="button"
-            aria-label={`${n}단계 ${label}`}
-            aria-pressed={n === step}
-            data-past={n < step ? '' : undefined}
-            onClick={() => goStep(n)}
-            className="sbx-step px-hit font-galmuri font-bold"
-          >
-            <span className="sbx-num font-dungeon" aria-hidden="true">{n}</span>
-            {label}
-          </button>
-        ))}
-      </div>
-      <PixelWindow title="덤핏 체험">
-        <div
-          ref={paneRef}
-          tabIndex={-1}
-          role="group"
-          aria-label={`${current.n}단계 ${current.label}`}
-          className="sbx-pane"
-        >
-          {view === 'dump' && <SandboxDump onRun={() => go('process', { moveFocus: true })} />}
-          {view === 'process' && (
-            <ProcessLog
-              steps={LOG_LINES.filter((_, k) => ticks >= k * TICKS_PER_LINE)}
-              filled={Math.min(ticks, CELLS)}
-            />
-          )}
-          {view === 'result' && (
-            <SandboxResult
-              tasks={tasks}
-              picked={picked}
-              now={now}
-              onToggle={toggle}
-              onAdd={() => go('today', { moveFocus: true })}
-            />
-          )}
-          {/* TODO(Task 17): view === 'today'이면 <SandboxToday picked={tasks.filter((t) => picked.has(t.taskId))} />를 그린다 */}
+    <HotSpotGroup>
+      <div className="sbx">
+        <div role="group" aria-label="체험 단계" className="sbx-steps">
+          {STEPS.map(({ n, label }) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${n}단계 ${label}`}
+              aria-pressed={n === step}
+              data-past={n < step ? '' : undefined}
+              onClick={() => goStep(n)}
+              className="sbx-step px-hit font-galmuri font-bold"
+            >
+              <span className="sbx-num font-dungeon" aria-hidden="true">{n}</span>
+              {label}
+            </button>
+          ))}
         </div>
-      </PixelWindow>
-    </div>
+        <PixelWindow title="덤핏 체험">
+          <div
+            ref={paneRef}
+            tabIndex={-1}
+            role="group"
+            aria-label={`${current.n}단계 ${current.label}`}
+            className="sbx-pane"
+          >
+            {view === 'dump' && <SandboxDump onRun={() => go('process', { moveFocus: true })} />}
+            {view === 'process' && (
+              <ProcessLog
+                steps={LOG_LINES.filter((_, k) => ticks >= k * TICKS_PER_LINE)}
+                filled={Math.min(ticks, CELLS)}
+              />
+            )}
+            {view === 'result' && (
+              <SandboxResult
+                tasks={tasks}
+                picked={picked}
+                now={now}
+                onToggle={toggle}
+                onAdd={() => go('today', { moveFocus: true })}
+              />
+            )}
+            {/* TODO(Task 17): view === 'today'이면 <SandboxToday picked={tasks.filter((t) => picked.has(t.taskId))} />를 그린다 */}
+          </div>
+        </PixelWindow>
+      </div>
+    </HotSpotGroup>
   )
 }

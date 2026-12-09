@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import HotSpot from './HotSpot'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import HotSpot, { HotSpotGroup } from './HotSpot'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 function renderHotSpot() {
   render(
@@ -52,5 +55,76 @@ describe('HotSpot', () => {
     expect(hot).toHaveAttribute('aria-expanded', 'true')
     fireEvent.pointerDown(screen.getByRole('button', { name: '바깥' }))
     expect(hot).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('포커스가 번호 칸·말풍선 밖으로 나가면 닫는다', () => {
+    const hot = renderHotSpot()
+    act(() => { hot.focus() })
+    fireEvent.click(hot)
+    expect(hot).toHaveAttribute('aria-expanded', 'true')
+    act(() => { screen.getByRole('button', { name: '바깥' }).focus() })
+    expect(hot).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('창 크기가 바뀌면 말풍선 자리를 다시 잰다', () => {
+    let windowWidth = 600
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      const box = (left, width) => ({ left, right: left + width, top: 0, bottom: 20, width, height: 20, x: left, y: 0 })
+      if (this.classList.contains('px-window')) return box(0, windowWidth)
+      if (this.classList.contains('sbx-hot-wrap')) return box(250, 20)
+      if (this.classList.contains('sbx-tip')) return box(0, 230)
+      return box(0, 0)
+    })
+    render(
+      <div className="px-window">
+        <HotSpot n={1} title="브레인덤프">설명</HotSpot>
+      </div>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '설명 1: 브레인덤프' }))
+    const bubble = document.querySelector('.sbx-tip')
+    expect(bubble).not.toHaveAttribute('data-below')
+
+    windowWidth = 300
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(bubble).toHaveAttribute('data-below')
+    expect(bubble.style.left).toBe('-188px')
+  })
+})
+
+describe('HotSpotGroup', () => {
+  function renderGroup() {
+    render(
+      <HotSpotGroup>
+        <HotSpot n={3} title="하루 제목">요약해요.</HotSpot>
+        <HotSpot n={4} title="완료 체크">끝내요.</HotSpot>
+      </HotSpotGroup>,
+    )
+    return [
+      screen.getByRole('button', { name: '설명 3: 하루 제목' }),
+      screen.getByRole('button', { name: '설명 4: 완료 체크' }),
+    ]
+  }
+
+  it('키보드로 다른 번호 칸을 열면(pointerdown 없는 click) 앞의 말풍선이 닫힌다', () => {
+    const [three, four] = renderGroup()
+    fireEvent.click(three)
+    expect(three).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(four)
+    expect(four).toHaveAttribute('aria-expanded', 'true')
+    expect(three).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('요약해요.')).toBeNull()
+  })
+
+  it('Tab으로 다음 번호 칸에 가면 열린 말풍선이 닫히고, Enter로 그 칸을 연다', () => {
+    const [three, four] = renderGroup()
+    act(() => { three.focus() })
+    fireEvent.click(three)
+    act(() => { four.focus() })
+    expect(three).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(four)
+    expect(four).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(four).toHaveAttribute('aria-expanded', 'false')
+    expect(three).toHaveAttribute('aria-expanded', 'false')
   })
 })

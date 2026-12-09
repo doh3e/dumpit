@@ -13,6 +13,7 @@ import NowHeroCard from '../components/dashboard/NowHeroCard'
 import UndoToast from '../components/dashboard/UndoToast'
 import CoinPop from '../components/dashboard/CoinPop'
 import OrbitLine from '../components/dashboard/OrbitLine'
+import { toOrbitItem } from '../components/dashboard/orbitItems'
 import TaskListCard from '../components/dashboard/TaskListCard'
 import AccountRestoredModal from '../components/AccountRestoredModal'
 import PixelBurst from '../components/PixelBurst'
@@ -291,13 +292,7 @@ export default function DashboardPage() {
     ? (isSameLocalDate(heroDeadline, now) ? formatTime(heroDeadline) : formatDueLabel(heroDeadline, now))
     : null
 
-  const orbitItems = useMemo(() => todayTasks.map((t) => ({
-    id: t.taskId,
-    title: t.title,
-    at: parseDate(t.deadline),
-    minutes: t.estimatedMinutes ?? null,
-    done: t.status === 'DONE',
-  })), [todayTasks])
+  const orbitItems = useMemo(() => todayTasks.map(toOrbitItem), [todayTasks])
 
   // 하루 전체 완료 → 로켓 발사 (거짓→참 전환마다 매번, 페이지 로드 시 이미 전체 완료 상태면 재생 안 함)
   const prevAllDone = useRef(null)

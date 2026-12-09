@@ -30,7 +30,8 @@ export function groupByParent(list) {
   return result
 }
 
-function sortByDeadline(list) {
+/** 마감순 복사본. 마감 없는 일은 끝, 같으면 원래 순서 */
+export function sortByDeadline(list) {
   return [...list].sort((a, b) => {
     const ad = parseDate(a.deadline)?.getTime() ?? Number.MAX_SAFE_INTEGER
     const bd = parseDate(b.deadline)?.getTime() ?? Number.MAX_SAFE_INTEGER

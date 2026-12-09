@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TASK_TABS, countOpen, doneToday, groupByParent, tabRows } from './taskTabs'
+import { TASK_TABS, countOpen, doneToday, groupByParent, sortByDeadline, tabRows } from './taskTabs'
 
 const t = (taskId, extra = {}) => ({ taskId, title: `일${taskId}`, status: 'TODO', ...extra })
 
@@ -76,5 +76,16 @@ describe('taskTabs', () => {
     ]
     expect(doneToday({ recentDone }, now).map((x) => x.taskId)).toEqual([31, 34])
     expect(doneToday(null, now)).toEqual([])
+  })
+
+  it('sortByDeadline은 마감순 복사본이고 마감 없는 일은 끝, 같은 마감은 원래 순서다', () => {
+    const list = [
+      t(41),
+      t(42, { deadline: '2026-09-14T18:00:00' }),
+      t(43, { deadline: '2026-09-13T09:00:00' }),
+      t(44, { deadline: [2026, 9, 14, 18, 0] }),
+    ]
+    expect(sortByDeadline(list).map((x) => x.taskId)).toEqual([43, 42, 44, 41])
+    expect(list.map((x) => x.taskId)).toEqual([41, 42, 43, 44])
   })
 })

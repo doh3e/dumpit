@@ -1,8 +1,17 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 // index.css .sbx-tip의 calc(100% + 8px)와 같아야 한다
 const GAP = 8
 const EDGE = 8
+
+// 같은 묶음 안에서는 말풍선이 하나만 열린다 — 키보드로 열면 pointerdown이 없어 바깥 누름으로는 못 닫는다
+const OpenSpotContext = createContext(null)
+
+export function HotSpotGroup({ children }) {
+  const [openId, setOpenId] = useState(null)
+  const value = useMemo(() => ({ openId, setOpenId }), [openId])
+  return <OpenSpotContext.Provider value={value}>{children}</OpenSpotContext.Provider>
+}
 
 // 말풍선은 번호 칸 옆(side='start'면 오른쪽, 'end'면 왼쪽)에 띄운다. 창 안에 다 들어가지 않으면
 // 번호 칸 아래로 내리고 창 가장자리 안쪽으로 민다 — 좁은 폭에서 창 밖으로 잘리지 않게 한다.
@@ -21,30 +30,53 @@ function placeBubble(wrap, bubble, side) {
 }
 
 export default function HotSpot({ n, title, side = 'start', className = '', children }) {
-  const [open, setOpen] = useState(false)
+  const group = useContext(OpenSpotContext)
+  const setGroupOpenId = group?.setOpenId
+  const spotId = useId()
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = group ? group.openId === spotId : localOpen
   const [belowX, setBelowX] = useState(null)
   const wrapRef = useRef(null)
   const bubbleRef = useRef(null)
-  const bubbleId = useId()
+  const bubbleId = `${spotId}-tip`
+
+  const setOpen = useCallback((next) => {
+    if (setGroupOpenId) setGroupOpenId((current) => (next ? spotId : current === spotId ? null : current))
+    else setLocalOpen(next)
+  }, [setGroupOpenId, spotId])
+
+  useEffect(() => () => setGroupOpenId?.((current) => (current === spotId ? null : current)), [setGroupOpenId, spotId])
 
   useEffect(() => {
     if (!open) return undefined
+    const outside = (event) => !wrapRef.current?.contains(event.target)
     const onPointerDown = (event) => {
-      if (!wrapRef.current?.contains(event.target)) setOpen(false)
+      if (outside(event)) setOpen(false)
+    }
+    const onFocusIn = (event) => {
+      if (outside(event)) setOpen(false)
     }
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('focusin', onFocusIn)
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [open, setOpen])
 
   useLayoutEffect(() => {
-    if (open && wrapRef.current && bubbleRef.current) setBelowX(placeBubble(wrapRef.current, bubbleRef.current, side))
+    if (!open) return undefined
+    const place = () => {
+      if (wrapRef.current && bubbleRef.current) setBelowX(placeBubble(wrapRef.current, bubbleRef.current, side))
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
   }, [open, side])
 
   const below = open && belowX != null
@@ -57,7 +89,7 @@ export default function HotSpot({ n, title, side = 'start', className = '', chil
         aria-controls={open ? bubbleId : undefined}
         onClick={() => {
           setBelowX(null)
-          setOpen((v) => !v)
+          setOpen(!open)
         }}
         className="sbx-hot px-hit font-dungeon"
       >

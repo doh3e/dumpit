@@ -5,8 +5,8 @@ import useReducedMotion from '../../hooks/useReducedMotion'
 import { formatDueLabel } from '../../utils/dates'
 import { PixelCheckbox } from '../common/PixelCheckbox'
 import PixelIcon from '../common/PixelIcon'
+import { sortByDeadline } from '../dashboard/taskTabs'
 import HotSpot from './HotSpot'
-import { byDeadline } from './sandboxAdapter'
 import { DEMO_DUMP_PARTS } from './sandboxData'
 
 const ROW_STAGGER_MS = 160
@@ -15,7 +15,7 @@ const catColor = (task) => CAT_DUOTONE[getCategory(task.category).icon].line
 
 export default function SandboxResult({ tasks, picked, now, onToggle, onAdd }) {
   const reduced = useReducedMotion()
-  const rows = useMemo(() => byDeadline(tasks), [tasks])
+  const rows = useMemo(() => sortByDeadline(tasks), [tasks])
   const [shown, setShown] = useState(0)
   const [hoverId, setHoverId] = useState(null)
   const [focusId, setFocusId] = useState(null)
