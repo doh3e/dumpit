@@ -177,7 +177,11 @@ export default function HomeScreen() {
               onOpenCalendar={() => {}}
               now={now}
             />
-            <MiniCalendar tasks={planning.data.tasks} onTaskAdded={() => planning.refetch()} />
+            <MiniCalendar
+              tasks={planning.data.tasks}
+              onTaskAdded={async () => (await refetchPlanning()).isSuccess}
+              syncKey={planning.dataUpdatedAt}
+            />
           </>
         )}
       </ScrollView>
