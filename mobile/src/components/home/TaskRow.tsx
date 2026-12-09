@@ -1,150 +1,166 @@
-import { memo } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Fragment, memo, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TaskResponse, TaskStatus } from '../../api/types';
+import { HOME } from '../../layout/homeMetrics';
 import { getCategory } from '../../tasks/constants';
-import { STICKER_SPRITES } from '../../tasks/stickers';
-import { formatDeadline } from '../../tasks/dates';
 import { calcCompletionCoins } from '../../tasks/rewards';
+import { STICKER_SPRITES } from '../../tasks/stickers';
+import { minutesText, rowDueText } from '../../tasks/taskTabs';
 import { useTheme } from '../../theme/useTheme';
-import { CoinIcon } from '../common/CoinIcon';
-import { PixelIcon } from '../common/PixelIcon';
-import { RetroBadge } from '../retro/RetroBadge';
+import { MIN_TOUCH, pressOrigin, type PressOrigin } from '../common/hit';
+import { PixelCheckbox } from '../common/PixelCheckbox';
+import PixelGlyph from '../common/PixelGlyph';
 
-export type TogglePos = { x: number; y: number };
+const INSET = 18;
+const CHILD_INDENT = 24;
+const CHECK_SLOT = 18;
+const CONTENT = HOME.rowTitleLine + HOME.rowMetaLine;
+const BODY_BLEED = 4;
 
 type Props = {
   task: TaskResponse;
   overdue?: boolean;
   child?: boolean;
-  onToggle: (task: TaskResponse, next: TaskStatus, pos?: TogglePos) => void;
+  onToggle: (task: TaskResponse, next: TaskStatus, pos?: PressOrigin) => void;
   onPress: (task: TaskResponse) => void;
+  /** 마감 글자 기준 시각. 홈은 useMinuteClock 값을 넘긴다(렌더 중 new Date()는 React Compiler 캐시로 멈춰 보인다) */
+  now?: Date;
 };
 
-export const TaskRow = memo(function TaskRow({ task, overdue = false, child = false, onToggle, onPress }: Props) {
+export const TaskRow = memo(function TaskRow({ task, overdue = false, child = false, onToggle, onPress, now }: Props) {
   const { colors, fonts } = useTheme();
+  const [pressed, setPressed] = useState(false);
   const done = task.status === 'DONE';
+  const inProgress = !done && task.status === 'IN_PROGRESS';
   const category = getCategory(task.category);
-  // 레거시 category=ROUTINE 태스크는 카테고리 칩이 이미 '루틴'이라 뱃지를 생략한다
-  const showRoutineBadge = !!task.routineId && task.category !== 'ROUTINE';
-  const coins = calcCompletionCoins(task);
-  const deadlineLabel = formatDeadline(task.deadline);
-  // 행이 accessible이면 자식 텍스트는 따로 읽히지 않는다
-  const a11yParts = [
-    task.title,
+  // 레거시 category=ROUTINE 태스크는 카테고리 이름이 이미 '루틴'이다
+  const routine = !!task.routineId && task.category !== 'ROUTINE';
+  const minutes = minutesText(task.estimatedMinutes);
+  // 끝낸 행은 서버가 실제 지급한 금액(일일 점감 반영), 끝나지 않은 행은 예상 보상이다(웹 TaskRow와 같다)
+  const coins = done ? task.coinsGranted : calcCompletionCoins(task);
+  const due = rowDueText(task, now);
+  const sticker = task.stickerCode ? STICKER_SPRITES[task.stickerCode] : undefined;
+
+  // 눌림 바탕 chip 위에서 sub는 4.5:1에 못 미치고(subOnChip으로), accentText도 일부 배경 스킨에서 모자란다(fg로).
+  const quiet = pressed ? colors.subOnChip : colors.sub;
+  const meta = [
+    { text: category.label, color: quiet },
+    routine ? { text: '루틴', color: quiet } : null,
+    minutes ? { text: minutes, color: quiet } : null,
+    inProgress ? { text: '진행 중', color: pressed ? colors.fg : colors.accentText } : null,
+    overdue ? { text: '마감 지남', color: colors.dangerText } : null,
+  ].filter((part) => part !== null);
+
+  // 본문 Pressable이 accessible이라 자식 글자는 따로 읽히지 않는다 — 보이는 글자를 모두 이름에 담는다.
+  const label = [
     child ? '서브 태스크' : null,
-    showRoutineBadge ? '루틴' : null,
+    task.title,
+    routine ? '루틴' : null,
     overdue ? '마감 지남' : null,
-    task.status === 'IN_PROGRESS' ? '진행 중' : null,
-    deadlineLabel ? `마감 ${deadlineLabel}` : null,
-    task.estimatedMinutes != null ? `${task.estimatedMinutes}분` : null,
-    `우선순위 ${Math.round((task.effectivePriority ?? 0) * 100)}`,
-    coins > 0 && !done ? `코인 ${coins}` : null,
+    inProgress ? '진행 중' : null,
+    !done && task.deadline ? `마감 ${due}` : due,
+    minutes,
+    coins > 0 ? (done ? `받은 코인 ${coins}개` : `완료하면 코인 ${coins}개`) : null,
     category.label,
   ].filter(Boolean).join(', ');
 
-  const handleToggle = (e: GestureResponderEvent) => {
-    onToggle(task, done ? 'TODO' : 'DONE', { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
-  };
-
   return (
     <View
-      style={[
-        styles.row,
-        child && { marginLeft: 22, borderLeftWidth: 3, borderLeftColor: colors.line, paddingLeft: 9 },
-      ]}
+      testID={`task-row-${task.taskId}`}
+      pointerEvents="box-none"
+      style={[styles.row, child && styles.child]}
     >
-      <Pressable
-        onPress={handleToggle}
-        accessibilityRole="checkbox"
-        accessibilityLabel={`${task.title} ${done ? '완료 해제' : '완료'}`}
-        accessibilityState={{ checked: done }}
-        style={({ pressed }) => [
-          styles.checkboxTarget,
-          { backgroundColor: pressed ? colors.chip : 'transparent' },
-        ]}
-      >
-        <View style={[styles.checkbox, { borderColor: colors.sub, backgroundColor: done ? colors.accentFill : colors.card }]}>
-          {done && <Text style={[styles.check, { color: colors.onAccent, fontFamily: fonts.chrome }]}>✓</Text>}
-        </View>
-      </Pressable>
-
+      <View testID="task-check-slot" style={styles.checkSlot}>
+        <PixelCheckbox
+          checked={done}
+          label={`${task.title} ${done ? '완료 해제' : '완료'}`}
+          onChange={(_next, event) => onToggle(task, done ? 'TODO' : 'DONE', pressOrigin(event) ?? undefined)}
+        />
+      </View>
+      <View testID="task-cat" pointerEvents="none">
+        <PixelGlyph name={category.catKey} cat={category.catKey} size={24} />
+      </View>
       <Pressable
         onPress={() => onPress(task)}
-        accessible
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
         accessibilityRole="button"
-        accessibilityLabel={a11yParts}
+        accessibilityLabel={label}
         accessibilityHint="상세 보기"
-        style={({ pressed }) => [styles.body, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
+        style={[styles.body, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
       >
-        <View style={styles.titleRow}>
-          {child && <RetroBadge text="↳ 서브" tone="soft" />}
-          {showRoutineBadge && <RetroBadge text="루틴" tone="sub" icon={<PixelIcon name="loop" size={10} />} />}
-          {overdue && <RetroBadge text="마감 지남" tone="accent" />}
-          {task.status === 'IN_PROGRESS' && <RetroBadge text="진행 중" tone="soft" />}
-          {task.stickerCode && STICKER_SPRITES[task.stickerCode] && (
-            <Image
-              source={STICKER_SPRITES[task.stickerCode].img}
-              style={styles.sticker}
-              resizeMode="contain"
-              accessibilityLabel={`스티커 ${STICKER_SPRITES[task.stickerCode].name}`}
-            />
-          )}
+        <View style={styles.main}>
+          <View style={styles.titleLine}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.title,
+                { fontFamily: fonts.display, color: done ? quiet : colors.fg },
+                done && styles.struck,
+              ]}
+            >
+              {task.title}
+            </Text>
+            {sticker ? <Image source={sticker.img} style={styles.sticker} resizeMode="contain" /> : null}
+          </View>
+          <View testID="task-meta" style={styles.meta}>
+            {meta.map((part, i) => (
+              <Fragment key={part.text}>
+                {i > 0 ? <Text style={[styles.metaText, { fontFamily: fonts.body, color: quiet }]}>·</Text> : null}
+                <Text numberOfLines={1} style={[styles.metaText, styles.word, { fontFamily: fonts.body, color: part.color }]}>
+                  {part.text}
+                </Text>
+              </Fragment>
+            ))}
+            {coins > 0 ? (
+              <View testID="task-coin" style={styles.coin}>
+                <View style={styles.coinGlyph}>
+                  <PixelGlyph name="coin" size={24} />
+                </View>
+                <Text style={[styles.coinText, { fontFamily: fonts.chrome, color: quiet }]}>{`+${coins}`}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
         <Text
-          style={[
-            styles.title,
-            { color: done ? colors.sub : colors.fg, fontFamily: fonts.display },
-            done && styles.done,
-          ]}
-          numberOfLines={2}
+          numberOfLines={1}
+          style={[styles.due, { fontFamily: fonts.chrome, color: done ? quiet : overdue ? colors.dangerText : colors.fg }]}
         >
-          {task.title}
+          {due}
         </Text>
-        <View style={styles.meta}>
-          {deadlineLabel && (
-            <Text style={[styles.metaText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
-              {deadlineLabel}
-            </Text>
-          )}
-          {task.estimatedMinutes != null && (
-            <Text style={[styles.metaText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
-              {task.estimatedMinutes}분
-            </Text>
-          )}
-          <Text style={[styles.metaText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
-            P {Math.round((task.effectivePriority ?? 0) * 100)}
-          </Text>
-          {coins > 0 && !done && (
-            <Text style={[styles.metaText, { color: colors.fg, fontFamily: fonts.chrome }]}>
-              <CoinIcon size={10} /> +{coins}
-            </Text>
-          )}
-          <Text style={[styles.metaText, { color: colors.subOnChip, fontFamily: fonts.body }]}>
-            <PixelIcon name={category.icon} size={10} /> {category.label}
-          </Text>
-        </View>
       </Pressable>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10, paddingVertical: 8, alignItems: 'flex-start' },
-  checkboxTarget: {
-    width: 48, height: 48,
-    borderRadius: 8,
-    alignItems: 'center', justifyContent: 'center',
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: HOME.rowPadV, paddingLeft: INSET },
+  child: { paddingLeft: INSET + CHILD_INDENT },
+  // 48dp 누름 상자를 18dp 칸·44dp 줄 안에 음수 여백으로 넣는다 — 행 높이·간격은 시안 그대로다.
+  checkSlot: { marginHorizontal: (CHECK_SLOT - MIN_TOUCH) / 2, marginVertical: (CONTENT - MIN_TOUCH) / 2 },
+  body: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: MIN_TOUCH,
+    marginVertical: (CONTENT - MIN_TOUCH) / 2,
+    marginLeft: -BODY_BLEED,
+    paddingLeft: BODY_BLEED,
+    paddingRight: INSET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
   },
-  checkbox: {
-    width: 22, height: 22, borderWidth: 2, borderRadius: 4,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  check: { fontSize: 13, lineHeight: 15 },
-  body: { flex: 1, minHeight: 48, gap: 3, justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', gap: 5, flexWrap: 'wrap', alignItems: 'center' },
+  main: { flex: 1, minWidth: 0 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: { flexShrink: 1, fontSize: 15, lineHeight: HOME.rowTitleLine },
+  struck: { textDecorationLine: 'line-through' },
   sticker: { width: 16, height: 16 },
-  title: { fontSize: 15, lineHeight: 21 },
-  done: { textDecorationLine: 'line-through' },
-  meta: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  metaText: { fontSize: 10 },
+  // 낱말 간격 4 + 가운뎃점 + 4 ≈ 시안 간격 10. 코인은 점 없이 10을 띄운다.
+  meta: { height: HOME.rowMetaLine, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: 11.5, lineHeight: 17 },
+  word: { flexShrink: 1 },
+  coin: { flexDirection: 'row', alignItems: 'center', marginLeft: 6 },
+  coinGlyph: { marginVertical: -6 },
+  coinText: { fontSize: 14, lineHeight: 21 },
+  due: { flexShrink: 0, fontSize: 14, lineHeight: 21 },
 });

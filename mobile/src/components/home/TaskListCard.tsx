@@ -1,242 +1,133 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Fragment, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PlanningSections, TaskResponse, TaskStatus } from '../../api/types';
-import { formatTime, isToday } from '../../tasks/dates';
-import { groupByParent, sortByDeadline } from '../../tasks/grouping';
-import { calcCompletionCoins } from '../../tasks/rewards';
+import { HOME } from '../../layout/homeMetrics';
+import { TASK_TABS, countOpen, doneToday, tabRows, type TaskTabId } from '../../tasks/taskTabs';
 import { useTheme } from '../../theme/useTheme';
-import { CoinIcon } from '../common/CoinIcon';
-import { RetroCard } from '../retro/RetroCard';
-import { TaskRow, type TogglePos } from './TaskRow';
+import { MIN_TOUCH, type PressOrigin } from '../common/hit';
+import PixelDots from '../common/PixelDots';
+import PixelGlyph from '../common/PixelGlyph';
+import TabStrip from '../common/TabStrip';
+import { TaskRow } from './TaskRow';
 
-const TABS = [
-  { id: 'today', label: '오늘' },
-  { id: 'tomorrow', label: '내일' },
-  { id: 'week', label: '일주일' },
-  { id: 'someday', label: '언젠가' },
-  { id: 'all', label: '전부' },
-] as const;
-type TabId = (typeof TABS)[number]['id'];
-
-const ALL_TAB_SECTIONS: { key: keyof PlanningSections; title: string }[] = [
-  { key: 'today', title: '오늘' },
-  { key: 'tomorrow', title: '내일' },
-  { key: 'next7Days', title: '일주일 내' },
-  { key: 'later', title: '그 외' },
-  { key: 'someday', title: '언젠가' },
-];
+const MORE_LINE = 18;
 
 type Props = {
   sections: PlanningSections;
-  onToggle: (task: TaskResponse, next: TaskStatus, pos?: TogglePos) => void;
+  onToggle: (task: TaskResponse, next: TaskStatus, pos?: PressOrigin) => void;
   onPressTask: (task: TaskResponse) => void;
-  onPressBoard: () => void;
+  onOpenCalendar: () => void;
+  /** 마감 글자·오늘 끝낸 일의 기준 시계(useMinuteClock) */
+  now: Date;
 };
 
-/** "해야 할 일" 리스트 — 탭 5종 + overdue 상단 고정 + 오늘 완료 접이식 (웹 TaskListCard 이식) */
-export function TaskListCard({ sections, onToggle, onPressTask, onPressBoard }: Props) {
+/**
+ * "해야 할 일" 목록 — 상자 없이 행 사이 점선만 둔다(설계 §2-2, 웹 TaskListCard와 같은 규칙).
+ * 부모 좌우 여백 16을 상쇄해 행 누름 영역이 화면 끝까지 닿는다.
+ */
+export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, now }: Props) {
   const { colors, fonts } = useTheme();
-  const [tab, setTab] = useState<TabId>('today');
+  const [tab, setTab] = useState<TaskTabId>('today');
   const [doneOpen, setDoneOpen] = useState(false);
-
-  const overdue = useMemo(() => groupByParent(sections.overdue), [sections.overdue]);
-
-  const activeCount =
-    sections.overdue.length + sections.today.length + sections.tomorrow.length +
-    sections.next7Days.length + sections.later.length + sections.someday.length;
-
-  const tabTasks = useMemo(() => {
-    if (tab === 'today') return groupByParent(sections.today);
-    if (tab === 'tomorrow') return groupByParent(sections.tomorrow);
-    if (tab === 'someday') return groupByParent(sections.someday);
-    if (tab === 'week') {
-      return groupByParent(sortByDeadline([...sections.today, ...sections.tomorrow, ...sections.next7Days]));
-    }
-    return [];
-  }, [tab, sections]);
-
-  const todayDoneTasks = useMemo(
-    () => sections.recentDone.filter((t) => t.status === 'DONE' && isToday(t.completedAt)),
-    [sections.recentDone],
-  );
-
-  // 자식 판정은 렌더하는 리스트 기준 — '전부' 탭 섹션에서도 들여쓰기가 유지된다
-  const renderRows = (list: TaskResponse[], isOverdue = false) => {
-    const ids = new Set(list.map((t) => t.taskId));
-    return list.map((t) => (
-      <TaskRow
-        key={t.taskId}
-        task={t}
-        overdue={isOverdue}
-        child={!!t.parentTaskId && ids.has(t.parentTaskId)}
-        onToggle={onToggle}
-        onPress={onPressTask}
-      />
-    ));
-  };
+  const rows = useMemo(() => tabRows(sections, tab), [sections, tab]);
+  const doneRows = useMemo(() => doneToday(sections, now), [sections, now]);
+  const count = countOpen(rows);
+  const moreLabel = `오늘 끝낸 일 ${doneRows.length}개 보기`;
 
   return (
-    <RetroCard appearance="refined" style={{ paddingBottom: 10 }}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-          해야 할 일 <Text style={{ color: colors.accentText }}>({activeCount})</Text>
-        </Text>
+    <View testID="home-tasks" style={styles.root}>
+      {/* 48dp 머리줄의 아래 11dp가 탭 띠 스크롤러와 겹친다 — 달력 버튼이 그 겹침을 갖고(zIndex) 나머지는 탭에 넘긴다(box-none) */}
+      <View testID="home-tasks-head" pointerEvents="box-none" style={styles.head}>
+        <View accessible accessibilityRole="header" accessibilityLabel={`해야 할 일 ${count}`} style={styles.heading}>
+          <Text style={[styles.headText, { fontFamily: fonts.displayBold, color: colors.fg }]}>해야 할 일</Text>
+          <Text style={[styles.headText, styles.count, { fontFamily: fonts.chrome, color: colors.sub }]}>{String(count)}</Text>
+        </View>
         <Pressable
-          onPress={onPressBoard}
           accessibilityRole="button"
-          accessibilityLabel="태스크 전체 보기"
-          style={({ pressed }) => [
-            styles.boardLink,
-            { backgroundColor: pressed ? colors.chip : 'transparent' },
-          ]}
+          accessibilityLabel="달력 보기"
+          onPress={onOpenCalendar}
+          style={({ pressed }) => [styles.calendar, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
         >
-          <Text style={[styles.boardLinkText, { color: colors.fg, fontFamily: fonts.chrome }]}>
-            태스크 전체 보기 →
-          </Text>
+          <PixelGlyph name="calendar" size={24} />
         </Pressable>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-        {TABS.map((t) => (
-          <Pressable
-            key={t.id}
-            accessibilityRole="tab"
-            accessibilityLabel={t.label}
-            accessibilityState={{ selected: tab === t.id }}
-            onPress={() => setTab(t.id)}
-            style={({ pressed }) => [
-              styles.filterTab,
-              { backgroundColor: pressed ? colors.chip : 'transparent' },
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.filterLabel,
-                { color: tab === t.id ? colors.fg : colors.subOnChip, fontFamily: fonts.chrome },
-              ]}
-            >
-              {t.label}
-            </Text>
-            <View
-              accessible={false}
-              style={[
-                styles.filterMarker,
-                { backgroundColor: tab === t.id ? colors.accentText : 'transparent' },
-              ]}
-            />
-          </Pressable>
-        ))}
-      </ScrollView>
+      <View testID="home-tabs" style={styles.tabs}>
+        <TabStrip tabs={TASK_TABS} value={tab} onChange={setTab} label="할 일 날짜 필터" />
+      </View>
 
-      {overdue.length > 0 && <View style={styles.section}>{renderRows(overdue, true)}</View>}
-
-      {tab !== 'all' ? (
-        tabTasks.length > 0 ? (
-          <View style={styles.section}>{renderRows(tabTasks)}</View>
-        ) : (
-          overdue.length === 0 && (
-            <Text style={[styles.empty, { color: colors.sub, fontFamily: fonts.body }]}>
-              이 탭은 비어 있어요. ＋로 하나 덤프해보세요.
-            </Text>
-          )
-        )
-      ) : (
-        ALL_TAB_SECTIONS.map(({ key, title }) => {
-          const list = groupByParent(sections[key]);
-          if (list.length === 0) return null;
-          return (
-            <View key={key} style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.sub, fontFamily: fonts.chrome }]}>{title}</Text>
-              {renderRows(list)}
-            </View>
-          );
-        })
-      )}
-
-      {todayDoneTasks.length > 0 && (
-        <View style={[styles.doneWrap, { borderTopColor: colors.line }]}>
-          <Pressable
-            onPress={() => setDoneOpen((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel="오늘 완료한 일 접기 펼치기"
-            accessibilityState={{ expanded: doneOpen }}
-            style={({ pressed }) => [styles.doneHeader, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Text style={[styles.sectionTitle, { color: colors.sub, fontFamily: fonts.chrome }]}>
-              오늘 완료한 일 ({todayDoneTasks.length}) {doneOpen ? '▲' : '▼'}
-            </Text>
-          </Pressable>
-          {doneOpen &&
-            todayDoneTasks.map((t) => (
-              <View key={t.taskId} style={styles.doneRow}>
-                <Pressable
-                  onPress={() => onToggle(t, 'TODO')}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={`${t.title} 완료 해제`}
-                  accessibilityState={{ checked: true }}
-                  style={({ pressed }) => [
-                    styles.doneCheckboxTarget,
-                    { backgroundColor: pressed ? colors.chip : 'transparent' },
-                  ]}
-                >
-                  <View style={[styles.doneCheckbox, { borderColor: colors.sub, backgroundColor: colors.accentFill }]}>
-                    <Text style={{ color: colors.onAccent, fontSize: 11, fontFamily: fonts.chrome }}>✓</Text>
-                  </View>
-                </Pressable>
-                <Text
-                  style={[styles.doneTitle, { color: colors.sub, fontFamily: fonts.body }]}
-                  numberOfLines={1}
-                >
-                  {t.title}
-                </Text>
-                <Text style={[styles.doneMeta, { color: colors.fg, fontFamily: fonts.chrome }]}>
-                  <CoinIcon size={10} /> +{t.coinsGranted ?? calcCompletionCoins(t)}
-                </Text>
-                {t.completedAt && (
-                  <Text style={[styles.doneMeta, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                    {formatTime(t.completedAt)} 완료
-                  </Text>
-                )}
-              </View>
-            ))}
+      {rows.length === 0 ? (
+        // 탭 띠 스크롤러 아래 6dp와 겹치므로 터치를 받지 않는다
+        <View pointerEvents="none" style={styles.empty}>
+          <Text style={[styles.emptyText, { fontFamily: fonts.body, color: colors.sub }]}>이 칸엔 할 일이 없어요.</Text>
         </View>
+      ) : (
+        rows.map(({ task, overdue, child }, i) => (
+          <Fragment key={task.taskId}>
+            {i > 0 ? <PixelDots style={styles.dots} /> : null}
+            <TaskRow task={task} overdue={overdue} child={child} onToggle={onToggle} onPress={onPressTask} now={now} />
+          </Fragment>
+        ))
       )}
-    </RetroCard>
+
+      {doneRows.length > 0 ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={moreLabel}
+            accessibilityState={{ expanded: doneOpen }}
+            onPress={() => setDoneOpen((open) => !open)}
+            style={styles.more}
+          >
+            {({ pressed }) => (
+              <Text style={[styles.moreText, { fontFamily: fonts.body, color: pressed ? colors.fg : colors.sub }]}>
+                {moreLabel}
+              </Text>
+            )}
+          </Pressable>
+          {doneOpen
+            ? doneRows.map((task, i) => (
+              <Fragment key={task.taskId}>
+                {i > 0 ? <PixelDots style={styles.dots} /> : null}
+                <TaskRow task={task} onToggle={onToggle} onPress={onPressTask} now={now} />
+              </Fragment>
+            ))
+            : null}
+        </>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  title: { fontSize: 16 },
-  boardLink: { minWidth: 0, minHeight: 48, paddingHorizontal: 8, justifyContent: 'center', flexShrink: 1, borderRadius: 8 },
-  boardLinkText: { fontSize: 12, textAlign: 'right' },
-  tabs: { gap: 4, paddingBottom: 10, flexGrow: 1 },
-  filterTab: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+  root: { marginHorizontal: -16 },
+  // 보이는 높이 = 48 − 9 − 9 = HOME.listHeadHeight
+  head: {
+    height: MIN_TOUCH,
+    marginTop: HOME.listHeadTop - 9,
+    marginBottom: -9,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 1,
+  },
+  heading: { flexDirection: 'row', alignItems: 'baseline' },
+  headText: { fontSize: 16, lineHeight: 21 },
+  count: { marginLeft: 8 },
+  calendar: { width: MIN_TOUCH, height: MIN_TOUCH, marginRight: -7, alignItems: 'center', justifyContent: 'center' },
+  // 48dp 스크롤러에서 시안 띠 32(HOME.tabBand) 바깥 8씩을 뺀다. TabStrip이 그리는 띠는 36이라 위아래 2씩 더 보인다.
+  tabs: { marginTop: HOME.tabTop - 8, marginBottom: HOME.tabBottom - 8, marginHorizontal: 16 },
+  dots: { marginHorizontal: 16 },
+  empty: { paddingVertical: 14, paddingHorizontal: 18 },
+  emptyText: { fontSize: 13, lineHeight: 19 },
+  // 시안 .more는 행 아래 8에 글자가 온다 — 48dp 상자 가운데 글자에 맞춰 위로 당긴다
+  more: {
+    minHeight: MIN_TOUCH,
+    marginTop: 8 - (MIN_TOUCH - MORE_LINE) / 2,
+    paddingHorizontal: 18,
     justifyContent: 'center',
-    gap: 6,
-    flexGrow: 1,
-    flexShrink: 0,
-    borderRadius: 8,
+    alignSelf: 'flex-start',
   },
-  filterLabel: { fontSize: 12 },
-  filterMarker: { width: 18, height: 2 },
-  section: { marginBottom: 4 },
-  sectionTitle: { fontSize: 11, marginTop: 6, marginBottom: 2 },
-  empty: { fontSize: 13, paddingVertical: 18, textAlign: 'center' },
-  doneWrap: { borderTopWidth: 1.5, marginTop: 8, paddingTop: 8 },
-  doneHeader: { minHeight: 48, justifyContent: 'center' },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
-  doneCheckboxTarget: { width: 48, height: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  doneCheckbox: {
-    width: 20, height: 20, borderWidth: 2, borderRadius: 4,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  doneTitle: { flex: 1, fontSize: 13, textDecorationLine: 'line-through' },
-  doneMeta: { fontSize: 10 },
+  moreText: { fontSize: 12, lineHeight: MORE_LINE },
 });

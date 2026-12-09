@@ -1,4 +1,4 @@
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { getApiErrorMessage } from '../../src/api/client';
@@ -8,8 +8,8 @@ import { HomeAppBar } from '../../src/components/home/HomeAppBar';
 import { MiniCalendar } from '../../src/components/home/MiniCalendar';
 import { NowHeroCard } from '../../src/components/home/NowHeroCard';
 import { PomodoroCard } from '../../src/components/home/PomodoroCard';
+import type { PressOrigin } from '../../src/components/common/hit';
 import { TaskListCard } from '../../src/components/home/TaskListCard';
-import type { TogglePos } from '../../src/components/home/TaskRow';
 import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
 import { PixelBurst } from '../../src/components/fx/PixelBurst';
 import { CelebrationOverlay } from '../../src/components/fx/CelebrationOverlay';
@@ -55,7 +55,7 @@ export default function HomeScreen() {
   }, [planning.data]);
 
   const toggleTask = useCallback(
-    (task: TaskResponse, next: TaskStatus, pos?: TogglePos) => {
+    (task: TaskResponse, next: TaskStatus, pos?: PressOrigin) => {
       if (next === 'DONE' && pos && !reduceMotion) {
         setBursts((prev) =>
           prev.length >= 3 ? prev : [...prev, { id: Date.now() + Math.random(), x: pos.x, y: pos.y }],
@@ -173,7 +173,9 @@ export default function HomeScreen() {
               sections={planning.data.sections}
               onToggle={toggleTask}
               onPressTask={editTask}
-              onPressBoard={() => router.push('/task-board' as Href)}
+              // TODO(Task 14): 달력 시트(calendarRef.current?.present())를 연다.
+              onOpenCalendar={() => {}}
+              now={now}
             />
             <MiniCalendar tasks={planning.data.tasks} onTaskAdded={() => planning.refetch()} />
           </>
