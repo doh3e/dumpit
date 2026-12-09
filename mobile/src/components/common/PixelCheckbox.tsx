@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 import PixelFrame from './PixelFrame';
 import PixelMark from './PixelMark';
@@ -46,25 +46,26 @@ export function PixelCheckbox({ checked, onChange, label, disabled, testID }: Ch
 }
 
 type BigProps = {
-  /** 접근성 이름. 보이는 글자(children)로 시작해야 한다(WCAG 2.5.3, 웹과 같다) */
-  label: string;
+  /** 화면에 보이는 글자. 접근성 이름이 항상 이것으로 시작한다(WCAG 2.5.3) */
+  visibleLabel?: string;
+  /** 보이는 글자 뒤에 덧붙는 대상 설명(예: 태스크 제목) */
+  label?: string;
   done?: boolean;
   disabled?: boolean;
   onPress?: (event: GestureResponderEvent) => void;
-  children?: ReactNode;
   box?: number;
 };
 
-// 누르는 범위는 상자와 children(라벨)을 함께 감싼 Pressable이다.
-export function BigCheckButton({ label, done = false, disabled, onPress, children, box = 44 }: BigProps) {
-  const { colors } = useTheme();
+// 누르는 범위는 상자와 보이는 글자를 함께 감싼 Pressable이다.
+export function BigCheckButton({ visibleLabel = '완료하기', label, done = false, disabled, onPress, box = 44 }: BigProps) {
+  const { colors, fonts } = useTheme();
   const [pressed, setPressed] = useState(false);
   const mark = done ? 1 : pressed ? 0.5 : 0.16;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled, busy: false }}
+      accessibilityLabel={label ? `${visibleLabel} ${label}` : visibleLabel}
+      accessibilityState={{ disabled: !!disabled, busy: false, checked: done }}
       onPress={disabled ? undefined : onPress}
       onPressIn={disabled ? undefined : () => setPressed(true)}
       onPressOut={() => setPressed(false)}
@@ -81,7 +82,7 @@ export function BigCheckButton({ label, done = false, disabled, onPress, childre
             <PixelMark name="check" size={box - 14} color={done ? colors.onAccentSoft : colors.accentFill} />
           </View>
         </PixelFrame>
-        {children}
+        <Text style={{ fontFamily: fonts.display, fontSize: 13, lineHeight: 17, color: colors.fg }}>{visibleLabel}</Text>
       </View>
     </Pressable>
   );

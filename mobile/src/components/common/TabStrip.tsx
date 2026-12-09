@@ -5,6 +5,13 @@ import { MIN_TOUCH, MIN_TOUCH_TIGHT } from './hit';
 
 const BAND = 36;
 
+/** 탭이 완전히 보이면 null, 아니면 가장 가까운 쪽 가장자리에 맞춘 x */
+export function nearestScrollX(x: number, width: number, offset: number, viewport: number): number | null {
+  if (x < offset) return Math.max(0, x);
+  if (x + width > offset + viewport) return Math.max(0, x + width - viewport);
+  return null;
+}
+
 type Props<T extends string> = {
   tabs: readonly { id: T; label: string }[];
   value: T;
@@ -17,13 +24,25 @@ type Props<T extends string> = {
 export default function TabStrip<T extends string>({ tabs, value, onChange, label }: Props<T>) {
   const { colors, fonts } = useTheme();
   const scroller = useRef<ScrollView>(null);
-  const xs = useRef(new Map<string, number>());
-  const first = useRef(true);
+  const boxes = useRef(new Map<string, { x: number; width: number }>());
+  const viewport = useRef(0);
+  const offset = useRef(0);
+  const current = useRef(value);
+
+  // 측정이 끝난 뒤(첫 마운트 포함)와 값이 바뀔 때 선택 탭을 가장 가까운 쪽으로 최소만큼 보이게 한다.
+  const reveal = () => {
+    const box = boxes.current.get(current.current);
+    if (!box || viewport.current <= 0) return;
+    const x = nearestScrollX(box.x, box.width, offset.current, viewport.current);
+    if (x != null) {
+      offset.current = x;
+      scroller.current?.scrollTo({ x, animated: true });
+    }
+  };
 
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    const x = xs.current.get(value);
-    if (x != null) scroller.current?.scrollTo({ x: Math.max(0, x - MIN_TOUCH), animated: true });
+    current.current = value;
+    reveal();
   }, [value]);
 
   return (
@@ -34,6 +53,9 @@ export default function TabStrip<T extends string>({ tabs, value, onChange, labe
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       accessibilityLabel={label}
+      scrollEventThrottle={16}
+      onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.x; }}
+      onLayout={(e) => { viewport.current = e.nativeEvent.layout.width; reveal(); }}
       style={styles.scroller}
       contentContainerStyle={styles.content}
     >
@@ -46,7 +68,11 @@ export default function TabStrip<T extends string>({ tabs, value, onChange, labe
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(t.id)}
-            onLayout={(e) => xs.current.set(t.id, e.nativeEvent.layout.x)}
+            onLayout={(e) => {
+              const { x, width } = e.nativeEvent.layout;
+              boxes.current.set(t.id, { x, width });
+              if (t.id === current.current) reveal();
+            }}
             style={styles.tab}
           >
             <View

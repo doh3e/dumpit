@@ -21,6 +21,7 @@ const { touchExtent } = require('../../../test/touch');
 const { PixelCheckbox, BigCheckButton } = require('../PixelCheckbox');
 const { default: SegmentBar } = require('../SegmentBar');
 const { default: TabStrip } = require('../TabStrip');
+const { default: PixelFrame } = require('../PixelFrame');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,15 +76,13 @@ describe('PixelCheckbox', () => {
     const off = render(<PixelCheckbox checked={false} onChange={jest.fn()} label="x" />);
     expect(flat(host(off, 'check-box'))).toEqual(expect.objectContaining({ width: 16, height: 16, backgroundColor: colors.card }));
     expect(flat(host(off, 'check-mark')).opacity).toBe(0);
-    const offBars = off.root.findAll((n) => typeof n.type === 'string' && n.props.pointerEvents === 'none');
-    expect(flat(offBars[0]).backgroundColor).toBe(colors.pxLine);
+    expect(off.root.findByType(PixelFrame).props.color).toBe(colors.pxLine);
     act(() => off.unmount());
 
     const on = render(<PixelCheckbox checked onChange={jest.fn()} label="x" />);
     expect(flat(host(on, 'check-box')).backgroundColor).toBe(colors.accentFill);
     expect(flat(host(on, 'check-mark')).opacity).toBe(1);
-    const onBars = on.root.findAll((n) => typeof n.type === 'string' && n.props.pointerEvents === 'none');
-    expect(flat(onBars[0]).backgroundColor).toBe(colors.accentFill);
+    expect(on.root.findByType(PixelFrame).props.color).toBe(colors.accentFill);
     expect(on.root.findByType('Path').props.fill).toBe(colors.onAccent);
     act(() => on.unmount());
   });
@@ -110,19 +109,13 @@ describe('PixelCheckbox', () => {
 });
 
 describe('BigCheckButton', () => {
-  it('누르는 범위는 상자와 라벨을 함께 감싸고 48x48 이상, 이름은 label', () => {
+  it('누르는 범위는 상자와 보이는 글자를 함께 감싸고 48x48 이상', () => {
     const onPress = jest.fn();
-    const tree = render(
-      <BigCheckButton label="완료하기 영어 단어" onPress={onPress}>
-        <Text>완료하기</Text>
-      </BigCheckButton>,
-    );
+    const tree = render(<BigCheckButton onPress={onPress} />);
     const [btn] = byRole(tree, 'button');
     const ext = touchExtent(btn);
     expect(ext.width).toBeGreaterThanOrEqual(48);
     expect(ext.height).toBeGreaterThanOrEqual(48);
-    expect(btn.props.accessibilityLabel).toBe('완료하기 영어 단어');
-    expect(btn.props.accessibilityState).toEqual({ disabled: false, busy: false });
     expect(btn.findAllByType(Text).some((t) => t.props.children === '완료하기')).toBe(true);
     const event = {};
     act(() => btn.props.onPress(event));
@@ -130,9 +123,26 @@ describe('BigCheckButton', () => {
     act(() => tree.unmount());
   });
 
+  it('이름은 항상 보이는 글자로 시작한다', () => {
+    const cases = [
+      [{}, '완료하기', '완료하기'],
+      [{ label: '영어 단어' }, '완료하기', '완료하기 영어 단어'],
+      [{ visibleLabel: '다시 열기', label: '영어 단어' }, '다시 열기', '다시 열기 영어 단어'],
+    ];
+    for (const [props, visible, name] of cases) {
+      const tree = render(<BigCheckButton onPress={jest.fn()} {...props} />);
+      const [btn] = byRole(tree, 'button');
+      expect(btn.props.accessibilityLabel).toBe(name);
+      expect(btn.props.accessibilityLabel.startsWith(visible)).toBe(true);
+      expect(btn.findAllByType(Text).some((t) => t.props.children === visible)).toBe(true);
+      expect(btn.props.accessibilityState).toEqual({ disabled: false, busy: false, checked: false });
+      act(() => tree.unmount());
+    }
+  });
+
   it('상자 44, 그림은 배율 3에서 기준 30 -> 32dp, 쉼 .16', () => {
     jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
-    const tree = render(<BigCheckButton label="x" onPress={jest.fn()} />);
+    const tree = render(<BigCheckButton onPress={jest.fn()} />);
     expect(flat(host(tree, 'big-check-box'))).toEqual(
       expect.objectContaining({ width: 44, height: 44, backgroundColor: mockTheme.colors.card }),
     );
@@ -146,9 +156,9 @@ describe('BigCheckButton', () => {
   });
 
   it('done이면 accentSoft 바탕·onAccentSoft 그림 불투명 1', () => {
-    const tree = render(<BigCheckButton label="x" done onPress={jest.fn()} />);
+    const tree = render(<BigCheckButton done onPress={jest.fn()} />);
     const box = host(tree, 'big-check-box');
-    expect(box.props.accessibilityState).toBeUndefined();
+    expect(byRole(tree, 'button')[0].props.accessibilityState.checked).toBe(true);
     expect(flat(box).backgroundColor).toBe(mockTheme.colors.accentSoft);
     expect(tree.root.findByType('Path').props.fill).toBe(mockTheme.colors.onAccentSoft);
     expect(flat(host(tree, 'big-check-mark')).opacity).toBe(1);
@@ -156,10 +166,10 @@ describe('BigCheckButton', () => {
   });
 
   it('비활성은 전체 .35이고 onPress가 없다', () => {
-    const tree = render(<BigCheckButton label="x" disabled onPress={jest.fn()} />);
+    const tree = render(<BigCheckButton disabled onPress={jest.fn()} />);
     const [btn] = byRole(tree, 'button');
     expect(btn.props.onPress).toBeUndefined();
-    expect(btn.props.accessibilityState).toEqual({ disabled: true, busy: false });
+    expect(btn.props.accessibilityState).toEqual({ disabled: true, busy: false, checked: false });
     expect(flat(host(tree, 'big-check-wrap')).opacity).toBe(0.35);
     act(() => tree.unmount());
   });
@@ -190,6 +200,34 @@ describe('SegmentBar', () => {
     expect(byRole(under, 'progressbar')[0].props.accessibilityValue.now).toBe(0);
     expect(cells(under).filter((c) => flat(c).backgroundColor === mockTheme.colors.accentFill)).toHaveLength(0);
     act(() => under.unmount());
+  });
+});
+
+describe('SegmentBar 폭 맞춤', () => {
+  const widthOf = (tree) => flat(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'segment')[0]).width;
+  const measure = (tree, w) => act(() => byRole(tree, 'progressbar')[0].props.onLayout({ nativeEvent: { layout: { width: w } } }));
+
+  it('NaN·undefined는 0으로 본다', () => {
+    for (const v of [NaN, undefined]) {
+      const tree = render(<SegmentBar filled={v} label="x" />);
+      expect(byRole(tree, 'progressbar')[0].props.accessibilityValue.now).toBe(0);
+      act(() => tree.unmount());
+    }
+  });
+
+  it('넉넉하면 16, 328이면 12(간격 2), 좁으면 8까지 줄이며 20칸을 유지한다', () => {
+    const tree = render(<SegmentBar filled={3} label="x" />);
+    measure(tree, 400);
+    expect(widthOf(tree)).toBe(16);
+    measure(tree, 328);
+    expect(widthOf(tree)).toBe(12);
+    expect(flat(byRole(tree, 'progressbar')[0]).gap).toBe(2);
+    measure(tree, 250);
+    expect(widthOf(tree)).toBe(10);
+    measure(tree, 200);
+    expect(widthOf(tree)).toBe(8);
+    expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'segment')).toHaveLength(20);
+    act(() => tree.unmount());
   });
 });
 
@@ -246,16 +284,38 @@ describe('TabStrip', () => {
     },
   );
 
-  it('값이 바뀌면 선택 탭 위치로 스크롤한다', () => {
-    const tree = render(<TabStrip tabs={TABS} value="today" onChange={jest.fn()} label="기간" />);
+  const layoutAll = (tree, viewport = 100) => {
     const sv = tree.root.findByType(ScrollView);
-    const scrollTo = jest.fn();
-    sv.instance.scrollTo = scrollTo;
+    act(() => sv.props.onLayout({ nativeEvent: { layout: { width: viewport, height: 48 } } }));
     byRole(tree, 'tab').forEach((t, i) => {
       act(() => t.props.onLayout({ nativeEvent: { layout: { x: i * 60, width: 56, height: 48 } } }));
     });
+  };
+
+  it('가려진 선택 탭은 가장 가까운 가장자리까지 최소만큼만 스크롤한다', () => {
+    const tree = render(<TabStrip tabs={TABS} value="today" onChange={jest.fn()} label="기간" />);
+    const scrollTo = jest.fn();
+    tree.root.findByType(ScrollView).instance.scrollTo = scrollTo;
+    layoutAll(tree);
+    expect(scrollTo).not.toHaveBeenCalled();
     act(() => { tree.update(<TabStrip tabs={TABS} value="tomorrow" onChange={jest.fn()} label="기간" />); });
-    expect(scrollTo).toHaveBeenCalled();
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 16, animated: true });
     act(() => tree.unmount());
+  });
+
+  it('첫 마운트에서도 화면 밖 선택 탭을 보이게 한다', () => {
+    const tree = render(<TabStrip tabs={TABS} value="tomorrow" onChange={jest.fn()} label="기간" />);
+    const scrollTo = jest.fn();
+    tree.root.findByType(ScrollView).instance.scrollTo = scrollTo;
+    layoutAll(tree);
+    expect(scrollTo).toHaveBeenCalledWith({ x: 16, animated: true });
+    act(() => tree.unmount());
+  });
+
+  it('nearestScrollX: 보이면 null, 왼쪽 밖이면 탭 왼쪽, 오른쪽 밖이면 오른쪽 끝에 맞춤', () => {
+    const { nearestScrollX } = require('../TabStrip');
+    expect(nearestScrollX(10, 50, 0, 100)).toBeNull();
+    expect(nearestScrollX(10, 50, 30, 100)).toBe(10);
+    expect(nearestScrollX(150, 50, 0, 100)).toBe(100);
   });
 });
