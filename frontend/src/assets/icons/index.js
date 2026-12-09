@@ -1,4 +1,3 @@
-import setting from './setting.svg'
 import deadline16 from './deadline-16.svg'
 import deadline20 from './deadline-20.svg'
 
@@ -20,7 +19,6 @@ for (const list of Object.values(BY_NAME)) list.sort((a, b) => a.size - b.size)
  * gen_icon_sizes.py의 슬롯 목록에도 추가해 정확한 크기가 생성되게 할 것.
  */
 export function iconProps(name, cssPx) {
-  if (name === 'setting') return { src: setting, width: cssPx, height: cssPx }
   if (name === 'deadline') {
     return { src: cssPx <= 16 ? deadline16 : deadline20, width: cssPx, height: cssPx }
   }

@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { iconProps } from './index'
-import setting from './setting.svg'
 import deadline16 from './deadline-16.svg'
 import deadline20 from './deadline-20.svg'
 
 describe('iconProps', () => {
   it.each([
-    ['setting', 20, setting],
     ['deadline', 12, deadline16],
     ['deadline', 16, deadline16],
     ['deadline', 17, deadline20],

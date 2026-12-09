@@ -222,9 +222,9 @@ describe('ShopPage', () => {
     await screen.findByRole('heading', { name: '코인샵' })
     const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.includes('licenses/'))
     expect(links.map((a) => a.getAttribute('href').replace(/^.*licenses\//, 'licenses/'))).toEqual([
-      'licenses/icons-essential.txt',
       'licenses/pixel-icons.txt',
     ])
+    expect(screen.queryByText(/Crusenho/)).toBeNull()
     expect(screen.getByText('아이콘: HackerNoon·Streamline(CC BY 4.0)')).toHaveAttribute('target', '_blank')
   })
 })

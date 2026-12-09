@@ -4,12 +4,12 @@
 
 ## 설정 아이콘
 
-웹의 `frontend/src/assets/icons/setting.svg`는 **Icons Essential v1.2 — Gear / Crusenho Agus Hennihuno**의 파생본이다. [원작 배포 페이지](https://crusenho.itch.io/icons-essential-pack-free-icons), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [동봉 라이선스](docs/licenses/assets/crusenho/Icons-Essential-LICENSE.txt), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt)을 함께 보존한다.
+모바일 앱의 `mobile/assets/icons/setting.svg`는 **Icons Essential v1.2 — Gear / Crusenho Agus Hennihuno**의 파생본이다. 웹은 이 톱니 아이콘을 쓰지 않는다(웹의 설정 아이콘은 아래 도트 아이콘 세트의 HackerNoon 톱니다). [원작 배포 페이지](https://crusenho.itch.io/icons-essential-pack-free-icons), [CC BY 4.0 조건](https://creativecommons.org/licenses/by/4.0/), [동봉 라이선스](docs/licenses/assets/crusenho/Icons-Essential-LICENSE.txt), [라이선스 전문](docs/licenses/assets/CC-BY-4.0.txt)을 함께 보존한다.
 
 - 변경: 16×16 PNG의 불투명 픽셀 위치와 4색을 그대로 SVG 사각형으로 옮겼다. 크기별 PNG 축소 대신 SVG로 표시한다.
 - [보존한 원본](docs/licenses/assets/crusenho/Gear.png) SHA-256: `92989874396321da1729cc274a24c83822d8277a2f723d7fd473fc0f0804e0e9`.
 - 원본 ZIP `Icons_Essential.zip` SHA-256: `a3e5d175a5e3eb82b9464aae5f4278a17cde8b9fd8eb54ee16532ae303a4ec79`; 내부 경로 `Icons_Essential/v1.2/Icons/Gear.png`.
-- 웹 상점의 기존 크레딧 영역에서 [번들에 포함한 고지](frontend/public/licenses/icons-essential.txt)를 열 수 있다. 원작자가 DumpIt을 보증하거나 후원한다는 의미가 아니다.
+- 모바일 앱 상점의 출처 링크가 웹에서 서빙하는 [고지](frontend/public/licenses/icons-essential.txt)(`https://dumpit.kr/licenses/icons-essential.txt`)를 연다. 앱이 이 주소를 쓰므로 웹 번들에서 이 파일을 지우지 않는다. 원작자가 DumpIt을 보증하거나 후원한다는 의미가 아니다.
 
 이 설정 아이콘은 DumpIt 자체 라이선스의 제한을 적용하지 않고 원래 CC BY 4.0 조건을 유지한다. 모바일용 기존 `setting_image.png`와는 별개다. 아래 시계 SVG는 이 팩에 포함된 자료가 아니라 DumpIt에서 별도로 제작했다.
 
@@ -96,6 +96,6 @@ DungGeunMo를 이름이 비슷한 **NeoDunggeunmo**의 OFL과 혼동하지 않�
 
 ## 배포본의 고지
 
-이 문서는 저장소의 출처 기록이다. 웹 번들에는 Crusenho 설정 아이콘 고지와 도트 아이콘(HackerNoon·Streamline) 고지를 포함한다. 웹 상점의 기존 `peony (CC-BY 4.0) · stealthix` 짧은 크레딧에는 원작·라이선스 링크와 개작 내역 전체가 들어 있지 않다. 모바일 화면 및 Windows/Android 설치물에 이 문서와 모든 제3자 고지가 포함되는지는 별도의 배포본 확인이 필요하다.
+이 문서는 저장소의 출처 기록이다. 웹 번들에는 도트 아이콘(HackerNoon·Streamline) 고지와, 모바일 앱이 링크하는 Crusenho 설정 아이콘 고지를 포함한다. 웹 상점의 기존 `peony (CC-BY 4.0) · stealthix` 짧은 크레딧에는 원작·라이선스 링크와 개작 내역 전체가 들어 있지 않다. 모바일 화면 및 Windows/Android 설치물에 이 문서와 모든 제3자 고지가 포함되는지는 별도의 배포본 확인이 필요하다.
 
 배포할 때에는 실제 포함된 자료의 LICENSE/NOTICE와 OFL 고지, CC BY 출처·개작 기록을 사용자가 열람할 수 있도록 함께 제공한다. 저장소 문서 갱신만으로 기존 설치물의 고지가 변경되지는 않는다.
