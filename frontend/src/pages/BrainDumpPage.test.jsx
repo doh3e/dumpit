@@ -291,6 +291,110 @@ describe('BrainDumpPage', () => {
     await screen.findByRole('heading', { name: '정리한 할 일' })
   })
 
+  describe('처리 중 막대', () => {
+    const bar = () => screen.queryByRole('progressbar')
+
+    it('분석 중 첫 줄을 보이고 250ms마다 한 칸씩 차되 응답 전에는 16칸을 넘지 않는다', async () => {
+      vi.useFakeTimers()
+      const request = deferred()
+      mocks.post.mockReturnValueOnce(request.promise)
+      renderPage()
+      enterText()
+      fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+
+      expect(bar()).toHaveAttribute('aria-valuenow', '0')
+      expect(screen.getByText('문장을 나누는 중…')).toBeInTheDocument()
+      expect(screen.queryByText('할 일을 찾는 중…')).not.toBeInTheDocument()
+
+      await act(async () => { vi.advanceTimersByTime(1250) })
+      expect(bar()).toHaveAttribute('aria-valuenow', '5')
+      expect(screen.getByText('할 일을 찾는 중…')).toBeInTheDocument()
+      expect(screen.queryByText('마감과 걸리는 시간을 붙이는 중…')).not.toBeInTheDocument()
+
+      await act(async () => { vi.advanceTimersByTime(1250) })
+      expect(screen.getByText('마감과 걸리는 시간을 붙이는 중…')).toBeInTheDocument()
+
+      await act(async () => { vi.advanceTimersByTime(60000) })
+      expect(bar()).toHaveAttribute('aria-valuenow', '16')
+      expect(screen.getByRole('button', { name: '분석 중...' })).toBeDisabled()
+
+      request.resolve({ data: analysis })
+      await act(async () => { await Promise.resolve() })
+    })
+
+    it('성공하면 20칸을 채우고 실제 개수를 붙여 결과 위에 남기며 다시 분석하면 새로 시작한다', async () => {
+      vi.useFakeTimers()
+      mocks.post.mockResolvedValueOnce({ data: analysis })
+      renderPage()
+      enterText()
+      fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+      await act(async () => { await Promise.resolve() })
+
+      expect(bar()).toHaveAttribute('aria-valuenow', '20')
+      expect(screen.getByText('할 일 2개를 찾았어요')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '정리한 할 일' })).toBeInTheDocument()
+
+      const request = deferred()
+      mocks.post.mockReturnValueOnce(request.promise)
+      fireEvent.click(screen.getByRole('button', { name: '다시 분석' }))
+      expect(bar()).toHaveAttribute('aria-valuenow', '0')
+      expect(screen.queryByText('할 일 2개를 찾았어요')).not.toBeInTheDocument()
+
+      request.resolve({ data: analysis })
+      await act(async () => { await Promise.resolve() })
+    })
+
+    it('실패하면 막대를 지우고 오류를 보이며 타이머를 남기지 않는다', async () => {
+      vi.useFakeTimers()
+      mocks.post.mockRejectedValueOnce({ response: { data: { error: '분석 서버가 바빠요.' } } })
+      renderPage()
+      const baseline = vi.getTimerCount()
+      enterText()
+      fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+      await act(async () => { await Promise.resolve() })
+
+      expect(bar()).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('분석 서버가 바빠요.')
+      expect(vi.getTimerCount()).toBe(baseline)
+    })
+
+    it('지우면 막대가 사라지고 언마운트하면 타이머를 정리한다', async () => {
+      vi.useFakeTimers()
+      mocks.post.mockResolvedValueOnce({ data: analysis })
+      renderPage()
+      enterText()
+      fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+      await act(async () => { await Promise.resolve() })
+      const baseline = vi.getTimerCount()
+
+      fireEvent.click(screen.getByRole('button', { name: '지우기' }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '지우기' }))
+      expect(bar()).not.toBeInTheDocument()
+
+      mocks.post.mockReturnValueOnce(deferred().promise)
+      enterText()
+      fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+      expect(vi.getTimerCount()).toBeGreaterThan(baseline)
+      cleanup()
+      expect(vi.getTimerCount()).toBeLessThanOrEqual(baseline)
+    })
+
+    it('reduced motion이면 처음부터 16칸이다', () => {
+      const original = window.matchMedia
+      window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+      try {
+        mocks.post.mockReturnValueOnce(deferred().promise)
+        renderPage()
+        enterText()
+        fireEvent.click(screen.getByRole('button', { name: 'AI로 정리하기' }))
+        expect(bar()).toHaveAttribute('aria-valuenow', '16')
+        expect(screen.getByText('마감과 걸리는 시간을 붙이는 중…')).toBeInTheDocument()
+      } finally {
+        window.matchMedia = original
+      }
+    })
+  })
+
   it('임의 타이머 없이 첫 분석과 재분석 결과가 커밋된 뒤 제목에 포커스하고 재분석 중 결과 조작을 막는다', async () => {
     const request = deferred()
     vi.useFakeTimers()

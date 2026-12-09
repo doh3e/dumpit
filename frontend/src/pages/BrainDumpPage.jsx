@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
 import AiUsageBadge from '../components/AiUsageBadge'
 import BrainDumpTaskEditor from '../components/BrainDumpTaskEditor'
+import ProcessLog from '../components/common/ProcessLog'
 import Dialog from '../components/Dialog'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { useAuth } from '../hooks/useAuth'
+import useReducedMotion from '../hooks/useReducedMotion'
 import { clearDraft, readDraft, writeDraft } from '../services/brainDumpDraft'
 import { notifyToast } from '../services/notifyToast'
 import { announce } from '../utils/announce'
@@ -16,6 +18,22 @@ const PRIORITY_COLOR = {
   높음: 'bg-primary text-on-accent border-primary',
   중간: 'bg-warn text-on-warn border-warn',
   낮음: 'bg-chip text-dark border-line',
+}
+
+// 실서비스는 진행률을 모른다. 응답 전에는 막대를 16칸에서 멈추고 20칸은 성공 응답 뒤에만 채운다.
+const BAR_TOTAL = 20
+const BAR_WAIT_CAP = 16
+const BAR_TICK_MS = 250
+const PROCESS_STEPS = [
+  { at: 0, text: '문장을 나누는 중…' },
+  { at: 5, text: '할 일을 찾는 중…' },
+  { at: 10, text: '마감과 걸리는 시간을 붙이는 중…' },
+]
+
+function processSteps(bar) {
+  const steps = PROCESS_STEPS.filter((step) => bar.filled >= step.at).map((step) => step.text)
+  if (bar.count != null) steps.push(`할 일 ${bar.count}개를 찾았어요`)
+  return steps
 }
 
 function getPriorityLabel(score) {
@@ -46,6 +64,7 @@ export default function BrainDumpPage() {
 
 function AccountBrainDumpPage({ accountKey }) {
   const aiUsage = useAiUsage()
+  const reducedMotion = useReducedMotion()
   const [initialDraft] = useState(() => {
     if (!accountKey) return { rawText: '', status: 'idle' }
     try {
@@ -64,6 +83,7 @@ function AccountBrainDumpPage({ accountKey }) {
   const [focusRestoreIndex, setFocusRestoreIndex] = useState(null)
   const [resultFocusGeneration, setResultFocusGeneration] = useState(0)
   const [error, setError] = useState(null)
+  const [bar, setBar] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [showClearDialog, setShowClearDialog] = useState(false)
   const navigate = useNavigate()
@@ -74,6 +94,7 @@ function AccountBrainDumpPage({ accountKey }) {
   const confirmGenerationRef = useRef(0)
   const writeGenerationRef = useRef(0)
   const mountedRef = useRef(true)
+  const barTimerRef = useRef(null)
   const isBusy = isAnalyzing || isSaving
   const resultTasks = result?.tasks ?? []
   const selectedCount = selected.filter(Boolean).length
@@ -94,6 +115,7 @@ function AccountBrainDumpPage({ accountKey }) {
     return () => {
       mountedRef.current = false
       confirmGenerationRef.current += 1
+      clearInterval(barTimerRef.current)
     }
   }, [])
 
@@ -115,17 +137,35 @@ function AccountBrainDumpPage({ accountKey }) {
     }
   }
 
+  const stopBarTimer = () => {
+    clearInterval(barTimerRef.current)
+    barTimerRef.current = null
+  }
+
   const handleAnalyze = async () => {
     if (isBusy || editingIndex != null || analyzePendingRef.current || !text.trim() || !aiUsage.hasEnough(5)) return
     if (!accountKey) return
     analyzePendingRef.current = true
     setIsAnalyzing(true)
     setError(null)
+    stopBarTimer()
+    setBar({ filled: reducedMotion ? BAR_WAIT_CAP : 0, count: null })
+    if (!reducedMotion) {
+      barTimerRef.current = setInterval(() => {
+        setBar((current) => (
+          current && current.count == null && current.filled < BAR_WAIT_CAP
+            ? { ...current, filled: current.filled + 1 }
+            : current
+        ))
+      }, BAR_TICK_MS)
+    }
 
     try {
       const response = await api.post('/brain-dump', { rawText: text.trim() })
       if (!mountedRef.current) return
+      stopBarTimer()
       const tasks = Array.isArray(response.data.tasks) ? response.data.tasks : []
+      setBar({ filled: BAR_TOTAL, count: tasks.length })
       setResult({ ...response.data, tasks })
       setSelected(tasks.map(() => true))
       setEditingIndex(null)
@@ -135,6 +175,8 @@ function AccountBrainDumpPage({ accountKey }) {
       dispatchAiUsed()
     } catch (requestError) {
       if (!mountedRef.current) return
+      stopBarTimer()
+      setBar(null)
       setError(getApiErrorMessage(requestError, 'AI 분석에 실패했어요. 다시 시도해주세요.'))
     } finally {
       if (mountedRef.current) {
@@ -157,6 +199,7 @@ function AccountBrainDumpPage({ accountKey }) {
       if (!mountedRef.current) return
       setText('')
       setResult(null)
+      setBar(null)
       setError(null)
       setSelected([])
       setEditingIndex(null)
@@ -300,6 +343,16 @@ function AccountBrainDumpPage({ accountKey }) {
         </div>
         <AiUsageBadge usage={aiUsage.usage} cost={5} variant="inline" />
       </section>
+
+      {bar && (
+        <ProcessLog
+          steps={processSteps(bar)}
+          filled={bar.filled}
+          total={BAR_TOTAL}
+          label="AI가 정리하는 중"
+          live={bar.count == null}
+        />
+      )}
 
       {error && (
         <div className="brain-dump-error" role="alert">
