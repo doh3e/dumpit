@@ -21,10 +21,13 @@ export function formatDeadline(value: string | null | undefined): string | null 
   return `${date.getMonth() + 1}월 ${date.getDate()}일 ${ampm} ${pad2(h12)}:${pad2(date.getMinutes())}`;
 }
 
+export function hhmm(date: Date): string {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
 export function formatTime(value: string | null | undefined): string | null {
   const date = parseDate(value);
-  if (!date) return null;
-  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return date ? hhmm(date) : null;
 }
 
 export function isSameLocalDate(a: Date, b: Date): boolean {
