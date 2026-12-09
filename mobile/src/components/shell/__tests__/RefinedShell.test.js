@@ -39,7 +39,7 @@ const { BG_SKINS, CHROME_SKINS } = require('../../../theme/skins');
 const { resolveFonts } = require('../../../theme/typography');
 const { SHELL } = require('../../../layout/homeMetrics');
 const { touchExtent } = require('../../../test/touch');
-const { default: PixelGlyph } = require('../../common/PixelGlyph');
+const { default: PixelGlyph, crispDp } = require('../../common/PixelGlyph');
 const { default: PixelFrame } = require('../../common/PixelFrame');
 const { ScreenHeader } = require('../ScreenHeader');
 const { RetroTabBar } = require('../RetroTabBar');
@@ -235,6 +235,24 @@ describe('하단 탐색', () => {
     expect(add.props.accessibilityState).toEqual({ expanded: false });
     expect(flat(fabSpin(tree).props.style).transform).toEqual([{ rotate: '0deg' }]);
     expect(mockTimings.at(-1).value).toBe('0deg');
+    await act(async () => tree.unmount());
+  });
+
+  it('글자를 키워도 탭 글자는 한 줄이고 아이콘과 함께 칸(54) 안에 든다', async () => {
+    const tree = await renderTabBar();
+    for (const label of ['홈', '루틴', '아이디어', 'MY']) {
+      const tab = control(tree, label);
+      const text = tab.findByType(Text);
+      const cell = styleOf(tab);
+      const scale = text.props.maxFontSizeMultiplier;
+      expect(text.props.numberOfLines).toBe(1);
+      expect(scale).toBeGreaterThanOrEqual(1);
+      // 도트 아이콘은 기기 배율에 맞춰 커질 수 있다(1.5배 기기에서 32dp)
+      for (const ratio of [1, 1.5, 2, 2.625, 3, 3.5]) {
+        const icon = crispDp(24, 24, ratio);
+        expect(icon + cell.gap + flat(text.props.style).lineHeight * scale).toBeLessThanOrEqual(cell.height);
+      }
+    }
     await act(async () => tree.unmount());
   });
 

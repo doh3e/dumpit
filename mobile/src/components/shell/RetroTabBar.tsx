@@ -20,6 +20,8 @@ const TAB_META: Record<string, { icon: PixelIconName; tone?: 'mono'; label: stri
 // 위 선까지 합친 줄 높이가 SHELL.tabBar여야 한 화면 규칙 계산과 맞는다
 const LINE = 2;
 const ROW = SHELL.tabBar - LINE;
+// 글자를 키워도 아이콘(1.5배 기기에서 32) + 2 + 13 × 1.4 = 52.2가 칸(54) 안에 든다
+const LABEL_MAX_SCALE = 1.4;
 
 /** @react-navigation/bottom-tabs BottomTabBarProps 중 사용하는 최소 형태 (타입 미호이스팅 대응) */
 type TabBarProps = {
@@ -71,7 +73,13 @@ export function RetroTabBar({ state, navigation, onFabPress, fabOpen, fabRef }: 
           return (
             <>
               <PixelGlyph name={meta.icon} tone={meta.tone} size={24} color={tint} />
-              <Text style={[styles.label, { fontFamily: fonts.chrome, color: tint }]}>{meta.label}</Text>
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                style={[styles.label, { fontFamily: fonts.chrome, color: tint }]}
+              >
+                {meta.label}
+              </Text>
             </>
           );
         }}
