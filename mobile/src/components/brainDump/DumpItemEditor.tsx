@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { announce } from '../../a11y/announce';
 import type { DumpKind } from '../../api/types';
 import { MOVED_NOTICE } from '../../brainDump/flow';
 import {
@@ -245,6 +246,7 @@ export default function DumpItemEditor({
 
   // 확정 검증이 막은 칸으로 간다. 글 칸은 입력 초점을, 그 밖은 칸 아래 문구에 TalkBack 초점을 준다.
   // 오류가 새로 올 때만 — 다른 칸을 고치는 동안 초점을 뺏지 않는다(그 항목을 고치면 오류는 거둬진다).
+  // 입력 초점은 칸 이름만 읽혀 글 칸 오류는 문구를 따로 알린다. 화면은 항목 오류를 알리지 않으므로 한 번만 읽힌다.
   useEffect(() => {
     if (!error) return;
     const inputs: Record<string, RefObject<TextInput | null>> = {
@@ -255,8 +257,12 @@ export default function DumpItemEditor({
       ...(both ? { 'idea.title': ideaTitleRef } : {}),
     };
     const target = error.field ? inputs[error.field]?.current : null;
-    if (target) target.focus();
-    else if (errorRef.current) AccessibilityInfo.sendAccessibilityEvent(errorRef.current, 'focus');
+    if (target) {
+      target.focus();
+      announce(error.message);
+    } else if (errorRef.current) {
+      AccessibilityInfo.sendAccessibilityEvent(errorRef.current, 'focus');
+    }
   }, [error, headSide, both]);
 
   // 구제한 항목은 제목 칸에 TalkBack 초점만 준다 — 입력 초점은 키보드를 올려 화면을 가린다.

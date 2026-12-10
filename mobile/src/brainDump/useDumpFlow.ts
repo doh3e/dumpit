@@ -265,6 +265,15 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
     } catch { /* 원문은 덤프에 저장됐다. 못 지운 v1 초안은 7일 뒤 정리된다. */ }
   }
 
+  // 확정한 덤프를 보낸 표식을 지운다. 결과 초안을 못 써 표식이 남았으면(handOverToResultDraft) 같은 글을 10분 안에
+  // 다시 보낼 때 이미 확정한 덤프가 말없이 돌아온다. 그사이 새로 보낸 다른 요청의 표식은 지우지 않는다.
+  async function clearConfirmedMarker(accountKey: string | null, requestId: string | null) {
+    if (!accountKey || !requestId) return;
+    if ((await readPendingDump(accountKey, clock().getTime()))?.requestId === requestId) {
+      await clearPendingDump(accountKey);
+    }
+  }
+
   // 비운 지난 마감을 바로 남긴다. 남기지 않으면 편집 없이 다시 열 때마다 같은 알림이 뜬다.
   function keepClearedDeadlines(gen: number, cleared: number) {
     if (cleared > 0 && gen === generation) void writeDraftNow();
@@ -303,6 +312,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
       return;
     }
     noteRefund('refunded' in outcome ? outcome.refunded : undefined);
+    if ('alreadyConfirmed' in outcome) confirmed();
     if ('aborted' in outcome || !live(gen, signal)) return;
     if ('items' in outcome && outcome.items) {
       finishExtract(gen, view, outcome);
@@ -332,6 +342,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
       else failExtract(gen, view, error);
       return;
     }
+    if (result.stage === 'CONFIRMED') confirmed();
     if (!live(gen, signal)) return;
     // 다른 기기·요청이 이미 확정한 덤프는 저장된 결과를 200으로 돌려준다. 다시 편집해 만들 수 없으니 기다리기의
     // 이미 확정 경로처럼 초안을 버리고 입력으로 간다.
@@ -353,6 +364,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
   ) {
     const now = clock();
     if (view.stage === 'CONFIRMED') {
+      confirmed();
       discardDraft(accountKey);
       commit(gen, IDLE);
       return;
@@ -521,6 +533,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
     const { signal } = controller;
     const accountKey = account;
     const { dumpId } = core.view;
+    const { requestId } = core;
     const chosen = counts(core.items);
     commit(gen, { phase: 'confirming', error: null });
 
@@ -528,19 +541,23 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
       discardDraft(accountKey);
       commit(gen, { phase: 'done', done });
     };
+    const settled = () => {
+      confirmed();
+      void clearConfirmedMarker(accountKey, requestId);
+    };
     let created: { tasks: unknown[]; ideas: unknown[] };
     try {
       created = await confirmDump(dumpId, body);
     } catch (requestError) {
       const error = classifyDumpError(requestError);
-      if (error.kind === 'alreadyConfirmed') confirmed();
+      if (error.kind === 'alreadyConfirmed') settled();
       if (!live(gen, signal)) return;
       // 앞선 확정(시간 초과로 포기한 요청·다른 기기)이 이미 만들었다. 지금 고른 수로 완료를 보인다.
       if (error.kind === 'alreadyConfirmed') finish({ tasks: chosen.tasks, ideas: chosen.ideas });
       else commit(gen, { phase: 'result', error });
       return;
     }
-    confirmed();
+    settled();
     if (!live(gen, signal)) return;
     finish({ tasks: created.tasks?.length ?? 0, ideas: created.ideas?.length ?? 0 });
   }

@@ -281,17 +281,42 @@ describe('진행', () => {
       expect(await storedPending()).toBeNull();
       expect(await readDraft(ACCOUNT, Date.now())).toBeNull();
     });
+
+    it('확정에_성공하면_남은_보내는_중_표식을_지운다', async () => {
+      // 표식이 남으면 같은 글을 10분 안에 다시 보낼 때 이미 확정한 덤프가 말없이 돌아온다
+      respond('create', ok(classified(), 201));
+      respond('extract', ok(extracted));
+      respond('confirm', ok({ tasks: [{}], ideas: [] }, 201));
+      blockResultDraftWrites();
+      const { result } = await mount();
+      await startFlow(result);
+      expect(result.current.state.phase).toBe('result');
+      expect(await storedPending()).toMatchObject({ requestId: requestIds()[0] });
+
+      await act(async () => { void result.current.confirm(); });
+      await flush();
+
+      expect(result.current.state.phase).toBe('done');
+      expect(await storedPending()).toBeNull();
+    });
   });
 
-  it('뽑기가_이미_확정된_덤프를_돌려주면_초안을_버리고_입력으로', async () => {
-    respond('create', ok(classified(), 201));
-    respond('extract', ok({ ...extracted, stage: 'CONFIRMED' }));
-    const { result } = await mount();
+  it('뽑기가_이미_확정된_덤프를_돌려주면_초안을_버리고_입력으로_할일·아이디어를_다시_읽게_한다', async () => {
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    try {
+      respond('create', ok(classified(), 201));
+      respond('extract', ok({ ...extracted, stage: 'CONFIRMED' }));
+      const { result } = await mount();
 
-    await startFlow(result);
+      await startFlow(result);
 
-    expect(result.current.state).toMatchObject({ phase: 'input', view: null, items: [] });
-    expect(await storedDraft()).toBeNull();
+      expect(result.current.state).toMatchObject({ phase: 'input', view: null, items: [] });
+      expect(await storedDraft()).toBeNull();
+      expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown }).queryKey))
+        .toEqual(expect.arrayContaining([keys.planning, keys.ideas]));
+    } finally {
+      invalidate.mockRestore();
+    }
   });
 
   it('같은_requestId가_돌려준_200도_사용량을_새로_읽는다', async () => {

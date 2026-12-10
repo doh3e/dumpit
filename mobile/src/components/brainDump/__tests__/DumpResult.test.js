@@ -690,8 +690,9 @@ describe('편집', () => {
     expect(texts(row)).toContain(message);
     expect(flat(textNode(row, message)).color).toBe(mockTheme.colors.dangerText);
     expect(TextInput.prototype.focus.mock.contexts).toContain(title.instance);
-    // 편집 칸이 그 칸으로 초점을 옮겨 읽힌다 — 따로 알리면 두 번 읽힌다
-    expect(mockAnnounce).not.toHaveBeenCalledWith(message);
+    // 입력 초점은 칸 이름만 읽힌다 — 편집 칸이 문구를 한 번 알리고, 화면은 따로 알리지 않는다
+    const announcedMessage = () => mockAnnounce.mock.calls.filter(([spoken]) => spoken === message).length;
+    expect(announcedMessage()).toBe(1);
     expect(texts(one(tree.root, 'dump-make-bar'))).not.toContain(message);
 
     // 오류가 새로 올 때만 초점을 옮긴다 — 판 머리·다른 행 체크로 다시 그려도 키보드·TalkBack 초점이 돌아오지 않는다
@@ -701,12 +702,30 @@ describe('편집', () => {
     await press(checkbox(tree.root, titleOf('i1')));
     await press(panelHead(tree));
     expect(focusCount()).toBe(1);
+    expect(announcedMessage()).toBe(1);
     expect(texts(one(tree.root, 'dump-item-i2'))).toContain(message);
 
     // 그 항목을 고치면 문구를 거둔다
     await act(async () => input(one(tree.root, 'dump-item-i2'), '할 일 제목').props.onChangeText('엄마 선물'));
     await flush();
     expect(texts(one(tree.root, 'dump-item-i2'))).not.toContain(message);
+  });
+
+  it('글_칸이_아닌_칸_검증_실패는_오류_문구에_초점을_주고_따로_알리지_않는다', async () => {
+    // 목의 sendAccessibilityEvent는 이미 jest.fn이라 spyOn이 같은 함수를 돌려준다 — 앞 테스트의 호출을 비운다
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    send.mockClear();
+    const tree = await renderResult();
+    const message = '마감일시는 현재 시간 이후로 설정해야 합니다.';
+    respond('confirm', fail(400, { code: 'DUMP_ITEM_INVALID', error: message, itemKey: 'i1', field: 'task.deadline' }));
+    await press(button(tree.root, '만들기 (10)'));
+
+    const errorText = textNode(one(tree.root, 'dump-item-i1'), message);
+    expect(errorText).toBeDefined();
+    const focusEvents = send.mock.calls.filter(([, event]) => event === 'focus');
+    expect(focusEvents).toHaveLength(1);
+    expect(focusEvents[0][0]).toBe(errorText.instance);
+    expect(mockAnnounce.mock.calls.filter(([spoken]) => spoken === message)).toHaveLength(0);
   });
 
   it('모르는_항목_검증_실패는_만들기_줄에_알린다', async () => {
