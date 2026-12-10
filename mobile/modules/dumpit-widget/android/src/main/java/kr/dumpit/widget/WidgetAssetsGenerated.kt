@@ -1,0 +1,97 @@
+// 생성 파일 — mobile/scripts/gen_widget_assets.py로만 수정
+package kr.dumpit.widget
+
+internal object WidgetAssets {
+    const val DGM_EM = 16
+    const val DGM_CELL_H = 16
+    const val GALMURI_EM = 12
+    const val GALMURI_CELL_H = 14
+
+    val DGM_ADVANCE: Map<Char, Int> = mapOf(
+        '\u0030' to 8,
+        '\u0031' to 8,
+        '\u0032' to 8,
+        '\u0033' to 8,
+        '\u0034' to 8,
+        '\u0035' to 8,
+        '\u0036' to 8,
+        '\u0037' to 8,
+        '\u0038' to 8,
+        '\u0039' to 8,
+        '\u003A' to 8,
+        '\u002F' to 8,
+        '\u0028' to 8,
+        '\u0029' to 8,
+        '\u0020' to 8,
+        '\u0041' to 8,
+        '\u0042' to 8,
+        '\u0043' to 8,
+        '\u0044' to 8,
+        '\u0045' to 8,
+        '\u0046' to 8,
+        '\u0047' to 8,
+        '\u0048' to 8,
+        '\u0049' to 8,
+        '\u004A' to 8,
+        '\u004B' to 8,
+        '\u004C' to 8,
+        '\u004D' to 8,
+        '\u004E' to 8,
+        '\u004F' to 8,
+        '\u0050' to 8,
+        '\u0051' to 8,
+        '\u0052' to 8,
+        '\u0053' to 8,
+        '\u0054' to 8,
+        '\u0055' to 8,
+        '\u0056' to 8,
+        '\u0057' to 8,
+        '\u0058' to 8,
+        '\u0059' to 8,
+        '\u005A' to 8,
+        '\uC624' to 16,
+        '\uB298' to 16,
+        '\uB0B4' to 16,
+        '\uC77C' to 16,
+        '\uC6D4' to 16,
+        '\uD654' to 16,
+        '\uC218' to 16,
+        '\uBAA9' to 16,
+        '\uAE08' to 16,
+        '\uD1A0' to 16,
+        '\uB9C8' to 16,
+        '\uAC10' to 16,
+        '\uC9C0' to 16,
+        '\uB0A8' to 16,
+        '\uC2DC' to 16,
+    )
+
+    val PHRASES: Map<String, Pair<Int, Int>> = mapOf(
+        "w_p_now" to Pair(58, 14),
+        "w_p_complete" to Pair(48, 14),
+        "w_p_alldone_1" to Pair(70, 14),
+        "w_p_alldone_2" to Pair(60, 14),
+        "w_p_empty" to Pair(111, 14),
+        "w_p_login" to Pair(101, 14),
+        "w_p_orbit_now" to Pair(24, 14),
+        "w_p_pomodoro" to Pair(48, 14),
+    )
+
+    val PLANETS: Set<String> = setOf(
+        "blackhole",
+        "blossom",
+        "candy",
+        "crimson",
+        "default",
+        "earth",
+        "galaxy",
+        "ice",
+        "jupiter",
+        "moon",
+        "ocean",
+        "ringed",
+        "sprout",
+        "sun",
+        "whale",
+    )
+}
