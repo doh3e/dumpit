@@ -21,7 +21,7 @@ vi.mock('../utils/announce', () => ({ announce: mocks.announce }))
 import useDumpFlow, { DRAFT_WRITE_DELAY_MS } from './useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
 import { PENDING_TTL_MS, readPendingDump } from '../services/brainDumpPending'
-import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
+import { clearResultDraft, readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
 import { EXTRACT_POLL } from '../services/brainDumpV2'
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../utils/dumpFlow'
 import { toClientItems } from '../utils/dumpItems'
@@ -834,6 +834,49 @@ describe('결과 편집 임시 저장', () => {
     await act(async () => { result.current.reset() })
     await act(async () => { vi.advanceTimersByTime(DRAFT_WRITE_DELAY_MS * 2) })
     expect(readResultDraft(ACCOUNT)).toBeNull()
+  })
+
+  it('화면을_떠나면_모아_둔_편집을_바로_쓴다', async () => {
+    const { result, unmount } = await toResult()
+    await act(async () => { result.current.setItems(retitle('i1', '떠나기 직전 편집')) })
+    unmount()
+    expect(readResultDraft(ACCOUNT).edits.i1.task.title).toBe('떠나기 직전 편집')
+  })
+
+  it('페이지가_닫히거나_숨으면_모아_둔_편집을_바로_쓴다', async () => {
+    const { result } = await toResult()
+    await act(async () => { result.current.setItems(retitle('i1', '닫기 직전')) })
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(readResultDraft(ACCOUNT).edits.i1.task.title).toBe('닫기 직전')
+
+    await act(async () => { result.current.setItems(retitle('i1', '숨기 직전')) })
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(readResultDraft(ACCOUNT).edits.i1.task.title).toBe('닫기 직전')
+    visibility.mockReturnValue('hidden')
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(readResultDraft(ACCOUNT).edits.i1.task.title).toBe('숨기 직전')
+    visibility.mockRestore()
+  })
+
+  it('로그아웃이_지운_초안은_모아_둔_편집이_되살리지_않는다', async () => {
+    const { result, unmount } = await toResult()
+    await act(async () => { result.current.setItems(retitle('i1', '로그아웃 직전')) })
+    clearResultDraft(ACCOUNT)
+    await act(async () => { vi.advanceTimersByTime(DRAFT_WRITE_DELAY_MS) })
+    expect(readResultDraft(ACCOUNT)).toBeNull()
+
+    await act(async () => { result.current.setItems(retitle('i1', '한 번 더')) })
+    unmount()
+    expect(readResultDraft(ACCOUNT)).toBeNull()
+  })
+
+  it('다른_덤프의_초안은_덮어쓰지_않는다', async () => {
+    const { result } = await toResult()
+    await act(async () => { result.current.setItems(retitle('i1', '이 덤프 편집')) })
+    writeResultDraft(ACCOUNT, { dumpId: 'other', edits: {}, added: [], nextClientKey: 1 })
+    await act(async () => { vi.advanceTimersByTime(DRAFT_WRITE_DELAY_MS) })
+    expect(readResultDraft(ACCOUNT).dumpId).toBe('other')
   })
 
   it('확정이_실패해도_방금_편집은_초안에_남는다', async () => {

@@ -101,17 +101,25 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     draftTimer = null
   }
 
-  // 결과 단계에서만 쓴다 — 버리기·확정 뒤 늦게 도는 타이머가 지운 초안을 되살리면 다음 방문에 지난 결과가 열린다.
+  // 결과 단계에서, 저장된 초안이 이 덤프의 것일 때만 덮어쓴다(비교 후 쓰기). 로그아웃·탈퇴·버리기·확정이
+  // 지운 초안을 늦게 도는 쓰기가 되살리면 다음 로그인·방문에 지난 결과가 열린다.
   function writeDraftNow() {
     cancelDraftWrite()
     const accountKey = accountRef.current
     if (!accountKey || core.phase !== 'result' || !core.view) return
-    writeResultDraft(accountKey, draftOf(core), clock().getTime())
+    const nowMs = clock().getTime()
+    if (readResultDraft(accountKey, nowMs)?.dumpId !== core.view.dumpId) return
+    writeResultDraft(accountKey, draftOf(core), nowMs)
   }
 
   function scheduleDraftWrite() {
     cancelDraftWrite()
     draftTimer = setTimeout(writeDraftNow, DRAFT_WRITE_DELAY_MS)
+  }
+
+  /** 모아 둔 편집이 있으면 지금 쓴다(화면을 떠나거나 페이지가 숨을 때). */
+  function flushDraftWrite() {
+    if (draftTimer !== null) writeDraftNow()
   }
 
   function begin() {
@@ -372,7 +380,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     const body = toConfirmItems(core.items, clock())
     if (body.length === 0) return
     // 확정이 실패해 결과로 돌아온 뒤 새로고침해도 방금 편집이 남게 모아 둔 편집을 먼저 쓴다.
-    if (draftTimer !== null) writeDraftNow()
+    flushDraftWrite()
     const gen = generation
     const { signal } = controller
     const accountKey = accountRef.current
@@ -417,12 +425,12 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   }
 
   function dispose() {
+    flushDraftWrite()
     generation += 1
     controller.abort()
-    cancelDraftWrite()
   }
 
-  return { start, retry, restartFresh, setItems, confirm, reset, restore, tick, dispose }
+  return { start, retry, restartFresh, setItems, confirm, reset, restore, tick, dispose, flushDraftWrite, clock }
 }
 
 /**
@@ -449,6 +457,20 @@ export default function useDumpFlow({ accountKey, now = currentTime } = {}) {
     engine.restore()
     return () => engine.dispose()
   }, [engine, accountKey])
+
+  // 탭을 닫거나 숨기면 400ms를 기다리지 않고 모아 둔 편집을 쓴다(언마운트 없이 페이지가 사라질 수 있다).
+  useEffect(() => {
+    const flush = () => engine.flushDraftWrite()
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+    }
+  }, [engine])
 
   const running = core.phase === 'classifying' || core.phase === 'extracting'
   const tickMs = core.phase === 'classifying' ? BAR_TICK_MS.classify : BAR_TICK_MS.extract
@@ -481,5 +503,6 @@ export default function useDumpFlow({ accountKey, now = currentTime } = {}) {
     setItems: engine.setItems,
     confirm: engine.confirm,
     reset: engine.reset,
+    clock: engine.clock,
   }), [state, engine])
 }
