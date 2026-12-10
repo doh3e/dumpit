@@ -35,7 +35,9 @@ class WidgetOrbitTest {
         density: Float = 2.625f,
         compact: Boolean = false,
         hotId: String? = "c",
-    ) = layoutOrbit(tasks, hotId, now, 9, 22, innerWidthDp, density, compact)
+        startHour: Int = 9,
+        endHour: Int = 22,
+    ) = layoutOrbit(tasks, hotId, now, startHour, endHour, innerWidthDp, density, compact)
 
     private fun timeWidth(l: OrbitLayout, dot: OrbitDot) = dgmWidthPx(dot.time) * l.k
 
@@ -112,6 +114,27 @@ class WidgetOrbitTest {
     }
 
     @Test
+    fun `앱 간격보다 넓게 그리는 밀도에서는 줄 가운데서도 겹치는 뒤 글자를 숨긴다`() {
+        val d = 2.25f
+        assertEquals(2, crispScale(11f, 16, d))
+        assertTrue(dgmWidthPx("00:00") * 2 / d > 27.5f + 4f)
+        val l = layout(mock, density = d)
+        assertEquals(listOf("10:00", "12:30", "17:00", "19:00", "21:00"), l.dots.map { it.time })
+        assertEquals(listOf(false, false, false, true, false), l.dots.map { it.labelHidden })
+        assertTrue(orbitPos(at(19, 0), 9, 22) - orbitPos(at(17, 0), 9, 22) >= orbitLabelGapPct(226f - 4f))
+    }
+
+    @Test
+    fun `줄 끝 글자는 활동시간에서 만들고 맞지 않는 시간은 9시·22시로 대신한다`() {
+        val normal = layout(mock)
+        assertEquals("9시" to "22시", normal.startLabel to normal.endLabel)
+        val custom = layout(mock, startHour = 8, endHour = 20)
+        assertEquals("8시" to "20시", custom.startLabel to custom.endLabel)
+        val overnight = layout(mock, startHour = 22, endHour = 2)
+        assertEquals("9시" to "22시", overnight.startLabel to overnight.endLabel)
+    }
+
+    @Test
     fun `줄 끝 안으로 밀린 글자와 겹치면 앱 간격을 넘어도 뒤 글자를 숨긴다`() {
         val gap = orbitLabelGapPct(226f - 4f)
         assertTrue(orbitPos(at(11, 0), 9, 22) - orbitPos(at(9, 0), 9, 22) >= gap)
@@ -158,7 +181,7 @@ class WidgetOrbitTest {
 
     @Test
     fun `글자 겹침 없음`() {
-        for (density in listOf(2.0f, 2.625f, 2.75f, 3.0f, 3.5f)) {
+        for (density in listOf(2.0f, 2.25f, 2.5f, 2.625f, 2.75f, 3.0f, 3.5f)) {
             for (inner in listOf(226f, 314.4f, 150f)) {
                 for (tasks in listOf(mock, dense)) {
                     val l = layout(tasks, innerWidthDp = inner, density = density)

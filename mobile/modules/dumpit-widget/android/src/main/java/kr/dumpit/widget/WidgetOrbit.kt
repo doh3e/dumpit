@@ -8,7 +8,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.util.Log
 import androidx.compose.ui.graphics.toArgb
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -79,6 +81,8 @@ data class OrbitLayout(
     val planetTop: Int,
     val planetSizePx: Int,
     val nowLabelX: Int?,
+    val startLabel: String,
+    val endLabel: String,
     val startLabelHidden: Boolean,
     val endLabelHidden: Boolean,
     val k: Int,
@@ -90,8 +94,7 @@ data class OrbitLayout(
     val timeLabelTop: Int,
 )
 
-/** 줄 끝 "9시"·"22시" 글자 — layoutOrbit이 숨김을 잴 때와 OrbitBitmap.draw에 넘길 때 같은 글자를 쓴다 */
-internal fun orbitHourLabel(hour: Int): String = "${hour}시"
+private fun orbitHourLabel(hour: Int): String = "${hour}시"
 
 // 글자 상자 왼끝 = 가운데 − ⌈폭/2⌉. 가운데를 이 식으로 묶으면 홀수 폭도 비트맵 밖으로 나가지 않는다
 private fun labelHalf(textWidth: Int) = (textWidth + 1) / 2
@@ -139,7 +142,9 @@ internal fun layoutOrbit(
     val gap = labelGapPct(innerWidthDp - 2.0 * ORB_RAIL_INSET_DP)
 
     // 앱 layoutOrbitDots: 위치순(같으면 시각, 그다음 넣은 순서 — sortedWith는 안정 정렬), 마지막으로 보인 글자와 gap 미만이면 숨김.
-    // 위젯은 글자를 비트맵 안으로 묶어 줄 끝 글자가 안쪽으로 밀린다 — 밀린 글자와 px로 겹쳐도 뒤 글자를 숨긴다
+    // 위젯은 앱 간격을 넘어도 px로 겹치면 뒤 글자를 숨긴다. 겹치는 경우는 둘이다:
+    // 비트맵 안으로 묶여 안쪽으로 밀린 줄 끝 글자, 그리고 k가 올림되는 밀도(2.25·2.5 등)에서 앱 간격(27.5+4dp)보다 넓게 그린 글자 —
+    // 뒤의 경우는 줄 가운데서도 앱보다 글자가 적게 보인다
     var lastShownPct = Double.NEGATIVE_INFINITY
     var lastShownRight = Int.MIN_VALUE
     val dots = today
@@ -170,8 +175,10 @@ internal fun layoutOrbit(
     val planetLeft = (nowX - planetSize / 2).coerceIn(0, max(0, widthPx - planetSize))
     val nowWidth = WidgetAssets.PHRASES.getValue(ORB_NOW_RES).first * nowK
 
-    val startWidth = dgmWidthPx(orbitHourLabel(start)) * k
-    val endWidth = dgmWidthPx(orbitHourLabel(end)) * k
+    val startLabel = orbitHourLabel(start)
+    val endLabel = orbitHourLabel(end)
+    val startWidth = dgmWidthPx(startLabel) * k
+    val endWidth = dgmWidthPx(endLabel) * k
 
     return OrbitLayout(
         widthPx = widthPx,
@@ -185,6 +192,8 @@ internal fun layoutOrbit(
         planetTop = px(ORB_PLANET_TOP_DP - cut),
         planetSizePx = planetSize,
         nowLabelX = if (compact) null else clampLabelCenter(planetLeft + planetSize / 2, nowWidth, widthPx),
+        startLabel = startLabel,
+        endLabel = endLabel,
         startLabelHidden = planetCoversLabel(planetLeft, planetSize, 0, startWidth),
         endLabelHidden = planetCoversLabel(planetLeft, planetSize, widthPx - endWidth, endWidth),
         k = k,
@@ -227,18 +236,11 @@ data class OrbitColors(
 
 /** 사각형과 정수배 비트맵만 정수 좌표에 찍는다. 매 렌더 새로 만들고 캐시하지 않는다(지금 위치가 분마다 바뀐다). */
 object OrbitBitmap {
-    /**
-     * planetRes는 32칸 1배 행성 PNG(w_planet_<이름>)다.
-     * startLabel·endLabel은 layoutOrbit이 잰 글자와 같아야 한다 — orbitHourLabel(activeHours(...))을 넘긴다.
-     */
-    fun draw(
-        context: Context,
-        layout: OrbitLayout,
-        colors: OrbitColors,
-        planetRes: String,
-        startLabel: String,
-        endLabel: String,
-    ): Bitmap {
+    private const val TAG = "DumpitWidget"
+    private val warnedPlanets = ConcurrentHashMap.newKeySet<String>()
+
+    /** planetRes는 32칸 1배 행성 PNG(w_planet_<이름>)다. 다른 크기면 그리지 않는다. */
+    fun draw(context: Context, layout: OrbitLayout, colors: OrbitColors, planetRes: String): Bitmap {
         val l = layout
         val out = Bitmap.createBitmap(l.widthPx, l.heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -265,9 +267,9 @@ object OrbitBitmap {
         }
         fill(l.railLeft, l.railY, l.goneRight, l.railY + u, colors.gone)
 
-        if (!l.startLabelHidden) stamp(WidgetBitmaps.dgmRun(context, startLabel, l.k, colors.label), 0, l.endLabelTop)
+        if (!l.startLabelHidden) stamp(WidgetBitmaps.dgmRun(context, l.startLabel, l.k, colors.label), 0, l.endLabelTop)
         if (!l.endLabelHidden) {
-            val end = WidgetBitmaps.dgmRun(context, endLabel, l.k, colors.label)
+            val end = WidgetBitmaps.dgmRun(context, l.endLabel, l.k, colors.label)
             stamp(end, l.widthPx - end.width, l.endLabelTop)
         }
 
@@ -289,8 +291,13 @@ object OrbitBitmap {
             stamp(text, labelLeft(dot.labelX, text.width), l.timeLabelTop)
         }
 
-        val planet = WidgetBitmaps.image(context, planetRes, l.planetSizePx / ORB_PLANET_GRID, null)
-        stamp(planet, l.planetLeft, l.planetTop)
+        // 384px 옛 플리퍼 프레임(_f1·_f2)을 정수배로 키우면 줄 전체를 덮는다 — 1배 원본 폭을 먼저 확인한다
+        val sourceWidth = WidgetBitmaps.image(context, planetRes, 1, null).width
+        if (sourceWidth == ORB_PLANET_GRID) {
+            stamp(WidgetBitmaps.image(context, planetRes, l.planetSizePx / ORB_PLANET_GRID, null), l.planetLeft, l.planetTop)
+        } else if (warnedPlanets.add(planetRes)) {
+            Log.w(TAG, "궤도선 행성은 ${ORB_PLANET_GRID}칸 1배 PNG여야 한다: $planetRes (폭 $sourceWidth)")
+        }
         l.nowLabelX?.let { center ->
             val now = WidgetBitmaps.phrase(context, ORB_NOW_RES, l.nowK, colors.nowLabel)
             stamp(now, labelLeft(center, now.width), 0)
