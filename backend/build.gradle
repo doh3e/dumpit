@@ -80,4 +80,6 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 운영 JVM은 DumpitApplication이 Asia/Seoul로 둔다. 테스트의 LocalDateTime.now() 픽스처도 같은 시간대여야 한다.
+    systemProperty 'user.timezone', 'Asia/Seoul'
 }

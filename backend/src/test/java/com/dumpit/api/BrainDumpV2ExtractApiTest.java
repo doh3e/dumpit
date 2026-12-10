@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -354,6 +355,74 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
         assertThat(refundRows()).isZero();
     }
 
+    /** 시도 2를 돌리는 동안 다른 요청이 멈춤으로 보고 EXTRACT_FAILED로 닫았다(그쪽이 환불했다). */
+    private void closeAttemptTwoFromOutside(UUID dumpId) {
+        jdbcTemplate.update("UPDATE brain_dumps SET stage = 'EXTRACT_FAILED' WHERE dump_id = ?", dumpId);
+    }
+
+    private UUID dumpAfterFirstFailure() throws Exception {
+        UUID dumpId = createDump();
+        jdbcTemplate.update("""
+                UPDATE brain_dumps SET stage = 'EXTRACT_FAILED', extract_attempts = 1, extract_started_at = ?
+                WHERE dump_id = ?""", LocalDateTime.now().minusMinutes(5), dumpId);
+        return dumpId;
+    }
+
+    @Test
+    void 선점을_잃은_늦은_저장이_끝난_실패를_만나면_410() throws Exception {
+        UUID dumpId = dumpAfterFirstFailure();
+        given(openAiService.extractDumpTasks(anyList(), anySet(), any(), any(), any())).willAnswer(inv -> {
+            closeAttemptTwoFromOutside(dumpId);
+            return TASKS;
+        });
+        given(openAiService.extractDumpIdeas(anyList(), anySet(), any())).willReturn(IDEAS);
+
+        MvcResult result = extract(USER_A, dumpId)
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("EXTRACT_EXHAUSTED"))
+                .andExpect(jsonPath("$.refunded").value(true))
+                .andReturn();
+        assertKoreanError(result);
+
+        assertThat(row(dumpId).get("stage")).isEqualTo("EXTRACT_FAILED");
+        assertThat(row(dumpId).get("items_json")).isNull();
+        assertThat(refundRows()).as("환불은 닫은 쪽이 했다").isZero();
+    }
+
+    @Test
+    void 선점을_잃은_늦은_실패가_끝난_실패를_만나면_410() throws Exception {
+        UUID dumpId = dumpAfterFirstFailure();
+        given(openAiService.extractDumpTasks(anyList(), anySet(), any(), any(), any())).willAnswer(inv -> {
+            closeAttemptTwoFromOutside(dumpId);
+            throw new RuntimeException("AI dump task extraction failed.");
+        });
+        given(openAiService.extractDumpIdeas(anyList(), anySet(), any())).willReturn(IDEAS);
+
+        extract(USER_A, dumpId)
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("EXTRACT_EXHAUSTED"))
+                .andExpect(jsonPath("$.refunded").value(true));
+
+        assertThat(refundRows()).as("환불은 닫은 쪽이 했다").isZero();
+    }
+
+    @Test
+    void 짝짓기_실패도_시도를_실패로_닫는다() throws Exception {
+        UUID dumpId = createDump();
+        willReturn(Collections.singletonList(null))
+                .given(openAiService).extractDumpTasks(anyList(), anySet(), any(), any(), any());
+        willReturn(IDEAS).given(openAiService).extractDumpIdeas(anyList(), anySet(), any());
+
+        extract(USER_A, dumpId)
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("AI_EXTRACT_FAILED"))
+                .andExpect(jsonPath("$.attemptsLeft").value(1))
+                .andExpect(jsonPath("$.refunded").value(false));
+
+        assertThat(row(dumpId).get("stage")).isEqualTo("EXTRACT_FAILED");
+        assertThat(attempts(dumpId)).isEqualTo(1);
+    }
+
     // ---------- 실패·시도 상한·환불 ----------
 
     @Test
@@ -472,9 +541,9 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
     }
 
     @Test
-    void 팔십구초_멈춤은_아직_409() throws Exception {
+    void 팔십오초_멈춤은_아직_409() throws Exception {
         UUID dumpId = createDump();
-        setExtracting(dumpId, 1, LocalDateTime.now().minusSeconds(89));
+        setExtracting(dumpId, 1, LocalDateTime.now().minusSeconds(85));
 
         MvcResult result = extract(USER_A, dumpId)
                 .andExpect(status().isConflict())
@@ -534,11 +603,32 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
         assertThat(row(dumpId).get("stage")).isEqualTo("EXTRACT_FAILED");
         assertThat(refundRows()).isEqualTo(1);
 
-        extract(USER_A, dumpId)
+        // 이미 환불한 덤프라 DUMP_EXPIRED가 아니라 "점수는 돌려드렸어요"를 그대로 말한다
+        MvcResult again = extract(USER_A, dumpId)
                 .andExpect(status().isGone())
-                .andExpect(jsonPath("$.code").value("DUMP_EXPIRED"));
+                .andExpect(jsonPath("$.code").value("EXTRACT_EXHAUSTED"))
+                .andExpect(jsonPath("$.error").value(EXHAUSTED_MESSAGE))
+                .andExpect(jsonPath("$.refunded").value(true))
+                .andReturn();
+        assertKoreanError(again);
         assertThat(refundRows()).isEqualTo(1);
         verifyNoExtractionCalls();
+    }
+
+    @Test
+    void 이십사시간이_지난_첫_실패_덤프는_DUMP_EXPIRED() throws Exception {
+        UUID dumpId = createDump();
+        failTaskExtraction();
+        extract(USER_A, dumpId).andExpect(status().isBadGateway());
+        jdbcTemplate.update("UPDATE brain_dumps SET created_at = ? WHERE dump_id = ?",
+                LocalDateTime.now().minusHours(25), dumpId);
+
+        extract(USER_A, dumpId)
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("DUMP_EXPIRED"))
+                .andExpect(jsonPath("$.refunded").doesNotExist());
+        assertThat(attempts(dumpId)).isEqualTo(1);
+        assertThat(refundRows()).isZero();
     }
 
     // ---------- 권한·없음 ----------

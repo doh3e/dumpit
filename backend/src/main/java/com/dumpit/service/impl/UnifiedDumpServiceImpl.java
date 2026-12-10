@@ -24,6 +24,7 @@ import com.dumpit.service.dump.DumpPairing;
 import com.dumpit.service.dump.DumpSegment;
 import com.dumpit.service.dump.DumpSplitter;
 import com.dumpit.service.dump.SegmentLabel;
+import io.sentry.Sentry;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +50,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 /** 모델 호출 동안 DB 연결을 잡지 않도록 클래스·메서드에 트랜잭션을 두지 않는다. 저장은 저장소 호출 한 번씩이다. */
 @Slf4j
@@ -240,11 +242,8 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         LocalDateTime token = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
         LocalDateTime staleBefore = token.minus(EXTRACT_STALE_AFTER);
         if (dump.getCreatedAt().isBefore(token.minus(EXTRACT_WINDOW))) {
-            // 유효 기간이 지나도 시도 2가 멈춘 채라면 그 실패의 환불은 해야 한다
-            if (isStaleExhausted(dump, staleBefore) && failStaleExhaustedAndRefund(email, dump, staleBefore)) {
-                throw exhausted();
-            }
-            throw new ApiException(HttpStatus.GONE, "DUMP_EXPIRED", "정리할 수 있는 시간이 지났어요.");
+            // 유효 기간이 지나도 멈춘 시도 2는 환불하고, 이미 환불한 덤프는 "점수는 돌려드렸어요"로 답한다
+            return settleWithoutClaim(email, dump, staleBefore, UnifiedDumpServiceImpl::dumpExpired);
         }
 
         List<DumpSegmentJson> segments = segmentsOf(dump);
@@ -255,7 +254,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         String userMemory = userSettingsService.aiMemory(email);
 
         if (brainDumpRepository.claimExtract(dumpId, token, staleBefore) == 0) {
-            return resolveUnclaimed(email, dumpId, staleBefore);
+            return settleWithoutClaim(email, reload(dumpId), staleBefore, UnifiedDumpServiceImpl::extractInProgress);
         }
         // 선점 직후에 읽어야 한다. 실패로 되돌린 뒤에 읽으면 그사이 다음 시도가 선점해 시도 수가 바뀔 수 있다.
         int attempt = brainDumpRepository.findExtractAttempts(dumpId);
@@ -266,15 +265,21 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             items = extractItems(dump, texts, labels, activeHours, userMemory);
             itemsJson = objectMapper.writeValueAsString(new StoredItems(items, false));
         } catch (RuntimeException e) {
-            Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
-            log.warn("Dump extract failed: attempt={}, cause={}", attempt, cause.getClass().getSimpleName());
+            boolean modelCallFailed = e instanceof CompletionException;
+            Throwable cause = modelCallFailed && e.getCause() != null ? e.getCause() : e;
+            log.warn("Dump extract failed: dumpId={}, attempt={}, cause={}",
+                    dumpId, attempt, cause.getClass().getSimpleName());
+            if (!modelCallFailed) {
+                // 모델 호출 실패는 OpenAiServiceImpl이 남긴다. 짝짓기·직렬화 실패는 코드 결함이라 따로 올린다.
+                Sentry.captureException(e, scope -> scope.setTag("dump_extract", "post_processing_failed"));
+            }
             if (brainDumpRepository.markExtractFailed(dumpId, token) == 0) {
-                return afterLostClaim(dumpId);
+                return settleWithoutClaim(email, reload(dumpId), staleBefore, UnifiedDumpServiceImpl::extractInProgress);
             }
             throw extractFailed(email, dump, attempt);
         }
         if (brainDumpRepository.saveExtracted(dumpId, token, itemsJson) == 0) {
-            return afterLostClaim(dumpId);
+            return settleWithoutClaim(email, reload(dumpId), staleBefore, UnifiedDumpServiceImpl::extractInProgress);
         }
         return new DumpItemsResponse(dumpId, BrainDump.Stage.EXTRACTED.name(), items, false);
     }
@@ -310,13 +315,17 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         return out;
     }
 
-    private DumpItemsResponse resolveUnclaimed(String email, UUID dumpId, LocalDateTime staleBefore) {
-        BrainDump current = reload(dumpId);
+    /**
+     * 선점 없이(선점 실패·선점을 잃음·유효 기간 지남) 지금 상태로 답한다. 멈춘 시도 2는 실패로 닫고 환불한 뒤 410,
+     * 끝났으면 저장된 결과, 시도를 다 쓴 실패면 410, 그 밖에는 otherwise.
+     */
+    private DumpItemsResponse settleWithoutClaim(String email, BrainDump current, LocalDateTime staleBefore,
+                                                 Supplier<ApiException> otherwise) {
         if (isStaleExhausted(current, staleBefore)) {
             if (failStaleExhaustedAndRefund(email, current, staleBefore)) {
                 throw exhausted();
             }
-            current = reload(dumpId);
+            current = reload(current.getDumpId());
         }
         if (isDone(current)) {
             return storedItems(current);
@@ -324,15 +333,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         if (current.getStage() != BrainDump.Stage.EXTRACTING && current.getExtractAttempts() >= MAX_EXTRACT_ATTEMPTS) {
             throw exhausted();
         }
-        throw extractInProgress();
-    }
-
-    private DumpItemsResponse afterLostClaim(UUID dumpId) {
-        BrainDump current = reload(dumpId);
-        if (isDone(current)) {
-            return storedItems(current);
-        }
-        throw extractInProgress();
+        throw otherwise.get();
     }
 
     private static boolean isStaleExhausted(BrainDump dump, LocalDateTime staleBefore) {
@@ -368,6 +369,10 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     private static DetailedApiException exhausted() {
         return new DetailedApiException(HttpStatus.GONE, "EXTRACT_EXHAUSTED", "정리하지 못했어요. 점수는 돌려드렸어요.",
                 Map.of("refunded", true));
+    }
+
+    private static ApiException dumpExpired() {
+        return new ApiException(HttpStatus.GONE, "DUMP_EXPIRED", "정리할 수 있는 시간이 지났어요.");
     }
 
     private static ApiException extractInProgress() {
