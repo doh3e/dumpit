@@ -69,6 +69,10 @@ private fun pad2(n: Int): String = n.toString().padStart(2, '0')
 
 internal fun hhmm(at: WidgetDateTime): String = "${pad2(at.hour)}:${pad2(at.minute)}"
 
+/** 스냅샷 마감 형식 "YYYY-MM-DDTHH:mm" — 앱 toLocalDateTimeString과 같다 */
+internal fun localDateTimeString(at: WidgetDateTime): String =
+    "${at.year.toString().padStart(4, '0')}-${pad2(at.month)}-${pad2(at.day)}T${hhmm(at)}"
+
 internal fun formatDueLabel(at: WidgetDateTime?, now: WidgetDateTime): String {
     if (at == null) return "언젠가"
     return when (at.epochDay - now.epochDay) {
