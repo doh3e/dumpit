@@ -18,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -57,6 +58,24 @@ class AiUsageServiceImplTest {
 
     private static LocalDate today() {
         return LocalDate.now(SEOUL);
+    }
+
+    @Test
+    void consume은_Redis_키에_쓴_KST_날짜를_돌려준다() {
+        when(values.increment(todayKey, 5)).thenReturn(5L);
+
+        LocalDate chargedOn = aiUsageService.consume(EMAIL, UsageType.BRAIN_DUMP);
+
+        assertThat(chargedOn).isEqualTo(today());
+        verify(values).increment(todayKey, 5);
+    }
+
+    @Test
+    void consume은_Redis_장애로_통과시켜도_그날_날짜를_돌려준다() {
+        when(values.increment(todayKey, 5)).thenThrow(new RedisConnectionFailureException("down"));
+
+        assertThat(aiUsageService.consume(EMAIL, UsageType.BRAIN_DUMP)).isEqualTo(today());
+        verify(aiUsageLogService).record(user, UsageType.BRAIN_DUMP, 0, true, "REDIS_UNAVAILABLE");
     }
 
     @Test

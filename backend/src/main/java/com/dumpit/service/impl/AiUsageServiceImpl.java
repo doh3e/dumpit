@@ -45,13 +45,14 @@ public class AiUsageServiceImpl implements AiUsageService {
     }
 
     @Override
-    public AiUsageStatus consume(String email, UsageType usageType) {
+    public LocalDate consume(String email, UsageType usageType) {
         User user = findUser(email);
-        String key = key(user);
+        LocalDate chargedOn = LocalDate.now(ZONE);
+        String key = key(user, chargedOn);
 
         try {
             Long used = redisTemplate.opsForValue().increment(key, usageType.cost());
-            if (used == null) return status(0);
+            if (used == null) return chargedOn;
             redisTemplate.expire(key, ttlUntilReset());
 
             if (used > DAILY_LIMIT) {
@@ -61,13 +62,13 @@ public class AiUsageServiceImpl implements AiUsageService {
             }
 
             recordUsage(user, usageType, used.intValue(), true, null);
-            return status(used.intValue());
+            return chargedOn;
         } catch (AiUsageLimitExceededException ex) {
             throw ex;
         } catch (DataAccessException ex) {
             reportLimiterUnavailable(ex);
             recordUsage(user, usageType, 0, true, "REDIS_UNAVAILABLE");
-            return status(0);
+            return chargedOn;
         }
     }
 
@@ -93,8 +94,11 @@ public class AiUsageServiceImpl implements AiUsageService {
     }
 
     private String key(User user) {
-        LocalDate today = LocalDate.now(ZONE);
-        return "ai:usage:user:" + user.getUserId() + ":" + today.format(KEY_DATE);
+        return key(user, LocalDate.now(ZONE));
+    }
+
+    private String key(User user, LocalDate day) {
+        return "ai:usage:user:" + user.getUserId() + ":" + day.format(KEY_DATE);
     }
 
     private OffsetDateTime resetAt() {
@@ -137,7 +141,7 @@ public class AiUsageServiceImpl implements AiUsageService {
         User user = findUser(email);
         int usedAfter = 0;
         if (chargedOn.equals(LocalDate.now(ZONE))) {
-            String key = key(user);
+            String key = key(user, chargedOn);
             try {
                 // 키가 없으면 차감이 Redis 장애 중(fail-open)에 났던 것이라 줄일 몫이 없다
                 if (Boolean.TRUE.equals(redisTemplate.hasKey(key))) {

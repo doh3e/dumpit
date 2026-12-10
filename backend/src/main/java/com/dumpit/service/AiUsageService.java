@@ -31,7 +31,8 @@ public interface AiUsageService {
 
     AiUsageStatus getStatusForUser(User user);
 
-    AiUsageStatus consume(String email, UsageType usageType);
+    /** 차감한 날(KST, Redis 키의 날짜)을 돌려준다. 되돌릴 때 refund의 chargedOn으로 그대로 넘긴다. */
+    LocalDate consume(String email, UsageType usageType);
 
     AiUsageStatus consumeVariable(String email, UsageType usageType, int cost);
 

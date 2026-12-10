@@ -37,7 +37,6 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,8 +47,12 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /** 모델 호출 동안 DB 연결을 잡지 않도록 클래스·메서드에 트랜잭션을 두지 않는다. 저장은 저장소 호출 한 번씩이다. */
@@ -69,8 +72,8 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     static final Duration REQUEST_DEDUP_WINDOW = Duration.ofMinutes(10);
     // V16 마이그레이션·BrainDump 엔티티의 고유 제약 이름과 같아야 한다
     static final String REQUEST_ID_CONSTRAINT = "uk_brain_dumps_user_request";
-    // AiUsageServiceImpl이 Redis 키 날짜를 정하는 시간대 — refund가 같은 날 차감인지 이 날짜로 가린다
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    // OpenAiServiceImpl의 분류 호출 제한(연결 5초 + 읽기 30초)보다 길어야 첫 요청의 결말을 기다려 받는다
+    static final Duration IN_FLIGHT_WAIT = Duration.ofSeconds(45);
 
     private static final String DUMP_NOT_FOUND = "브레인덤프를 찾을 수 없습니다.";
 
@@ -83,6 +86,14 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
 
     // ExecutorService를 빈으로 올리면 Boot의 applicationTaskExecutor 자동 구성이 물러나 @Async 실행기가 바뀐다
     private final ExecutorService extractExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    /*
+     * 같은 (사용자, requestId)가 동시에 여러 번 오면 첫 요청만 차감·분류하고 나머지는 그 결말을 기다린다.
+     * 운영 백엔드가 한 대라는 가정 위의 게이트다. 여러 대가 되면 인스턴스 사이 중복은 DB 고유 제약과
+     * 진 쪽 환불(REFUND_DUPLICATE_REQUEST)만 막으므로 분류 호출이 인스턴스 수만큼 늘 수 있다.
+     * 게이트는 DB 중복 확인보다 앞에 둔다 — 첫 요청은 저장한 뒤에야 항목을 지우므로 뒤에 온 요청은 저장된 행을 본다.
+     */
+    private final ConcurrentHashMap<InFlightKey, CompletableFuture<Created>> inFlightCreates = new ConcurrentHashMap<>();
 
     @PreDestroy
     void closeExtractExecutor() {
@@ -102,6 +113,53 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         }
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
+
+        InFlightKey key = new InFlightKey(user.getUserId(), requestId);
+        CompletableFuture<Created> mine = new CompletableFuture<>();
+        CompletableFuture<Created> running = inFlightCreates.putIfAbsent(key, mine);
+        if (running != null) {
+            Optional<Created> shared = awaitInFlight(running);
+            // 기다림이 끝나지 않으면 막지 않고 진행한다. 그때는 DB 고유 제약과 진 쪽 환불이 중복을 막는다.
+            return shared.orElseGet(() -> createOnce(user, email, text, segments, requestId));
+        }
+        try {
+            Created created = createOnce(user, email, text, segments, requestId);
+            mine.complete(created);
+            return created;
+        } catch (RuntimeException | Error e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            inFlightCreates.remove(key, mine);
+        }
+    }
+
+    private record InFlightKey(UUID userId, UUID requestId) {}
+
+    /** 같은 요청이 먼저 돌고 있으면 그 결말을 함께 받는다. 결과는 재사용(200)이고, 실패는 같은 실패다. */
+    private Optional<Created> awaitInFlight(CompletableFuture<Created> running) {
+        try {
+            Created first = running.get(IN_FLIGHT_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+            return Optional.of(new Created(first.view(), true));
+        } catch (TimeoutException e) {
+            log.warn("Duplicate dump request waited {}s for the first one; falling back to the DB check",
+                    IN_FLIGHT_WAIT.toSeconds());
+            return Optional.empty();
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException failure) {
+                throw failure;
+            }
+            if (e.getCause() instanceof Error error) {
+                throw error;
+            }
+            throw new IllegalStateException(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for a duplicate dump request", e);
+        }
+    }
+
+    private Created createOnce(User user, String email, String text, List<DumpSegment> segments, UUID requestId) {
         Optional<BrainDump> earlier = brainDumpRepository.findByUserAndClientRequestId(user, requestId);
         if (earlier.isPresent()) {
             return reuse(earlier.get());
@@ -199,9 +257,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     }
 
     private Charge charge(String email) {
-        LocalDate chargedOn = LocalDate.now(KST);
-        aiUsageService.consume(email, AiUsageService.UsageType.BRAIN_DUMP);
-        return new Charge(email, chargedOn);
+        return new Charge(email, aiUsageService.consume(email, AiUsageService.UsageType.BRAIN_DUMP));
     }
 
     /** /v2의 5점 차감. 되돌릴 갈래가 여럿이어도 −5 보정 행은 하나여야 하므로 되돌림은 refundOnce로만 한다. */

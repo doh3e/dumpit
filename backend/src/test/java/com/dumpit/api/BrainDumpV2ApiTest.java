@@ -20,16 +20,19 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.dumpit.service.dump.SegmentLabel.IDEA;
 import static com.dumpit.service.dump.SegmentLabel.NOISE;
@@ -477,33 +480,110 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
         verify(openAiService, times(2)).classifySegments(anyList(), any());
     }
 
+    /**
+     * 첫 요청을 분류 안에 붙잡아 둔 채 같은 requestId를 다시 보내고, 두 번째 요청이 첫 요청의 결말(CompletableFuture)을
+     * 기다리는 것을 확인한 뒤 첫 요청을 놓는다. 게이트가 없으면 두 번째도 분류 스텁에서 멈춰 확인이 실패한다.
+     */
+    private List<MvcResult> submitDuplicateWhileFirstClassifies(UUID requestId, CountDownLatch firstClassifying,
+                                                                CountDownLatch release) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<MvcResult> first = pool.submit(() -> submit(USER_A, SAMPLE, requestId).andReturn());
+            assertThat(firstClassifying.await(10, TimeUnit.SECONDS)).isTrue();
+            AtomicReference<Thread> secondThread = new AtomicReference<>();
+            Future<MvcResult> second = pool.submit(() -> {
+                secondThread.set(Thread.currentThread());
+                return submit(USER_A, SAMPLE, requestId).andReturn();
+            });
+            awaitWaitingOnFirst(secondThread);
+            release.countDown();
+            return List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private static void awaitWaitingOnFirst(AtomicReference<Thread> thread) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            Thread t = thread.get();
+            if (t != null && Arrays.stream(t.getStackTrace())
+                    .anyMatch(frame -> frame.getClassName().equals(CompletableFuture.class.getName()))) {
+                return;
+            }
+            Thread.sleep(10);
+        }
+        throw new AssertionError("두 번째 요청이 첫 요청의 결말을 기다리지 않았다");
+    }
+
     @Test
-    void 동시에_같은_requestId_둘이면_덤프_하나_순차감_5() throws Exception {
-        CountDownLatch bothClassifying = new CountDownLatch(2);
+    void 동시에_같은_requestId_둘이면_분류도_차감도_한_번() throws Exception {
+        CountDownLatch firstClassifying = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
         given(openAiService.classifySegments(anyList(), any())).willAnswer(inv -> {
-            bothClassifying.countDown();
-            assertThat(bothClassifying.await(10, TimeUnit.SECONDS)).as("두 요청이 모두 중복 확인을 지나 분류에 들어와야 한다").isTrue();
+            firstClassifying.countDown();
+            release.await(10, TimeUnit.SECONDS);
             return List.of(TASK, NOISE, IDEA);
         });
         UUID requestId = UUID.randomUUID();
 
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        List<MvcResult> results;
-        try {
-            Future<MvcResult> first = pool.submit(() -> submit(USER_A, SAMPLE, requestId).andReturn());
-            Future<MvcResult> second = pool.submit(() -> submit(USER_A, SAMPLE, requestId).andReturn());
-            results = List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
-        } finally {
-            pool.shutdownNow();
-        }
+        List<MvcResult> results = submitDuplicateWhileFirstClassifies(requestId, firstClassifying, release);
 
-        assertThat(results).extracting(r -> r.getResponse().getStatus()).containsExactlyInAnyOrder(201, 200);
-        assertThat(dumpIdOf(results.get(0))).isEqualTo(dumpIdOf(results.get(1)));
+        assertThat(results).extracting(r -> r.getResponse().getStatus()).containsExactly(201, 200);
+        assertThat(dumpIdOf(results.get(1))).isEqualTo(dumpIdOf(results.get(0)));
         for (MvcResult result : results) {
             JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
             assertThat(body.get("stage").asString()).isEqualTo("CLASSIFIED");
             assertThat(body.get("segments").size()).isEqualTo(3);
         }
+        assertThat(rows("brain_dumps")).isEqualTo(1);
+        assertThat(rows("ai_usage_logs")).isEqualTo(1);
+        assertThat(refundRows()).isEmpty();
+        verify(openAiService, times(1)).classifySegments(anyList(), any());
+        verify(aiUsageService, times(1)).consume(USER_A, AiUsageService.UsageType.BRAIN_DUMP);
+    }
+
+    @Test
+    void 동시_중복은_첫_요청의_실패를_함께_받고_차감과_환불은_한_번() throws Exception {
+        CountDownLatch firstClassifying = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        given(openAiService.classifySegments(anyList(), any())).willAnswer(inv -> {
+            firstClassifying.countDown();
+            release.await(10, TimeUnit.SECONDS);
+            throw new RuntimeException("AI segment classification failed.");
+        });
+        UUID requestId = UUID.randomUUID();
+
+        List<MvcResult> results = submitDuplicateWhileFirstClassifies(requestId, firstClassifying, release);
+
+        for (MvcResult result : results) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(502);
+            JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+            assertThat(body.get("code").asString()).isEqualTo("AI_CLASSIFY_FAILED");
+            assertThat(body.get("refunded").asBoolean()).isTrue();
+        }
+        assertThat(rows("brain_dumps")).isZero();
+        assertThat(refundRows()).hasSize(1);
+        assertThat(costSum()).isZero();
+        verify(openAiService, times(1)).classifySegments(anyList(), any());
+        verify(aiUsageService, times(1)).consume(USER_A, AiUsageService.UsageType.BRAIN_DUMP);
+    }
+
+    @Test
+    void 게이트를_비켜간_중복은_고유_제약에_걸리고_진_쪽이_환불한다() throws Exception {
+        labelEverySegmentAs(TASK);
+        UUID requestId = UUID.randomUUID();
+        String dumpId = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+        // 다른 인스턴스에서 같은 순간에 온 중복: 중복 확인은 비어 있게 지나가고 실제 저장이 고유 제약에 걸린다
+        Optional<BrainDump> winner = brainDumpRepository.findByUserAndClientRequestId(
+                userRepository.findByEmail(USER_A).orElseThrow(), requestId);
+        doReturn(Optional.empty(), winner)
+                .when(brainDumpRepository).findByUserAndClientRequestId(any(), eq(requestId));
+
+        submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dumpId").value(dumpId));
 
         assertThat(rows("brain_dumps")).isEqualTo(1);
         List<Map<String, Object>> refunds = jdbcTemplate.queryForList(
