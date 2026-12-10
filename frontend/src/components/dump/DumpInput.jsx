@@ -13,9 +13,11 @@ const count = (n) => n.toLocaleString('en-US')
 
 /**
  * 쏟아내기 입력(시안 A1·A1-2). 넘친 글은 자르지 않는다 — maxLength를 걸면 붙여 넣은 글이 조용히 잘린다.
- * @param {{ text: string, onTextChange: (text: string) => void, onSubmit: () => void, canAfford: boolean }} props
+ * serverNotice는 서버가 보내기를 거절한 까닭(한도·길이 초과)이다.
+ * @param {{ text: string, onTextChange: (text: string) => void, onSubmit: () => void, canAfford: boolean,
+ *   serverNotice?: string|null }} props
  */
-export default function DumpInput({ text, onTextChange, onSubmit, canAfford }) {
+export default function DumpInput({ text, onTextChange, onSubmit, canAfford, serverNotice = null }) {
   const id = useId()
   const boxRef = useRef(null)
   const length = text.trim().length
@@ -29,6 +31,7 @@ export default function DumpInput({ text, onTextChange, onSubmit, canAfford }) {
 
   let notice = null
   if (over) notice = <p role="alert" className="dump-note is-warn">{OVER_NOTICE}</p>
+  else if (serverNotice) notice = <p role="alert" className="dump-note is-warn">{serverNotice}</p>
   else if (!canAfford) notice = <p className="dump-note is-warn">{NO_USAGE_NOTICE}</p>
 
   return (

@@ -25,7 +25,7 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user }) }))
 
 import BrainDumpPage from './BrainDumpPage'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
-import { readPendingDump } from '../services/brainDumpPending'
+import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
 import { writeResultDraft } from '../services/brainDumpResultDraft'
 import { PLANET_SPRITES, spriteFor } from '../shop/registry'
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../utils/dumpFlow'
@@ -308,10 +308,59 @@ describe('오류', () => {
   })
 
   it('서버가_까닭을_답한_분류_실패는_그_문구를_안내한다', async () => {
-    respond('create', fail(429, { code: 'AI_USAGE_LIMIT_EXCEEDED', error: '오늘 쓸 수 있는 AI 사용량을 모두 썼어요.' }))
+    respond('create', fail(409, { code: 'REQUEST_ID_REUSED', error: '이미 쓴 요청이에요. 새로 쏟아내 주세요.' }))
     renderPage()
     await submit()
-    expect(screen.getByText('오늘 쓸 수 있는 AI 사용량을 모두 썼어요.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('이미 쓴 요청이에요. 새로 쏟아내 주세요.')
+  })
+
+  it('한도_초과면_입력칸으로_돌아가_글과_까닭을_보이고_사용량을_새로_읽는다', async () => {
+    const LIMIT = '오늘 쓸 수 있는 AI 사용량을 모두 썼어요.'
+    respond('create', fail(429, { code: 'AI_USAGE_LIMIT_EXCEEDED', error: LIMIT }))
+    renderPage()
+    await submit(`  ${TEXT}\n`)
+
+    expect(input()).toHaveValue(`  ${TEXT}\n`)
+    expect(screen.getByRole('alert')).toHaveTextContent(LIMIT)
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument()
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
+
+    type(`${TEXT} 고침`)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+  })
+
+  it('길이_초과면_입력칸으로_돌아가_까닭을_보인다', async () => {
+    respond('create', fail(400, { code: 'DUMP_TOO_LONG', error: OVER_NOTICE }))
+    renderPage()
+    await submit()
+
+    expect(input()).toHaveValue(TEXT)
+    expect(screen.getByRole('alert')).toHaveTextContent(OVER_NOTICE)
+    expect(goButton()).toBeEnabled()
+    expect(mocks.dispatchAiUsed).not.toHaveBeenCalled()
+  })
+
+  it('보내는_중_표식과_같은_글이면_점수가_모자라도_다시_보낼_수_있다', async () => {
+    const first = renderPage()
+    await submit()
+    const [sentId] = createCalls().map(([, body]) => body.requestId)
+    first.unmount()
+
+    mocks.aiUsage = { ...mocks.aiUsage, usage: { used: 100, remaining: 0, limit: 100 }, hasEnough: vi.fn(() => false) }
+    renderPage()
+    expect(input()).toHaveValue(TEXT)
+    expect(goButton()).toBeEnabled()
+    expect(screen.queryByText('사용 가능 횟수를 모두 사용했어요.')).not.toBeInTheDocument()
+
+    type(`${TEXT} 다른 글`)
+    expect(goButton()).toBeDisabled()
+    type(TEXT)
+    fireEvent.click(goButton())
+    await flush()
+    expect(createCalls().map(([, body]) => body.requestId)).toEqual([sentId, sentId])
   })
 
   it('두번째_실패는_막대_전체_경고_처음부터_다시_5점_적은글', async () => {
@@ -363,6 +412,22 @@ describe('오류', () => {
     fireEvent.click(restart)
     await flush()
     expect(createCalls()).toHaveLength(0)
+  })
+
+  it('처음부터_다시를_보내던_표식이_있으면_점수가_모자라도_같은_id로_다시_보낸다', async () => {
+    mocks.aiUsage = { ...mocks.aiUsage, usage: { used: 100, remaining: 0, limit: 100 }, hasEnough: vi.fn(() => false) }
+    writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 })
+    writePendingDump(ACCOUNT, { requestId: 'restart-1', textHash: textHash(TEXT) })
+    respond('get', ok(classified({ stage: 'EXTRACT_FAILED', extractAttempts: 2, refunded: true })))
+    renderPage()
+    await flush()
+
+    const restart = screen.getByRole('button', { name: '처음부터 다시 (5점)' })
+    expect(restart).toBeEnabled()
+    expect(screen.queryByText('사용 가능 횟수를 모두 사용했어요.')).not.toBeInTheDocument()
+    fireEvent.click(restart)
+    await flush()
+    expect(createCalls().map(([, body]) => body.requestId)).toEqual(['restart-1'])
   })
 
   it('24시간_지난_덤프는_만료_문구와_처음부터_다시', async () => {

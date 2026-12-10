@@ -5,6 +5,7 @@ import useAiUsage from '../hooks/useAiUsage'
 import { useAuth } from '../hooks/useAuth'
 import useDumpFlow from '../hooks/useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
+import { readPendingDump, textHash } from '../services/brainDumpPending'
 import { PLANET_SPRITES, spriteFor } from '../shop/registry'
 
 // v1 원문 초안 저장소 한도(brainDumpDraft MAX_RAW_TEXT_LENGTH). 넘는 글은 저장소가 거절한다.
@@ -42,14 +43,25 @@ function saveText(accountKey, text) {
   } catch { /* 이 기기에 못 남겨도 쓰기는 이어진다 */ }
 }
 
+// 보내는 중 표식과 같은 글은 서버가 앞선 덤프를 차감 없이 돌려준다(U35) — 점수가 모자라도 막지 않는다.
+function isFreeResend(accountKey, text) {
+  const trimmed = text.trim()
+  if (!accountKey || trimmed === '') return false
+  return readPendingDump(accountKey)?.textHash === textHash(trimmed)
+}
+
 function AccountBrainDumpPage({ accountKey, sprite }) {
   const aiUsage = useAiUsage()
   const { state, start, retry, restartFresh } = useDumpFlow({ accountKey })
   const [text, setText] = useState(() => readSavedText(accountKey))
+  const [quietError, setQuietError] = useState(null)
   const headingRef = useRef(null)
   const lastPhaseRef = useRef(state.phase)
-  const canAfford = aiUsage.hasEnough(DUMP_COST)
   const { phase } = state
+  const sendText = phase === 'refunded' || phase === 'expired' ? state.view?.text ?? '' : text
+  const canAfford = aiUsage.hasEnough(DUMP_COST) || isFreeResend(accountKey, sendText)
+  // 서버가 거절한 까닭은 글을 고치기 전까지 보인다.
+  const serverNotice = phase === 'input' && state.error && state.error !== quietError ? state.error.message : null
 
   // 누른 단추(정리하기·다시 시도·처음부터 다시)는 다음 화면에서 사라져 포커스가 body로 빠진다. 제목으로 받아 둔다.
   useEffect(() => {
@@ -61,7 +73,14 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
 
   const handleTextChange = (next) => {
     setText(next)
+    setQuietError(state.error)
     saveText(accountKey, next)
+  }
+
+  // 처음부터 다시가 한도에 막혀 입력으로 돌아와도 그 글이 입력 칸에 있게 한다.
+  const handleRestart = (restartText) => {
+    setText(restartText)
+    restartFresh(restartText)
   }
 
   const handleSubmit = () => {
@@ -78,13 +97,19 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
       </div>
       {phase === 'restoring' && <p role="status" className="dump-loading font-dungeon">불러오는 중이에요.</p>}
       {phase === 'input' && (
-        <DumpInput text={text} onTextChange={handleTextChange} onSubmit={handleSubmit} canAfford={canAfford} />
+        <DumpInput
+          text={text}
+          onTextChange={handleTextChange}
+          onSubmit={handleSubmit}
+          canAfford={canAfford}
+          serverNotice={serverNotice}
+        />
       )}
       {phase === 'result' && state.restoredCleared > 0 && (
         <p role="status" className="dump-note">지난 마감 {state.restoredCleared}개를 비웠어요.</p>
       )}
       {(PROCESS_PHASES.has(phase) || RESULT_PHASES.has(phase)) && (
-        <DumpProcess state={state} sprite={sprite} canAfford={canAfford} onRetry={retry} onRestart={restartFresh} />
+        <DumpProcess state={state} sprite={sprite} canAfford={canAfford} onRetry={retry} onRestart={handleRestart} />
       )}
     </div>
   )

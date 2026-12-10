@@ -238,6 +238,30 @@ describe('실패와 다시 시도', () => {
     expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
   })
 
+  it('분류_한도_초과는_입력으로_돌아가고_사용량을_새로_읽는다', async () => {
+    respond('create', fail(429, { code: 'AI_USAGE_LIMIT_EXCEEDED', error: '오늘 쓸 수 있는 AI 사용량을 모두 썼어요.' }))
+    const { result } = mount()
+    await startFlow(result)
+
+    expect(result.current.state).toMatchObject({ phase: 'input', error: { kind: 'limit' } })
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
+    expect(readPendingDump(ACCOUNT)).toBeNull()
+
+    respond('create', ok(classified(), 201))
+    await startFlow(result)
+    expect(createCalls()).toHaveLength(2)
+    expect(result.current.state).toMatchObject({ phase: 'extracting', error: null })
+  })
+
+  it('분류_길이_초과는_입력으로_돌아간다', async () => {
+    respond('create', fail(400, { code: 'DUMP_TOO_LONG', error: '1,500자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.' }))
+    const { result } = mount()
+    await startFlow(result)
+
+    expect(result.current.state).toMatchObject({ phase: 'input', error: { kind: 'tooLong' } })
+    expect(mocks.dispatchAiUsed).not.toHaveBeenCalled()
+  })
+
   it('글을_고치면_새_requestId', async () => {
     respond('create', fail(502, { code: 'AI_CLASSIFY_FAILED', refunded: true }), fail(502, { code: 'AI_CLASSIFY_FAILED' }))
     const { result } = mount()

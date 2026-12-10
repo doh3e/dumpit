@@ -13,8 +13,8 @@ const STOPPED_MESSAGE = {
 }
 
 // v2 요청은 인터셉터 토스트를 끄므로 이 안내가 유일한 알림이다. 서버가 까닭을 답한 분류 실패만 그 문구를 옮기고,
-// 시간 초과·연결 끊김·환불 없는 분류 실패는 로그의 "멈췄어요" 한 줄로 둔다.
-const SERVER_REASON_KINDS = new Set(['limit', 'tooLong', 'requestIdReused'])
+// 시간 초과·연결 끊김·환불 없는 분류 실패는 로그의 "멈췄어요" 한 줄로 둔다. 한도·길이 초과는 입력 화면이 알린다.
+const SERVER_REASON_KINDS = new Set(['requestIdReused'])
 
 function retryCopy({ failedStage, error }) {
   if (failedStage === 'extract') {

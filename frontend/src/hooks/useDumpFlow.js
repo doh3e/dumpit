@@ -237,13 +237,16 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     } catch (requestError) {
       const error = classifyDumpError(requestError)
       // 1단계 실패 응답은 차감과 환불 결과를 함께 알린다. 화면을 떠났어도 사용량은 바뀌었다.
-      if (error.refunded !== undefined) dispatchAiUsed()
+      // 한도 초과(429)는 이 화면이 본 사용량이 낡았다는 뜻이라 다시 읽는다.
+      if (error.refunded !== undefined || error.kind === 'limit') dispatchAiUsed()
       if (!live(gen, signal)) return
       // 시간 초과·연결 끊김은 서버가 덤프를 만들었을 수 있어 표식을 남긴다. 서버가 답한 실패면 지운다.
       if (error.kind !== 'timeout' && error.kind !== 'network') clearPendingDump(accountKey)
       // 10분이 지난 id는 서버가 다시 받지 않는다(409 REQUEST_ID_REUSED). 다음 시도는 새 id로 보낸다.
       if (error.kind === 'requestIdReused') pending = { text, requestId: newRequestId() }
-      commit(gen, { phase: 'error', failedStage: 'classify', error })
+      // 한도·길이 초과는 같은 글로 다시 보내도 같은 답이다. 글을 고치거나 기다리도록 입력으로 돌린다.
+      if (error.kind === 'limit' || error.kind === 'tooLong') commit(gen, { phase: 'input', error })
+      else commit(gen, { phase: 'error', failedStage: 'classify', error })
       return
     }
     // 200 재사용도 앞서 시간 초과로 포기한 요청이 차감했을 수 있어 사용량을 다시 읽게 한다.
