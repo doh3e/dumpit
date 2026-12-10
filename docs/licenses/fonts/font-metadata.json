@@ -134,7 +134,51 @@
     }
   },
   {
+    "path": "desktop/electron/fonts/DungGeunMo.subset.woff2",
+    "sha256": "fad4cb0949938995e568f45c5f1e914e8b33a421b248cf818fdec603c6776428",
+    "metadata": {
+      "0": [
+        "Public Domain"
+      ],
+      "1": [
+        "DungGeunMo"
+      ],
+      "5": [
+        "Version 1.301"
+      ],
+      "9": [
+        "Kim Jung-tae, Darien Gavin Valentine"
+      ],
+      "13": [],
+      "14": []
+    }
+  },
+  {
     "path": "frontend/public/fonts/Galmuri11-Bold.subset.woff2",
+    "sha256": "eba51565847bc05372c8b9de7ae32cc236606492c1848648edb79cedb2a8def5",
+    "metadata": {
+      "0": [
+        "Copyright (c) 2019-2025 Lee Minseo (quiple@quiple.dev)"
+      ],
+      "1": [
+        "Galmuri11 Bold"
+      ],
+      "5": [
+        "Version 2.403;hotconv 1.1.1;makeotfexe 2.6.0 DEVELOPMENT"
+      ],
+      "9": [
+        "Lee Minseo (quiple)"
+      ],
+      "13": [
+        "This font software is licensed under the SIL Open Font License 1.1."
+      ],
+      "14": [
+        "https://openfontlicense.org"
+      ]
+    }
+  },
+  {
+    "path": "desktop/electron/fonts/Galmuri11-Bold.subset.woff2",
     "sha256": "eba51565847bc05372c8b9de7ae32cc236606492c1848648edb79cedb2a8def5",
     "metadata": {
       "0": [
@@ -160,30 +204,6 @@
   {
     "path": "frontend/public/fonts/Galmuri11.subset.woff2",
     "sha256": "2fd07d3a10748b5222b9c3ad075b520f6751d4b2b896d27ae62f830a42a81d4c",
-    "metadata": {
-      "0": [
-        "Copyright (c) 2019-2025 Lee Minseo (quiple@quiple.dev)"
-      ],
-      "1": [
-        "Galmuri11 Regular"
-      ],
-      "5": [
-        "Version 2.403;hotconv 1.1.1;makeotfexe 2.6.0 DEVELOPMENT"
-      ],
-      "9": [
-        "Lee Minseo (quiple)"
-      ],
-      "13": [
-        "This font software is licensed under the SIL Open Font License 1.1."
-      ],
-      "14": [
-        "https://openfontlicense.org"
-      ]
-    }
-  },
-  {
-    "path": "desktop/electron/fonts/Galmuri11.woff2",
-    "sha256": "f467d1b10e6b88dfa8399c9f93b38c7643e050abfe4fc15800ac0b000f5a57d6",
     "metadata": {
       "0": [
         "Copyright (c) 2019-2025 Lee Minseo (quiple@quiple.dev)"

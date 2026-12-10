@@ -184,7 +184,7 @@ function iconSvg(button, grid, base, href) {
   return svg
 }
 
-function loadWidgetPreload({ devicePixelRatio = 1, getComputedStyle } = {}) {
+function loadWidgetPreload({ devicePixelRatio = 1, getComputedStyle, matchMedia } = {}) {
   const elements = Object.fromEntries(ELEMENT_IDS.map((id) => [id, new FakeElement(id === 'task' ? 'select' : 'div')]))
   const svgs = {
     open: iconSvg(elements.open, 24, 24, '#i-collapse'),
@@ -214,6 +214,7 @@ function loadWidgetPreload({ devicePixelRatio = 1, getComputedStyle } = {}) {
   }
   const window = { ...windowEvents, devicePixelRatio }
   if (getComputedStyle) window.getComputedStyle = getComputedStyle
+  if (matchMedia) window.matchMedia = matchMedia
   const ipcRenderer = {
     on(channel, listener) {
       ipcListeners.set(channel, listener)
@@ -719,6 +720,31 @@ test('crispPx(24, 24, 1.25) = 19.2, crispPx(24, 12, 1.25) = 28.8 이고 svg 크�
   harness.window.dispatchEvent('resize')
   assert.equal(harness.svgs.play.getAttribute('width'), '24')
   assert.equal(harness.svgs.close.getAttribute('width'), '24')
+})
+
+test('해상도 쿼리 change에서 아이콘 크기를 다시 정하고 쿼리를 새 배율로 다시 건다', () => {
+  const queries = []
+  const matchMedia = (media) => {
+    const listeners = new Set()
+    const query = {
+      media,
+      listeners,
+      addEventListener: (_type, listener) => listeners.add(listener),
+      removeEventListener: (_type, listener) => listeners.delete(listener),
+    }
+    queries.push(query)
+    return query
+  }
+  const harness = loadWidgetPreload({ devicePixelRatio: 1, matchMedia })
+  assert.deepEqual(queries.map((q) => q.media), ['(resolution: 1dppx)'])
+  assert.equal(harness.svgs.play.getAttribute('width'), '24')
+
+  harness.window.devicePixelRatio = 1.25
+  for (const listener of [...queries[0].listeners]) listener()
+  assert.equal(harness.svgs.play.getAttribute('width'), '19.2')
+  assert.deepEqual(queries.map((q) => q.media), ['(resolution: 1dppx)', '(resolution: 1.25dppx)'])
+  assert.equal(queries[0].listeners.size, 0)
+  assert.equal(queries[1].listeners.size, 1)
 })
 
 test('sanitizePomodoroState: 새 필드 형을 검사하고 completedCount는 0 이상 정수로 내린다', () => {

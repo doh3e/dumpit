@@ -552,6 +552,8 @@ function showPomodoroWidget() {
       preload: path.join(__dirname, 'pomodoro-widget-preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      // sandbox:true로 바꾸면 안 된다 — 위젯 preload가 ./pomodoro-state.cjs를 require하는데
+      // 샌드박스 preload는 electron 내장 모듈 말고는 require할 수 없어, 위젯이 소리 없이 깨진다.
       sandbox: false,
       backgroundThrottling: false,
     },
@@ -563,6 +565,13 @@ function showPomodoroWidget() {
   pomodoroWidgetWindow.on('closed', () => {
     pomodoroWidgetWindow = null
   })
+}
+
+// 위젯 전용 채널은 위젯 창에서 온 메시지만 받는다. (show·state는 메인 창이 보내므로 대상이 아니다)
+function isFromPomodoroWidget(event) {
+  return Boolean(pomodoroWidgetWindow)
+    && !pomodoroWidgetWindow.isDestroyed()
+    && event.sender === pomodoroWidgetWindow.webContents
 }
 
 function sendPomodoroStateToWidget() {
@@ -913,21 +922,23 @@ function registerNotificationBridge() {
     showPomodoroWidget()
   })
 
-  ipcMain.on('dumpit:pomodoro-widget-close', () => {
-    if (pomodoroWidgetWindow && !pomodoroWidgetWindow.isDestroyed()) {
-      pomodoroWidgetWindow.close()
-    }
+  ipcMain.on('dumpit:pomodoro-widget-close', (event) => {
+    if (!isFromPomodoroWidget(event)) return
+    pomodoroWidgetWindow.close()
   })
 
-  ipcMain.on('dumpit:pomodoro-widget-open-main', () => {
+  ipcMain.on('dumpit:pomodoro-widget-open-main', (event) => {
+    if (!isFromPomodoroWidget(event)) return
     showMainWindow()
   })
 
-  ipcMain.on('dumpit:pomodoro-widget-ready', () => {
+  ipcMain.on('dumpit:pomodoro-widget-ready', (event) => {
+    if (!isFromPomodoroWidget(event)) return
     sendPomodoroStateToWidget()
   })
 
-  ipcMain.on('dumpit:pomodoro-widget-command', (_event, command) => {
+  ipcMain.on('dumpit:pomodoro-widget-command', (event, command) => {
+    if (!isFromPomodoroWidget(event)) return
     if (FOCUS_MAIN_COMMANDS.has(command)) showMainWindow()
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('dumpit:pomodoro-command', command)

@@ -218,6 +218,21 @@ function sizeIcons() {
   }
 }
 
+// (resolution: Ndppx)는 그 값에서 벗어날 때 한 번만 change가 오므로(모니터 이동·OS 배율 변경은 resize가 안 올 수 있다) 바뀔 때마다 새 값으로 다시 건다.
+let resolutionQuery = null
+function watchResolution() {
+  resolutionQuery?.removeEventListener('change', onResolutionChange)
+  resolutionQuery = null
+  if (typeof window.matchMedia !== 'function') return
+  resolutionQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`)
+  resolutionQuery.addEventListener('change', onResolutionChange)
+}
+
+function onResolutionChange() {
+  sizeIcons()
+  watchResolution()
+}
+
 function remainingLabel(mode, time) {
   const phase = mode === 'BREAK' ? '휴식' : '집중'
   const match = /^(\d+):(\d{2})$/.exec(time)
@@ -322,6 +337,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('resize', sizeIcons)
 
   sizeIcons()
+  watchResolution()
   ipcRenderer.on(CHANNEL.state, (_event, payload) => renderState(payload))
   ipcRenderer.send(CHANNEL.ready)
 })
