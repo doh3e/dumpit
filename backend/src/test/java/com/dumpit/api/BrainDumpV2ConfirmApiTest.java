@@ -169,6 +169,7 @@ class BrainDumpV2ConfirmApiTest extends ApiIntegrationTestBase {
     @Test
     void 할일_아이디어_둘다를_만들고_201() throws Exception {
         UUID dumpId = createExtractedDump(USER_A);
+        int usageRowsBefore = count("ai_usage_logs");
 
         MvcResult result = confirm(USER_A, dumpId, List.of(
                         item("i1", "TASK", task("보고서 내기", "  분기 보고서  ", future, 60, 0.7, "WORK"), null),
@@ -199,6 +200,7 @@ class BrainDumpV2ConfirmApiTest extends ApiIntegrationTestBase {
         assertThat(jdbcTemplate.queryForObject("SELECT converted_task_id::text FROM ideas WHERE idea_id = ?",
                 String.class, bothId)).isEqualTo(notice.get("taskId").asString());
         assertThat(stage(dumpId)).isEqualTo("CONFIRMED");
+        assertThat(count("ai_usage_logs")).isEqualTo(usageRowsBefore);
 
         assertThat(activities("TASK_CREATED")).isEqualTo(2);
         assertThat(activities("IDEA_CREATED")).isEqualTo(2);
@@ -290,6 +292,23 @@ class BrainDumpV2ConfirmApiTest extends ApiIntegrationTestBase {
         assertThat(byTitle(tasks, "낮음").get("aiPriorityScore").asDouble()).isEqualTo(0.0);
         assertThat(byTitle(tasks, "없음").get("aiPriorityScore").asDouble()).isEqualTo(0.5);
         assertThat(byTitle(tasks, "없음").get("deadline").isNull()).isTrue();
+    }
+
+    @Test
+    void 유한하지_않은_우선순위는_0점5() throws Exception {
+        UUID dumpId = createExtractedDump(USER_A);
+
+        MvcResult result = confirm(USER_A, dumpId, List.of(
+                        item("i1", "TASK", task("엔", null, future, 30, Double.NaN, "WORK"), null),
+                        item("i2", "TASK", task("무한", null, future, 30, Double.POSITIVE_INFINITY, "WORK"), null),
+                        item("i3", "TASK", task("음의무한", null, future, 30, Double.NEGATIVE_INFINITY, "WORK"), null)))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode tasks = json(result).get("tasks");
+        assertThat(byTitle(tasks, "엔").get("aiPriorityScore").asDouble()).isEqualTo(0.5);
+        assertThat(byTitle(tasks, "무한").get("aiPriorityScore").asDouble()).isEqualTo(0.5);
+        assertThat(byTitle(tasks, "음의무한").get("aiPriorityScore").asDouble()).isEqualTo(0.5);
     }
 
     // ---------- 한 번만 확정 ----------

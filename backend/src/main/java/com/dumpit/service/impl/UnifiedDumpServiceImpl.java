@@ -625,7 +625,9 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         Task task = Task.of(user, input.title().trim(), trimToNull(input.description()),
                 input.deadline(), input.estimatedMinutes());
         task.setBrainDump(dump);
-        task.setAiPriorityScore(input.priorityScore() == null ? 0.5 : Math.clamp(input.priorityScore(), 0.0, 1.0));
+        Double score = input.priorityScore();
+        // NaN은 Math.clamp를 그대로 통과해 DB까지 간다
+        task.setAiPriorityScore(score == null || !Double.isFinite(score) ? 0.5 : Math.clamp(score, 0.0, 1.0));
         task.setCategory(parseCategory(input.category()));
         Task saved = taskRepository.save(task);
         deadlineNudgeService.index(saved);
