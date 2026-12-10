@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 import PixelFrame from './PixelFrame';
@@ -54,15 +54,18 @@ type BigProps = {
   disabled?: boolean;
   onPress?: (event: GestureResponderEvent) => void;
   box?: number;
+  /** TalkBack 초점을 이 버튼으로 돌려보낼 때 쓴다(sendAccessibilityEvent) */
+  ref?: Ref<View>;
 };
 
 // 누르는 범위는 상자와 보이는 글자를 함께 감싼 Pressable이다.
-export function BigCheckButton({ visibleLabel = '완료하기', label, done = false, disabled, onPress, box = 44 }: BigProps) {
+export function BigCheckButton({ visibleLabel = '완료하기', label, done = false, disabled, onPress, box = 44, ref }: BigProps) {
   const { colors, fonts } = useTheme();
   const [pressed, setPressed] = useState(false);
   const mark = done ? 1 : pressed ? 0.5 : 0.16;
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={label ? `${visibleLabel} ${label}` : visibleLabel}
       accessibilityState={{ disabled: !!disabled, busy: false, checked: done }}

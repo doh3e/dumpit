@@ -8,3 +8,26 @@ export const HOME = {
 } as const;
 
 export const SHELL = { statusBar: 28, tabBar: 56, gestureBar: 16, strip: 51, screenH: 780 } as const;
+
+/** 히어로가 가장 클 때(제목 2줄·마감·설명 모두 있음)의 높이 */
+export function heroMaxHeight(): number {
+  return 2 * HOME.heroPad + HOME.heroLabelLine + HOME.heroGap + 2 * HOME.heroTitleLine
+    + HOME.heroGap + HOME.heroDueLine + HOME.heroGap + HOME.heroDescLine;
+}
+
+/** 홈 본문 위 끝부터 목록 rows번째 행 아래 끝까지의 높이(하루 제목·히어로 최대·궤도선·머리줄·탭 띠 포함) */
+export function foldBottom(rows = 3): number {
+  const row = 2 * HOME.rowPadV + HOME.rowTitleLine + HOME.rowMetaLine;
+  return HOME.contentPadTop + HOME.dayTitleLine + HOME.dayTitleGap
+    + heroMaxHeight()
+    + HOME.orbitTop + HOME.orbitHeight + HOME.orbitBottom
+    + HOME.listHeadTop + HOME.listHeadHeight
+    + HOME.tabTop + HOME.tabBand + HOME.tabBottom
+    + rows * row + Math.max(0, rows - 1) * HOME.rowDivider;
+}
+
+/** 360×780 기준 본문이 스크롤 없이 보이는 높이 — 상태바·앱바·탭바·제스처 바, 뽀모도로 줄이 떠 있으면 줄까지 뺀다 */
+export function foldLimit(stripVisible: boolean): number {
+  return SHELL.screenH - SHELL.statusBar - HOME.appBar - SHELL.tabBar - SHELL.gestureBar
+    - (stripVisible ? SHELL.strip : 0);
+}

@@ -14,20 +14,35 @@ const CHECK_HOLD_MS = 550;
 
 type Props = HeroModel & {
   onComplete: (task: TaskResponse, origin: PressOrigin | null) => Promise<unknown>;
+  /** 완료를 누른 뒤 체크를 놓을 때(초점을 옮겼다면 그 뒤) 한 번 부른다. 완료 알림은 여기서 해야 초점 이동 발화에 끊기지 않는다 */
+  onReleased?: () => void;
+  /** 값이 바뀔 때마다 체크 버튼(없거나 비활성이면 글자 묶음)으로 TalkBack 초점을 옮긴다 — 되돌리기 뒤 */
+  focusRequest?: number;
 };
 type Held = { task: TaskResponse; dueText: string | null; overdue: boolean; description: string | null };
 
 /** "지금 할 일" 히어로 — 홈에서 테두리를 두른 유일한 상자. 웹 NowHeroCard.jsx와 같은 흐름이다. */
-export function NowHeroCard({ state, task, dueText, overdue, description, nextText, onComplete }: Props) {
+export function NowHeroCard({
+  state, task, dueText, overdue, description, nextText, onComplete, onReleased, focusRequest,
+}: Props) {
   const { colors, fonts } = useTheme();
   const reduceMotion = useReduceMotion();
   const textRef = useRef<View>(null);
+  const checkRef = useRef<View>(null);
   const busyRef = useRef(false);
   const mountedRef = useRef(false);
-  const releasedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onReleasedRef = useRef(onReleased);
+  const handledReleaseRef = useRef(0);
+  const handledFocusRef = useRef(focusRequest);
   // 끝내는 동안은 누른 순간의 할 일을 붙잡는다 — 낙관 갱신이 먼저 다음 일로 바꿔도 체크 연출이 끝날 때까지 넘기지 않는다(웹 F25).
   const [held, setHeld] = useState<Held | null>(null);
+  // 놓을 때마다 오른다. 바로 거부되면 붙잡기·놓기가 한 번에 그려져 held가 바뀌지 않으므로 놓음은 따로 센다.
+  const [released, setReleased] = useState(0);
+
+  useEffect(() => {
+    onReleasedRef.current = onReleased;
+  }, [onReleased]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -43,12 +58,20 @@ export function NowHeroCard({ state, task, dueText, overdue, description, nextTe
   const checking = held !== null;
 
   // 체크 버튼이 완주 그림으로 바뀌면 TalkBack 초점이 갈 곳을 잃으므로 글자 묶음으로 옮긴다.
+  // 이 히어로의 체크로 끝낸 경우만(그때 초점이 히어로 안에 있었다) — 목록 등 다른 곳에서 끝내 완주가 되면 초점을 빼앗지 않는다.
   useEffect(() => {
-    if (held || !releasedRef.current) return;
-    releasedRef.current = false;
-    if (viewState === 'task' || !textRef.current) return;
-    AccessibilityInfo.sendAccessibilityEvent(textRef.current, 'focus');
-  }, [held, viewState]);
+    if (released === handledReleaseRef.current) return;
+    handledReleaseRef.current = released;
+    if (viewState !== 'task' && textRef.current) AccessibilityInfo.sendAccessibilityEvent(textRef.current, 'focus');
+    onReleasedRef.current?.();
+  }, [released, viewState]);
+
+  useEffect(() => {
+    if (!focusRequest || handledFocusRef.current === focusRequest) return;
+    handledFocusRef.current = focusRequest;
+    const target = viewState === 'task' ? checkRef.current : textRef.current;
+    if (target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+  }, [focusRequest, viewState]);
 
   async function handleComplete(event: GestureResponderEvent) {
     if (busyRef.current || !shown) return;
@@ -67,8 +90,8 @@ export function NowHeroCard({ state, task, dueText, overdue, description, nextTe
     const release = () => {
       timerRef.current = null;
       busyRef.current = false;
-      releasedRef.current = true;
       setHeld(null);
+      setReleased((n) => n + 1);
     };
     if (!completed || reduceMotion) release();
     else timerRef.current = setTimeout(release, CHECK_HOLD_MS);
@@ -103,6 +126,7 @@ export function NowHeroCard({ state, task, dueText, overdue, description, nextTe
           <PixelArt name="finish" scale={2} />
         ) : (
           <BigCheckButton
+            ref={checkRef}
             box={44}
             label={shown?.title}
             done={checking}

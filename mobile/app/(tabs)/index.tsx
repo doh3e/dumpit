@@ -1,31 +1,49 @@
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { announce } from '../../src/a11y/announce';
 import { getApiErrorMessage } from '../../src/api/client';
 import type { TaskResponse, TaskStatus } from '../../src/api/types';
 import { useAuth } from '../../src/auth/AuthContext';
-import { HomeAppBar } from '../../src/components/home/HomeAppBar';
-import { MiniCalendar } from '../../src/components/home/MiniCalendar';
-import { NowHeroCard } from '../../src/components/home/NowHeroCard';
-import { PomodoroCard } from '../../src/components/home/PomodoroCard';
+import { CalendarSheet } from '../../src/components/calendar/CalendarSheet';
+import Highlighter from '../../src/components/common/Highlighter';
+import PixelButton from '../../src/components/common/PixelButton';
 import type { PressOrigin } from '../../src/components/common/hit';
-import { TaskListCard } from '../../src/components/home/TaskListCard';
-import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
-import { PixelBurst } from '../../src/components/fx/PixelBurst';
 import { CelebrationOverlay } from '../../src/components/fx/CelebrationOverlay';
-import { useCalendarImport } from '../../src/hooks/useCalendarImport';
-import { useMinuteClock } from '../../src/hooks/useMinuteClock';
-import { useContentFrame } from '../../src/layout/useContentFrame';
-import { RetroButton } from '../../src/components/retro/RetroButton';
-import { RetroCard } from '../../src/components/retro/RetroCard';
+import { CoinPop } from '../../src/components/fx/CoinPop';
+import { PixelBurst } from '../../src/components/fx/PixelBurst';
+import { HomeAppBar } from '../../src/components/home/HomeAppBar';
+import { NowHeroCard } from '../../src/components/home/NowHeroCard';
+import { OrbitLine } from '../../src/components/home/OrbitLine';
+import { TaskListCard } from '../../src/components/home/TaskListCard';
+import { UndoToast } from '../../src/components/home/UndoToast';
 import { useToast } from '../../src/components/retro/ToastProvider';
+import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
+import { useReduceMotion } from '../../src/hooks/useAccessibilityFlag';
+import { useMinuteClock } from '../../src/hooks/useMinuteClock';
+import { HOME } from '../../src/layout/homeMetrics';
+import { useContentFrame } from '../../src/layout/useContentFrame';
 import { deriveState } from '../../src/pomodoro/engine';
 import { getSession, reconcile, subscribe, takePendingSettleResult } from '../../src/pomodoro/store';
-import { useAiUsage, usePlanning, useToggleTask } from '../../src/query/hooks';
-import { isToday } from '../../src/tasks/dates';
-import { heroModel } from '../../src/tasks/heroModel';
+import { useAiUsage, usePlanning, usePlanningSyncKey, useToggleTask } from '../../src/query/hooks';
+import { useUserSettings } from '../../src/query/routineHooks';
+import { PLANET_SPRITES, spriteFor } from '../../src/shop/spriteRegistry';
+import { dayTitle } from '../../src/tasks/dayTitle';
+import { completesToday, heroModel, todayGroup } from '../../src/tasks/heroModel';
+import { toOrbitItem } from '../../src/tasks/orbit';
+import { calcCompletionCoins } from '../../src/tasks/rewards';
 import { useTheme } from '../../src/theme/useTheme';
 
+const MAX_EFFECTS = 3;
+const FINISHED_DAY = '오늘 할 일을 완주했어요';
+const TOGGLE_FAILED = '상태 변경에 실패했어요.';
+
+type Burst = { id: number; x: number; y: number };
+type Pop = Burst & { amount: number };
+type Undo = { key: number; message: string; task: TaskResponse };
+
+/** 홈 — 설계 §4.1 고정 순서: 앱바 → 하루 제목 → 히어로 → 궤도선 → 해야 할 일(달력) → 탭 → 목록 → 오늘 끝낸 일 */
 export default function HomeScreen() {
   const { colors, fonts } = useTheme();
   const frame = useContentFrame();
@@ -33,44 +51,106 @@ export default function HomeScreen() {
   const toast = useToast();
   const planning = usePlanning();
   const aiUsage = useAiUsage();
-  const toggle = useToggleTask();
-
+  const settings = useUserSettings();
+  const { mutateAsync: toggleAsync } = useToggleTask();
+  const syncKey = usePlanningSyncKey();
+  const reduceMotion = useReduceMotion();
   const now = useMinuteClock();
-  const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
-  const [showRocket, setShowRocket] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
 
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => sub.remove();
+  const [bursts, setBursts] = useState<Burst[]>([]);
+  const [coinPops, setCoinPops] = useState<Pop[]>([]);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const [heroFocus, setHeroFocus] = useState(0);
+  const [orbitKey, setOrbitKey] = useState(0);
+  const [showRocket, setShowRocket] = useState(false);
+  const effectSeq = useRef(0);
+  const pendingAnnounce = useRef<string | null>(null);
+  const calendarRef = useRef<BottomSheetModal>(null);
+  const detailRef = useRef<TaskDetailSheetHandle>(null);
+
+  const { refetch: refetchPlanning } = planning;
+  const tasks = planning.data?.tasks;
+  const today = useMemo(() => todayGroup(tasks, now), [tasks, now]);
+  const orbitItems = useMemo(() => today.map(toOrbitItem), [today]);
+  const allDone = today.length > 0 && today.every((t) => t.status === 'DONE');
+
+  const showEffects = useCallback((origin: PressOrigin | null | undefined, amount: number, burst: boolean) => {
+    if (!origin) return;
+    if (burst && !reduceMotion) {
+      const id = ++effectSeq.current;
+      setBursts((prev) => (prev.length >= MAX_EFFECTS ? prev : [...prev, { id, ...origin }]));
+    }
+    if (amount) {
+      const id = ++effectSeq.current;
+      setCoinPops((prev) => (prev.length >= MAX_EFFECTS ? prev : [...prev, { id, ...origin, amount }]));
+    }
+  }, [reduceMotion]);
+
+  // 목록 체크 — 낙관 갱신은 useToggleTask가 한다. 코인은 서버가 확정한 지급액(일일 점감 반영)으로 띄운다.
+  // mutate의 호출별 콜백은 마지막 호출에만 불리므로 연달아 체크한 행마다 코인을 띄우려면 Promise를 쓴다.
+  const toggleTask = useCallback((task: TaskResponse, next: TaskStatus, pos?: PressOrigin) => {
+    const finishes = next === 'DONE' && completesToday(tasks, task.taskId, now);
+    if (next === 'DONE') showEffects(pos, 0, true);
+    toggleAsync({ taskId: task.taskId, status: next }).then(
+      (res) => {
+        showEffects(pos, next === 'DONE' ? (res?.coinsGranted ?? calcCompletionCoins(task)) : -task.coinsGranted, false);
+        if (finishes) announce(FINISHED_DAY);
+      },
+      (e) => toast.error(getApiErrorMessage(e, TOGGLE_FAILED)),
+    );
+  }, [tasks, now, showEffects, toggleAsync, toast]);
+
+  // 히어로 완료 — 다시 불러오기가 끝난 뒤 풀어야 히어로의 550ms 체크 연출 동안 끝낸 일이 미완료로 되돌아 보이지 않는다(웹 toggleStatus).
+  // 실패는 알리고 다시 던진다(히어로가 바로 놓는다).
+  const completeFromHero = useCallback(async (task: TaskResponse, origin: PressOrigin | null) => {
+    const finishes = completesToday(tasks, task.taskId, now);
+    let res: TaskResponse;
+    try {
+      res = await toggleAsync({ taskId: task.taskId, status: 'DONE' });
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, TOGGLE_FAILED));
+      throw e;
+    }
+    const coins = res?.coinsGranted ?? calcCompletionCoins(task);
+    showEffects(origin, coins, true);
+    // 토글 onSettled의 무효화가 이미 불러오는 중이면 새로 요청하지 않고 그 요청을 기다린다
+    await refetchPlanning({ cancelRefetch: false });
+    const message = `"${task.title}" 완료`;
+    // 완주 문구를 따로 알리면 히어로의 초점 이동 발화와 겹친다 — 한 번에 알린다(onHeroReleased)
+    pendingAnnounce.current = finishes ? `${message}. ${FINISHED_DAY}` : message;
+    effectSeq.current += 1;
+    setUndo({ key: effectSeq.current, message, task: { ...task, ...res, status: 'DONE', coinsGranted: coins } });
+  }, [tasks, now, toggleAsync, toast, showEffects, refetchPlanning]);
+
+  // 히어로가 체크를 놓고(완주면 초점을 글자로 옮긴 뒤) 부른다 — 초점 이동 발화가 알림을 끊지 않게 그 뒤에 알린다
+  const onHeroReleased = useCallback(() => {
+    const text = pendingAnnounce.current;
+    pendingAnnounce.current = null;
+    if (text) announce(text);
   }, []);
 
-  // 오늘 진행률 (웹 DashboardPage 파생 로직 이식)
-  const { allDone } = useMemo(() => {
-    const todayTasks = (planning.data?.tasks ?? []).filter(
-      (t) => isToday(t.deadline) && t.status !== 'CANCELLED',
-    );
-    const done = todayTasks.filter((t) => t.status === 'DONE').length;
-    return { todayDone: done, todayTotal: todayTasks.length, allDone: todayTasks.length > 0 && done === todayTasks.length };
-  }, [planning.data]);
+  const undoComplete = useCallback((snapshot: TaskResponse, origin: PressOrigin | null) => {
+    // 그사이 목록에서 이미 체크를 풀었으면 되돌릴 것이 없다 — PATCH·음수 코인 없이 알림만 닫는다(웹 handleUndo)
+    const current = tasks?.find((t) => t.taskId === snapshot.taskId);
+    if (current && current.status !== 'DONE') {
+      setHeroFocus((n) => n + 1);
+      return;
+    }
+    toggleAsync({ taskId: snapshot.taskId, status: 'TODO' })
+      .then(() => {
+        if (snapshot.coinsGranted > 0) showEffects(origin, -snapshot.coinsGranted, false);
+        return refetchPlanning({ cancelRefetch: false });
+      })
+      .catch((e) => toast.error(getApiErrorMessage(e, TOGGLE_FAILED)))
+      .finally(() => setHeroFocus((n) => n + 1));
+  }, [tasks, toggleAsync, showEffects, refetchPlanning, toast]);
 
-  const toggleTask = useCallback(
-    (task: TaskResponse, next: TaskStatus, pos?: PressOrigin) => {
-      if (next === 'DONE' && pos && !reduceMotion) {
-        setBursts((prev) =>
-          prev.length >= 3 ? prev : [...prev, { id: Date.now() + Math.random(), x: pos.x, y: pos.y }],
-        );
-      }
-      toggle.mutate(
-        { taskId: task.taskId, status: next },
-        {
-          onError: (e) => toast.error(getApiErrorMessage(e, '상태 변경에 실패했어요.')),
-        },
-      );
-    },
-    [toggle, toast, reduceMotion],
-  );
+  const editTask = useCallback((task: TaskResponse) => {
+    detailRef.current?.present(task);
+  }, []);
+  const openCalendar = useCallback(() => {
+    calendarRef.current?.present();
+  }, []);
 
   // 오늘 전부 완료 → 로켓 (false→true 전환에만, 초기 로드는 기록만)
   const prevAllDone = useRef<boolean | null>(null);
@@ -82,25 +162,14 @@ export default function HomeScreen() {
     prevAllDone.current = allDone;
   }, [allDone, planning.isLoading, planning.data, reduceMotion]);
 
-  // TODO(Task 14): 완료 연출(되돌리기·코인 튀김)과 실제 완료 Promise를 여기에 잇는다.
-  const completeTask = useCallback(
-    async (task: TaskResponse) => toggleTask(task, 'DONE'),
-    [toggleTask],
-  );
-
-  const detailRef = useRef<TaskDetailSheetHandle>(null);
-  const editTask = useCallback((task: TaskResponse) => {
-    detailRef.current?.present(task);
-  }, []);
-
   // 뽀모도로 집중 중이면 히어로가 그 태스크를 표시 (웹 pomodoroFocus 패리티).
   // 콜드스타트·백그라운드 복귀 정산 결과도 여기서 소비 — 홈은 탭 셸 아래 상시 마운트라 놓치지 않는다.
-  // Date.now()는 렌더에서 직접 읽지 않는다 (React Compiler 캐시로 시간이 멈춰 보임) — 상태로 관리
-  const [pomoNow, setPomoNow] = useState(() => Date.now());
+  // 세션·시각은 렌더에서 직접 읽지 않는다(React Compiler 캐시로 멈춰 보인다) — 상태로 둔다.
+  const [pomo, setPomo] = useState(() => ({ session: getSession(), at: Date.now() }));
   useEffect(
     () =>
       subscribe(() => {
-        setPomoNow(Date.now());
+        setPomo({ session: getSession(), at: Date.now() });
         const settled = takePendingSettleResult();
         if (settled) {
           toast.show(`밀린 ${settled.settledSessions}세트 정산 · +${settled.coins} 코인`);
@@ -109,25 +178,26 @@ export default function HomeScreen() {
       }),
     [toast, refresh],
   );
-  const pomoSession = getSession();
-  const heroFocusId =
-    pomoSession && pomoSession.pausedAt == null && pomoSession.taskId
-    && deriveState(pomoSession, pomoNow).phase === 'FOCUS'
-      ? pomoSession.taskId
+  const { session } = pomo;
+  const focusTaskId =
+    session && session.pausedAt == null && session.taskId && deriveState(session, pomo.at).phase === 'FOCUS'
+      ? session.taskId
       : null;
   // 페이즈 전환은 store 이벤트가 없으므로(시간 경과) 집중 표시 중에만 가볍게 재파생
+  const focusing = focusTaskId != null;
   useEffect(() => {
-    if (!heroFocusId) return;
-    const t = setInterval(() => setPomoNow(Date.now()), 15_000);
+    if (!focusing) return;
+    const t = setInterval(() => setPomo({ session: getSession(), at: Date.now() }), 15_000);
     return () => clearInterval(t);
-  }, [heroFocusId != null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusing]);
 
   // 탭 재진입 시 리페치 + 백그라운드 경과 세트 정산 — 정산 결과 표시는 위 구독(보류 소비)이 담당
-  const { refetch: refetchPlanning } = planning;
   useFocusEffect(
     useCallback(() => {
       refetchPlanning();
       reconcile();
+      // 말풍선의 바깥 누름 층은 앱바·탭바를 덮지 않는다 — 탭을 옮기거나 화면을 떠나면 궤도선을 새로 그려 말풍선을 닫는다
+      return () => setOrbitKey((k) => k + 1);
     }, [refetchPlanning]),
   );
 
@@ -139,15 +209,10 @@ export default function HomeScreen() {
     Promise.all([refetchPlanning(), refetchAiUsage()]).finally(() => setPulling(false));
   }, [refetchPlanning, refetchAiUsage]);
 
-  // TODO(Task 14): 본문 달력을 CalendarSheet로 옮기면 이 훅 호출도 지운다(시트가 안에서 부른다).
-  const calendarImport = useCalendarImport({
-    tasks: planning.data?.tasks ?? [],
-    onTaskAdded: async () => (await refetchPlanning()).isSuccess,
-    syncKey: planning.dataUpdatedAt,
-  });
+  const hero = planning.data ? heroModel(planning.data, focusTaskId, now) : null;
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.root}>
       <HomeAppBar me={me} aiUsage={aiUsage.data} />
       <ScrollView
         refreshControl={
@@ -158,42 +223,71 @@ export default function HomeScreen() {
             tintColor={colors.accent}
           />
         }
-        contentContainerStyle={[{ padding: 16, paddingTop: 16, gap: 16, paddingBottom: 24 }, frame]}
+        contentContainerStyle={[styles.content, frame]}
       >
-        {planning.isLoading && (
-          <View style={{ paddingVertical: 48 }}>
-            <ActivityIndicator color={colors.accent} />
-          </View>
-        )}
-        {planning.isError && (
-          <RetroCard appearance="refined" style={{ alignItems: 'center', gap: 10 }}>
-            <Text style={{ color: colors.fg, fontFamily: fonts.body, fontSize: 13, textAlign: 'center' }}>
-              {getApiErrorMessage(planning.error, '할 일을 불러오지 못했어요.')}
-            </Text>
-            <RetroButton appearance="refined" label="다시 시도" size="sm" onPress={() => planning.refetch()} />
-          </RetroCard>
-        )}
-        {planning.data && (
+        {planning.data && hero ? (
           <>
-            <NowHeroCard {...heroModel(planning.data, heroFocusId, now)} onComplete={completeTask} />
-            <PomodoroCard />
+            <View style={styles.dayTitle}>
+              <Highlighter
+                testID="home-day-title"
+                text={dayTitle(planning.data.tasks, now)}
+                fontFamily={fonts.dayTitle}
+                fontSize={16}
+                lineHeight={HOME.dayTitleLine}
+                color={colors.fg}
+              />
+            </View>
+            <NowHeroCard {...hero} onComplete={completeFromHero} onReleased={onHeroReleased} focusRequest={heroFocus} />
+            {/* 콘텐츠의 직접 자식이어야 한다 — 말풍선이 열리면 zIndex로 뒤 형제(목록)를 덮는데 zIndex는 형제 사이에서만 먹는다 */}
+            <OrbitLine
+              key={orbitKey}
+              startHour={settings.data?.routineStartHour}
+              endHour={settings.data?.routineEndHour}
+              now={now}
+              items={orbitItems}
+              planet={spriteFor(PLANET_SPRITES, me?.equipments?.PLANET)}
+              hotId={hero.state === 'task' && hero.task ? hero.task.taskId : null}
+            />
             <TaskListCard
               sections={planning.data.sections}
               onToggle={toggleTask}
               onPressTask={editTask}
-              // TODO(Task 14): 달력 시트(calendarRef.current?.present())를 연다.
-              onOpenCalendar={() => {}}
+              onOpenCalendar={openCalendar}
               now={now}
             />
-            <MiniCalendar
-              tasks={planning.data.tasks}
-              importStateOf={calendarImport.importStateOf}
-              onImport={calendarImport.onImport}
-            />
           </>
+        ) : planning.isError ? (
+          <View style={styles.failed}>
+            <Text style={[styles.failedText, { fontFamily: fonts.body, color: colors.sub }]}>
+              {getApiErrorMessage(planning.error, '할 일을 불러오지 못했어요.')}
+            </Text>
+            <PixelButton label="다시 시도" onPress={() => refetchPlanning()} />
+          </View>
+        ) : (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accentFill} />
+          </View>
         )}
       </ScrollView>
 
+      {undo ? (
+        <UndoToast
+          key={undo.key}
+          live={false}
+          message={undo.message}
+          onUndo={(origin) => undoComplete(undo.task, origin)}
+          onClose={() => setUndo(null)}
+        />
+      ) : null}
+      {coinPops.map((pop) => (
+        <CoinPop
+          key={pop.id}
+          x={pop.x}
+          y={pop.y}
+          amount={pop.amount}
+          onDone={() => setCoinPops((prev) => prev.filter((p) => p.id !== pop.id))}
+        />
+      ))}
       {bursts.map((b) => (
         <PixelBurst
           key={b.id}
@@ -204,7 +298,25 @@ export default function HomeScreen() {
       ))}
       {showRocket && <CelebrationOverlay onDone={() => setShowRocket(false)} />}
 
+      {/* 가져오기 잠금이 시트 본문에 산다 — 불러오기 상태와 무관하게 늘 붙여 둔다(언마운트되면 중복 방지가 풀린다) */}
+      <CalendarSheet
+        ref={calendarRef}
+        tasks={tasks ?? NO_TASKS}
+        onTaskAdded={async () => (await refetchPlanning()).isSuccess}
+        syncKey={syncKey}
+      />
       <TaskDetailSheet ref={detailRef} />
     </View>
   );
 }
+
+const NO_TASKS: TaskResponse[] = [];
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { paddingTop: HOME.contentPadTop, paddingBottom: 24 },
+  dayTitle: { marginBottom: HOME.dayTitleGap },
+  loading: { paddingVertical: 48 },
+  failed: { paddingVertical: 24, rowGap: 12 },
+  failedText: { fontSize: 13, lineHeight: 19 },
+});

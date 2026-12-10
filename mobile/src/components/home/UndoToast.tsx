@@ -13,10 +13,12 @@ type Props = {
   onUndo: (origin: PressOrigin | null) => void;
   onClose: () => void;
   duration?: number;
+  /** false면 message를 스스로 알리지 않는다 — 부모가 초점 이동과 순서를 맞춰 알린다(웹 live와 같다) */
+  live?: boolean;
 };
 
 /** 완료 뒤 "되돌리기" 알림 — 홈 컨테이너 아래에 뜬다. 웹 UndoToast.jsx와 같은 흐름이다. */
-export function UndoToast({ message, onUndo, onClose, duration = 4000 }: Props) {
+export function UndoToast({ message, onUndo, onClose, duration = 4000, live = true }: Props) {
   const { colors, fonts } = useTheme();
   const { width } = useWindowDimensions();
   const screenReader = useScreenReader();
@@ -28,8 +30,8 @@ export function UndoToast({ message, onUndo, onClose, duration = 4000 }: Props) 
   }, [onClose]);
 
   useEffect(() => {
-    announce(message);
-  }, [message]);
+    if (live) announce(message);
+  }, [message, live]);
 
   const wait = screenReader ? Math.max(duration, SCREEN_READER_MS) : duration;
   useEffect(() => {

@@ -1,5 +1,5 @@
 import type { PlanningResponse, PlanningSections, TaskResponse } from '../../api/types';
-import { heroModel, todayGroup } from '../heroModel';
+import { completesToday, heroModel, todayGroup } from '../heroModel';
 
 const NOW = new Date(2026, 11, 9, 14, 0);
 type Extra = Record<string, unknown>;
@@ -26,6 +26,27 @@ describe('todayGroup', () => {
       t(4),
     ];
     expect(todayGroup(list, NOW).map((x) => x.taskId)).toEqual(['1']);
+  });
+});
+
+describe('completesToday', () => {
+  const today = (id: number, extra: Extra = {}) => t(id, { deadline: '2026-12-09T18:00:00', ...extra });
+
+  it('오늘 묶음에서 이 일만 남았으면 참 — 취소·다른 날·마감 없는 일은 세지 않는다', () => {
+    const list = [
+      today(1),
+      today(2, { status: 'DONE' }),
+      today(3, { status: 'CANCELLED' }),
+      t(4, { deadline: '2026-12-10T09:00:00' }),
+      t(5),
+    ];
+    expect(completesToday(list, '1', NOW)).toBe(true);
+  });
+
+  it('오늘 다른 일이 남았거나, 이 일이 오늘 묶음이 아니면 거짓', () => {
+    expect(completesToday([today(1), today(2)], '1', NOW)).toBe(false);
+    expect(completesToday([today(1, { status: 'DONE' }), t(4, { deadline: '2026-12-10T09:00:00' })], '4', NOW)).toBe(false);
+    expect(completesToday([], '1', NOW)).toBe(false);
   });
 });
 

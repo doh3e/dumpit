@@ -100,6 +100,8 @@ beforeEach(() => {
   mockAnnounce.mockClear();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+  // RN jest 설정이 이미 jest.fn으로 둔 함수라 spyOn이 같은 목을 돌려준다 — 호출 기록이 테스트 사이에 쌓이지 않게 비운다
+  jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockClear();
 });
 
 // 타이머 스파이가 가짜 타이머를 감싸므로 스파이를 먼저 걷어 낸 뒤 진짜 타이머로 돌린다.
@@ -318,6 +320,69 @@ describe('NowHeroCard', () => {
     await act(async () => tree.unmount());
   });
 
+  it('놓은 뒤 onReleased를 부른다 — 완주로 바뀌면 초점을 먼저 옮기고 부른다', async () => {
+    jest.useFakeTimers();
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    const onReleased = jest.fn();
+    const onComplete = jest.fn(() => Promise.resolve());
+    const done = heroProps({ state: 'done', task: null, dueText: null, description: null, onComplete, onReleased });
+    const tree = await render(<NowHeroCard {...heroProps({ onComplete, onReleased })} />);
+
+    await act(async () => { checkButton(tree).props.onPress(pressEvent); });
+    await act(async () => { tree.update(<NowHeroCard {...done} />); });
+    await act(async () => { jest.advanceTimersByTime(549); });
+    expect(onReleased).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(1); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onReleased).toHaveBeenCalledTimes(1);
+    expect(send.mock.invocationCallOrder[0]).toBeLessThan(onReleased.mock.invocationCallOrder[0]);
+
+    await act(async () => { tree.update(<NowHeroCard {...done} nextText="남은 할 일이 없어요" />); });
+    expect(onReleased).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('다음 일로 넘어가면 초점은 두고 onReleased만, 거부되어도 바로 부른다', async () => {
+    jest.useFakeTimers();
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    const onReleased = jest.fn();
+    const tree = await render(<NowHeroCard {...heroProps({ onReleased })} />);
+    await act(async () => { checkButton(tree).props.onPress(pressEvent); });
+    await act(async () => { jest.advanceTimersByTime(550); });
+    expect(onReleased).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+
+    const rejected = await render(
+      <NowHeroCard {...heroProps({ onReleased, onComplete: jest.fn(() => Promise.reject(new Error('network'))) })} />,
+    );
+    await act(async () => { checkButton(rejected).props.onPress(pressEvent); });
+    expect(onReleased).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    await act(async () => rejected.unmount());
+  });
+
+  it('focusRequest가 바뀔 때마다 체크 버튼으로, 체크가 없으면 글자 묶음으로 초점을 옮긴다', async () => {
+    const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    const props = heroProps();
+    const tree = await render(<NowHeroCard {...props} focusRequest={0} />);
+    expect(send).not.toHaveBeenCalled();
+
+    await act(async () => { tree.update(<NowHeroCard {...props} focusRequest={1} />); });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1]).toBe('focus');
+    expect(send.mock.calls[0][0].props.accessibilityLabel).toBe(`완료하기 ${props.task.title}`);
+
+    await act(async () => { tree.update(<NowHeroCard {...props} nextText="다른 다음 줄" focusRequest={1} />); });
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const done = heroProps({ state: 'done', task: null, dueText: null, description: null });
+    await act(async () => { tree.update(<NowHeroCard {...done} focusRequest={2} />); });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][0].props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 완주했어요, 다음은 18:00 운동');
+    await act(async () => tree.unmount());
+  });
+
   it('설명이 없으면 설명 줄이 없다', async () => {
     const tree = await render(<NowHeroCard {...heroProps({ description: null, dueText: null })} />);
     expect(textsOf(tree)).toEqual(['지금 할 일', '발표 자료 최종 검토', '완료하기']);
@@ -409,6 +474,13 @@ describe('UndoToast', () => {
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => { jest.advanceTimersByTime(1); });
     expect(onClose).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('live={false}면 스스로 알리지 않는다(부모가 순서를 정해 알린다)', async () => {
+    const tree = await render(<UndoToast live={false} message="첫 일 완료" onUndo={jest.fn()} onClose={jest.fn()} />);
+    await act(async () => { tree.update(<UndoToast live={false} message="둘째 일 완료" onUndo={jest.fn()} onClose={jest.fn()} />); });
+    expect(mockAnnounce).not.toHaveBeenCalled();
     await act(async () => tree.unmount());
   });
 

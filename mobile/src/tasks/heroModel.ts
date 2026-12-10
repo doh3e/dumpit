@@ -27,6 +27,13 @@ export function todayGroup(tasks: TaskResponse[] | null | undefined, now: Date):
   });
 }
 
+/** 이 일을 끝내면 오늘 묶음이 모두 끝나는가 — 끝내기 직전 목록으로 판단한다(완주 알림) */
+export function completesToday(tasks: TaskResponse[] | null | undefined, taskId: string, now: Date): boolean {
+  const today = todayGroup(tasks, now);
+  return today.some((t) => t.taskId === taskId)
+    && today.every((t) => t.taskId === taskId || t.status === 'DONE');
+}
+
 export function heroModel(planning: PlanningResponse, focusTaskId: string | null, now: Date): HeroModel {
   const tasks = planning.tasks ?? [];
   const today = todayGroup(tasks, now);
