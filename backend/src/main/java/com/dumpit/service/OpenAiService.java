@@ -1,6 +1,7 @@
 package com.dumpit.service;
 
 import com.dumpit.common.ActiveHours;
+import com.dumpit.service.dump.SegmentLabel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.LocalDateTime;
@@ -26,6 +27,9 @@ public interface OpenAiService {
     BrainDumpResult analyzeBrainDump(String rawText, ActiveHours activeHours, String userMemory);
 
     IdeaExtractResult extractIdeas(String rawText, String userMemory);
+
+    /** 결과 크기는 segments 크기와 같다. 호출·파싱이 실패하면 RuntimeException. */
+    List<SegmentLabel> classifySegments(List<String> segments, String userMemory);
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PriorityResult(double score, String category, String reason) {}

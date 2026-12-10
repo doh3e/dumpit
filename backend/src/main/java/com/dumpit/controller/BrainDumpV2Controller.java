@@ -1,0 +1,33 @@
+package com.dumpit.controller;
+
+import com.dumpit.dto.DumpV2Request;
+import com.dumpit.dto.DumpV2View;
+import com.dumpit.service.UnifiedDumpService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/brain-dump")
+@RequiredArgsConstructor
+public class BrainDumpV2Controller {
+
+    private final UnifiedDumpService unifiedDumpService;
+
+    @PostMapping("/v2")
+    public ResponseEntity<DumpV2View> create(
+            @AuthenticationPrincipal OAuth2User principal,
+            @Valid @RequestBody DumpV2Request req) {
+
+        UnifiedDumpService.Created created =
+                unifiedDumpService.create(principal.getAttribute("email"), req.rawText(), req.requestId());
+        return ResponseEntity.status(created.reused() ? HttpStatus.OK : HttpStatus.CREATED).body(created.view());
+    }
+}
