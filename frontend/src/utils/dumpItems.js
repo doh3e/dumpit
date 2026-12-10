@@ -1,0 +1,304 @@
+import { CAT_DUOTONE } from '../assets/pixel/icons.generated'
+import { getCategory } from '../constants/categories'
+import { parseDate } from './dates'
+
+// 규칙은 mobile/src/brainDump/items.ts와 같아야 한다 — 테스트 값도 같다.
+// 실효 부모와 묶음 배치는 서버 DumpParentPlan과도 같아야 한다. 세 곳 모두
+// backend/src/test/resources/dump-v2/dump-item-cases.json의 같은 경우로 시험한다.
+
+/**
+ * @typedef {'TASK'|'IDEA'|'BOTH'} DumpKind
+ * @typedef {object} TaskEdit
+ * @property {string} title
+ * @property {string|null} description
+ * @property {string|null} deadline YYYY-MM-DDTHH:mm:ss. TODAY면 고른 날의 T23:59:00 — clearPastDeadlines가 이 값으로 지남을 본다.
+ * @property {'TODAY'|'NONE'|'CUSTOM'} deadlineMode
+ * @property {number|null} estimatedMinutes
+ * @property {number|null} priorityScore
+ * @property {string} category
+ * @typedef {object} IdeaEdit
+ * @property {string} title
+ * @property {string} content
+ * @property {string} category
+ * @property {string|null} parentKey 사용자가 고른 머리글. 실제로 잇는 부모는 effectiveParentKey다.
+ * @typedef {object} ClientItem
+ * @property {string} key 서버 항목은 i1…, 구제한 항목은 c1…
+ * @property {DumpKind} kind
+ * @property {number[]} sourceSegments
+ * @property {boolean} selected
+ * @property {TaskEdit|null} task kind에 할 일이 있을 때만 있다.
+ * @property {IdeaEdit|null} idea kind에 아이디어가 있을 때만 있다.
+ * @typedef {{ item: ClientItem, children: Node[] }} Node
+ */
+
+const MAX_DEPTH = 3
+const MAX_TITLE_LENGTH = 200
+const MAX_TASK_DESCRIPTION_LENGTH = 1000
+
+const hasTask = (kind) => kind !== 'IDEA'
+const hasIdea = (kind) => kind !== 'TASK'
+
+const pad = (value) => String(value).padStart(2, '0')
+
+function localDateTime(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+/** @param {Date} now */
+export function todayDeadline(now) {
+  return `${localDateTime(now).slice(0, 10)}T23:59:00`
+}
+
+// 서버 한도는 UTF-16 길이라 code unit으로 자르되, 서로게이트 쌍은 가르지 않는다.
+function clip(text, max) {
+  if (text.length <= max) return text
+  const last = text.charCodeAt(max - 1)
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? max - 1 : max)
+}
+
+function deadlineModeOf(deadline, now) {
+  if (deadline == null) return 'NONE'
+  const date = parseDate(deadline)
+  return date && localDateTime(date) === todayDeadline(now) ? 'TODAY' : 'CUSTOM'
+}
+
+/**
+ * @param {object[]} serverItems extract·GET 응답의 items
+ * @param {Date} now
+ * @returns {ClientItem[]}
+ */
+export function toClientItems(serverItems, now) {
+  return serverItems.map(({ key, kind, sourceSegments, task, idea }) => ({
+    key,
+    kind,
+    sourceSegments: [...(sourceSegments ?? [])],
+    selected: true,
+    task: hasTask(kind) && task ? {
+      title: task.title,
+      description: task.description ?? null,
+      deadline: task.deadline ?? null,
+      deadlineMode: deadlineModeOf(task.deadline, now),
+      estimatedMinutes: task.estimatedMinutes ?? null,
+      priorityScore: task.priorityScore ?? null,
+      category: task.category,
+    } : null,
+    idea: hasIdea(kind) && idea ? {
+      title: idea.title,
+      content: idea.content ?? '',
+      category: idea.category,
+      parentKey: idea.parentKey ?? null,
+    } : null,
+  }))
+}
+
+export function firstSource(item) {
+  return Math.min(...(item.sourceSegments ?? []))
+}
+
+export function sortByFirstSource(items) {
+  return [...items].sort((a, b) => {
+    const x = firstSource(a)
+    const y = firstSource(b)
+    return x === y ? 0 : x < y ? -1 : 1
+  })
+}
+
+function taskFromIdea(idea) {
+  return {
+    title: idea.title,
+    description: clip(idea.content ?? '', MAX_TASK_DESCRIPTION_LENGTH) || null,
+    deadline: null,
+    deadlineMode: 'NONE',
+    estimatedMinutes: null,
+    priorityScore: null,
+    category: idea.category,
+  }
+}
+
+function ideaFromTask(task) {
+  return { title: task.title, content: task.description ?? '', category: task.category, parentKey: null }
+}
+
+/**
+ * @param {ClientItem} item
+ * @param {DumpKind} nextKind
+ * @returns {{ item: ClientItem, moved: 'toDescription'|'toContent'|'filled'|null }}
+ */
+export function switchKind(item, nextKind) {
+  if (nextKind === item.kind) return { item, moved: null }
+  const task = hasTask(nextKind) ? item.task ?? taskFromIdea(item.idea) : null
+  const idea = hasIdea(nextKind) ? item.idea ?? ideaFromTask(item.task) : null
+  let moved = null
+  if (nextKind === 'BOTH') moved = 'filled'
+  else if (item.kind !== 'BOTH') moved = nextKind === 'TASK' ? 'toDescription' : 'toContent'
+  return { item: { ...item, kind: nextKind, task, idea }, moved }
+}
+
+function indexByKey(items) {
+  const byKey = new Map()
+  for (const item of items) {
+    if (!byKey.has(item.key)) byKey.set(item.key, item)
+  }
+  return byKey
+}
+
+function requestedParent(item, byKey) {
+  if (!hasIdea(item.kind) || !item.idea) return null
+  const key = item.idea.parentKey
+  if (key == null || key === item.key) return null
+  const parent = byKey.get(key)
+  return parent && parent.selected && hasIdea(parent.kind) && parent.idea ? key : null
+}
+
+function onCycle(item, byKey) {
+  const seen = new Set()
+  for (let key = requestedParent(item, byKey); key != null && !seen.has(key); key = requestedParent(byKey.get(key), byKey)) {
+    if (key === item.key) return true
+    seen.add(key)
+  }
+  return false
+}
+
+// 순환에 든 항목은 모두 뿌리라, 이 관계로 조상을 따라가면 반드시 끝난다.
+function linkedParent(item, byKey) {
+  return onCycle(item, byKey) ? null : requestedParent(item, byKey)
+}
+
+/**
+ * 화면 묶음과 확정 본문이 함께 쓰는 최종 부모(설계 §6·§7).
+ * 부모는 고른 상태이고 둘 다 종류에 아이디어가 있을 때만 잇는다. 자기 자신·순환은 뿌리다.
+ * 깊이 3(뿌리 = 1)을 넘으면 깊이 2 조상을 돌려준다.
+ * @param {ClientItem} item
+ * @param {Map<string, ClientItem>} byKey
+ * @returns {string|null}
+ */
+export function effectiveParentKey(item, byKey) {
+  const ancestors = []
+  for (let key = linkedParent(item, byKey); key != null; key = linkedParent(byKey.get(key), byKey)) {
+    ancestors.push(key)
+  }
+  if (ancestors.length === 0) return null
+  return ancestors.length + 1 > MAX_DEPTH ? ancestors[ancestors.length - (MAX_DEPTH - 1)] : ancestors[0]
+}
+
+/**
+ * @param {ClientItem[]} items
+ * @returns {Node[]} 뿌리와 자식 모두 items 순서다.
+ */
+export function buildTree(items) {
+  const byKey = indexByKey(items)
+  const nodes = new Map(items.map((item) => [item, { item, children: [] }]))
+  const roots = []
+  for (const item of items) {
+    const parentKey = effectiveParentKey(item, byKey)
+    if (parentKey == null) roots.push(nodes.get(item))
+    else nodes.get(byKey.get(parentKey)).children.push(nodes.get(item))
+  }
+  return roots
+}
+
+/**
+ * 잡담 문장 "항목으로". 머리글 줄과 잡담이 아닌 문장은 null이다.
+ * @returns {ClientItem|null}
+ */
+export function rescueItem(segment, text, nextIndex) {
+  if (segment.label !== 'NOISE' || segment.heading) return null
+  return {
+    key: `c${nextIndex}`,
+    kind: 'IDEA',
+    sourceSegments: [segment.n],
+    selected: true,
+    task: null,
+    idea: {
+      title: clip(text.slice(segment.start, segment.end).trim(), MAX_TITLE_LENGTH),
+      content: '',
+      category: 'OTHER',
+      parentKey: null,
+    },
+  }
+}
+
+/** 고르지 않은 항목의 근거도 센다 — 해제만으로 문장이 다시 흐려지고 같은 잡담을 두 번 구제하는 일을 막는다. */
+export function citedSegments(items) {
+  return new Set(items.flatMap((item) => item.sourceSegments ?? []))
+}
+
+export function isDimmed(segment, cited) {
+  return segment.label === 'NOISE' && !segment.heading && !cited.has(segment.n)
+}
+
+export function counts(items) {
+  const selected = items.filter((item) => item.selected)
+  return {
+    tasks: selected.filter((item) => hasTask(item.kind)).length,
+    ideas: selected.filter((item) => hasIdea(item.kind)).length,
+    selected: selected.length,
+  }
+}
+
+function confirmTask(task, now) {
+  let deadline = task.deadline ?? null
+  if (task.deadlineMode === 'TODAY') deadline = todayDeadline(now)
+  else if (task.deadlineMode === 'NONE') deadline = null
+  return {
+    title: task.title.trim(),
+    description: (task.description ?? '').trim() || null,
+    deadline,
+    estimatedMinutes: task.estimatedMinutes,
+    priorityScore: task.priorityScore,
+    category: task.category,
+  }
+}
+
+function confirmIdea(item, byKey) {
+  const { idea } = item
+  return {
+    title: idea.title.trim(),
+    content: (idea.content ?? '').trim() || null,
+    category: idea.category,
+    parentKey: effectiveParentKey(item, byKey),
+  }
+}
+
+/**
+ * confirm-v2 본문 items(설계 §4.2). 고른 항목만 싣는다.
+ * @param {ClientItem[]} items
+ * @param {Date} now
+ */
+export function toConfirmItems(items, now) {
+  const byKey = indexByKey(items)
+  return items
+    .filter((item) => item.selected)
+    .map((item) => ({
+      key: item.key,
+      kind: item.kind,
+      task: hasTask(item.kind) ? confirmTask(item.task, now) : null,
+      idea: hasIdea(item.kind) ? confirmIdea(item, byKey) : null,
+    }))
+}
+
+/**
+ * 복원 때 지난 마감을 비운다. 서버처럼 마감 <= now면 지난 것이다.
+ * @param {ClientItem[]} items
+ * @param {Date} now
+ * @returns {{ items: ClientItem[], cleared: number }}
+ */
+export function clearPastDeadlines(items, now) {
+  let cleared = 0
+  const next = items.map((item) => {
+    const { task } = item
+    if (!task || task.deadlineMode === 'NONE' || task.deadline == null) return item
+    const deadline = parseDate(task.deadline)
+    if (!deadline || deadline > now) return item
+    cleared += 1
+    return { ...item, task: { ...task, deadlineMode: 'NONE', deadline: null } }
+  })
+  return { items: next, cleared }
+}
+
+/** 근거 강조 색. 다크 카드 위에서는 진한 선 색이 읽히지 않아 옅은 채움 색을 쓴다(설계 §6). */
+export function highlightColor(category, dark) {
+  const tone = CAT_DUOTONE[getCategory(category).icon]
+  return dark ? tone.fill : tone.line
+}
