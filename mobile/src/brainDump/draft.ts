@@ -74,7 +74,7 @@ async function getAllKeys(): Promise<readonly string[]> {
   }
 }
 
-async function runSerialized<T>(key: string, operation: () => Promise<T>): Promise<T> {
+export async function runSerialized<T>(key: string, operation: () => Promise<T>): Promise<T> {
   const previous = keyQueues.get(key) ?? Promise.resolve();
   let release!: () => void;
   const turn = new Promise<void>((resolve) => {

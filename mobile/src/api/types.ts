@@ -78,6 +78,60 @@ export type DumpTaskItem = {
 };
 export type DumpResponse = { dumpId: string; tasks: DumpTaskItem[] };
 
+export type DumpKind = 'TASK' | 'IDEA' | 'BOTH';
+export type DumpStage = 'CLASSIFIED' | 'EXTRACTING' | 'EXTRACTED' | 'EXTRACT_FAILED' | 'CONFIRMED';
+
+/** start·end는 저장 원문 위 UTF-16 [start, end) */
+export type DumpSegment = { n: number; start: number; end: number; label: string; heading: boolean };
+
+/** 서버가 뽑은 항목. 서버 키는 i1…, 사용자가 구제해 넣은 항목은 클라이언트 키 c1… */
+export type DumpItem = {
+  key: string;
+  kind: DumpKind;
+  sourceSegments: number[];
+  task: {
+    title: string;
+    description: string | null;
+    deadline: string | null;
+    estimatedMinutes: number | null;
+    priorityScore: number | null;
+    category: string | null;
+  } | null;
+  idea: { title: string; content: string | null; category: string | null; parentKey: string | null } | null;
+};
+
+export type DumpView = {
+  dumpId: string;
+  stage: DumpStage;
+  text: string;
+  segments: DumpSegment[];
+  extractAttempts: number;
+  createdAt: string;
+  items?: DumpItem[];
+  truncated?: boolean;
+  refunded?: boolean;
+};
+
+export type DumpItemsResult = { items: DumpItem[]; truncated: boolean; stage: DumpStage };
+
+/** 결과 화면이 편집하는 항목. 확정 전 마감 모드와 선택 여부를 더 가진다. */
+export type ClientItem = {
+  key: string;
+  kind: DumpKind;
+  sourceSegments: number[];
+  selected: boolean;
+  task: {
+    title: string;
+    description: string | null;
+    deadline: string | null;
+    deadlineMode: 'TODAY' | 'NONE' | 'CUSTOM';
+    estimatedMinutes: number | null;
+    priorityScore: number | null;
+    category: string;
+  } | null;
+  idea: { title: string; content: string; category: string; parentKey: string | null } | null;
+};
+
 /** 시큐리티 계층은 timestamp 없음, RestControllerAdvice 계층은 있음 */
 export type ApiErrorBody = { status: number; code: string; error: string; timestamp?: string };
 

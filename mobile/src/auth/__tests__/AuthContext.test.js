@@ -13,6 +13,8 @@ const mockClearWidgetMirrors = jest.fn();
 const mockGoogleSignIn = jest.fn();
 const mockGoogleSignOut = jest.fn();
 const mockClearDraft = jest.fn();
+const mockClearResultDraft = jest.fn();
+const mockClearPendingDump = jest.fn();
 const mockPruneExpiredDrafts = jest.fn();
 
 jest.mock('../../api/auth', () => ({
@@ -36,6 +38,14 @@ jest.mock('../../widget/mirror', () => ({
 jest.mock('../../brainDump/draft', () => ({
   clearDraft: (...args) => mockClearDraft(...args),
   pruneExpiredDrafts: (...args) => mockPruneExpiredDrafts(...args),
+}));
+jest.mock('../../brainDump/resultDraft', () => ({
+  clearResultDraft: (...args) => mockClearResultDraft(...args),
+  pruneExpiredResultDrafts: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('../../brainDump/pending', () => ({
+  clearPendingDump: (...args) => mockClearPendingDump(...args),
+  pruneExpiredPendingDumps: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('@react-native-google-signin/google-signin', () => ({
   GoogleSignin: {
@@ -170,6 +180,8 @@ beforeEach(() => {
   mockGoogleSignIn.mockReset().mockResolvedValue({ type: 'success', data: { idToken: 'native-id-token' } });
   mockGoogleSignOut.mockReset().mockResolvedValue(undefined);
   mockClearDraft.mockReset().mockResolvedValue(undefined);
+  mockClearResultDraft.mockReset().mockResolvedValue(undefined);
+  mockClearPendingDump.mockReset().mockResolvedValue(undefined);
   mockPruneExpiredDrafts.mockReset().mockResolvedValue(undefined);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -317,6 +329,8 @@ describe('AuthProvider 인증 경계', () => {
 
     expect(mockUnregisterPushDevice).not.toHaveBeenCalled();
     expect(mockClearDraft).toHaveBeenCalledWith(ME_A.email);
+    expect(mockClearResultDraft).toHaveBeenCalledWith(ME_A.email);
+    expect(mockClearPendingDump).toHaveBeenCalledWith(ME_A.email);
     expect(authState()).toEqual({ me: null, loading: false });
   });
 

@@ -13,6 +13,8 @@ import { api } from '../api/client';
 import { AppError, GoogleSignInError } from '../api/errors';
 import { bypassReauth, installSilentReauth } from '../api/reauth';
 import { clearDraft, pruneExpiredDrafts } from '../brainDump/draft';
+import { clearPendingDump, pruneExpiredPendingDumps } from '../brainDump/pending';
+import { clearResultDraft, pruneExpiredResultDrafts } from '../brainDump/resultDraft';
 import { registerPushDevice, unregisterPushDevice } from '../push/fcm';
 import { clearWidgetMirrors } from '../widget/mirror';
 
@@ -113,6 +115,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     mountedRef.current = true;
     void pruneExpiredDrafts().catch(() => undefined);
+    void pruneExpiredResultDrafts().catch(() => undefined);
+    void pruneExpiredPendingDumps().catch(() => undefined);
     const generation = ++refreshGenerationRef.current;
     void fetchMe()
       .then((nextMe) => commitRefreshSuccess(generation, nextMe), (error) => commitRefreshFailure(generation, error))
@@ -170,6 +174,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
     if (accountKey) {
+      // v2 결과 초안·보내는 중 표식은 저장소 예외를 스스로 삼킨다.
+      await Promise.all([clearResultDraft(accountKey), clearPendingDump(accountKey)]).catch(() => undefined);
       try {
         await clearDraft(accountKey);
       } catch {
