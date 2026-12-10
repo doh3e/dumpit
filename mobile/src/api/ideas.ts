@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { IdeaNode, IdeaResponse, TaskResponse } from './types';
+import type { IdeaResponse, TaskResponse } from './types';
 
 export type IdeaInput = {
   title: string;
@@ -32,17 +32,6 @@ export async function setIdeaSticker(ideaId: string, code: string | null): Promi
 /** AI 1점 — 아이디어는 남고 convertedTaskId가 채워진다 */
 export async function convertIdeaToTask(ideaId: string): Promise<TaskResponse> {
   const res = await api.post(`/ideas/${ideaId}/convert-to-task`);
-  return res.data;
-}
-
-/** AI 5점 */
-export async function extractIdeas(rawText: string): Promise<{ ideas: IdeaNode[] }> {
-  const res = await api.post('/ideas/ai-extract', { rawText });
-  return res.data;
-}
-
-export async function confirmExtract(ideas: IdeaNode[]): Promise<IdeaResponse[]> {
-  const res = await api.post('/ideas/ai-extract/confirm', { ideas });
   return res.data;
 }
 

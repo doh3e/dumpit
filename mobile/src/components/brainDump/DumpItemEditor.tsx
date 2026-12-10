@@ -6,6 +6,8 @@ import {
   MAX_IDEA_CONTENT_LENGTH,
   MAX_TASK_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
+  leadPart,
+  minutesFromInput,
   withDeadlineMode,
   type ClientItem,
   type DeadlineMode,
@@ -34,7 +36,8 @@ export const EDITOR_HEAD = EDITOR.field + 2 * EDITOR.frame;
 export type ItemError = { field?: string; message: string };
 export type CategorySide = 'task' | 'idea';
 
-const KINDS: [DumpKind, string][] = [['TASK', '할 일'], ['IDEA', '아이디어'], ['BOTH', '둘 다']];
+export const KIND_LABEL: Record<DumpKind, string> = { TASK: '할 일', IDEA: '아이디어', BOTH: '둘 다' };
+const KIND_ORDER: DumpKind[] = ['TASK', 'IDEA', 'BOTH'];
 
 // 칸 아래에 붙일 수 있는 서버 검증 칸(DUMP_ITEM_INVALID.field). 그 밖(key·kind, 지금 종류에 없는 칸)은 토글 아래에 둔다.
 const TASK_FIELDS = ['task.title', 'task.deadline', 'task.estimatedMinutes', 'task.description', 'task.category'];
@@ -46,7 +49,7 @@ function placedFields(kind: DumpKind): string[] {
   return [...TASK_FIELDS, ...IDEA_FIELDS];
 }
 
-export const itemTitle = (item: ClientItem) => (item.task ?? item.idea)!.title;
+export const itemTitle = (item: ClientItem) => leadPart(item).title;
 
 export function KindTag({ label, testID }: { label: string; testID?: string }) {
   const { colors, fonts } = useTheme();
@@ -65,7 +68,8 @@ export function KindToggle({ title, kind, disabled, onKind }: {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={`${title} 종류`} style={styles.toggle}>
       <View pointerEvents="none" style={[styles.toggleBand, { backgroundColor: colors.chip }]} />
-      {KINDS.map(([value, label]) => {
+      {KIND_ORDER.map((value) => {
+        const label = KIND_LABEL[value];
         const selected = value === kind;
         return (
           <Pressable
@@ -191,7 +195,8 @@ function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function CategoryGlyph({ category }: { category: string }) {
+/** 카테고리 도트 아이콘(24). 접힌 행·편집 머리줄·선택 칸이 함께 쓴다. */
+export function CategoryGlyph({ category }: { category: string | null }) {
   const { catKey } = getCategory(category);
   return <PixelGlyph name={catKey} cat={catKey} size={24} />;
 }
@@ -267,12 +272,9 @@ export default function DumpItemEditor({
     ...current,
     task: withDeadlineMode(current.task!, mode, clock()),
   }));
-  const changeMinutes = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 4);
-    setTask({ estimatedMinutes: digits === '' ? null : Number(digits) });
-  };
+  const changeMinutes = (raw: string) => setTask({ estimatedMinutes: minutesFromInput(raw) });
 
-  const categoryField = (side: CategorySide, category: string) => (
+  const categoryField = (side: CategorySide, category: string | null) => (
     <SelectField
       label={both ? (side === 'task' ? '할 일 카테고리' : '아이디어 카테고리') : '카테고리'}
       value={getCategory(category).label}
@@ -363,7 +365,7 @@ export default function DumpItemEditor({
     </>
   );
 
-  const headCategory = (item.task ?? item.idea)!.category;
+  const headCategory = leadPart(item).category;
   return (
     <View testID="dump-editor">
       <View style={styles.head}>

@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { DumpSegment } from '../../api/types';
-import { citedSegments, highlightColor, isDimmed, type ClientItem } from '../../brainDump/items';
+import { citedSegments, highlightColor, isDimmed, leadPart, type ClientItem } from '../../brainDump/items';
 import { useReduceMotion } from '../../hooks/useAccessibilityFlag';
 import { mixHex } from '../../theme/mix';
 import { useTheme } from '../../theme/useTheme';
@@ -37,7 +37,9 @@ export const PANEL = {
   scrollGap: 24,
 } as const;
 
-const HEAD_SLOP = (MIN_TOUCH - PANEL.head) / 2;
+// 판은 스크롤 맨 위에 붙어 있어 판 위 여백(padTop) 밖으로 넓힌 자리는 눌리지 않는다. 위는 그 여백까지만,
+// 모자란 만큼은 아래로 넓혀 판 맨 위에서도 48dp가 되게 한다.
+const HEAD_SLOP = { top: PANEL.padTop, bottom: MIN_TOUCH - PANEL.head - PANEL.padTop };
 const FADE_STEP = 2;
 const RESCUE_LABEL_CHARS = 20;
 const RESCUE_TEXT = ' ＋항목으로 ';
@@ -194,7 +196,7 @@ export default function DumpOriginalPanel({
     if (segment && !disabled) onRescue(segment);
   };
 
-  const color = active ? highlightColor((active.task ?? active.idea)?.category, scheme === 'dark') : null;
+  const color = active ? highlightColor(leadPart(active).category, scheme === 'dark') : null;
   const markStyle = color
     ? { backgroundColor: mixHex(color, colors.card, scheme === 'dark' ? 0.24 : 0.26), textDecorationLine: 'underline' as const, textDecorationColor: color }
     : null;
@@ -204,7 +206,7 @@ export default function DumpOriginalPanel({
       <Pressable
         testID="dump-panel-head"
         onPress={onToggle}
-        hitSlop={{ top: HEAD_SLOP, bottom: HEAD_SLOP }}
+        hitSlop={HEAD_SLOP}
         accessibilityRole="button"
         accessibilityLabel={`적은 글, ${count}`}
         accessibilityState={{ expanded: open }}

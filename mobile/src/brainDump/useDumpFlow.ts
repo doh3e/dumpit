@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { announce } from '../a11y/announce';
@@ -13,9 +13,10 @@ import {
   type ClassifiedDumpError,
   type WaitResult,
 } from '../api/brainDump';
-import type { DumpItem, DumpView } from '../api/types';
+import type { DumpItem, DumpStage, DumpView } from '../api/types';
 import { useReduceMotion } from '../hooks/useAccessibilityFlag';
 import { invalidateAfterAi } from '../query/hooks';
+import { keys } from '../query/keys';
 import { clearDraft } from './draft';
 import {
   BAR_TICK_MS,
@@ -29,7 +30,7 @@ import {
   type LogLine,
 } from './flow';
 import { clearPastDeadlines, counts, toClientItems, toConfirmItems, type ClientItem } from './items';
-import { clearPendingDump, readPendingDump, textHash, writePendingDump } from './pending';
+import { clearPendingDump, matchesPending, readPendingDump, textHash, writePendingDump } from './pending';
 import {
   applyResultDraft,
   clearResultDraft,
@@ -39,8 +40,9 @@ import {
   type ResultDraftInput,
 } from './resultDraft';
 
-// 웹 frontend/src/hooks/useDumpFlow.js와 같은 흐름이다. 다른 점은 저장소가 비동기라는 것뿐이다 —
-// 두 번 누르기 막기는 첫 await 전에 단계를 바꿔서, 지운 초안 되살리지 않기는 한 차례 읽고 쓰기로 지킨다.
+// 웹 frontend/src/hooks/useDumpFlow.js와 같은 흐름이다. 한쪽을 바꾸면 다른 쪽도 바꾼다. 다른 점은 저장소가
+// 비동기라는 것뿐이다 — 두 번 누르기 막기는 첫 await 전에 단계를 바꿔서, 지운 초안 되살리지 않기는 한 차례 읽고
+// 쓰기로 지킨다.
 
 export type FlowError = ClassifiedDumpError;
 export type FlowCore = {
@@ -125,28 +127,32 @@ function draftOf(view: DumpView, items: ClientItem[], nextClientKey: number): Re
 export async function isFreeResend(accountKey: string | null, text: string): Promise<boolean> {
   const trimmed = text.trim();
   if (!accountKey || trimmed === '') return false;
-  return (await readPendingDump(accountKey))?.textHash === textHash(trimmed);
+  return matchesPending(await readPendingDump(accountKey), trimmed);
 }
 
-type EngineDeps = {
+// 확정이 만든 할 일·아이디어를 다음 화면이 다시 읽는다. 이미 확정한 정리(409)도 다른 요청이 만들었다.
+function invalidateConfirmed(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: keys.planning });
+  void queryClient.invalidateQueries({ queryKey: keys.ideas });
+}
+
+type EngineCallbacks = { now: () => Date; onAiUsed: () => void; onConfirmed: () => void };
+type EngineDeps = EngineCallbacks & {
   initial: FlowCore;
   setCore: (core: FlowCore) => void;
   accountKey: string | null;
-  now: () => Date;
-  onAiUsed: () => void;
 };
 type Patch = Partial<FlowCore> | ((state: FlowCore) => Partial<FlowCore>);
-type Extracted = { items?: DumpItem[]; truncated?: boolean };
+type Extracted = { items?: DumpItem[]; truncated?: boolean; stage?: DumpStage };
 
 /**
  * 상태 기계는 렌더와 떨어진 한 객체가 갖는다. 두 번 누르기 막기·늦은 응답 버리기가 렌더 시점의 값이 아니라
  * 지금 값을 봐야 하기 때문이다. 세대 번호가 바뀐 뒤 도착한 응답은 상태를 바꾸지 않는다.
- * 계정·시계·사용량 새로 읽기는 훅이 이펙트에서 setAccount·configure로 넘긴다.
+ * 계정·시계·사용량 새로 읽기·확정 뒤 새로 읽기는 훅이 이펙트에서 setAccount·configure로 넘긴다.
  */
-function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: firstNow, onAiUsed: firstAiUsed }: EngineDeps) {
+function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...firstCallbacks }: EngineDeps) {
   let account = firstAccount;
-  let currentNow = firstNow;
-  let currentAiUsed = firstAiUsed;
+  let callbacks: EngineCallbacks = firstCallbacks;
   let core = initial;
   let generation = 0;
   let controller = new AbortController();
@@ -156,19 +162,19 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
   let resumed = false;
   let draftTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const clock = () => currentNow();
+  const clock = () => callbacks.now();
 
   function setAccount(next: string | null) {
     account = next;
   }
 
-  function configure(next: { now: () => Date; onAiUsed: () => void }) {
-    currentNow = next.now;
-    currentAiUsed = next.onAiUsed;
+  function configure(next: EngineCallbacks) {
+    callbacks = next;
   }
 
-  // 차감·환불은 화면을 떠났어도 이미 일어났다. 사용량 새로 읽기는 응답이 아직 쓸모 있는지 보기 전에 한다.
-  const aiUsed = () => currentAiUsed();
+  // 차감·환불·확정은 화면을 떠났어도 이미 일어났다. 새로 읽기는 응답이 아직 쓸모 있는지 보기 전에 한다.
+  const aiUsed = () => callbacks.onAiUsed();
+  const confirmed = () => callbacks.onConfirmed();
   const noteRefund = (refunded: boolean | undefined) => {
     if (refunded === true) aiUsed();
   };
@@ -224,7 +230,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
   // 메모리의 pending이 없으면(앱을 다시 연 뒤) 보내는 중 표식에서 같은 글의 id를 되찾는다.
   async function requestIdFor(accountKey: string, text: string): Promise<string> {
     const marker = await readPendingDump(accountKey, clock().getTime());
-    return marker?.textHash === textHash(text) ? marker.requestId : newRequestId();
+    return matchesPending(marker, text) ? marker.requestId : newRequestId();
   }
 
   // 같은 id를 다시 보낼 때는 처음 시각을 둔다 — 서버 중복 창은 처음 요청부터 센다.
@@ -235,12 +241,25 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
     }
   }
 
-  async function keepStartedDraft(accountKey: string, dumpId: string) {
-    await updateResultDraft(
+  /** @returns 이 덤프의 결과 초안이 저장소에 있는지(방금 썼거나 이미 있었다) */
+  async function keepStartedDraft(accountKey: string, dumpId: string): Promise<boolean> {
+    let held = false;
+    const written = await updateResultDraft(
       accountKey,
-      (stored) => (stored?.dumpId === dumpId ? null : { dumpId, edits: {}, added: [], nextClientKey: 1 }),
+      (stored) => {
+        held = stored?.dumpId === dumpId;
+        return held ? null : { dumpId, edits: {}, added: [], nextClientKey: 1 };
+      },
       clock().getTime(),
     );
+    return held || written !== null;
+  }
+
+  // 결과 초안이 남은 뒤에만 표식과 v1 원문 초안을 지운다. 초안을 못 썼는데 지우면 다시 열어도 이 덤프로 이어 갈
+  // 길이 없고, 같은 글을 다시 보내면 새 id로 다시 차감된다 — 표식이 남아 있으면 같은 id로 이 덤프를 돌려받는다.
+  async function handOverToResultDraft(accountKey: string, dumpId: string) {
+    if (!(await keepStartedDraft(accountKey, dumpId))) return;
+    await clearPendingDump(accountKey);
     try {
       await clearDraft(accountKey);
     } catch { /* 원문은 덤프에 저장됐다. 못 지운 v1 초안은 7일 뒤 정리된다. */ }
@@ -314,6 +333,13 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
       return;
     }
     if (!live(gen, signal)) return;
+    // 다른 기기·요청이 이미 확정한 덤프는 저장된 결과를 200으로 돌려준다. 다시 편집해 만들 수 없으니 기다리기의
+    // 이미 확정 경로처럼 초안을 버리고 입력으로 간다.
+    if (result.stage === 'CONFIRMED') {
+      discardDraft(accountKey);
+      commit(gen, IDLE);
+      return;
+    }
     finishExtract(gen, view, result);
   }
 
@@ -406,8 +432,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
     // 결과 초안 쓰기를 살아 있는 지금 줄 세운다. 그 뒤 로그아웃이 지우는 초안은 이 쓰기 뒤에 서서 되살아나지 않고,
     // 화면만 떠났으면 초안이 남아 다시 열 때 이 덤프로 이어 간다.
     // 표식은 쓰기가 끝난 뒤에 지운다 — 사이에 앱이 죽으면 표식도 초안도 없어 같은 글이 새 id로 다시 차감된다.
-    await keepStartedDraft(accountKey, created.view.dumpId);
-    await clearPendingDump(accountKey);
+    await handOverToResultDraft(accountKey, created.view.dumpId);
     if (!live(gen, signal)) return;
     await continueFrom(gen, signal, accountKey, created.view, null);
   }
@@ -507,13 +532,15 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
     try {
       created = await confirmDump(dumpId, body);
     } catch (requestError) {
-      if (!live(gen, signal)) return;
       const error = classifyDumpError(requestError);
+      if (error.kind === 'alreadyConfirmed') confirmed();
+      if (!live(gen, signal)) return;
       // 앞선 확정(시간 초과로 포기한 요청·다른 기기)이 이미 만들었다. 지금 고른 수로 완료를 보인다.
       if (error.kind === 'alreadyConfirmed') finish({ tasks: chosen.tasks, ideas: chosen.ideas });
       else commit(gen, { phase: 'result', error });
       return;
     }
+    confirmed();
     if (!live(gen, signal)) return;
     finish({ tasks: created.tasks?.length ?? 0, ideas: created.ideas?.length ?? 0 });
   }
@@ -562,11 +589,16 @@ export function useDumpFlow({ accountKey, now = currentTime, announceDetail }: D
     accountKey,
     now,
     onAiUsed: () => invalidateAfterAi(queryClient),
+    onConfirmed: () => invalidateConfirmed(queryClient),
   }));
 
   // 아래 계정 이펙트보다 먼저 돌아 복원이 지금 시계를 쓴다.
   useEffect(() => {
-    engine.configure({ now, onAiUsed: () => invalidateAfterAi(queryClient) });
+    engine.configure({
+      now,
+      onAiUsed: () => invalidateAfterAi(queryClient),
+      onConfirmed: () => invalidateConfirmed(queryClient),
+    });
   }, [engine, now, queryClient]);
 
   // 계정이 바뀌면 진행 중인 요청을 버리고 그 계정의 초안으로 다시 시작한다. 정리(dispose)는 앞 계정으로 쓴다.

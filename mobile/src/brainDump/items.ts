@@ -1,4 +1,12 @@
-import type { ClientItem, DumpItem, DumpKind, DumpSegment } from '../api/types';
+import type {
+  ClientItem,
+  ConfirmIdea,
+  ConfirmItem,
+  ConfirmTask,
+  DumpItem,
+  DumpKind,
+  DumpSegment,
+} from '../api/types';
 import { CAT_DUOTONE } from '../assets/pixel/icons.generated';
 import { getCategory } from '../tasks/constants';
 import { parseDate } from '../tasks/dates';
@@ -7,31 +15,36 @@ import { parseDate } from '../tasks/dates';
 // 실효 부모와 묶음 배치는 서버 DumpParentPlan과도 같아야 한다. 세 곳 모두
 // backend/src/test/resources/dump-v2/dump-item-cases.json의 같은 경우로 시험한다.
 
-export type { ClientItem };
+export type { ClientItem, ConfirmItem };
 export type TaskEdit = NonNullable<ClientItem['task']>;
 export type IdeaEdit = NonNullable<ClientItem['idea']>;
 export type DeadlineMode = TaskEdit['deadlineMode'];
 export type TreeNode = { item: ClientItem; children: TreeNode[] };
 export type MovedField = 'toDescription' | 'toContent' | 'filled' | null;
-export type ConfirmTask = {
-  title: string;
-  description: string | null;
-  deadline: string | null;
-  estimatedMinutes: number | null;
-  priorityScore: number | null;
-  category: string;
-};
-export type ConfirmIdea = { title: string; content: string | null; category: string; parentKey: string | null };
-export type ConfirmItem = { key: string; kind: DumpKind; task: ConfirmTask | null; idea: ConfirmIdea | null };
 
 const MAX_DEPTH = 3;
 // 서버 UnifiedDumpServiceImpl 확정 검증 한도와 같다(UTF-16 길이, 앞뒤 공백 정리 후).
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_TASK_DESCRIPTION_LENGTH = 1000;
 export const MAX_IDEA_CONTENT_LENGTH = 5000;
+export const MAX_ESTIMATED_MINUTES = 1440;
 
 export const hasTask = (kind: DumpKind) => kind !== 'IDEA';
 export const hasIdea = (kind: DumpKind) => kind !== 'TASK';
+
+/** 머리 칸 — 할 일이 있으면 할 일, 없으면 아이디어. 접힌 행 제목·아이콘과 근거 강조색이 이 칸을 쓴다. */
+export const leadPart = (item: ClientItem): TaskEdit | IdeaEdit => (item.task ?? item.idea)!;
+
+/**
+ * 예상 시간 칸 글자 → estimatedMinutes. 숫자만 앞 4자리를 읽고, 서버 한도(1–1,440분) 밖은 보내지 않는다 —
+ * 0은 비우고(null) 1,440을 넘으면 1,440이다.
+ */
+export function minutesFromInput(text: string): number | null {
+  const digits = String(text ?? '').replace(/\D/g, '').slice(0, 4);
+  const minutes = digits === '' ? 0 : Number(digits);
+  if (minutes < 1) return null;
+  return Math.min(minutes, MAX_ESTIMATED_MINUTES);
+}
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -57,7 +70,7 @@ function deadlineModeOf(deadline: string | null | undefined, now: Date): Deadlin
   return date && localDateTime(date) === todayDeadline(now) ? 'TODAY' : 'CUSTOM';
 }
 
-/** extract·GET 응답의 items를 결과 화면 항목으로. 서버는 카테고리를 늘 채우지만 형식상 null이면 기타다. */
+/** extract·GET 응답의 items를 결과 화면 항목으로. 카테고리 null은 null로 둔다(웹과 같다). */
 export function toClientItems(serverItems: DumpItem[], now: Date): ClientItem[] {
   return serverItems.map(({ key, kind, sourceSegments, task, idea }) => ({
     key,
@@ -71,12 +84,12 @@ export function toClientItems(serverItems: DumpItem[], now: Date): ClientItem[] 
       deadlineMode: deadlineModeOf(task.deadline, now),
       estimatedMinutes: task.estimatedMinutes ?? null,
       priorityScore: task.priorityScore ?? null,
-      category: task.category ?? 'OTHER',
+      category: task.category ?? null,
     } : null,
     idea: hasIdea(kind) && idea ? {
       title: idea.title,
       content: idea.content ?? '',
-      category: idea.category ?? 'OTHER',
+      category: idea.category ?? null,
       parentKey: idea.parentKey ?? null,
     } : null,
   }));
@@ -316,12 +329,12 @@ const isNumberOrNull = (value: unknown) => value === null || (typeof value === '
 function isTaskEdit(task: unknown): boolean {
   return isObject(task) && isString(task.title) && isStringOrNull(task.description)
     && isStringOrNull(task.deadline) && DEADLINE_MODES.has(task.deadlineMode as string)
-    && isNumberOrNull(task.estimatedMinutes) && isNumberOrNull(task.priorityScore) && isString(task.category);
+    && isNumberOrNull(task.estimatedMinutes) && isNumberOrNull(task.priorityScore) && isStringOrNull(task.category);
 }
 
 function isIdeaEdit(idea: unknown): boolean {
   return isObject(idea) && isString(idea.title) && isString(idea.content)
-    && isString(idea.category) && isStringOrNull(idea.parentKey);
+    && isStringOrNull(idea.category) && isStringOrNull(idea.parentKey);
 }
 
 /** 임시 저장에서 되읽은 값이 ClientItem 모양인지. 깨진 항목은 묶음·확정 본문에서 예외를 내므로 쓰기 전에 거른다. */

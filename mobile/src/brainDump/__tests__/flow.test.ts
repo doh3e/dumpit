@@ -8,6 +8,7 @@ import {
   barWarn,
   doneMessage,
   isExpired,
+  kstWallClockMs,
   labelCounts,
   logLines,
   processLabel,
@@ -164,9 +165,24 @@ describe('문구', () => {
 });
 
 describe('isExpired', () => {
-  const created = new Date(2026, 11, 10, 9, 0, 0);
-  const at = (ms: number) => new Date(created.getTime() + ms);
+  // 서버 createdAt은 KST 벽시계다 — '2026-12-10T09:00:00'은 2026-12-10T00:00:00Z다. 기대값을 고정 오프셋의
+  // 절대 시각으로 적어 기기 시간대와 상관없이 같아야 한다(TZ=Pacific/Kiritimati로 돌려도 지난다).
+  const created = Date.UTC(2026, 11, 10, 0, 0, 0);
+  const at = (ms: number) => new Date(created + ms);
   const classified = { stage: 'CLASSIFIED' as const, createdAt: '2026-12-10T09:00:00' };
+  const HOUR = 60 * 60 * 1000;
+
+  it('createdAt은_기기_시간대와_상관없이_+09:00으로_읽는다', () => {
+    expect(kstWallClockMs('2026-12-10T09:00:00')).toBe(created);
+    expect(kstWallClockMs('2026-12-10T09:00:00.123456')).toBe(created + 123);
+    expect(kstWallClockMs('2026-12-10T09:00')).toBe(created);
+    expect(kstWallClockMs('2026-12-10T09:00:00Z')).toBeNull();
+    expect(kstWallClockMs(null)).toBeNull();
+  });
+
+  it('23시간_된_덤프는_만료가_아니다', () => {
+    expect(isExpired(classified, at(23 * HOUR))).toBe(false);
+  });
 
   it('만든_뒤_24시간이_지나면_만료', () => {
     expect(isExpired(classified, at(EXTRACT_WINDOW_MS))).toBe(false);

@@ -8,6 +8,7 @@ import { EXTRACT_POLL } from '../../api/brainDump';
 import { api } from '../../api/client';
 import type { ClientItem, DumpItem, DumpSegment } from '../../api/types';
 import { invalidateAfterAi } from '../../query/hooks';
+import { keys } from '../../query/keys';
 import { readDraft, writeDraft } from '../draft';
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../flow';
 import { toClientItems } from '../items';
@@ -239,6 +240,58 @@ describe('진행', () => {
     expect(await storedPending()).toBeNull();
     expect(await readDraft(ACCOUNT, Date.now())).toBeNull();
     expect(aiUsed).toHaveBeenCalledTimes(1);
+  });
+
+  describe('결과 초안을 저장소에 못 쓰면', () => {
+    // 저장소 목은 jest.fn이라 spyOn이 같은 함수를 돌려준다 — 구현만 바꿨다가 되돌린다.
+    const set = AsyncStorage.setItem as unknown as jest.Mock;
+    const original = set.getMockImplementation();
+    const blockResultDraftWrites = () => set.mockImplementation((key: string, value: string) => (
+      key.startsWith(RESULT_DRAFT_PREFIX)
+        ? Promise.reject(new Error('저장 공간 없음'))
+        : AsyncStorage.multiSet([[key, value]])));
+    afterEach(() => {
+      set.mockImplementation(original);
+    });
+
+    it('보내는_중_표식과_v1_초안을_남긴다', async () => {
+      await writeDraft(ACCOUNT, TEXT, Date.now());
+      respond('create', ok(classified(), 201));
+      blockResultDraftWrites();
+      const { result } = await mount();
+
+      await startFlow(result);
+
+      expect(result.current.state.phase).toBe('extracting');
+      expect(await storedDraft()).toBeNull();
+      expect(await storedPending()).toMatchObject({ requestId: requestIds()[0] });
+      expect(await readDraft(ACCOUNT, Date.now())).toMatchObject({ rawText: TEXT });
+    });
+
+    it('이_덤프의_초안이_이미_있으면_표식과_v1_초안을_지운다', async () => {
+      await writeDraft(ACCOUNT, TEXT, Date.now());
+      respond('create', ok(classified(), 200));
+      const { result } = await mount();
+      await writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 4 }, Date.now());
+      blockResultDraftWrites();
+
+      await startFlow(result);
+
+      expect(await storedDraft()).toMatchObject({ dumpId: 'd1', nextClientKey: 4 });
+      expect(await storedPending()).toBeNull();
+      expect(await readDraft(ACCOUNT, Date.now())).toBeNull();
+    });
+  });
+
+  it('뽑기가_이미_확정된_덤프를_돌려주면_초안을_버리고_입력으로', async () => {
+    respond('create', ok(classified(), 201));
+    respond('extract', ok({ ...extracted, stage: 'CONFIRMED' }));
+    const { result } = await mount();
+
+    await startFlow(result);
+
+    expect(result.current.state).toMatchObject({ phase: 'input', view: null, items: [] });
+    expect(await storedDraft()).toBeNull();
   });
 
   it('같은_requestId가_돌려준_200도_사용량을_새로_읽는다', async () => {
@@ -871,6 +924,46 @@ describe('확정', () => {
       phase: 'result', error: { kind: 'itemInvalid', itemKey: 'i8', field: 'task.deadline' },
     });
     expect(await storedDraft()).not.toBeNull();
+  });
+
+  describe('확정 뒤 할 일·아이디어 다시 읽기(화면을 떠났어도)', () => {
+    let invalidate: jest.SpyInstance;
+    beforeEach(() => {
+      invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    });
+    afterEach(() => {
+      invalidate.mockRestore();
+    });
+    const invalidatedKeys = () => invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown }).queryKey);
+
+    /** 확정을 보낸 뒤 화면을 내리고(뒤로 가기), 그다음에 응답을 settle로 끝낸다. */
+    async function confirmThenLeave(settle: (request: ReturnType<typeof deferred>) => void) {
+      const view = await toResult();
+      const confirmReq = deferred();
+      respond('confirm', () => confirmReq.promise);
+      await act(async () => { void view.result.current.confirm(); });
+      view.unmount();
+      await act(async () => { settle(confirmReq); });
+      await flush();
+    }
+
+    it('201', async () => {
+      await confirmThenLeave((request) => request.resolve(ok({ tasks: [{}], ideas: [{}] }, 201)));
+      expect(invalidatedKeys()).toEqual(expect.arrayContaining([keys.planning, keys.ideas]));
+    });
+
+    it('409_이미_확정', async () => {
+      await confirmThenLeave((request) => request.reject(httpError(409, { code: 'DUMP_ALREADY_CONFIRMED' })));
+      expect(invalidatedKeys()).toEqual(expect.arrayContaining([keys.planning, keys.ideas]));
+    });
+
+    it('검증_실패는_다시_읽지_않는다', async () => {
+      await confirmThenLeave((request) => request.reject(
+        httpError(400, { code: 'DUMP_ITEM_INVALID', itemKey: 'i8', field: 'task.deadline' }),
+      ));
+      expect(invalidatedKeys()).not.toContainEqual(keys.planning);
+      expect(invalidatedKeys()).not.toContainEqual(keys.ideas);
+    });
   });
 });
 

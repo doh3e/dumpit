@@ -1,15 +1,29 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { DumpKind } from '../../api/types';
-import { highlightColor, type ClientItem, type IdeaEdit, type MovedField, type TaskEdit } from '../../brainDump/items';
+import {
+  highlightColor,
+  leadPart,
+  type ClientItem,
+  type IdeaEdit,
+  type MovedField,
+  type TaskEdit,
+} from '../../brainDump/items';
 import { getCategory } from '../../tasks/constants';
 import { formatDueLabel } from '../../tasks/dates';
 import { mixHex } from '../../theme/mix';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
 import { PixelCheckbox } from '../common/PixelCheckbox';
-import PixelGlyph from '../common/PixelGlyph';
-import DumpItemEditor, { EDITOR_HEAD, itemTitle, KindTag, type CategorySide, type ItemError } from './DumpItemEditor';
+import DumpItemEditor, {
+  CategoryGlyph,
+  EDITOR_HEAD,
+  itemTitle,
+  KIND_LABEL,
+  KindTag,
+  type CategorySide,
+  type ItemError,
+} from './DumpItemEditor';
 
 /**
  * 시안 dump_v1 B3 .phone .it·.ih·.gh 치수.
@@ -66,8 +80,6 @@ export function DotStem({ style, testID }: { style: StyleProp<ViewStyle>; testID
   );
 }
 
-const KIND_LABEL: Record<DumpKind, string> = { TASK: '할 일', IDEA: '아이디어', BOTH: '둘 다' };
-
 type Meta = { due: string | null; rest: string };
 
 function taskMeta(task: TaskEdit, now: Date): Meta {
@@ -94,22 +106,21 @@ function MetaLine({ meta, task }: { meta: Meta; task: boolean }) {
   );
 }
 
-function CategoryGlyph({ category }: { category: string }) {
-  const { catKey } = getCategory(category);
+function RowGlyph({ category }: { category: string | null }) {
   return (
     <View style={styles.icon}>
-      <PixelGlyph name={catKey} cat={catKey} size={ITEM_ROW.icon} />
+      <CategoryGlyph category={category} />
     </View>
   );
 }
 
 function BothLine({ label, title, category, meta, task }: {
-  label: string; title: string; category: string; meta: Meta; task: boolean;
+  label: string; title: string; category: string | null; meta: Meta; task: boolean;
 }) {
   const { colors, fonts } = useTheme();
   return (
     <View style={styles.bothLine}>
-      <CategoryGlyph category={category} />
+      <RowGlyph category={category} />
       <View style={styles.main}>
         <View style={styles.bothTitle}>
           <KindTag label={label} />
@@ -152,7 +163,7 @@ export default function DumpItemRow({
   const { colors, fonts, scheme } = useTheme();
   const rowRef = useRef<View>(null);
   const title = itemTitle(item);
-  const category = (item.task ?? item.idea)!.category;
+  const category = leadPart(item).category;
   const tint = mixHex(highlightColor(category, scheme === 'dark'), colors.bg, scheme === 'dark' ? 0.11 : 0.13);
 
   useLayoutEffect(() => {
@@ -211,7 +222,7 @@ export default function DumpItemRow({
     label = `${title}, ${KIND_LABEL[item.kind]}, ${metaText(meta, item.task !== null)}`;
     main = (
       <>
-        <CategoryGlyph category={category} />
+        <RowGlyph category={category} />
         <View style={styles.main}>
           <Text numberOfLines={1} style={[styles.title, { color: colors.fg, fontFamily: fonts.display }]}>{title}</Text>
           <MetaLine meta={meta} task={item.task !== null} />

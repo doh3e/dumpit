@@ -647,6 +647,19 @@ describe('편집', () => {
     expect(body.items.find((item) => item.key === 'i2').task.deadline).toBe(todayDeadline(new Date(mock.now)));
   });
 
+  it('예상_시간은_서버_한도_1–1440분_안의_값만_남긴다', async () => {
+    const tree = await renderResult();
+    await expand(tree, 'i1');
+    const minutes = () => input(one(tree.root, 'dump-item-i1'), '예상 시간');
+    await act(async () => minutes().props.onChangeText('0'));
+    expect(minutes().props.value).toBe('');
+    await act(async () => minutes().props.onChangeText('2000'));
+    expect(minutes().props.value).toBe('1440');
+    respond('confirm', () => new Promise(() => {}));
+    await press(button(tree.root, '만들기 (10)'));
+    expect(confirmCalls()[0][1].items.find((item) => item.key === 'i1').task.estimatedMinutes).toBe(1440);
+  });
+
   it('확정_중에는_조작을_막는다', async () => {
     const tree = await renderResult();
     await expand(tree, 'i1');
@@ -677,7 +690,8 @@ describe('편집', () => {
     expect(texts(row)).toContain(message);
     expect(flat(textNode(row, message)).color).toBe(mockTheme.colors.dangerText);
     expect(TextInput.prototype.focus.mock.contexts).toContain(title.instance);
-    expect(mockAnnounce).toHaveBeenCalledWith(message);
+    // 편집 칸이 그 칸으로 초점을 옮겨 읽힌다 — 따로 알리면 두 번 읽힌다
+    expect(mockAnnounce).not.toHaveBeenCalledWith(message);
     expect(texts(one(tree.root, 'dump-make-bar'))).not.toContain(message);
 
     // 오류가 새로 올 때만 초점을 옮긴다 — 판 머리·다른 행 체크로 다시 그려도 키보드·TalkBack 초점이 돌아오지 않는다
@@ -702,6 +716,7 @@ describe('편집', () => {
     await press(button(tree.root, '만들기 (10)'));
     expect(texts(one(tree.root, 'dump-make-bar'))).toContain(message);
     expect(byTestId(tree.root, 'dump-editor')).toHaveLength(0);
+    expect(mockAnnounce).toHaveBeenCalledWith(message);
   });
 });
 
@@ -807,10 +822,11 @@ describe('접근성', () => {
     expect(touchExtent(button(tree.root, `${titleOf('i3')} 묶음`))).toEqual({ width: MIN_TOUCH, height: MIN_TOUCH });
     expect(touchExtent(button(tree.root, '만들기 (10)')).height).toBeGreaterThanOrEqual(MIN_TOUCH);
     expect(touchExtent(button(tree.root, '새로 쏟아내기')).height).toBeGreaterThanOrEqual(MIN_TOUCH);
-    // 판 머리는 높이 40 + 세로 hitSlop
+    // 판 머리는 높이 40 + 세로 hitSlop. 판은 스크롤 맨 위에 붙어 있어 위로는 판 위 여백(padTop)까지만 넓힌다
     const head = one(tree.root, 'dump-panel-head');
     const headPress = pressables(tree.root, (n) => n.props.testID === 'dump-panel-head')[0];
-    expect(flat(head).height + headPress.props.hitSlop.top + headPress.props.hitSlop.bottom).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(headPress.props.hitSlop.top).toBe(PANEL.padTop);
+    expect(flat(head).height + headPress.props.hitSlop.top + headPress.props.hitSlop.bottom).toBe(MIN_TOUCH);
 
     await expand(tree, 'i7');
     const row = one(tree.root, 'dump-item-i7');

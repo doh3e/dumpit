@@ -67,17 +67,6 @@ export type PlanningResponse = {
 
 export type AiUsage = { used: number; limit: number; remaining: number; resetAt: string };
 
-export type DumpTaskItem = {
-  taskId: string | null;            // 제안 단계 null, confirm 후 채워짐
-  title: string;
-  description: string | null;
-  aiPriorityScore: number | null;
-  category: string | null;
-  deadline: string | null;
-  estimatedMinutes: number | null;
-};
-export type DumpResponse = { dumpId: string; tasks: DumpTaskItem[] };
-
 export type DumpKind = 'TASK' | 'IDEA' | 'BOTH';
 export type DumpStage = 'CLASSIFIED' | 'EXTRACTING' | 'EXTRACTED' | 'EXTRACT_FAILED' | 'CONFIRMED';
 
@@ -114,7 +103,10 @@ export type DumpView = {
 
 export type DumpItemsResult = { items: DumpItem[]; truncated: boolean; stage: DumpStage };
 
-/** 결과 화면이 편집하는 항목. 확정 전 마감 모드와 선택 여부를 더 가진다. */
+/**
+ * 결과 화면이 편집하는 항목. 확정 전 마감 모드와 선택 여부를 더 가진다.
+ * 카테고리 null은 서버가 정하지 못한 값이다. 그대로 확정하면 서버가 기타로 저장한다.
+ */
 export type ClientItem = {
   key: string;
   kind: DumpKind;
@@ -127,10 +119,22 @@ export type ClientItem = {
     deadlineMode: 'TODAY' | 'NONE' | 'CUSTOM';
     estimatedMinutes: number | null;
     priorityScore: number | null;
-    category: string;
+    category: string | null;
   } | null;
-  idea: { title: string; content: string; category: string; parentKey: string | null } | null;
+  idea: { title: string; content: string; category: string | null; parentKey: string | null } | null;
 };
+
+/** confirm-v2 본문 항목(DumpConfirmV2Request.Item·TaskInput·IdeaInput) */
+export type ConfirmTask = {
+  title: string;
+  description: string | null;
+  deadline: string | null;
+  estimatedMinutes: number | null;
+  priorityScore: number | null;
+  category: string | null;
+};
+export type ConfirmIdea = { title: string; content: string | null; category: string | null; parentKey: string | null };
+export type ConfirmItem = { key: string; kind: DumpKind; task: ConfirmTask | null; idea: ConfirmIdea | null };
 
 /** 시큐리티 계층은 timestamp 없음, RestControllerAdvice 계층은 있음 */
 export type ApiErrorBody = { status: number; code: string; error: string; timestamp?: string };
@@ -186,9 +190,6 @@ export type IdeaResponse = {
   updatedAt: string;
   stickerCode: string | null;
 };
-
-/** AI 추출 미리보기 노드 (재귀) */
-export type IdeaNode = { title: string; content: string | null; category: string | null; children: IdeaNode[] };
 
 export type ProfileResponse = {
   email: string;

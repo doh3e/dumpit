@@ -13,9 +13,11 @@ import {
   insertRescued,
   isClientItem,
   isDimmed,
+  leadPart,
   MAX_IDEA_CONTENT_LENGTH,
   MAX_TASK_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
+  minutesFromInput,
   parentOptions,
   rescueItem,
   sortByFirstSource,
@@ -51,10 +53,14 @@ type Scenario = {
     parentOptions?: Record<string, string[]>;
   };
 };
+type MinutesCase = { name: string; input: string; expected: number | null };
+type ClientItemCase = { name: string; server: DumpItem; expected: Record<string, unknown> };
 type Cases = {
   parentCases: ParentCase[];
   parentOptionCases: OptionCase[];
   scenarios: Scenario[];
+  minutesCases: MinutesCase[];
+  clientItemCases: ClientItemCase[];
   mock: {
     now: string;
     text: string;
@@ -353,6 +359,36 @@ describe('시안 편집 — 공유 경우(dump-item-cases.json scenarios)', () =
 
   it.each(cases.scenarios.map((c) => [c.name, c] as const))('%s', (_name, scenario) => {
     expectScenario(applyEdits(fresh(), scenario.edits), scenario.expected);
+  });
+});
+
+describe('minutesFromInput — 공유 경우(dump-item-cases.json minutesCases)', () => {
+  it('공유 파일에 예상 시간 경우가 있다', () => {
+    expect(cases.minutesCases.length).toBeGreaterThan(0);
+  });
+
+  it.each(cases.minutesCases.map((c) => [c.name, c] as const))('%s', (_name, minutesCase) => {
+    expect(minutesFromInput(minutesCase.input)).toBe(minutesCase.expected);
+  });
+});
+
+describe('toClientItems — 공유 경우(dump-item-cases.json clientItemCases)', () => {
+  it('공유 파일에 항목 옮기기 경우가 있다', () => {
+    expect(cases.clientItemCases.length).toBeGreaterThan(0);
+  });
+
+  it.each(cases.clientItemCases.map((c) => [c.name, c] as const))('%s', (_name, itemCase) => {
+    const [item] = toClientItems([itemCase.server], NOW);
+    expect(item).toMatchObject(itemCase.expected);
+    expect(isClientItem(JSON.parse(JSON.stringify(item)))).toBe(true);
+  });
+});
+
+describe('leadPart', () => {
+  it('할_일이_있으면_할_일_없으면_아이디어', () => {
+    const items = fresh();
+    expect(leadPart(find(items, 'i7'))).toBe(find(items, 'i7').task);
+    expect(leadPart(find(items, 'i3'))).toBe(find(items, 'i3').idea);
   });
 });
 

@@ -1,28 +1,7 @@
 import { api } from './client';
 import { isAxiosError } from 'axios';
 import { describeError } from './errors';
-import type { DumpItem, DumpItemsResult, DumpResponse, DumpTaskItem, DumpView } from './types';
-
-/** 확정 요청의 우선순위 필드명은 priorityScore (제안 응답의 aiPriorityScore에서 옮겨 담기) */
-export type DumpConfirmTask = {
-  title: string;
-  description: string | null;
-  priorityScore: number | null;
-  category: string | null;
-  deadline: string | null;
-  estimatedMinutes: number | null;
-};
-
-/** AI 5점 */
-export async function submitBrainDump(rawText: string): Promise<DumpResponse> {
-  const res = await api.post('/brain-dump', { rawText });
-  return res.data;
-}
-
-export async function confirmBrainDump(dumpId: string, tasks: DumpConfirmTask[]): Promise<DumpTaskItem[]> {
-  const res = await api.post(`/brain-dump/${dumpId}/confirm`, { tasks });
-  return res.data;
-}
+import type { ConfirmItem, DumpItem, DumpItemsResult, DumpView } from './types';
 
 // 계획 2026-12-10 Task 1 실측 — frontend/src/services/brainDumpV2.js DUMP_TIMEOUTS와 같아야 한다.
 // nginx 기본 60초는 extract(65초)보다 짧아 504가 먼저 올 수 있다 → classifyDumpError가 504를 timeout으로 묶는다.
@@ -67,14 +46,7 @@ export async function getDump(dumpId: string): Promise<DumpView> {
   return res.data;
 }
 
-export type DumpConfirmItem = {
-  key: string;
-  kind: string;
-  task: unknown;
-  idea: unknown;
-};
-
-export async function confirmDump(dumpId: string, items: DumpConfirmItem[]): Promise<{ tasks: unknown[]; ideas: unknown[] }> {
+export async function confirmDump(dumpId: string, items: ConfirmItem[]): Promise<{ tasks: unknown[]; ideas: unknown[] }> {
   const res = await api.post(`/brain-dump/${dumpId}/confirm-v2`, { items }, request(DUMP_TIMEOUTS.create));
   return { tasks: res.data.tasks, ideas: res.data.ideas };
 }

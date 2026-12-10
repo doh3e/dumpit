@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Stack, router, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -31,7 +30,6 @@ import { useReduceMotion } from '../src/hooks/useAccessibilityFlag';
 import { DUMP_SCREEN, SHELL } from '../src/layout/homeMetrics';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { useAiUsage } from '../src/query/hooks';
-import { keys } from '../src/query/keys';
 import { PLANET_SPRITES, spriteFor, type SpriteEntry } from '../src/shop/spriteRegistry';
 import { AI_COSTS } from '../src/tasks/constants';
 import { useTheme } from '../src/theme/useTheme';
@@ -79,6 +77,7 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
   const { error } = state;
   // 검증 실패가 화면의 항목을 가리키지 못하면(키 없음·모르는 키) 만들기 줄에 알린다.
   const onItem = error?.kind === 'itemInvalid' && items.some((item) => item.key === error.itemKey);
+  const barErrorState = error && !onItem ? error : null;
   // 편집 칸은 이 값이 바뀔 때 초점을 옮긴다 — 다시 그릴 때마다 새 값이면 키보드·TalkBack 초점이 되돌아간다.
   const itemError = useMemo(
     () => (onItem && error && error !== dismissedError
@@ -86,7 +85,7 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
       : null),
     [onItem, error, dismissedError],
   );
-  const barError = error && !onItem ? error.message : null;
+  const barError = barErrorState?.message ?? null;
 
   // 확정이 항목 검증에서 막히면 그 항목을 펼쳐 칸 아래 문구를 보인다(초점은 편집 칸이 그 칸으로 옮긴다).
   if (error !== seenError) {
@@ -94,9 +93,10 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
     if (onItem) setExpandedKey(error.itemKey!);
   }
 
+  // 항목 칸 오류는 편집 칸이 그 칸으로 초점을 옮겨 읽힌다 — 여기서도 알리면 두 번 읽힌다.
   useEffect(() => {
-    if (error) announce(error.message);
-  }, [error]);
+    if (barErrorState) announce(barErrorState.message);
+  }, [barErrorState]);
 
   // 360×780에서 판(272)·만들기 줄·키보드를 함께 두면 목록이 한 칸도 남지 않는다 — 키보드가 뜬 동안 판을 접는다.
   // 높이만 바뀐 show가 다시 와도 처음 접기 전 상태를 덮지 않는다.
@@ -223,7 +223,6 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
   const frame = useContentFrame(DUMP_SCREEN.bodyX);
   const reduceMotion = useReduceMotion();
   const aiUsage = useAiUsage();
-  const queryClient = useQueryClient();
   const { state, start, retry, restartFresh, setItems, confirm, reset, clock } = useDumpFlow({ accountKey, announceDetail });
   const { phase } = state;
   const [text, setText] = useState('');
@@ -285,13 +284,6 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
     });
     return () => subscription.remove();
   }, []);
-
-  // 확정이 만든 할 일·아이디어를 다음 화면이 다시 읽는다. 이미 확정한 정리(409)도 다른 요청이 만들었다.
-  useEffect(() => {
-    if (phase !== 'done') return;
-    void queryClient.invalidateQueries({ queryKey: keys.planning });
-    void queryClient.invalidateQueries({ queryKey: keys.ideas });
-  }, [phase, queryClient]);
 
   const startOver = useCallback(() => {
     setText('');
