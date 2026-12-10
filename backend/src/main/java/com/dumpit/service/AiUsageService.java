@@ -1,5 +1,6 @@
 package com.dumpit.service;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 import com.dumpit.entity.User;
@@ -33,6 +34,13 @@ public interface AiUsageService {
     AiUsageStatus consume(String email, UsageType usageType);
 
     AiUsageStatus consumeVariable(String email, UsageType usageType, int cost);
+
+    /**
+     * 차감 한 번을 되돌린다. -cost 보정 행은 늘 남긴다. Redis는 chargedOn이 오늘(KST)이고 키가 있을 때만 줄인다 —
+     * 지난 날의 키는 이미 만료됐고, 오늘 키를 줄이면 오늘 쓴 몫을 깎아 주게 된다.
+     * note: REFUND_CLASSIFY_FAILED, REFUND_EXTRACT_FAILED, REFUND_DUPLICATE_REQUEST
+     */
+    void refund(String email, UsageType usageType, LocalDate chargedOn, String note);
 
     record AiUsageStatus(
             int used,

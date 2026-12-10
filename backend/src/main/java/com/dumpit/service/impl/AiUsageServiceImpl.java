@@ -132,6 +132,29 @@ public class AiUsageServiceImpl implements AiUsageService {
         }
     }
 
+    @Override
+    public void refund(String email, UsageType usageType, LocalDate chargedOn, String note) {
+        User user = findUser(email);
+        int usedAfter = 0;
+        if (chargedOn.equals(LocalDate.now(ZONE))) {
+            String key = key(user);
+            try {
+                // 키가 없으면 차감이 Redis 장애 중(fail-open)에 났던 것이라 줄일 몫이 없다
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(key))) {
+                    Long used = redisTemplate.opsForValue().decrement(key, usageType.cost());
+                    if (used != null && used < 0) {
+                        redisTemplate.opsForValue().set(key, "0", ttlUntilReset());
+                    } else if (used != null) {
+                        usedAfter = used.intValue();
+                    }
+                }
+            } catch (DataAccessException ex) {
+                reportLimiterUnavailable(ex);
+            }
+        }
+        aiUsageLogService.record(user, usageType.name(), -usageType.cost(), usedAfter, true, note);
+    }
+
     private void recordUsage(User user, UsageType usageType, int usedAfter, boolean allowed, String note) {
         aiUsageLogService.record(user, usageType, usedAfter, allowed, note);
     }

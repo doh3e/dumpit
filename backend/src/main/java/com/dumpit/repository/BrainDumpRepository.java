@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -25,6 +26,49 @@ public interface BrainDumpRepository extends JpaRepository<BrainDump, UUID> {
 
     @EntityGraph(attributePaths = "user")
     Optional<BrainDump> findWithUserByDumpId(UUID dumpId);
+
+    // extract 상태 기계(설계 §4.3). 선점 토큰은 extract_started_at이다 — EXTRACTING을 떠나는 모든 UPDATE가
+    // stage = 'EXTRACTING'을 조건으로 걸어서, 시도 2의 실패 환불은 markExtractFailed·failStaleExhausted 중 한쪽에서만 난다.
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query(nativeQuery = true, value = """
+        UPDATE brain_dumps
+        SET stage = 'EXTRACTING', extract_attempts = extract_attempts + 1, extract_started_at = :now
+        WHERE dump_id = :id AND extract_attempts < 2
+          AND (stage IN ('CLASSIFIED', 'EXTRACT_FAILED')
+               OR (stage = 'EXTRACTING' AND extract_started_at < :staleBefore))
+    """)
+    int claimExtract(@Param("id") UUID id, @Param("now") LocalDateTime now,
+                     @Param("staleBefore") LocalDateTime staleBefore);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query(nativeQuery = true, value = """
+        UPDATE brain_dumps SET stage = 'EXTRACT_FAILED'
+        WHERE dump_id = :id AND stage = 'EXTRACTING' AND extract_attempts >= 2
+          AND extract_started_at < :staleBefore
+    """)
+    int failStaleExhausted(@Param("id") UUID id, @Param("staleBefore") LocalDateTime staleBefore);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query(nativeQuery = true, value = """
+        UPDATE brain_dumps SET stage = 'EXTRACT_FAILED'
+        WHERE dump_id = :id AND stage = 'EXTRACTING' AND extract_started_at = :token
+    """)
+    int markExtractFailed(@Param("id") UUID id, @Param("token") LocalDateTime token);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query(nativeQuery = true, value = """
+        UPDATE brain_dumps SET stage = 'EXTRACTED', items = CAST(:itemsJson AS jsonb)
+        WHERE dump_id = :id AND stage = 'EXTRACTING' AND extract_started_at = :token
+    """)
+    int saveExtracted(@Param("id") UUID id, @Param("token") LocalDateTime token,
+                      @Param("itemsJson") String itemsJson);
+
+    @Query("select b.extractAttempts from BrainDump b where b.dumpId = :id")
+    int findExtractAttempts(@Param("id") UUID id);
 
     // Admin 유저 목록에서 유저당 1쿼리씩 도는 N+1을 피하기 위한 집계 쿼리 — AdminUserController 참고
     @Query("""

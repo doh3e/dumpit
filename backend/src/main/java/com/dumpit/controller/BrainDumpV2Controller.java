@@ -1,5 +1,6 @@
 package com.dumpit.controller;
 
+import com.dumpit.dto.DumpItemsResponse;
 import com.dumpit.dto.DumpV2Request;
 import com.dumpit.dto.DumpV2View;
 import com.dumpit.service.UnifiedDumpService;
@@ -9,10 +10,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/brain-dump")
@@ -29,5 +33,13 @@ public class BrainDumpV2Controller {
         UnifiedDumpService.Created created =
                 unifiedDumpService.create(principal.getAttribute("email"), req.rawText(), req.requestId());
         return ResponseEntity.status(created.reused() ? HttpStatus.OK : HttpStatus.CREATED).body(created.view());
+    }
+
+    @PostMapping("/{dumpId}/extract")
+    public ResponseEntity<DumpItemsResponse> extract(
+            @AuthenticationPrincipal OAuth2User principal,
+            @PathVariable UUID dumpId) {
+
+        return ResponseEntity.ok(unifiedDumpService.extract(principal.getAttribute("email"), dumpId));
     }
 }
