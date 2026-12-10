@@ -807,6 +807,25 @@ describe('정리와 버리기', () => {
     expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
   })
 
+  it('화면을_떠난_뒤_기다리다_본_환불도_사용량을_새로_읽는다', async () => {
+    respond('create', ok(classified(), 201))
+    respond('extract', fail(409, { code: 'EXTRACT_IN_PROGRESS' }))
+    const get = deferred()
+    respond('get', get.promise)
+    const { result, rerender } = mount()
+    await startFlow(result)
+    await act(async () => { vi.advanceTimersByTime(EXTRACT_POLL.intervalMs) })
+    await flush()
+    expect(mocks.get).toHaveBeenCalledTimes(1)
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledTimes(1)
+
+    rerender({ accountKey: 'other@example.com' })
+    await act(async () => { get.resolve(ok(classified({ stage: 'EXTRACT_FAILED', extractAttempts: 2, refunded: true }))) })
+    await flush()
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledTimes(2)
+    expect(result.current.state.phase).toBe('input')
+  })
+
   it('기다리는_중_reset은_대기를_멈추고_타이머를_남기지_않는다', async () => {
     respond('create', ok(classified(), 201))
     respond('extract', fail(409, { code: 'EXTRACT_IN_PROGRESS' }))

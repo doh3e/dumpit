@@ -148,7 +148,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
       failExtract(gen, view, error)
       return
     }
-    if (outcome.failed) noteRefund(outcome.refunded)
+    noteRefund(outcome.refunded)
     if (outcome.aborted || !live(gen, signal)) return
     if (outcome.items) {
       finishExtract(gen, view, outcome)

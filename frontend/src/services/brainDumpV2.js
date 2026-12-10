@@ -66,7 +66,8 @@ export async function waitForExtract(dumpId, { sleep = defaultSleep, signal } = 
     await sleep(EXTRACT_POLL.intervalMs, signal)
     if (signal?.aborted) return { aborted: true }
     const view = await getDump(dumpId)
-    if (signal?.aborted) return { aborted: true }
+    // 화면을 떠났어도 이 GET이 본 환불은 사용량에 반영해야 한다.
+    if (signal?.aborted) return { aborted: true, refunded: view.refunded === true }
     if (view.stage === 'EXTRACTED') return { items: view.items, truncated: view.truncated }
     if (view.stage === 'CONFIRMED') return { alreadyConfirmed: true }
     if (view.stage === 'EXTRACT_FAILED') {

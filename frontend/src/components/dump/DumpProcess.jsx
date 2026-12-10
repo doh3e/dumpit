@@ -32,6 +32,7 @@ function retryCopy({ failedStage, error }) {
 /**
  * 처리·오류·환불·만료 화면(시안 A2·A6·A7). state는 useDumpFlow의 state다.
  * 단계 낭독은 useDumpFlow의 announce가 하므로 로그 목록에는 aria-live를 달지 않는다.
+ * announce는 라벨("정리하다 멈췄어요")만 알리므로 환불·만료 문구와 다시 시도 안내는 alert로 따로 알린다.
  */
 export default function DumpProcess({ state, sprite, canAfford, onRetry, onRestart }) {
   const { phase } = state
@@ -44,7 +45,7 @@ export default function DumpProcess({ state, sprite, canAfford, onRetry, onResta
         <div className="dump-refund">
           {planet}
           <SegmentBar filled={0} warn={state.warn} label={state.label} />
-          <p className="dump-rmsg font-galmuri font-bold">{STOPPED_MESSAGE[phase]}</p>
+          <p role="alert" className="dump-rmsg font-galmuri font-bold">{STOPPED_MESSAGE[phase]}</p>
           <button type="button" onClick={() => onRestart(text)} disabled={!canAfford} className="dump-btn px-btn">
             처음부터 다시 ({DUMP_COST}점)
           </button>
@@ -70,7 +71,7 @@ export default function DumpProcess({ state, sprite, canAfford, onRetry, onResta
         {retry && (
           <div className="dump-retry">
             <button type="button" onClick={onRetry} className="dump-btn px-btn">{retry.label}</button>
-            {retry.note && <p className="dump-note">{retry.note}</p>}
+            {retry.note && <p role="alert" className="dump-note">{retry.note}</p>}
           </div>
         )}
       </ProcessLog>

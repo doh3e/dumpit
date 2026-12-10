@@ -725,6 +725,8 @@ body {
   .dump-cost { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 32px; padding: 0 9px 0 5px; background: var(--chip); font-size: .875rem; }
   .dump-go { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; padding: 11px 14px 11px 18px; font-size: .9375rem; white-space: nowrap; }
   .dump-btn { flex: none; padding: 15px 18px; font-size: .9375rem; white-space: nowrap; }
+  /* 임시 저장 복원 GET(최대 35초) 동안 처리 블록 자리에 로그 글씨로 한 줄 */
+  .dump-loading { margin: 40px 0 0; color: var(--sub); font-size: .875rem; line-height: 1.6; text-align: center; }
   .dump-proc .process-log > ul { line-height: 1.6; }
   /* 시안 .retry{margin-top:-56px}는 다시 시도를 로그 최소 높이 140 안으로 올린다. 글자를 키우면(125%) 로그 끝 줄을 덮어서
      같은 자리를 로그 최소 높이 84(=140-56)로 만든다 */

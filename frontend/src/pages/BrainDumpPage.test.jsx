@@ -271,7 +271,7 @@ describe('오류', () => {
     expect(cellsWith('data-on')).toEqual(range(1, 8))
     expect(cellsWith('data-warn')).toEqual(range(9, 20))
     expect(logLines().at(-1)).toBe('항목을 뽑다가 멈췄어요')
-    expect(screen.getByText('다시 시도해도 점수는 그대로예요.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('다시 시도해도 점수는 그대로예요.')
 
     const retry = screen.getByRole('button', { name: '다시 시도 (1번 남음)' })
     retry.focus()
@@ -292,7 +292,7 @@ describe('오류', () => {
     expect(cellsWith('data-on')).toEqual([])
     expect(logLines()).toEqual(['문장을 나누다가 멈췄어요'])
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled()
-    expect(screen.getByText('점수는 돌려드렸어요.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('점수는 돌려드렸어요.')
     expect(screen.queryByText('다시 시도해도 점수는 그대로예요.')).not.toBeInTheDocument()
     expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
   })
@@ -322,7 +322,7 @@ describe('오류', () => {
 
     expect(cellsWith('data-warn')).toEqual(range(1, 20))
     expect(cellsWith('data-on')).toEqual([])
-    expect(screen.getByText('정리하지 못했어요. 점수는 돌려드렸어요.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('정리하지 못했어요. 점수는 돌려드렸어요.')
     expect(screen.getByRole('button', { name: '처음부터 다시 (5점)' })).toBeEnabled()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByText('정리하다 멈췄어요')).not.toBeInTheDocument()
@@ -372,7 +372,7 @@ describe('오류', () => {
     const { container } = renderPage()
     await flush()
 
-    expect(screen.getByText('정리할 수 있는 시간이 지났어요.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('정리할 수 있는 시간이 지났어요.')
     expect(cellsWith('data-warn')).toEqual(range(1, 20))
     expect(screen.getByRole('button', { name: '처음부터 다시 (5점)' })).toBeInTheDocument()
     expect(container.querySelector('.dump-keep').textContent).toBe(TEXT)
@@ -421,6 +421,25 @@ describe('행성과 계정', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(input()).toHaveValue('B 원문')
     expect(extractCalls()).toHaveLength(0)
+  })
+})
+
+describe('복원', () => {
+  it('복원하는_동안_불러오는_중이고_입력칸은_보이지_않는다', async () => {
+    writeDraft(ACCOUNT, 'v1 원문')
+    writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 })
+    const get = deferred()
+    respond('get', get.promise)
+    renderPage()
+
+    expect(screen.getByRole('status')).toHaveTextContent('불러오는 중이에요.')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+
+    await act(async () => { get.resolve(ok({ ...classified(), stage: 'CONFIRMED' })) })
+    await flush()
+    expect(input()).toHaveValue('v1 원문')
+    expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument()
   })
 })
 

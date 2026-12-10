@@ -76,6 +76,7 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
       <div className="dump-head">
         <h1 ref={headingRef} tabIndex={-1} className="font-galmuri text-2xl font-bold">브레인덤프</h1>
       </div>
+      {phase === 'restoring' && <p role="status" className="dump-loading font-dungeon">불러오는 중이에요.</p>}
       {phase === 'input' && (
         <DumpInput text={text} onTextChange={handleTextChange} onSubmit={handleSubmit} canAfford={canAfford} />
       )}

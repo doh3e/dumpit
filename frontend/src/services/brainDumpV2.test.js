@@ -150,6 +150,23 @@ describe('waitForExtract', () => {
     expect(api.get).not.toHaveBeenCalled()
   })
 
+  it('GET_중에_중단돼도_본_환불은_알린다', async () => {
+    const controller = new AbortController()
+    const sleep = vi.fn().mockResolvedValue()
+    api.get.mockImplementationOnce(async () => {
+      controller.abort()
+      return { data: { stage: 'EXTRACT_FAILED', extractAttempts: 2, refunded: true } }
+    })
+    expect(await waitForExtract('d', { sleep, signal: controller.signal })).toEqual({ aborted: true, refunded: true })
+
+    const second = new AbortController()
+    api.get.mockImplementationOnce(async () => {
+      second.abort()
+      return { data: { stage: 'EXTRACTING' } }
+    })
+    expect(await waitForExtract('d', { sleep, signal: second.signal })).toEqual({ aborted: true, refunded: false })
+  })
+
   it('기본_대기는_중단되면_타이머를_지우고_바로_끝난다', async () => {
     vi.useFakeTimers()
     try {
