@@ -18,6 +18,7 @@ public final class DumpPairing {
     private record Entry(DumpItemKind kind, List<Integer> sources, DumpTaskV2 task, DumpIdeaNodeV2 idea) {}
 
     public static List<DumpItem> pair(List<SegmentLabel> labels, List<DumpTaskV2> tasks, List<DumpIdeaNodeV2> ideaRoots) {
+        List<SegmentLabel> labelList = labels == null ? List.of() : labels;
         List<DumpTaskV2> taskList = tasks == null ? List.of() : tasks;
         List<DumpIdeaNodeV2> ideas = new ArrayList<>();
         Map<DumpIdeaNodeV2, DumpIdeaNodeV2> parentOf = new IdentityHashMap<>();
@@ -29,8 +30,8 @@ public final class DumpPairing {
         Map<DumpIdeaNodeV2, Boolean> pairedIdeas = new IdentityHashMap<>();
         List<Entry> entries = new ArrayList<>();
 
-        for (int s = 1; s <= labels.size(); s++) {
-            if (labels.get(s - 1) != SegmentLabel.BOTH) continue;
+        for (int s = 1; s <= labelList.size(); s++) {
+            if (labelList.get(s - 1) != SegmentLabel.BOTH) continue;
             final int seg = s;
             DumpTaskV2 t = taskList.stream()
                     .filter(x -> !pairedTasks.containsKey(x) && cites(x.sourceSegments(), seg))

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -127,7 +128,7 @@ class OpenAiServiceImplTest {
     @Test
     void 분류_응답이_JSON이_아니거나_segments가_없으면_예외() {
         assertThatThrownBy(() -> OpenAiServiceImpl.parseLabels("not json", 2)).isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> OpenAiServiceImpl.parseLabels("{}", 2)).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> OpenAiServiceImpl.parseLabels("{}", 2)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> OpenAiServiceImpl.parseLabels(null, 2)).isInstanceOf(RuntimeException.class);
     }
 
@@ -158,8 +159,13 @@ class OpenAiServiceImplTest {
 
         List<Map<String, Object>> messages = (List<Map<String, Object>>) body.get("messages");
         assertThat(messages.get(0).get("content")).isEqualTo(DumpPrompts.V2_DATA_BOUNDARY_RULE);
-        assertThat(messages.get(1).get("content")).isEqualTo(DumpPrompts.extractTasksPrompt(
+        String userPrompt = (String) messages.get(1).get("content");
+        assertThat(userPrompt).isEqualTo(DumpPrompts.extractTasksPrompt(
                 segments, Set.of(1, 3), "2026-12-10 09:00", activeHours, "운동이 최우선"));
+        assertThat(userPrompt).contains("- Current time is 2026-12-10 09:00. ");
+        assertThat(userPrompt.substring(userPrompt.lastIndexOf("<user_input>")))
+                .isEqualTo("<user_input>\nBrain dump:\n[1] 내일까지 보고서 내기\n[3] 금요일에 치과\n</user_input>\n");
+        assertOnlyInsideContext(userPrompt, "[2] 아 졸려");
         assertThat(body.get("response_format")).isEqualTo(Map.of("type", "json_object"));
         assertThat(body.get("reasoning_effort")).isEqualTo("none");
     }
@@ -174,9 +180,67 @@ class OpenAiServiceImplTest {
 
         List<Map<String, Object>> messages = (List<Map<String, Object>>) body.get("messages");
         assertThat(messages.get(0).get("content")).isEqualTo(DumpPrompts.V2_DATA_BOUNDARY_RULE);
-        assertThat(messages.get(1).get("content")).isEqualTo(
-                DumpPrompts.extractIdeasPromptV2(segments, Set.of(1, 2), "운동이 최우선"));
+        String userPrompt = (String) messages.get(1).get("content");
+        assertThat(userPrompt).isEqualTo(DumpPrompts.extractIdeasPromptV2(segments, Set.of(1, 2), "운동이 최우선"));
+        assertThat(userPrompt.substring(userPrompt.lastIndexOf("<user_input>")))
+                .isEqualTo("<user_input>\n[1] <여행 앱>\n[2] 동선 자동으로 짜주기\n</user_input>\n");
+        assertOnlyInsideContext(userPrompt, "[3] 아 졸려");
         assertThat(body.get("response_format")).isEqualTo(Map.of("type", "json_object"));
+    }
+
+    @Test
+    void 뽑기_요청은_대상_집합이_null이면_거부한다() {
+        List<String> segments = List.of("보고서 내기");
+        assertThatThrownBy(() -> OpenAiServiceImpl.extractTasksRequestBody("gpt-6.1-terra", "none",
+                segments, null, CLOCK_NOW, ActiveHours.DEFAULT, null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> OpenAiServiceImpl.extractIdeasRequestBody("gpt-6.1-terra", "none",
+                segments, null, null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 할일_뽑기는_프롬프트에_생성시각을_쓰고_지난_마감은_실제_시각으로_가린다() {
+        List<Map<String, Object>> sent = new ArrayList<>();
+        OpenAiServiceImpl service = stubbedService(sent, """
+                {"tasks":[
+                  {"title":"생성 뒤에 지난 일","deadline":"2026-01-01T22:00:00","sourceSegments":[1]},
+                  {"title":"먼 미래 일","deadline":"2099-01-01T09:00:00","sourceSegments":[1,2]}
+                ]}""");
+
+        List<DumpTaskV2> tasks = service.extractDumpTasks(List.of("새해 계획 세우기", "아 졸려"), Set.of(1),
+                LocalDateTime.of(2026, 1, 1, 9, 0), ActiveHours.DEFAULT, null);
+
+        assertThat(tasks).extracting(DumpTaskV2::deadline).containsExactly(null, "2099-01-01T09:00:00");
+        assertThat(tasks.get(1).sourceSegments()).containsExactly(1);
+        List<Map<String, Object>> messages = (List<Map<String, Object>>) sent.get(0).get("messages");
+        assertThat(messages.get(0).get("content")).isEqualTo(DumpPrompts.V2_DATA_BOUNDARY_RULE);
+        assertThat((String) messages.get(1).get("content")).contains("- Current time is 2026-01-01 09:00. ");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 아이디어_뽑기는_v2_경계_규칙으로_보내고_대상_밖_근거를_지운다() {
+        List<Map<String, Object>> sent = new ArrayList<>();
+        OpenAiServiceImpl service = stubbedService(sent, """
+                {"ideas":[{"title":"여행 앱","sourceSegments":[1,2],"children":[]}]}""");
+
+        List<DumpIdeaNodeV2> ideas = service.extractDumpIdeas(List.of("<여행 앱>", "아 졸려"), Set.of(1), null);
+
+        assertThat(ideas.get(0).sourceSegments()).containsExactly(1);
+        List<Map<String, Object>> messages = (List<Map<String, Object>>) sent.get(0).get("messages");
+        assertThat(messages.get(0).get("content")).isEqualTo(DumpPrompts.V2_DATA_BOUNDARY_RULE);
+    }
+
+    @Test
+    void 뽑기_응답이_깨지면_RuntimeException() {
+        OpenAiServiceImpl service = stubbedService(new ArrayList<>(), "{\"tasks\":[{");
+
+        assertThatThrownBy(() -> service.extractDumpTasks(List.of("보고서 내기"), Set.of(1), CLOCK_NOW,
+                ActiveHours.DEFAULT, null)).isInstanceOf(RuntimeException.class)
+                .hasMessage("AI dump task extraction failed.");
+        assertThatThrownBy(() -> service.extractDumpIdeas(List.of("보고서 내기"), Set.of(1), null))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("AI dump idea extraction failed.");
     }
 
     @Test
@@ -256,6 +320,19 @@ class OpenAiServiceImplTest {
     }
 
     @Test
+    void 안전_상한은_제목_없는_항목을_거른_뒤에_센다() {
+        String untitled = IntStream.range(0, 30).mapToObj(i -> "{\"title\":\" \"}").collect(Collectors.joining(","));
+        String titled = tasksJson(110);
+        String json = "{\"tasks\":[" + untitled + "," + titled.substring("{\"tasks\":[".length());
+
+        List<DumpTaskV2> tasks = OpenAiServiceImpl.parseDumpTasks(OM, json, Set.of(1), CLOCK_NOW);
+
+        assertThat(tasks).hasSize(100);
+        assertThat(tasks.get(0).title()).isEqualTo("할 일 1");
+        assertThat(tasks.get(99).title()).isEqualTo("할 일 100");
+    }
+
+    @Test
     void 아이디어_자식_근거도_검증하고_깊이3에서_자른다() {
         List<DumpIdeaNodeV2> ideas = OpenAiServiceImpl.parseDumpIdeas(OM, """
                 {"ideas":[
@@ -322,13 +399,71 @@ class OpenAiServiceImplTest {
         assertThatThrownBy(() -> OpenAiServiceImpl.parseDumpTasks(OM, "{\"tasks\":[{", Set.of(1), CLOCK_NOW))
                 .isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> OpenAiServiceImpl.parseDumpTasks(OM, "null", Set.of(1), CLOCK_NOW))
-                .isInstanceOf(RuntimeException.class);
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> OpenAiServiceImpl.parseDumpIdeas(OM, "null", Set.of(1)))
+                .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> OpenAiServiceImpl.parseDumpTasks(OM, null, Set.of(1), CLOCK_NOW))
                 .isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> OpenAiServiceImpl.parseDumpIdeas(OM, "not json", Set.of(1)))
                 .isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> OpenAiServiceImpl.parseDumpIdeas(OM, "{\"ideas\":\"x\"}", Set.of(1)))
                 .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void 근거번호가_숫자_하나여도_목록으로_받는다() {
+        List<DumpTaskV2> tasks = OpenAiServiceImpl.parseDumpTasks(OM, """
+                {"tasks":[{"title":"회의 안건","sourceSegments":3},{"title":"장보기","sourceSegments":9}]}""",
+                Set.of(3), CLOCK_NOW);
+        assertThat(tasks).extracting(DumpTaskV2::sourceSegments).containsExactly(List.of(3), List.of());
+
+        List<DumpIdeaNodeV2> ideas = OpenAiServiceImpl.parseDumpIdeas(OM, """
+                {"ideas":[{"title":"여행 앱","sourceSegments":4,"children":[
+                  {"title":"동선 짜주기","sourceSegments":5,"children":[]}
+                ]}]}""", Set.of(4, 5));
+        assertThat(ideas.get(0).sourceSegments()).containsExactly(4);
+        assertThat(ideas.get(0).children().get(0).sourceSegments()).containsExactly(5);
+    }
+
+    @Test
+    void API_오류_로그는_상태와_오류_종류만_남기고_본문은_남기지_않는다() {
+        String body = """
+                {"error":{"message":"Incorrect API key provided: sk-proj-****wxyz. You can find your API key at https://platform.openai.com.",
+                "type":"invalid_request_error","param":null,"code":"invalid_api_key"}}""";
+
+        String logged = OpenAiServiceImpl.describeApiError(401, body);
+
+        assertThat(logged).isEqualTo("status=401 type=invalid_request_error code=invalid_api_key");
+        assertThat(logged).doesNotContain("wxyz").doesNotContain("Incorrect").doesNotContain("platform");
+    }
+
+    @Test
+    void API_오류_본문이_JSON이_아니거나_종류가_이상하면_상태만_남긴다() {
+        assertThat(OpenAiServiceImpl.describeApiError(502, "<html>Bad gateway sk-proj-wxyz</html>"))
+                .isEqualTo("status=502");
+        assertThat(OpenAiServiceImpl.describeApiError(500, null)).isEqualTo("status=500");
+        assertThat(OpenAiServiceImpl.describeApiError(429, "{\"error\":{\"type\":\"rate limit sk-proj-wxyz\",\"code\":null}}"))
+                .isEqualTo("status=429");
+        assertThat(OpenAiServiceImpl.describeApiError(429, "{\"error\":{\"type\":\"requests\",\"code\":\"rate_limit_exceeded\"}}"))
+                .isEqualTo("status=429 type=requests code=rate_limit_exceeded");
+        assertThat(OpenAiServiceImpl.describeApiError(400, "{\"error\":\"plain string\"}")).isEqualTo("status=400");
+    }
+
+    private static OpenAiServiceImpl stubbedService(List<Map<String, Object>> sent, String modelJson) {
+        return new OpenAiServiceImpl("", "gpt-6.1-terra", "none", OM) {
+            @Override
+            String callChatApi(Map<String, Object> body) {
+                sent.add(body);
+                return modelJson;
+            }
+        };
+    }
+
+    private static void assertOnlyInsideContext(String prompt, String line) {
+        int at = prompt.indexOf(line);
+        assertThat(at).as(line).isGreaterThan(prompt.indexOf("<context>\n"));
+        assertThat(at).as(line).isLessThan(prompt.indexOf("</context>\n"));
+        assertThat(prompt.indexOf(line, at + 1)).as(line).isEqualTo(-1);
     }
 
     private static String tasksJson(int count) {

@@ -29,7 +29,7 @@ public final class DumpSplitter {
         return HEADING.matcher(trimmedLine).matches();
     }
 
-    /** text는 저장 원문(이미 strip됨)이다. 문장 글은 원문 부분 문자열이며 낱말을 다시 잇지 않는다. */
+    /** text는 저장 원문(앞뒤를 이미 JS trim 규칙으로 정리함)이다. 문장 글은 원문 부분 문자열이며 낱말을 다시 잇지 않는다. */
     public static List<DumpSegment> split(String text) {
         List<int[]> segs = new ArrayList<>(); // {start, end, heading}
         int lineStart = 0;

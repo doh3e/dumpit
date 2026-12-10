@@ -25,14 +25,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
 public class OpenAiServiceImpl implements OpenAiService {
 
     private static final DateTimeFormatter DISPLAY_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final ObjectMapper LABELS_MAPPER = new ObjectMapper();
+    private static final ObjectMapper PLAIN_MAPPER = new ObjectMapper();
+    // 오류 종류·코드처럼 생긴 값만 로그에 싣는다. 그 밖의 값은 본문 조각일 수 있다.
+    private static final Pattern ERROR_TOKEN = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
     private static final Map<String, Object> JSON_OBJECT_FORMAT = Map.of("type", "json_object");
     // 할 일 20개 상한과 잘림 안내는 호출부가 정한다. 여기서는 비정상적으로 긴 응답만 막는다.
     private static final int MAX_PARSED_DUMP_TASKS = 100;
@@ -302,7 +306,7 @@ public class OpenAiServiceImpl implements OpenAiService {
     }
 
     static List<SegmentLabel> parseLabels(String json, int count) {
-        ClassifyResult result = LABELS_MAPPER.readValue(json, ClassifyResult.class);
+        ClassifyResult result = PLAIN_MAPPER.readValue(json, ClassifyResult.class);
         if (result.segments() == null) {
             throw new IllegalStateException("Classification response has no segments.");
         }
@@ -342,6 +346,8 @@ public class OpenAiServiceImpl implements OpenAiService {
     static Map<String, Object> extractTasksRequestBody(String model, String reasoningEffort, List<String> segments,
                                                        Set<Integer> targets, LocalDateTime now,
                                                        ActiveHours activeHours, String userMemory) {
+        // numbered(segments, null)은 "전부"라서 null이 오면 대상 제한이 조용히 풀린다
+        Objects.requireNonNull(targets, "targets");
         return chatRequestBody(model, reasoningEffort, DumpPrompts.V2_DATA_BOUNDARY_RULE,
                 DumpPrompts.extractTasksPrompt(segments, targets, now.format(DISPLAY_FORMAT), activeHours, userMemory),
                 JSON_OBJECT_FORMAT);
@@ -349,6 +355,7 @@ public class OpenAiServiceImpl implements OpenAiService {
 
     static Map<String, Object> extractIdeasRequestBody(String model, String reasoningEffort, List<String> segments,
                                                        Set<Integer> targets, String userMemory) {
+        Objects.requireNonNull(targets, "targets");
         return chatRequestBody(model, reasoningEffort, DumpPrompts.V2_DATA_BOUNDARY_RULE,
                 DumpPrompts.extractIdeasPromptV2(segments, targets, userMemory), JSON_OBJECT_FORMAT);
     }
@@ -394,6 +401,27 @@ public class OpenAiServiceImpl implements OpenAiService {
                         targetSources(node.sourceSegments(), targets),
                         depth >= 2 ? List.of() : sanitizeIdeaNodes(node.children(), depth + 1, targets)))
                 .toList();
+    }
+
+    /** 401 본문의 message에는 API 키 끝자리가 실리므로 본문은 남기지 않고 상태와 오류 종류만 남긴다. */
+    static String describeApiError(int status, String body) {
+        StringBuilder out = new StringBuilder("status=").append(status);
+        try {
+            OpenAiErrorBody parsed = PLAIN_MAPPER.readValue(body, OpenAiErrorBody.class);
+            if (parsed != null && parsed.error() != null) {
+                appendErrorToken(out, "type", parsed.error().type());
+                appendErrorToken(out, "code", parsed.error().code());
+            }
+        } catch (Exception ignored) {
+            // JSON이 아닌 본문(프록시 HTML 등)은 상태만 남긴다
+        }
+        return out.toString();
+    }
+
+    private static void appendErrorToken(StringBuilder out, String name, String value) {
+        if (value != null && ERROR_TOKEN.matcher(value).matches()) {
+            out.append(' ').append(name).append('=').append(value);
+        }
     }
 
     private static List<Integer> targetSources(List<Integer> numbers, Set<Integer> targets) {
@@ -491,7 +519,8 @@ public class OpenAiServiceImpl implements OpenAiService {
         return callChatApi(chatRequestBody(model, reasoningEffort, systemPrompt, userPrompt, responseFormat));
     }
 
-    private String callChatApi(Map<String, Object> body) {
+    // 테스트가 덮어써서 실제로 보낸 본문과 시각 배선을 확인한다
+    String callChatApi(Map<String, Object> body) {
         try {
             String raw = restClient.post()
                     .uri("/chat/completions")
@@ -503,10 +532,11 @@ public class OpenAiServiceImpl implements OpenAiService {
             ChatResponse response = objectMapper.readValue(raw, ChatResponse.class);
             return response.choices().get(0).message().content();
         } catch (RestClientResponseException e) {
-            log.error("OpenAI API error - status: {}, body: {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.error("OpenAI API error - {}", describeApiError(e.getStatusCode().value(), e.getResponseBodyAsString()));
             throw new RuntimeException("OpenAI service response error");
         } catch (Exception e) {
-            log.error("Unexpected error while calling OpenAI", e);
+            // 응답 파싱 예외 메시지에는 응답 조각이 실릴 수 있어 종류만 남긴다
+            log.error("Unexpected error while calling OpenAI: {}", e.getClass().getSimpleName());
             throw new RuntimeException("AI connection failed");
         }
     }
@@ -577,4 +607,10 @@ public class OpenAiServiceImpl implements OpenAiService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record DumpIdeasResult(List<DumpIdeaNodeV2> ideas) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record OpenAiErrorBody(OpenAiError error) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record OpenAiError(String type, String code) {}
 }

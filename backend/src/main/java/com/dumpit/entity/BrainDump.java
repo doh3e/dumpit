@@ -3,6 +3,7 @@ package com.dumpit.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -55,7 +56,9 @@ public class BrainDump {
     @ColumnTransformer(write = "?::jsonb")
     private String items;
 
+    // 빈 DB에서는 V16이 건너뛰어지고 ddl-auto가 열을 만들므로 DEFAULT 0도 여기서 정해야 한다
     @Column(nullable = false)
+    @ColumnDefault("0")
     private int extractAttempts = 0;
 
     private LocalDateTime extractStartedAt;

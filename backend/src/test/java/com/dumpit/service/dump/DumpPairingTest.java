@@ -48,11 +48,31 @@ class DumpPairingTest {
                 List.of(leaf("아이디어 A", 3), leaf("아이디어 B", 3)));
 
         assertThat(items).extracting(DumpItem::kind)
-                .containsExactlyInAnyOrder(DumpItemKind.BOTH, DumpItemKind.TASK, DumpItemKind.IDEA);
-        DumpItem both = items.stream().filter(i -> i.kind() == DumpItemKind.BOTH).findFirst().orElseThrow();
-        assertThat(both.task().title()).isEqualTo("할 일 A");
-        assertThat(both.idea().title()).isEqualTo("아이디어 A");
+                .containsExactly(DumpItemKind.BOTH, DumpItemKind.TASK, DumpItemKind.IDEA);
+        assertThat(items.get(0).task().title()).isEqualTo("할 일 A");
+        assertThat(items.get(0).idea().title()).isEqualTo("아이디어 A");
+        assertThat(items.get(1).task().title()).isEqualTo("할 일 B");
+        assertThat(items.get(2).idea().title()).isEqualTo("아이디어 B");
         assertThat(items).extracting(DumpItem::key).containsExactly("i1", "i2", "i3");
+    }
+
+    @Test
+    void 첫_근거가_같으면_할일이_아이디어보다_앞() {
+        List<DumpItem> items = DumpPairing.pair(List.of(IDEA, TASK, IDEA),
+                List.of(task("할 일", 2, 3)),
+                List.of(leaf("먼저 나온 아이디어", 1), leaf("같은 근거 아이디어", 2)));
+
+        assertThat(items).extracting(DumpItem::kind)
+                .containsExactly(DumpItemKind.IDEA, DumpItemKind.TASK, DumpItemKind.IDEA);
+        assertThat(items.get(1).task().title()).isEqualTo("할 일");
+        assertThat(items.get(2).idea().title()).isEqualTo("같은 근거 아이디어");
+    }
+
+    @Test
+    void 라벨이_null이면_짝없이_정렬만_한다() {
+        List<DumpItem> items = DumpPairing.pair(null, List.of(task("할 일", 1)), List.of(leaf("아이디어", 1)));
+
+        assertThat(items).extracting(DumpItem::kind).containsExactly(DumpItemKind.TASK, DumpItemKind.IDEA);
     }
 
     @Test

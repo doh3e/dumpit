@@ -11,6 +11,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,10 +28,11 @@ class V16BrainDumpV2MigrationTest extends ApiIntegrationTestBase {
         jdbcTemplate.execute(sql);
     }
 
+    // 빈 DB에서 ddl-auto가 만든 created_at은 NOT NULL에 DEFAULT가 없다
     private void insertDump(Object userId, UUID requestId) {
         jdbcTemplate.update(
-                "INSERT INTO brain_dumps (dump_id, user_id, raw_text, status, extract_attempts, client_request_id) "
-                        + "VALUES (gen_random_uuid(), ?, '글', 'ANALYZED', 0, ?)", userId, requestId);
+                "INSERT INTO brain_dumps (dump_id, user_id, raw_text, status, extract_attempts, client_request_id, created_at) "
+                        + "VALUES (gen_random_uuid(), ?, '글', 'ANALYZED', 0, ?, ?)", userId, requestId, LocalDateTime.now());
     }
 
     @Test

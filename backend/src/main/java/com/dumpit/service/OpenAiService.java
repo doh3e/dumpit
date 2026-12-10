@@ -2,6 +2,7 @@ package com.dumpit.service;
 
 import com.dumpit.common.ActiveHours;
 import com.dumpit.service.dump.SegmentLabel;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.LocalDateTime;
@@ -91,10 +92,11 @@ public interface OpenAiService {
             Integer estimatedMinutes,
             Double priorityScore,
             String category,
-            List<Integer> sourceSegments
+            @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY) List<Integer> sourceSegments
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record DumpIdeaNodeV2(String title, String content, String category, List<Integer> sourceSegments,
+    record DumpIdeaNodeV2(String title, String content, String category,
+                          @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY) List<Integer> sourceSegments,
                           List<DumpIdeaNodeV2> children) {}
 }

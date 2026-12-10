@@ -149,6 +149,16 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void 앞뒤_정리는_JS_trim과_같아서_BOM과_줄바꿈없는_공백도_지운다() throws Exception {
+        labelEverySegmentAs(IDEA);
+
+        submit(USER_A, "\uFEFF\u00A0" + "가".repeat(1500) + "\u202F\u2007", UUID.randomUUID())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.text").value("가".repeat(1500)))
+                .andExpect(jsonPath("$.segments[0].start").value(0));
+    }
+
+    @Test
     void 한도는_UTF16_길이로_세서_이모지는_두_자다() throws Exception {
         labelEverySegmentAs(IDEA);
         String emoji = "😀";
@@ -167,8 +177,8 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
     void 공백뿐인_글은_400이고_과금하지_않는다() throws Exception {
         labelEverySegmentAs(IDEA);
 
-        // U+00A0은 @NotBlank(String.isBlank)와 strip()을 통과하지만 분할기에서는 공백이라 문장이 0개다
-        MvcResult result = submit(USER_A, "　  \n", UUID.randomUUID())
+        // U+00A0은 @NotBlank(String.isBlank)를 통과하지만 JS식 앞뒤 정리에서 지워져 문장이 0개다
+        MvcResult result = submit(USER_A, "\u3000\u00A0 \n", UUID.randomUUID())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
                 .andReturn();
@@ -200,6 +210,18 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("AI_CLASSIFY_FAILED"))
                 .andExpect(jsonPath("$.error").value("문장을 나누다가 멈췄어요."))
+                .andReturn();
+        assertKoreanError(result);
+        assertThat(rows("brain_dumps")).isZero();
+    }
+
+    @Test
+    void 분류_라벨_수가_문장_수와_다르면_502_AI_CLASSIFY_FAILED() throws Exception {
+        given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK));
+
+        MvcResult result = submit(USER_A, SAMPLE, UUID.randomUUID())
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("AI_CLASSIFY_FAILED"))
                 .andReturn();
         assertKoreanError(result);
         assertThat(rows("brain_dumps")).isZero();

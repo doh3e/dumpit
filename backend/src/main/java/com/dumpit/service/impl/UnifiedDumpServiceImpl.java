@@ -30,7 +30,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UnifiedDumpServiceImpl implements UnifiedDumpService {
 
-    // 웹·앱 입력 칸 한도와 같아야 한다. 저장 원문(strip 후)의 UTF-16 길이로 센다.
+    // 웹·앱 입력 칸 한도와 같아야 한다. 저장 원문(trimLikeJs 후)의 UTF-16 길이로 센다.
     static final int MAX_TEXT_LENGTH = 1500;
 
     private final BrainDumpRepository brainDumpRepository;
@@ -42,7 +42,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
 
     @Override
     public Created create(String email, String rawText, UUID requestId) {
-        String text = rawText.strip();
+        String text = trimLikeJs(rawText);
         if (text.length() > MAX_TEXT_LENGTH) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "DUMP_TOO_LONG",
                     "1,500자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.");
@@ -53,15 +53,18 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         }
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
+        String userMemory = userSettingsService.aiMemory(email);
 
         aiUsageService.consume(email, AiUsageService.UsageType.BRAIN_DUMP);
 
-        String userMemory = userSettingsService.aiMemory(email);
         List<SegmentLabel> labels;
         try {
             labels = openAiService.classifySegments(
                     segments.stream().map(segment -> segment.textOf(text)).toList(), userMemory);
         } catch (RuntimeException e) {
+            labels = null;
+        }
+        if (labels == null || labels.size() != segments.size()) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_CLASSIFY_FAILED", "문장을 나누다가 멈췄어요.");
         }
 
@@ -75,6 +78,26 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         BrainDump dump = brainDumpRepository.saveAndFlush(BrainDump.classified(
                 user, text, objectMapper.writeValueAsString(segmentJson), requestId));
         return new Created(view(dump, segmentJson), false);
+    }
+
+    /**
+     * JS String.prototype.trim과 같은 앞뒤 정리. 웹·앱은 text.trim().length로 한도를 세므로 strip()을 쓰면
+     * BOM·줄바꿈 없는 공백이 붙은 글에서 서버와 클라이언트의 판정이 어긋난다.
+     */
+    static String trimLikeJs(String text) {
+        int start = 0;
+        int end = text.length();
+        while (start < end && isJsTrimSpace(text.charAt(start))) {
+            start++;
+        }
+        while (end > start && isJsTrimSpace(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(start, end);
+    }
+
+    private static boolean isJsTrimSpace(char c) {
+        return Character.isWhitespace(c) || c == 0x00A0 || c == 0x2007 || c == 0x202F || c == 0xFEFF;
     }
 
     private static DumpV2View view(BrainDump dump, List<DumpSegmentJson> segments) {
