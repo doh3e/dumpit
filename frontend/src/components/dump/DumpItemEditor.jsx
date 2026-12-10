@@ -4,12 +4,14 @@ import PixelIcon from '../common/PixelIcon'
 import PixelMark from '../common/PixelMark'
 import { getCategory, TASK_CATEGORIES } from '../../constants/categories'
 import { MOVED_NOTICE } from '../../utils/dumpFlow'
-import { todayDeadline } from '../../utils/dumpItems'
+import {
+  MAX_IDEA_CONTENT_LENGTH,
+  MAX_TASK_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+  withDeadlineMode,
+} from '../../utils/dumpItems'
 
 const DEADLINE_MODES = ['TODAY', 'NONE', 'CUSTOM']
-const MAX_TITLE_LENGTH = 200
-const MAX_DESCRIPTION_LENGTH = 1000
-const MAX_CONTENT_LENGTH = 5000
 
 // 칸 아래에 붙일 수 있는 서버 검증 칸(DUMP_ITEM_INVALID.field). 그 밖(key·kind, 지금 종류에 없는 칸)은 편집 칸 맨 위에 둔다.
 const TASK_FIELDS = ['task.title', 'task.deadline', 'task.estimatedMinutes', 'task.description', 'task.category']
@@ -72,13 +74,7 @@ export function TitleInput({ label, value, onValue, invalid, errorId, inputRef }
   )
 }
 
-function TaskFields({ task, setTask, now, errorOf, ids }) {
-  const changeMode = (mode) => {
-    // 오늘까지는 고른 날의 23:59를 마감에 넣는다 — 다음 날 복원하면 지난 마감으로 비워져야 한다.
-    if (mode === 'TODAY') setTask({ deadlineMode: mode, deadline: todayDeadline(new Date()) })
-    else if (mode === 'NONE') setTask({ deadlineMode: mode, deadline: null })
-    else setTask({ deadlineMode: mode })
-  }
+function TaskFields({ task, setTask, changeMode, now, errorOf, ids }) {
   const changeMinutes = (raw) => {
     const digits = raw.replace(/\D/g, '').slice(0, 4)
     setTask({ estimatedMinutes: digits === '' ? null : Number(digits) })
@@ -122,7 +118,7 @@ function TaskFields({ task, setTask, now, errorOf, ids }) {
           type="text"
           placeholder="설명 (선택)"
           value={task.description ?? ''}
-          maxLength={MAX_DESCRIPTION_LENGTH}
+          maxLength={MAX_TASK_DESCRIPTION_LENGTH}
           onChange={(event) => setTask({ description: event.target.value })}
           aria-invalid={errorOf('task.description') ? 'true' : undefined}
           className="dump-fld dump-fld-grow px-frame"
@@ -149,7 +145,7 @@ function IdeaFields({ idea, setIdea, parentOptions, errorOf, ids }) {
           type="text"
           placeholder="내용 (선택)"
           value={idea.content}
-          maxLength={MAX_CONTENT_LENGTH}
+          maxLength={MAX_IDEA_CONTENT_LENGTH}
           onChange={(event) => setIdea({ content: event.target.value })}
           aria-invalid={errorOf('idea.content') ? 'true' : undefined}
           className="dump-fld dump-fld-grow px-frame"
@@ -189,9 +185,9 @@ function IdeaFields({ idea, setIdea, parentOptions, errorOf, ids }) {
  * 펼친 항목의 편집 칸(시안 A3·A3-2·A4). 둘 다는 할 일 칸 → 점선 → [아이디어 꼬리표 + 제목 칸] → 아이디어 칸이다.
  * @param {{ item: object, onChange: (update: (item: object) => object) => void, moved: string|null,
  *   error: { field: string, message: string }|null, parentOptions: { key: string, title: string }[], now: Date,
- *   errorId: string }} props
+ *   clock: () => Date, errorId: string }} props now는 이번 그림의 시각, clock은 누른 때의 시각(useDumpFlow 시계)이다.
  */
-export default function DumpItemEditor({ item, onChange, moved, error, parentOptions, now, errorId }) {
+export default function DumpItemEditor({ item, onChange, moved, error, parentOptions, now, clock, errorId }) {
   const base = useId()
   const ids = {
     error: errorId,
@@ -206,6 +202,7 @@ export default function DumpItemEditor({ item, onChange, moved, error, parentOpt
   const topError = error && !placedFields(item.kind).includes(error.field) ? error.message : null
   const setTask = (patch) => onChange((current) => ({ ...current, task: { ...current.task, ...patch } }))
   const setIdea = (patch) => onChange((current) => ({ ...current, idea: { ...current.idea, ...patch } }))
+  const changeMode = (mode) => onChange((current) => ({ ...current, task: withDeadlineMode(current.task, mode, clock()) }))
   const notice = moved ? <p className="dump-moved">{MOVED_NOTICE[moved]}</p> : null
   const headTitleError = item.kind === 'IDEA' ? errorOf('idea.title') : errorOf('task.title')
 
@@ -215,7 +212,7 @@ export default function DumpItemEditor({ item, onChange, moved, error, parentOpt
         {notice}
         <FieldError id={ids.error} message={topError ?? headTitleError} wide />
         {item.kind === 'TASK'
-          ? <TaskFields task={item.task} setTask={setTask} now={now} errorOf={errorOf} ids={ids} />
+          ? <TaskFields task={item.task} setTask={setTask} changeMode={changeMode} now={now} errorOf={errorOf} ids={ids} />
           : <IdeaFields idea={item.idea} setIdea={setIdea} parentOptions={parentOptions} errorOf={errorOf} ids={ids} />}
       </div>
     )
@@ -228,7 +225,7 @@ export default function DumpItemEditor({ item, onChange, moved, error, parentOpt
       <div className="dump-ed">
         {notice}
         <FieldError id={ids.error} message={topError ?? headTitleError} wide />
-        <TaskFields task={item.task} setTask={setTask} now={now} errorOf={errorOf} ids={ids} />
+        <TaskFields task={item.task} setTask={setTask} changeMode={changeMode} now={now} errorOf={errorOf} ids={ids} />
       </div>
       <div className="dump-ih dump-ih-sub">
         <span />

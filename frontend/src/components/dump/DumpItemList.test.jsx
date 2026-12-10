@@ -17,7 +17,9 @@ const NOW = new Date(mock.now)
 
 let latest
 let expandFromOutside
-function Harness({ initial = toClientItems(mock.items, NOW), expanded = null, error = null, onHover = () => {} }) {
+function Harness({
+  initial = toClientItems(mock.items, NOW), expanded = null, error = null, onHover = () => {}, clock = () => NOW,
+}) {
   const [items, setItems] = useState(initial)
   const [expandedKey, setExpandedKey] = useState(expanded)
   latest = items
@@ -30,7 +32,7 @@ function Harness({ initial = toClientItems(mock.items, NOW), expanded = null, er
       onHover={onHover}
       onChange={(key, update) => setItems((current) => current.map((item) => (item.key === key ? update(item) : item)))}
       error={error}
-      now={NOW}
+      clock={clock}
     />
   )
 }
@@ -246,6 +248,12 @@ describe('편집', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '언젠가' }))
     expect(itemOf('i2').task).toMatchObject({ deadlineMode: 'NONE', deadline: null })
+  })
+
+  it('오늘까지는_흐름_시계의_오늘이다', () => {
+    render(<Harness expanded="i2" clock={() => new Date(2026, 11, 20, 8, 0, 0)} />)
+    fireEvent.click(screen.getByRole('button', { name: '오늘까지' }))
+    expect(itemOf('i2').task.deadline).toBe('2026-12-20T23:59:00')
   })
 
   it('직접_입력한_마감과_예상_시간을_저장한다', () => {

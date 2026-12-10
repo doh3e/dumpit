@@ -32,11 +32,13 @@ import { parseDate } from './dates'
  */
 
 const MAX_DEPTH = 3
-const MAX_TITLE_LENGTH = 200
-const MAX_TASK_DESCRIPTION_LENGTH = 1000
+// 서버 UnifiedDumpServiceImpl 확정 검증 한도와 같다(UTF-16 길이, 앞뒤 공백 정리 후).
+export const MAX_TITLE_LENGTH = 200
+export const MAX_TASK_DESCRIPTION_LENGTH = 1000
+export const MAX_IDEA_CONTENT_LENGTH = 5000
 
-const hasTask = (kind) => kind !== 'IDEA'
-const hasIdea = (kind) => kind !== 'TASK'
+export const hasTask = (kind) => kind !== 'IDEA'
+export const hasIdea = (kind) => kind !== 'TASK'
 
 const pad = (value) => String(value).padStart(2, '0')
 
@@ -102,6 +104,24 @@ export function sortByFirstSource(items) {
     const y = firstSource(b)
     return x === y ? 0 : x < y ? -1 : 1
   })
+}
+
+/** 구제 항목을 그 문장 순서 자리에 넣는다. 첫 근거가 같으면 뒤에 온다(정렬은 안정적이다). */
+export function insertRescued(items, item) {
+  return sortByFirstSource([...items, item])
+}
+
+/**
+ * 마감 모드를 바꾼 할 일. 오늘까지는 고른 날의 23:59를 마감에 넣는다 — 다음 날 복원하면 지난 마감으로 비워진다.
+ * 직접 입력은 지금 마감을 그대로 둔다.
+ * @param {TaskEdit} task
+ * @param {'TODAY'|'NONE'|'CUSTOM'} mode
+ * @param {Date} now
+ */
+export function withDeadlineMode(task, mode, now) {
+  if (mode === 'TODAY') return { ...task, deadlineMode: mode, deadline: todayDeadline(now) }
+  if (mode === 'NONE') return { ...task, deadlineMode: mode, deadline: null }
+  return { ...task, deadlineMode: mode }
 }
 
 function taskFromIdea(idea) {
@@ -180,6 +200,32 @@ export function effectiveParentKey(item, byKey) {
   }
   if (ancestors.length === 0) return null
   return ancestors.length + 1 > MAX_DEPTH ? ancestors[ancestors.length - (MAX_DEPTH - 1)] : ancestors[0]
+}
+
+// 사용자가 고른 머리글 사슬을 따라 올라가 ancestorKey에 닿으면 자손이다. 순환 사슬도 한 번씩만 본다.
+function isRequestedDescendant(item, ancestorKey, byKey) {
+  const seen = new Set()
+  for (let key = item.idea?.parentKey; key != null && !seen.has(key); key = byKey.get(key)?.idea?.parentKey) {
+    if (key === ancestorKey) return true
+    seen.add(key)
+  }
+  return false
+}
+
+/**
+ * 머리글 칸 선택지. 자기와 자손(고르면 순환)을 빼고 종류에 아이디어가 있는 항목을 항목 순서대로 낸다.
+ * 고르지 않은 항목도 낸다 — 실제로 잇는지는 effectiveParentKey가 정한다.
+ * @param {ClientItem} item
+ * @param {ClientItem[]} items
+ * @returns {{ key: string, title: string }[]}
+ */
+export function parentOptions(item, items) {
+  if (!hasIdea(item.kind) || !item.idea) return []
+  const byKey = indexByKey(items)
+  return items
+    .filter((other) => other.key !== item.key && hasIdea(other.kind) && other.idea
+      && !isRequestedDescendant(other, item.key, byKey))
+    .map((other) => ({ key: other.key, title: other.idea.title }))
 }
 
 /**

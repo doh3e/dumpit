@@ -3,29 +3,10 @@ import DumpGroupHeader from './DumpGroupHeader'
 import DumpItemRow from './DumpItemRow'
 import { announce } from '../../utils/announce'
 import { MOVED_NOTICE } from '../../utils/dumpFlow'
-import { buildTree, switchKind } from '../../utils/dumpItems'
-
-const hasIdea = (item) => item.kind !== 'TASK' && item.idea != null
+import { buildTree, parentOptions, switchKind } from '../../utils/dumpItems'
 
 function containsKey(nodes, key) {
   return key != null && nodes.some((node) => node.item.key === key || containsKey(node.children, key))
-}
-
-// 사용자가 고른 머리글 사슬을 따라 올라가 key에 닿으면 그 항목의 자손이다(머리글로 고르면 순환이 된다).
-function isDescendant(item, key, byKey) {
-  const seen = new Set()
-  for (let parent = item.idea?.parentKey; parent != null && !seen.has(parent); parent = byKey.get(parent)?.idea?.parentKey) {
-    if (parent === key) return true
-    seen.add(parent)
-  }
-  return false
-}
-
-function parentOptionsFor(item, items, byKey) {
-  if (!hasIdea(item)) return []
-  return items
-    .filter((other) => other.key !== item.key && hasIdea(other) && !isDescendant(other, item.key, byKey))
-    .map((other) => ({ key: other.key, title: other.idea.title }))
 }
 
 /**
@@ -35,17 +16,16 @@ function parentOptionsFor(item, items, byKey) {
  *   onHover: (key: string|null, via: 'mouse'|'focus') => void,
  *   onChange: (key: string, update: (item: object) => object) => void,
  *   error?: { itemKey: string, field: string, message: string }|null, focusKey?: string|null,
- *   onFocused?: () => void, dark?: boolean, now?: Date }} props
+ *   onFocused?: () => void, dark?: boolean, clock: () => Date }} props clock은 useDumpFlow의 시계다.
  */
 export default function DumpItemList({
-  items, expandedKey, onExpand, onHover, onChange, error = null, focusKey = null, onFocused, dark = false,
-  now = new Date(),
+  items, expandedKey, onExpand, onHover, onChange, error = null, focusKey = null, onFocused, dark = false, clock,
 }) {
   const [collapsed, setCollapsed] = useState(() => new Set())
   // 종류를 바꾼 알림은 다음 편집 때 사라진다.
   const [moved, setMoved] = useState(null)
   const tree = useMemo(() => buildTree(items), [items])
-  const byKey = useMemo(() => new Map(items.map((item) => [item.key, item])), [items])
+  const now = clock()
 
   const change = (key, update) => {
     setMoved(null)
@@ -90,9 +70,10 @@ export default function DumpItemList({
           sep={sep}
           dark={dark}
           now={now}
+          clock={clock}
           moved={moved?.key === item.key ? moved.what : null}
           error={error?.itemKey === item.key ? error : null}
-          parentOptions={item.key === expandedKey ? parentOptionsFor(item, items, byKey) : []}
+          parentOptions={item.key === expandedKey ? parentOptions(item, items) : []}
           focusTitle={focusKey === item.key && item.key === expandedKey}
           onFocused={onFocused}
           onToggleExpand={() => toggleExpand(item.key)}

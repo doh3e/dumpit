@@ -14,7 +14,7 @@ import { readPendingDump, textHash } from '../services/brainDumpPending'
 import { PLANET_SPRITES, spriteFor } from '../shop/registry'
 import { announce } from '../utils/announce'
 import { doneMessage } from '../utils/dumpFlow'
-import { counts, firstSource, rescueItem } from '../utils/dumpItems'
+import { counts, insertRescued, rescueItem } from '../utils/dumpItems'
 
 // v1 원문 초안 저장소 한도(brainDumpDraft MAX_RAW_TEXT_LENGTH). 넘는 글은 저장소가 거절한다.
 const DRAFT_MAX_LENGTH = 3000
@@ -69,14 +69,8 @@ function useDarkTheme() {
   return dark
 }
 
-// 구제 항목은 그 문장 순서 자리에 넣는다. 앞선 항목 순서는 건드리지 않는다.
-function insertBySource(items, item) {
-  const at = items.findIndex((other) => firstSource(other) > firstSource(item))
-  return at < 0 ? [...items, item] : [...items.slice(0, at), item, ...items.slice(at)]
-}
-
-/** 결과(시안 A3·A4): 왼쪽 원문 판, 오른쪽 항목 목록, 아래 만들기 줄. */
-function DumpResult({ state, setItems, confirm }) {
+/** 결과(시안 A3·A4): 왼쪽 원문 판, 오른쪽 항목 목록, 아래 만들기 줄. clock은 useDumpFlow의 시계다. */
+function DumpResult({ state, setItems, confirm, clock }) {
   const dark = useDarkTheme()
   const [expandedKey, setExpandedKey] = useState(null)
   const [pointer, setPointer] = useState({ mouse: null, focus: null })
@@ -106,7 +100,7 @@ function DumpResult({ state, setItems, confirm }) {
   const handleRescue = (segment) => {
     const item = rescueItem(segment, view.text, state.nextClientKey)
     if (!item) return
-    setItems((current) => insertBySource(current, item))
+    setItems((current) => insertRescued(current, item))
     setExpandedKey(item.key)
     setFocusKey(item.key)
   }
@@ -145,7 +139,7 @@ function DumpResult({ state, setItems, confirm }) {
               focusKey={focusKey}
               onFocused={() => setFocusKey(null)}
               dark={dark}
-              now={new Date()}
+              clock={clock}
             />
           </section>
         </div>
@@ -157,7 +151,7 @@ function DumpResult({ state, setItems, confirm }) {
 
 function AccountBrainDumpPage({ accountKey, sprite }) {
   const aiUsage = useAiUsage()
-  const { state, start, retry, restartFresh, setItems, confirm, reset } = useDumpFlow({ accountKey })
+  const { state, start, retry, restartFresh, setItems, confirm, reset, clock } = useDumpFlow({ accountKey })
   const [text, setText] = useState(() => readSavedText(accountKey))
   const [quietError, setQuietError] = useState(null)
   const [askReset, setAskReset] = useState(false)
@@ -236,7 +230,7 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
       {phase === 'result' && state.restoredCleared > 0 && (
         <p role="status" className="dump-note dump-restored">지난 마감 {state.restoredCleared}개를 비웠어요.</p>
       )}
-      {RESULT_PHASES.has(phase) && <DumpResult state={state} setItems={setItems} confirm={confirm} />}
+      {RESULT_PHASES.has(phase) && <DumpResult state={state} setItems={setItems} confirm={confirm} clock={clock} />}
       {phase === 'done' && state.done && <DumpDone done={state.done} onReset={startOver} />}
       {askReset && (
         <Dialog

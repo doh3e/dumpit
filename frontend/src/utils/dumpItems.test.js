@@ -8,15 +8,23 @@ import {
   counts,
   effectiveParentKey,
   firstSource,
+  hasIdea,
+  hasTask,
   highlightColor,
+  insertRescued,
   isClientItem,
   isDimmed,
+  MAX_IDEA_CONTENT_LENGTH,
+  MAX_TASK_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+  parentOptions,
   rescueItem,
   sortByFirstSource,
   switchKind,
   toClientItems,
   toConfirmItems,
   todayDeadline,
+  withDeadlineMode,
 } from './dumpItems'
 
 const { mock } = cases
@@ -242,6 +250,54 @@ describe('부모 규칙 — 공유 경우(dump-item-cases.json)', () => {
   })
 })
 
+describe('parentOptions — 공유 경우(dump-item-cases.json)', () => {
+  it.each(cases.parentOptionCases.map((c) => [c.name, c]))('%s', (_name, optionCase) => {
+    const items = caseItems(optionCase)
+    const target = find(items, optionCase.target)
+    expect(parentOptions(target, items).map((option) => option.key)).toEqual(optionCase.expected)
+  })
+
+  it('시안_머리글_i3은_자식을_빼고_둘다와_i10의_아이디어_제목', () => {
+    expect(parentOptions(find(fresh(), 'i3'), fresh())).toEqual([
+      { key: 'i7', title: serverItem('i7').idea.title },
+      { key: 'i10', title: serverItem('i10').idea.title },
+    ])
+  })
+})
+
+describe('withDeadlineMode', () => {
+  const task = () => find(fresh(), 'i2').task
+
+  it('오늘까지는_고른_날_23시59분', () => {
+    expect(withDeadlineMode(task(), 'TODAY', NOW)).toEqual({ ...task(), deadlineMode: 'TODAY', deadline: todayDeadline(NOW) })
+    expect(todayDeadline(NOW)).toBe('2026-12-10T23:59:00')
+  })
+
+  it('언젠가는_마감을_비우고_직접_입력은_그대로', () => {
+    expect(withDeadlineMode(task(), 'NONE', NOW)).toMatchObject({ deadlineMode: 'NONE', deadline: null })
+    const today = withDeadlineMode(task(), 'TODAY', NOW)
+    expect(withDeadlineMode(today, 'CUSTOM', NOW)).toEqual({ ...today, deadlineMode: 'CUSTOM' })
+  })
+
+  it('오늘까지로_고른_뒤_다음_날_복원하면_지난_마감으로_비운다', () => {
+    const items = update(fresh(), 'i2', (item) => ({ ...item, task: withDeadlineMode(item.task, 'TODAY', NOW) }))
+    const nextDay = new Date(2026, 11, 11, 0, 0, 1)
+    expect(clearPastDeadlines(items, nextDay).items.find((item) => item.key === 'i2').task)
+      .toMatchObject({ deadlineMode: 'NONE', deadline: null })
+  })
+})
+
+describe('종류·한도', () => {
+  it('hasTask_hasIdea', () => {
+    expect(['TASK', 'IDEA', 'BOTH'].map((kind) => [hasTask(kind), hasIdea(kind)]))
+      .toEqual([[true, false], [false, true], [true, true]])
+  })
+
+  it('한도는_서버_확정_검증과_같다', () => {
+    expect([MAX_TITLE_LENGTH, MAX_TASK_DESCRIPTION_LENGTH, MAX_IDEA_CONTENT_LENGTH]).toEqual([200, 1000, 5000])
+  })
+})
+
 describe('실효부모', () => {
   const parentsOf = (items, keys) => {
     const byKey = byKeyOf(items)
@@ -311,6 +367,20 @@ describe('rescueItem', () => {
   it('정렬하면 i1 다음에 온다', () => {
     const keys = sortByFirstSource([...fresh(), rescueItem(noise, mock.text, 1)]).map((item) => item.key)
     expect(keys.indexOf('c1')).toBe(keys.indexOf('i1') + 1)
+  })
+
+  it('insertRescued는_문장_순서_자리에_넣고_앞선_항목_순서는_그대로', () => {
+    const items = insertRescued(fresh(), rescueItem(noise, mock.text, 1))
+    expect(items.map((item) => item.key)).toEqual(['i1', 'c1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8', 'i9', 'i10'])
+    const twice = insertRescued(items, rescueItem(segment(12), mock.text, 2))
+    expect(twice.map((item) => item.key).slice(-3)).toEqual(['i9', 'c2', 'i10'])
+  })
+
+  it('같은_문장을_근거로_둔_항목_뒤에_온다', () => {
+    const sameSource = { ...rescueItem(noise, mock.text, 1), key: 'c1' }
+    const again = { ...sameSource, key: 'c2' }
+    const keys = insertRescued(insertRescued(fresh(), sameSource), again).map((item) => item.key)
+    expect(keys.slice(0, 3)).toEqual(['i1', 'c1', 'c2'])
   })
 
   it('머리글 줄과 잡담이 아닌 문장은 구제하지 않는다', () => {

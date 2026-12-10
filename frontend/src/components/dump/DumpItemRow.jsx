@@ -79,7 +79,7 @@ export function ExpandIcon({ title, category, expanded, onToggle }) {
  * 둘 다(접힘)는 할 일·아이디어 두 줄이다.
  */
 export default function DumpItemRow({
-  item, expanded, sep, dark, now, moved, error, parentOptions, focusTitle,
+  item, expanded, sep, dark, now, clock, moved, error, parentOptions, focusTitle,
   onFocused, onToggleExpand, onChange, onKind, onHover,
 }) {
   const errorId = useId()
@@ -193,6 +193,7 @@ export default function DumpItemRow({
           error={error}
           parentOptions={parentOptions}
           now={now}
+          clock={clock}
           errorId={errorId}
         />
       ) : moved && <p className="dump-moved is-row">{MOVED_NOTICE[moved]}</p>}
