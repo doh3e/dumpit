@@ -43,12 +43,13 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
 
   // 눌림 바탕 chip 위에서 sub는 4.5:1에 못 미치고(subOnChip으로), accentText도 일부 배경 스킨에서 모자란다(fg로).
   const quiet = pressed ? colors.subOnChip : colors.sub;
+  // 좁은 폭에서는 카테고리·분 글자만 준다 — 상태 낱말과 코인이 "…"로 잘리면 뜻을 잃는다
   const meta = [
-    { text: category.label, color: quiet },
-    routine ? { text: '루틴', color: quiet } : null,
-    minutes ? { text: minutes, color: quiet } : null,
-    inProgress ? { text: '진행 중', color: pressed ? colors.fg : colors.accentText } : null,
-    overdue ? { text: '마감 지남', color: colors.dangerText } : null,
+    { text: category.label, color: quiet, shrink: true },
+    routine ? { text: '루틴', color: quiet, shrink: false } : null,
+    minutes ? { text: minutes, color: quiet, shrink: true } : null,
+    inProgress ? { text: '진행 중', color: pressed ? colors.fg : colors.accentText, shrink: false } : null,
+    overdue ? { text: '마감 지남', color: colors.dangerText, shrink: false } : null,
   ].filter((part) => part !== null);
 
   // 본문 Pressable이 accessible이라 자식 글자는 따로 읽히지 않는다 — 보이는 글자를 모두 이름에 담는다.
@@ -107,7 +108,10 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
             {meta.map((part, i) => (
               <Fragment key={part.text}>
                 {i > 0 ? <Text style={[styles.metaText, { fontFamily: fonts.body, color: quiet }]}>·</Text> : null}
-                <Text numberOfLines={1} style={[styles.metaText, styles.word, { fontFamily: fonts.body, color: part.color }]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.metaText, part.shrink ? styles.word : styles.fixed, { fontFamily: fonts.body, color: part.color }]}
+                >
                   {part.text}
                 </Text>
               </Fragment>
@@ -137,7 +141,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: HOME.rowPadV, paddingLeft: INSET },
   child: { paddingLeft: INSET + CHILD_INDENT },
   // 48dp 누름 상자를 18dp 칸·44dp 줄 안에 음수 여백으로 넣는다 — 행 높이·간격은 시안 그대로다.
-  checkSlot: { marginHorizontal: (CHECK_SLOT - MIN_TOUCH) / 2, marginVertical: (CONTENT - MIN_TOUCH) / 2 },
+  // 16dp 상자는 시안 x20(칸 왼쪽 + 2)이라 누름 상자를 1 오른쪽으로 옮긴다. 칸이 차지하는 폭은 18 그대로다.
+  checkSlot: {
+    marginLeft: (CHECK_SLOT - MIN_TOUCH) / 2 + 1,
+    marginRight: (CHECK_SLOT - MIN_TOUCH) / 2 - 1,
+    marginVertical: (CONTENT - MIN_TOUCH) / 2,
+  },
   body: {
     flex: 1,
     minWidth: 0,
@@ -159,7 +168,8 @@ const styles = StyleSheet.create({
   meta: { height: HOME.rowMetaLine, flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 11.5, lineHeight: 17 },
   word: { flexShrink: 1 },
-  coin: { flexDirection: 'row', alignItems: 'center', marginLeft: 6 },
+  fixed: { flexShrink: 0 },
+  coin: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 6, flexShrink: 0 },
   coinGlyph: { marginVertical: -6 },
   coinText: { fontSize: 14, lineHeight: 21 },
   due: { flexShrink: 0, fontSize: 14, lineHeight: 21 },

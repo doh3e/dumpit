@@ -266,9 +266,11 @@ describe('할 일 목록', () => {
     for (let p = check.parent; p; p = p.parent) expect(flat(p).overflow ?? 'visible').not.toBe('hidden');
     // 48dp 체크는 음수 여백으로 18dp 칸·44dp 줄 높이 안에 놓인다(행 높이를 늘리지 않는다)
     const slot = byTestID(row, 'task-check-slot');
-    expect(ext.width + 2 * flat(slot).marginHorizontal).toBe(18);
+    expect(ext.width + flat(slot).marginLeft + flat(slot).marginRight).toBe(18);
     expect(ext.height + 2 * flat(slot).marginVertical).toBe(HOME.rowTitleLine + HOME.rowMetaLine);
     expect(check.findByType(PixelFrame).props.style).toEqual(expect.objectContaining({ width: 16, height: 16 }));
+    // 16dp 상자 왼쪽은 시안 x20(행 왼쪽 18 + 2)
+    expect(rowStyle.paddingLeft + flat(slot).marginLeft + (ext.width - 16) / 2).toBe(20);
 
     const icon = byTestID(row, 'task-cat');
     expect(icon.props.pointerEvents).toBe('none');
@@ -279,7 +281,7 @@ describe('할 일 목록', () => {
     expect(touchExtent({ props: { style: bodyStyle } }).height).toBeGreaterThanOrEqual(48);
     expect(bodyStyle.marginVertical * 2 + bodyStyle.minHeight).toBe(HOME.rowTitleLine + HOME.rowMetaLine);
     // 체크 누름 영역 오른쪽 끝이 본문 누름 영역 왼쪽 끝을 넘지 않는다
-    const checkRight = rowStyle.paddingLeft + flat(slot).marginHorizontal + ext.width;
+    const checkRight = rowStyle.paddingLeft + flat(slot).marginLeft + ext.width;
     const bodyLeft = rowStyle.paddingLeft + 18 + rowStyle.gap + 24 + rowStyle.gap + (bodyStyle.marginLeft ?? 0);
     expect(checkRight).toBeLessThanOrEqual(bodyLeft);
 
@@ -302,6 +304,8 @@ describe('할 일 목록', () => {
     const coinGlyph = coin.findByType(PixelGlyph);
     expect(coinGlyph.props).toEqual(expect.objectContaining({ name: 'coin', size: 24 }));
     expect(flat(coinGlyph.parent)).toEqual(expect.objectContaining({ marginVertical: -6 }));
+    // 코인 그림과 +n 사이 2(시안)
+    expect(flat(coin)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 2 }));
     expect(flat(textNode(coin, '+38'))).toEqual(expect.objectContaining({
       fontFamily: fonts.chrome, fontSize: 14, lineHeight: 21, color: colors.sub,
     }));
@@ -316,6 +320,53 @@ describe('할 일 목록', () => {
     for (const gone of ['✓', '↳ 서브', 'P 70', '진행 중', '마감 지남']) expect(all).not.toContain(gone);
     expect(tree.root.findAllByType(Image)).toHaveLength(0);
     act(() => tree.unmount());
+  });
+
+  it('360dp 전날 마감 행 — 마감 지남·진행 중·루틴·코인 +n은 줄지 않고 카테고리·분 글자만 준다', async () => {
+    const shrinkOf = (node) => flat(node).flexShrink ?? 0;
+    const current = task({
+      taskId: 'r8', title: '어제 끝냈어야 할 보고서', category: 'WORK', routineId: 'rt1', status: 'IN_PROGRESS',
+      deadline: at(9, 0, 8), estimatedMinutes: 30,
+    });
+    const tree = await renderRow({ task: current, overdue: true });
+    const [body] = bodies(tree.root);
+    const meta = byTestID(body, 'task-meta');
+    expect(texts(meta)).toEqual(['업무', '·', '루틴', '·', '30분 소요', '·', '진행 중', '·', '마감 지남', '+5']);
+    for (const word of ['업무', '30분 소요']) {
+      expect([word, shrinkOf(textNode(meta, word)), textNode(meta, word).props.numberOfLines]).toEqual([word, 1, 1]);
+    }
+    for (const word of ['루틴', '진행 중', '마감 지남', '·']) {
+      for (const node of meta.findAll((n) => n.type === Text && textOf(n) === word)) {
+        expect([word, shrinkOf(node)]).toEqual([word, 0]);
+      }
+    }
+    const coin = byTestID(meta, 'task-coin');
+    expect(shrinkOf(coin)).toBe(0);
+    expect(shrinkOf(textNode(coin, '+5'))).toBe(0);
+    const due = rowDueText(current, NOW);
+    expect(due).toMatch(/^12\/8\(.\) 09:00$/);
+    expect(shrinkOf(textNode(body, due))).toBe(0);
+    act(() => tree.unmount());
+
+    // 흔한 기한 초과 행(카테고리·분·마감 지남·코인)은 360dp에서 줄지 않는 몫이 보조 줄 폭 안에 든다
+    const plain = task({ taskId: 'r9', category: 'WORK', deadline: at(9, 0, 8), estimatedMinutes: 30 });
+    const plainTree = await renderRow({ task: plain, overdue: true });
+    const row = flat(byTestID(plainTree.root, 'task-row-r9'));
+    const [plainBody] = bodies(plainTree.root);
+    const bodyStyle = styleOf(plainBody);
+    const plainMeta = byTestID(plainBody, 'task-meta');
+    expect(texts(plainMeta)).toEqual(['업무', '·', '30분 소요', '·', '마감 지남', '+5']);
+    // 둥근모는 ASCII 반각·그 밖 전각(chromeTextWidth와 같은 규칙). Pretendard는 한글 1em·그 밖 0.6em으로 넉넉히 잡는다
+    const chromeW = (s, size) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) < 0x80 ? 0.5 : 1) * size, 0);
+    const bodyW = (s) => [...s].reduce((w, ch) => w + (/[가-힣]/.test(ch) ? 1 : 0.6) * 11.5, 0);
+    const mainW = 360 - (row.paddingLeft + 18 + row.gap + 24 + row.gap)
+      - bodyStyle.paddingRight - bodyStyle.gap - chromeW(rowDueText(plain, NOW), 14);
+    const coinStyle = flat(byTestID(plainMeta, 'task-coin'));
+    const children = 6;
+    const fixed = (children - 1) * flat(plainMeta).gap + 2 * bodyW('·') + bodyW('마감 지남')
+      + coinStyle.marginLeft + 24 + coinStyle.gap + chromeW('+5', 14);
+    expect(fixed).toBeLessThanOrEqual(mainW);
+    act(() => plainTree.unmount());
   });
 
   it('서브 태스크는 들여쓰기와 읽기 이름만, 진행 중·마감 지남·스티커', async () => {
