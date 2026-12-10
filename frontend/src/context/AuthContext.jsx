@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import { applySkins, clearSkins } from '../shop/applySkins.js'
 import { clearDraft, pruneExpiredDrafts } from '../services/brainDumpDraft'
+import { clearResultDraft, pruneExpiredResultDrafts } from '../services/brainDumpResultDraft'
 import { loadUserSettings, resetUserSettings, startUserSettingsSession } from '../services/userSettings'
 import { AuthContext } from './authState'
 
@@ -50,6 +51,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     mountedRef.current = true
     try { pruneExpiredDrafts() } catch { /* 정리 실패는 인증 시작을 막지 않는다. */ }
+    try { pruneExpiredResultDrafts() } catch { /* 정리 실패는 인증 시작을 막지 않는다. */ }
     void fetchUser()
     return () => {
       mountedRef.current = false
@@ -146,6 +148,7 @@ export function AuthProvider({ children }) {
       if (accountKey) {
         try {
           clearDraft(accountKey)
+          clearResultDraft(accountKey)
         } catch {
           window.alert('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
         }

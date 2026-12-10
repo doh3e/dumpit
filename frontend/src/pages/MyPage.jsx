@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
 import { clearDraft } from '../services/brainDumpDraft'
+import { clearResultDraft } from '../services/brainDumpResultDraft'
 import { saveUserSettings } from '../services/userSettings'
 import { iconProps } from '../assets/icons'
 import Dialog from '../components/Dialog'
@@ -320,6 +321,7 @@ export default function MyPage() {
       if (user?.email) {
         try {
           clearDraft(user.email)
+          clearResultDraft(user.email)
         } catch {
           window.alert('탈퇴했지만 이 기기의 원문 초안을 지우지 못했어요.')
         }
