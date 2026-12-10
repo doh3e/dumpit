@@ -110,7 +110,8 @@ private const val NO_TASK = "선택 안 함"
 // Glance에는 알파가 없다 — 시안 .sb.dis opacity를 카드색과 미리 섞는다
 private const val DISABLED_OPACITY = 0.4f
 
-internal enum class PomodoroLayout { ResizeRequired, Tall, Wide, Compact }
+/** WideShort는 넓은 변형에서 집중할 일 칸을 뺀 단계다 — 삼성 4×2(실효 높이 약 143)처럼 Wide 높이에 못 미칠 때만 쓴다 */
+internal enum class PomodoroLayout { ResizeRequired, Tall, Compact, Wide, WideShort }
 
 internal fun pomoPickHeight(lines: Int): Dp =
     POMO_PICK_TOP + POMO_PICK_FRAME * 2 + POMO_PICK_PAD_TOP + POMO_PICK_PAD_BOTTOM +
@@ -121,20 +122,26 @@ internal fun pomodoroContentHeight(layout: PomodoroLayout): Dp = when (layout) {
     PomodoroLayout.Tall -> POMO_TOP_H + pomoPickHeight(2) + TIME_BLOCK + BAR_BLOCK + POMO_BTN_H + POMO_PAD_BOTTOM
     PomodoroLayout.Compact -> POMO_TOP_H + pomoPickHeight(2) + BAR_BLOCK + POMO_BTN_H + POMO_PAD_BOTTOM
     PomodoroLayout.Wide -> POMO_TOP_H + pomoPickHeight(1) + POMO_WIDE_ROW_TOP + POMO_BTN_H + POMO_PAD_BOTTOM
+    PomodoroLayout.WideShort -> POMO_TOP_H + POMO_WIDE_ROW_TOP + POMO_BTN_H + POMO_PAD_BOTTOM
     PomodoroLayout.ResizeRequired -> 0.dp
 }
 
 /** 세로·넓은 변형은 시안 폭, 작은 변형은 좁은 버튼 줄이 들어가는 폭 */
 internal fun pomodoroMinWidth(layout: PomodoroLayout): Dp = when (layout) {
     PomodoroLayout.Tall -> POMO_MOCK_TALL.width
-    PomodoroLayout.Wide -> POMO_MOCK_WIDE.width
+    PomodoroLayout.Wide, PomodoroLayout.WideShort -> POMO_MOCK_WIDE.width
     PomodoroLayout.Compact -> POMO_PAD_H * 2 + POMO_SIDE_BTN_W_NARROW * 2 + POMO_PLAY
     PomodoroLayout.ResizeRequired -> 0.dp
 }
 
-/** effective는 실효 크기(effectiveWidgetSize)다 */
+private val LAYOUT_ORDER = listOf(PomodoroLayout.Tall, PomodoroLayout.Compact, PomodoroLayout.Wide, PomodoroLayout.WideShort)
+
+/**
+ * effective는 실효 크기(effectiveWidgetSize)다. 세로 → 작은 → 넓은 → 작은 넓은 순서로 맞는 첫 단계다 —
+ * 세로 높이에 못 미쳐도 작은 변형이 들면 집중할 일 두 줄이 남는 작은 변형이 넓은 변형보다 앞선다.
+ */
 internal fun pomodoroLayoutFor(effective: DpSize): PomodoroLayout =
-    listOf(PomodoroLayout.Tall, PomodoroLayout.Wide, PomodoroLayout.Compact).firstOrNull {
+    LAYOUT_ORDER.firstOrNull {
         effective.width >= pomodoroMinWidth(it) && effective.height >= pomodoroContentHeight(it)
     } ?: PomodoroLayout.ResizeRequired
 
@@ -154,7 +161,10 @@ private const val LINE_EM = 1.45f
 /** textDp는 글자 확대를 반영한 글자 크기(dp)다 */
 internal fun pomoLineDp(textDp: Float): Float = textDp * LINE_EM
 
+/** WideShort는 집중할 일 칸이 없어 titleLines 0, pickLabel false다 */
 internal data class PomodoroPlan(val layout: PomodoroLayout, val titleLines: Int, val pickLabel: Boolean)
+
+private val NO_PICKER_PLAN = PomodoroPlan(PomodoroLayout.WideShort, 0, false)
 
 private fun mockTitleLines(layout: PomodoroLayout): Int = if (layout == PomodoroLayout.Wide) 1 else 2
 
@@ -171,19 +181,28 @@ private fun pomoNeededHeight(
 internal fun pomoPickBoxNoLabelDp(titleLineDp: Float): Float =
     max(WIDGET_TOUCH_SIZE.value, titleLineDp + (POMO_PICK_FRAME * 2 + POMO_PICK_PAD_TOP + POMO_PICK_PAD_BOTTOM).value)
 
+/** 이름 줄을 뺀 넓은 변형 전체 높이 */
+internal fun pomoWideNoLabelHeight(titleLineDp: Float): Dp =
+    pomodoroContentHeight(PomodoroLayout.Wide) - pomoPickHeight(1) + POMO_PICK_TOP + pomoPickBoxNoLabelDp(titleLineDp).dp
+
 internal fun pomoTitleLines(layout: PomodoroLayout, effectiveHeight: Dp, labelLineDp: Float, titleLineDp: Float): Int =
     if (layout != PomodoroLayout.Wide && pomoNeededHeight(layout, labelLineDp, titleLineDp, 2, true) <= effectiveHeight) 2 else 1
 
 /**
  * 글자를 키운 기기에서만 칸을 줄인다 — 100%는 시안 그대로다. 줄 높이는 그리는 쪽이 TypedValue(안드로이드 14 비선형 확대 포함)로 잰다.
- * 세로 배치에 제목 한 줄도 들지 않으면 큰 시간을 뺀 작은 변형, 넓은 변형은 이름 줄("집중할 일")을 뺀다.
+ * 세로 배치에 제목 한 줄도 들지 않으면 큰 시간을 뺀 작은 변형, 넓은 변형은 이름 줄("집중할 일")을 빼고 그래도 넘치면 칸을 뺀다.
  */
 internal fun pomodoroPlanFor(effective: DpSize, fontScale: Float, labelLineDp: Float, titleLineDp: Float): PomodoroPlan {
     val layout = pomodoroLayoutFor(effective)
+    if (layout == PomodoroLayout.WideShort) return NO_PICKER_PLAN
     if (fontScale <= 1f || layout == PomodoroLayout.ResizeRequired) return PomodoroPlan(layout, mockTitleLines(layout), true)
     val height = effective.height
     if (layout == PomodoroLayout.Wide) {
-        return PomodoroPlan(layout, 1, pomoNeededHeight(layout, labelLineDp, titleLineDp, 1, true) <= height)
+        return when {
+            pomoNeededHeight(layout, labelLineDp, titleLineDp, 1, true) <= height -> PomodoroPlan(layout, 1, true)
+            pomoWideNoLabelHeight(titleLineDp) <= height -> PomodoroPlan(layout, 1, false)
+            else -> NO_PICKER_PLAN
+        }
     }
     val fitted = if (layout == PomodoroLayout.Tall && pomoNeededHeight(layout, labelLineDp, titleLineDp, 1, true) > height) {
         PomodoroLayout.Compact
@@ -351,9 +370,11 @@ private fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, effe
         Column(modifier = GlanceModifier.fillMaxSize().padding(bottom = POMO_PAD_BOTTOM)) {
             PomoTopBar(view, theme, innerWidthDp)
             Spacer(GlanceModifier.defaultWeight())
-            PomoPicker(view, p, plan.titleLines, plan.pickLabel, if (plan.pickLabel) null else pomoPickBoxNoLabelDp(titleLineDp))
-            Spacer(GlanceModifier.defaultWeight())
-            if (layout == PomodoroLayout.Wide) {
+            if (layout != PomodoroLayout.WideShort) {
+                PomoPicker(view, p, plan.titleLines, plan.pickLabel, if (plan.pickLabel) null else pomoPickBoxNoLabelDp(titleLineDp))
+                Spacer(GlanceModifier.defaultWeight())
+            }
+            if (layout == PomodoroLayout.Wide || layout == PomodoroLayout.WideShort) {
                 PomoWideRow(view, theme, nowMs, innerWidthDp)
             } else {
                 if (layout == PomodoroLayout.Tall) {

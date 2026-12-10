@@ -53,12 +53,14 @@ class PomodoroWidgetLayoutTest {
     private val break2 = timeline(4)[3]
 
     @Test
-    fun `pomodoroLayoutFor는 세로·넓은·작은 순서로 맞는 첫 단계를 고른다`() {
+    fun `pomodoroLayoutFor는 세로·작은·넓은·작은 넓은 순서로 맞는 첫 단계를 고른다`() {
         assertEquals(PomodoroLayout.Tall, pomodoroLayoutFor(size(180f, 260f)))
         assertEquals(PomodoroLayout.Wide, pomodoroLayoutFor(size(250f, 170f)))
         assertEquals(PomodoroLayout.Wide, pomodoroLayoutFor(size(320f, 170f)))
         assertEquals(PomodoroLayout.Tall, pomodoroLayoutFor(size(250f, 258f)))
         assertEquals(PomodoroLayout.Compact, pomodoroLayoutFor(size(200f, 224f)))
+        assertEquals(PomodoroLayout.Compact, pomodoroLayoutFor(size(250f, 224f)))
+        assertEquals(PomodoroLayout.WideShort, pomodoroLayoutFor(size(250f, 150f)))
         assertEquals(PomodoroLayout.ResizeRequired, pomodoroLayoutFor(size(180f, 170f)))
         assertEquals(PomodoroLayout.ResizeRequired, pomodoroLayoutFor(size(163f, 214f)))
         assertEquals(PomodoroLayout.ResizeRequired, pomodoroLayoutFor(size(164f, 213f)))
@@ -66,15 +68,51 @@ class PomodoroWidgetLayoutTest {
 
     @Test
     fun `단계 높이 경계는 시안 블록 높이 합이다`() {
-        listOf(PomodoroLayout.Tall, PomodoroLayout.Wide, PomodoroLayout.Compact).forEach { layout ->
+        PomodoroLayout.values().filter { it != PomodoroLayout.ResizeRequired }.forEach { layout ->
             val h = pomodoroContentHeight(layout)
             val w = pomodoroMinWidth(layout)
             assertEquals(layout, pomodoroLayoutFor(DpSize(w, h)))
             assertTrue(layout.name, pomodoroLayoutFor(DpSize(w, h - 1.dp)) != layout)
             assertTrue(layout.name, pomodoroLayoutFor(DpSize(w - 1.dp, h)) != layout)
         }
-        assertEquals(PomodoroLayout.Wide, pomodoroLayoutFor(size(250f, 163f)))
-        assertEquals(PomodoroLayout.ResizeRequired, pomodoroLayoutFor(size(250f, 162f)))
+        val wide = pomodoroMinWidth(PomodoroLayout.Wide)
+        assertEquals(PomodoroLayout.Wide, pomodoroLayoutFor(DpSize(wide, pomodoroContentHeight(PomodoroLayout.Wide))))
+        assertEquals(PomodoroLayout.WideShort, pomodoroLayoutFor(DpSize(wide, pomodoroContentHeight(PomodoroLayout.Wide) - 0.5.dp)))
+        assertEquals(PomodoroLayout.WideShort, pomodoroLayoutFor(DpSize(wide, pomodoroContentHeight(PomodoroLayout.WideShort))))
+        assertEquals(
+            PomodoroLayout.ResizeRequired,
+            pomodoroLayoutFor(DpSize(wide, pomodoroContentHeight(PomodoroLayout.WideShort) - 0.5.dp)),
+        )
+    }
+
+    @Test
+    fun `삼성 hsResizeRatio 0_8 실효 크기에도 맞는 단계가 있다`() {
+        // 4×2 보고 423×179 → 실효 338×143: 넓은 변형 높이에 못 미쳐 집중할 일 칸을 뺀다
+        val wide4x2 = effectiveWidgetSize(size(423f, 179f), 0.8f)
+        assertTrue(wide4x2.height < pomodoroContentHeight(PomodoroLayout.Wide))
+        assertEquals(PomodoroLayout.WideShort, pomodoroLayoutFor(wide4x2))
+        assertEquals(PomodoroPlan(PomodoroLayout.WideShort, 0, false), plan(423f * 0.8f, 179f * 0.8f, 1.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.WideShort, 0, false), plan(423f * 0.8f, 179f * 0.8f, 1.3f))
+
+        // 3×3 보고 약 317×268 → 실효 약 254×214: 세로 높이에는 못 미치고 작은 변형이 든다
+        val square3x3 = effectiveWidgetSize(size(317f, 268f), 0.8f)
+        assertTrue(square3x3.height < pomodoroContentHeight(PomodoroLayout.Tall))
+        assertEquals(PomodoroLayout.Compact, pomodoroLayoutFor(square3x3))
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, true), plan(317f * 0.8f, 268f * 0.8f, 1.3f))
+    }
+
+    @Test
+    fun `작은 넓은 변형은 넓은 변형에서 집중할 일 칸만 뺀 높이이고 재생바 줄은 버튼 줄 안에 든다`() {
+        assertEquals(
+            POMO_TOP_H + POMO_WIDE_ROW_TOP + POMO_BTN_H + POMO_PAD_BOTTOM,
+            pomodoroContentHeight(PomodoroLayout.WideShort),
+        )
+        assertEquals(
+            pomodoroContentHeight(PomodoroLayout.Wide) - pomoPickHeight(1),
+            pomodoroContentHeight(PomodoroLayout.WideShort),
+        )
+        assertEquals(pomodoroMinWidth(PomodoroLayout.Wide), pomodoroMinWidth(PomodoroLayout.WideShort))
+        assertTrue(POMO_BAR_H + POMO_BAR_LABEL_H <= POMO_BTN_H)
     }
 
     @Test
@@ -119,15 +157,26 @@ class PomodoroWidgetLayoutTest {
     @Test
     fun `넓은 변형은 글자를 키워 한 줄 칸이 넘치면 집중할 일 이름 줄을 뺀다`() {
         assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, false), plan(250f, 170f, 1.3f))
-        assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, true), plan(250f, 220f, 1.3f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, true), plan(250f, 200f, 1.3f))
+    }
+
+    @Test
+    fun `넓은 변형은 이름 줄을 빼고도 칸이 넘치면 작은 넓은 변형이다`() {
+        val title = pomoLineDp(POMO_PICK_TITLE_SP * 2.0f)
+        val height = pomodoroContentHeight(PomodoroLayout.Wide).value
+        assertTrue(pomoWideNoLabelHeight(title).value > height)
+        assertEquals(PomodoroPlan(PomodoroLayout.WideShort, 0, false), plan(250f, height, 2.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, false), plan(250f, pomoWideNoLabelHeight(title).value, 2.0f))
     }
 
     @Test
     fun `이름 줄을 뺀 넓은 변형 칸은 48 이상이고 시안 넓은 높이에 든다`() {
         listOf(1.3f, 2.0f).forEach { scale ->
-            val box = pomoPickBoxNoLabelDp(pomoLineDp(POMO_PICK_TITLE_SP * scale))
+            val title = pomoLineDp(POMO_PICK_TITLE_SP * scale)
+            val box = pomoPickBoxNoLabelDp(title)
             assertTrue("$scale", box >= WIDGET_TOUCH_SIZE.value)
             val total = POMO_TOP_H + POMO_PICK_TOP + box.dp + POMO_WIDE_ROW_TOP + POMO_BTN_H + POMO_PAD_BOTTOM
+            assertEquals("$scale", total.value, pomoWideNoLabelHeight(title).value, 0.001f)
             assertTrue("$scale $total", total <= POMO_MOCK_WIDE.height)
         }
     }
@@ -161,6 +210,7 @@ class PomodoroWidgetLayoutTest {
         assertEquals(WIDGET_TOUCH_SIZE, pomoSideButtonWidth(PomodoroLayout.Tall))
         assertEquals(44.dp, pomoSideButtonWidth(PomodoroLayout.Wide))
         assertEquals(44.dp, pomoSideButtonWidth(PomodoroLayout.Compact))
+        assertEquals(44.dp, pomoSideButtonWidth(PomodoroLayout.WideShort))
         assertEquals(52.dp, POMO_BTN_H)
         assertTrue(POMO_PLAY >= WIDGET_TOUCH_SIZE)
         // 작은 변형 최소 폭은 버튼 줄이 정한다
