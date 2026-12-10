@@ -1,5 +1,5 @@
 {
-  "about": "브레인덤프 v2 항목 규칙의 공유 경우. 서버(DumpParentPlanTest·DumpPairingTest·DumpSplitterTest), 웹(dumpItems.test.js), 앱(items.test.ts)이 모두 이 파일을 읽는다(scenarios는 웹·앱만). 기대값을 테스트에 옮겨 적지 말고 여기서 읽는다.",
+  "about": "브레인덤프 v2 항목 규칙의 공유 경우. 서버(DumpParentPlanTest·DumpPairingTest·DumpSplitterTest), 웹(dumpItems.test.js), 앱(items.test.ts)이 모두 이 파일을 읽는다(scenarios·minutesCases·clientItemCases는 웹·앱만). 기대값을 테스트에 옮겨 적지 말고 여기서 읽는다.",
   "parentCasesAbout": "items는 결과 화면 항목이다(selected가 없으면 true). 확정 본문에는 고른 항목만 실린다. parentKey는 종류에 아이디어가 있을 때만 idea.parentKey가 된다. expected.parentOf는 확정 본문의 아이디어 항목마다 최종 부모다(null = 뿌리). 부모가 본문에 있고(고른 상태), 종류에 아이디어가 있고, 자기 자신이 아니고, 순환에 들지 않을 때만 잇는다. 순환에 든 항목은 모두 뿌리다. 깊이 3(뿌리 = 1)을 넘으면 깊이 2 조상 밑으로 옮긴다. 웹·앱 buildTree의 배치와 같아야 한다. expected.saveOrder는 서버 저장 순서다. 뿌리를 요청 순서로 놓고 각 항목 바로 뒤에 그 자식을 요청 순서로 깊이 우선으로 놓는다(buildTree를 깊이 우선으로 펼쳐 고른 아이디어 항목만 남긴 순서).",
   "parentCases": [
     {
@@ -189,6 +189,42 @@
       "name": "고르지_않은_자식도_고른_부모_밑에_남는다",
       "edits": [{"key": "i5", "selected": false}],
       "expected": {"parentOf": {"i5": "i3"}}
+    }
+  ],
+  "minutesCasesAbout": "결과 화면 예상 시간 칸 글자(input)를 estimatedMinutes로 읽은 값(웹 dumpItems minutesFromInput·앱 items minutesFromInput). 웹·앱만 읽는다. 숫자만 남겨 앞 4자리를 읽고, 서버 확정 한도(1–1,440분) 밖은 보내지 않는다 — 0은 null(비움), 1,440을 넘으면 1,440이다.",
+  "minutesCases": [
+    {"name": "빈_칸은_null", "input": "", "expected": null},
+    {"name": "숫자가_없으면_null", "input": "분", "expected": null},
+    {"name": "0은_null", "input": "0", "expected": null},
+    {"name": "0만_여럿이어도_null", "input": "000", "expected": null},
+    {"name": "1분", "input": "1", "expected": 1},
+    {"name": "앞의_0은_무시", "input": "007", "expected": 7},
+    {"name": "숫자_아닌_글자는_뺀다", "input": "4a5", "expected": 45},
+    {"name": "쉼표와_단위도_뺀다", "input": "1,200분", "expected": 1200},
+    {"name": "1440은_그대로", "input": "1440", "expected": 1440},
+    {"name": "1441은_1440", "input": "1441", "expected": 1440},
+    {"name": "9999는_1440", "input": "9999", "expected": 1440},
+    {"name": "다섯째_자리부터는_읽지_않는다", "input": "12345", "expected": 1234}
+  ],
+  "clientItemCasesAbout": "서버 항목(server, extract·GET 응답 items 원소)을 결과 화면 항목으로 옮긴 값(웹 toClientItems·앱 toClientItems). 웹·앱만 읽는다. expected의 있는 칸만 본다. 카테고리가 null이거나 없으면 null로 둔다 — 기타로 바꾸지 않는다(확정하면 서버가 기타로 저장한다). 옮긴 항목은 결과 임시 저장에서 되읽어도 항목 모양 검사(isClientItem)를 지난다.",
+  "clientItemCases": [
+    {
+      "name": "카테고리_null은_null로_둔다",
+      "server": {
+        "key": "i1", "kind": "BOTH", "sourceSegments": [2],
+        "task": {"title": "보고서 내기", "description": null, "deadline": null, "estimatedMinutes": 30, "priorityScore": 0.5, "category": null},
+        "idea": {"title": "보고서 구성", "content": null, "category": null, "parentKey": null}
+      },
+      "expected": {"task": {"category": null}, "idea": {"category": null}}
+    },
+    {
+      "name": "카테고리가_없으면_null",
+      "server": {
+        "key": "i2", "kind": "IDEA", "sourceSegments": [3],
+        "task": null,
+        "idea": {"title": "모임 열기", "content": "한 달에 한 번", "parentKey": null}
+      },
+      "expected": {"task": null, "idea": {"category": null, "content": "한 달에 한 번"}}
     }
   ],
   "mock": {

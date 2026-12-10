@@ -15,11 +15,11 @@ import { parseDate } from './dates'
  * @property {'TODAY'|'NONE'|'CUSTOM'} deadlineMode
  * @property {number|null} estimatedMinutes
  * @property {number|null} priorityScore
- * @property {string} category
+ * @property {string|null} category null은 서버가 정하지 못한 값이다. 그대로 확정하면 서버가 기타로 저장한다.
  * @typedef {object} IdeaEdit
  * @property {string} title
  * @property {string} content
- * @property {string} category
+ * @property {string|null} category
  * @property {string|null} parentKey 사용자가 고른 머리글. 실제로 잇는 부모는 effectiveParentKey다.
  * @typedef {object} ClientItem
  * @property {string} key 서버 항목은 i1…, 구제한 항목은 c1…
@@ -36,9 +36,26 @@ const MAX_DEPTH = 3
 export const MAX_TITLE_LENGTH = 200
 export const MAX_TASK_DESCRIPTION_LENGTH = 1000
 export const MAX_IDEA_CONTENT_LENGTH = 5000
+export const MAX_ESTIMATED_MINUTES = 1440
 
 export const hasTask = (kind) => kind !== 'IDEA'
 export const hasIdea = (kind) => kind !== 'TASK'
+
+/** 머리 칸 — 할 일이 있으면 할 일, 없으면 아이디어. 접힌 행 제목·아이콘과 근거 강조색이 이 칸을 쓴다. */
+export const leadPart = (item) => item.task ?? item.idea
+
+/**
+ * 예상 시간 칸 글자 → estimatedMinutes. 숫자만 앞 4자리를 읽고, 서버 한도(1–1,440분) 밖은 보내지 않는다 —
+ * 0은 비우고(null) 1,440을 넘으면 1,440이다.
+ * @param {string} text
+ * @returns {number|null}
+ */
+export function minutesFromInput(text) {
+  const digits = String(text ?? '').replace(/\D/g, '').slice(0, 4)
+  const minutes = digits === '' ? 0 : Number(digits)
+  if (minutes < 1) return null
+  return Math.min(minutes, MAX_ESTIMATED_MINUTES)
+}
 
 const pad = (value) => String(value).padStart(2, '0')
 
@@ -83,12 +100,12 @@ export function toClientItems(serverItems, now) {
       deadlineMode: deadlineModeOf(task.deadline, now),
       estimatedMinutes: task.estimatedMinutes ?? null,
       priorityScore: task.priorityScore ?? null,
-      category: task.category,
+      category: task.category ?? null,
     } : null,
     idea: hasIdea(kind) && idea ? {
       title: idea.title,
       content: idea.content ?? '',
-      category: idea.category,
+      category: idea.category ?? null,
       parentKey: idea.parentKey ?? null,
     } : null,
   }))
@@ -353,12 +370,12 @@ const isNumberOrNull = (value) => value === null || (typeof value === 'number' &
 function isTaskEdit(task) {
   return isObject(task) && isString(task.title) && isStringOrNull(task.description)
     && isStringOrNull(task.deadline) && DEADLINE_MODES.has(task.deadlineMode)
-    && isNumberOrNull(task.estimatedMinutes) && isNumberOrNull(task.priorityScore) && isString(task.category)
+    && isNumberOrNull(task.estimatedMinutes) && isNumberOrNull(task.priorityScore) && isStringOrNull(task.category)
 }
 
 function isIdeaEdit(idea) {
   return isObject(idea) && isString(idea.title) && isString(idea.content)
-    && isString(idea.category) && isStringOrNull(idea.parentKey)
+    && isStringOrNull(idea.category) && isStringOrNull(idea.parentKey)
 }
 
 /** 임시 저장에서 되읽은 값이 ClientItem 모양인지. 깨진 항목은 묶음·확정 본문에서 예외를 내므로 쓰기 전에 거른다. */

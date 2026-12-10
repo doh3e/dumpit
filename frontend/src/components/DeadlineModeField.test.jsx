@@ -53,9 +53,4 @@ describe('DeadlineModeField', () => {
     fireEvent.change(screen.getByLabelText('마감 시간'), { target: { value: '2026-12-12T00:00' } })
     expect(onDeadlineChange.mock.calls[0][0].target.value).toBe('2026-12-12T23:59')
   })
-
-  it('modes를 넘기면 단추가 터치 목표 48(min-h-12)을 갖는다', () => {
-    render(<DeadlineModeField {...base} modes={['TODAY', 'NONE', 'CUSTOM']} />)
-    screen.getAllByRole('button').forEach((b) => expect(b.className).toContain('min-h-12'))
-  })
 })

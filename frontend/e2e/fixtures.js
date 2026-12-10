@@ -70,8 +70,16 @@ function fulfillJson(route, status, body) {
   })
 }
 
-// 서버 BrainDumpV2 응답 모양(View: dumpId·stage·text·segments·items·extractAttempts·createdAt).
-function dumpView(dump, { withItems }) {
+// 서버 GlobalExceptionHandler 오류 본문(timestamp·status·code·error + DetailedApiException 세부 칸).
+export function apiError(status, code, error, details = {}) {
+  return { timestamp: '2026-12-10T09:00:00', status, code, error, ...details }
+}
+
+const isDone = (dump) => dump.stage === 'EXTRACTED' || dump.stage === 'CONFIRMED'
+
+// 서버 DumpV2View(201·재사용 200·GET). items·truncated는 뽑기가 끝난 덤프에만, refunded는 시도를 다 쓰고
+// 실패한 덤프에만 있다(UnifiedDumpServiceImpl.view).
+function dumpView(dump) {
   const view = {
     dumpId: dump.dumpId,
     stage: dump.stage,
@@ -80,17 +88,23 @@ function dumpView(dump, { withItems }) {
     extractAttempts: dump.extractAttempts,
     createdAt: DUMP_SAMPLE.now,
   }
-  if (withItems && dump.stage === 'EXTRACTED') {
+  if (isDone(dump)) {
     view.items = DUMP_SAMPLE.items
     view.truncated = false
   }
+  if (dump.stage === 'EXTRACT_FAILED' && dump.extractAttempts >= 2) view.refunded = true
   return view
 }
 
+// 서버 DumpItemsResponse(extract 200)
+const itemsResponse = (dump) => ({ dumpId: dump.dumpId, stage: dump.stage, items: DUMP_SAMPLE.items, truncated: false })
+
 function ownedDump(state, dumpId) {
   const dump = state.dumps.get(dumpId)
-  if (!dump) return { error: [404, { code: 'DUMP_NOT_FOUND', error: '정리 기록을 찾을 수 없습니다.' }] }
-  if (dump.owner !== state.user?.email) return { error: [403, { error: '해당 정리 기록에 접근할 수 없습니다.' }] }
+  if (!dump) return { error: [404, apiError(404, 'NOT_FOUND', '브레인덤프를 찾을 수 없습니다.')] }
+  if (dump.owner !== state.user?.email) {
+    return { error: [403, apiError(403, 'FORBIDDEN', '이 브레인덤프에 접근할 권한이 없습니다.')] }
+  }
   return { dump }
 }
 
@@ -104,9 +118,11 @@ async function handleDumpApi(route, state, request, url, body) {
   const method = request.method()
   if (url.pathname === '/api/brain-dump/v2' && method === 'POST') {
     const text = String(body?.rawText ?? '').trim()
-    if (text.length > 1500) return handled(route, 400, { code: 'DUMP_TOO_LONG', error: '1,500자까지 쓸 수 있어요.' })
+    if (text.length > 1500) {
+      return handled(route, 400, apiError(400, 'DUMP_TOO_LONG', '1,500자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.'))
+    }
     const reused = state.dumpByRequestId.get(body?.requestId)
-    if (reused) return handled(route, 200, dumpView(state.dumps.get(reused), { withItems: true }))
+    if (reused) return handled(route, 200, dumpView(state.dumps.get(reused)))
     const failure = takeNext(state.failures, 'classify')
     if (failure) return handled(route, failure.status, failure.body)
     const dump = {
@@ -118,7 +134,7 @@ async function handleDumpApi(route, state, request, url, body) {
     }
     state.dumps.set(dump.dumpId, dump)
     state.dumpByRequestId.set(body?.requestId, dump.dumpId)
-    return handled(route, 201, dumpView(dump, { withItems: false }))
+    return handled(route, 201, dumpView(dump))
   }
 
   const match = /^\/api\/brain-dump\/([^/]+)(?:\/(extract|confirm-v2))?$/.exec(url.pathname)
@@ -127,9 +143,11 @@ async function handleDumpApi(route, state, request, url, body) {
   const { dump, error } = ownedDump(state, dumpId)
   if (error) return handled(route, ...error)
 
-  if (!action && method === 'GET') return handled(route, 200, dumpView(dump, { withItems: true }))
+  if (!action && method === 'GET') return handled(route, 200, dumpView(dump))
 
   if (action === 'extract' && method === 'POST') {
+    // 끝난 덤프(확정한 덤프 포함)는 다시 뽑지 않고 저장된 결과를 지금 단계로 돌려준다
+    if (isDone(dump)) return handled(route, 200, itemsResponse(dump))
     const deferred = takeNext(state.deferred, 'extract')
     if (deferred) await deferred.promise
     const failure = takeNext(state.failures, 'extract')
@@ -140,12 +158,12 @@ async function handleDumpApi(route, state, request, url, body) {
     }
     dump.stage = 'EXTRACTED'
     dump.extractAttempts += 1
-    return handled(route, 200, { stage: 'EXTRACTED', items: DUMP_SAMPLE.items, truncated: false })
+    return handled(route, 200, itemsResponse(dump))
   }
 
   if (action === 'confirm-v2' && method === 'POST') {
     if (dump.stage === 'CONFIRMED') {
-      return handled(route, 409, { code: 'DUMP_ALREADY_CONFIRMED', error: '이미 만든 정리예요.' })
+      return handled(route, 409, apiError(409, 'DUMP_ALREADY_CONFIRMED', '이미 만든 정리예요.'))
     }
     const failure = takeNext(state.failures, 'confirm')
     if (failure) return handled(route, failure.status, failure.body)

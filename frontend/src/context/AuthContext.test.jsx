@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from './AuthContext'
 import { useAuth } from '../hooks/useAuth'
 import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
+import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
 
 const mocks = vi.hoisted(() => ({
   applySkins: vi.fn(),
@@ -175,6 +176,26 @@ describe('AuthProvider 계정 수명', () => {
     expect(mocks.clearDraft).toHaveBeenCalledWith('a@example.com')
     expect(mocks.resetUserSettings).toHaveBeenCalled()
     expect(screen.getByText('anonymous')).toBeInTheDocument()
+  })
+
+  it('로그아웃하면 그 계정의 결과 초안 v2와 보내는 중 표식을 지우고 다른 계정 것은 둔다', async () => {
+    localStorage.clear()
+    mocks.get.mockResolvedValueOnce({ data: { email: 'a@example.com', equipments: {} } })
+    await renderProvider()
+    const draft = { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 }
+    writeResultDraft('a@example.com', draft)
+    writeResultDraft('b@example.com', draft)
+    writePendingDump('a@example.com', { requestId: 'r1', textHash: textHash('글') })
+    writePendingDump('b@example.com', { requestId: 'r2', textHash: textHash('글') })
+
+    await act(async () => { await auth.logout() })
+
+    expect(readResultDraft('a@example.com')).toBeNull()
+    expect(readPendingDump('a@example.com')).toBeNull()
+    expect(readResultDraft('b@example.com')).toMatchObject({ dumpId: 'd1' })
+    expect(readPendingDump('b@example.com')).toMatchObject({ requestId: 'r2' })
+    expect(mocks.clearDraft).toHaveBeenCalledWith('a@example.com')
+    expect(window.alert).not.toHaveBeenCalled()
   })
 
   it('로그아웃 초안 삭제 실패를 인증 실패로 바꾸지 않고 reload 전에 알린다', async () => {

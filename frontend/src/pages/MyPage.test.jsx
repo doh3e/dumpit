@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import MyPage from './MyPage'
 import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
+import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -202,6 +203,27 @@ describe('MyPage', () => {
     expect(within(dialog).getByRole('heading', { level: 2, name: '회원 탈퇴' })).toHaveClass('font-galmuri')
     expect(within(dialog).getByRole('button', { name: '취소' })).toHaveClass('btn-refined')
     expect(within(dialog).getByRole('button', { name: '탈퇴' })).toHaveClass('btn-refined', 'btn-refined-danger')
+  })
+
+  it('탈퇴 성공 뒤 그 계정의 결과 초안 v2와 보내는 중 표식을 지우고 다른 계정 것은 둔다', async () => {
+    localStorage.clear()
+    const draft = { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 }
+    writeResultDraft('tester@example.com', draft)
+    writeResultDraft('other@example.com', draft)
+    writePendingDump('tester@example.com', { requestId: 'r1', textHash: textHash('글') })
+    writePendingDump('other@example.com', { requestId: 'r2', textHash: textHash('글') })
+    renderPage()
+    await screen.findByRole('heading', { name: '마이페이지' })
+    fireEvent.click(screen.getByRole('button', { name: '회원 탈퇴' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: '회원 탈퇴' })).getByRole('button', { name: '탈퇴' }))
+
+    await waitFor(() => expect(mocks.delete).toHaveBeenCalledWith('/me/account'))
+    await waitFor(() => expect(readResultDraft('tester@example.com')).toBeNull())
+    expect(readPendingDump('tester@example.com')).toBeNull()
+    expect(readResultDraft('other@example.com')).toMatchObject({ dumpId: 'd1' })
+    expect(readPendingDump('other@example.com')).toMatchObject({ requestId: 'r2' })
+    expect(mocks.clearDraft).toHaveBeenCalledWith('tester@example.com')
+    expect(window.alert).not.toHaveBeenCalled()
   })
 
   it('탈퇴 성공 뒤 해당 계정 초안을 지우고 삭제 실패도 탈퇴 실패로 바꾸지 않는다', async () => {

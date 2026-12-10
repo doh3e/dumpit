@@ -718,6 +718,7 @@ body {
     font-size: .9375rem;
     line-height: 1.8;
     white-space: pre-wrap;
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
 
@@ -754,6 +755,8 @@ body {
     font-size: .9375rem;
     line-height: 1.9;
     white-space: pre-wrap;
+    /* 한글을 낱자에서 끊지 않는다("아 졸 / 려"). 한 줄보다 긴 덩어리만 overflow-wrap이 가른다 */
+    word-break: keep-all;
     overflow-wrap: anywhere;
   }
   .dump-ohint { margin-top: 10px; }
@@ -804,10 +807,12 @@ body {
   /* 둘 다(접힘): 할 일·아이디어 두 줄, 줄마다 아이콘 · 꼬리표 · 제목 · 요약 */
   .dump-both .dump-bls { grid-column: 2 / 4; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .dump-bl { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-  .dump-blm { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+  /* 요약이 제목 옆에 다 들어가지 않으면 제목 아래 줄로 내린다 — 결과 열(1280에서 546px)에서 종류 토글 옆에 남는
+     폭으로는 둘 다의 요약이 "…"로 잘린다. 아래 줄에서도 넘치면 그때만 자른다 */
+  .dump-blm { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
   .dump-blt { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; margin: 0; }
   .dump-blt .dump-ttl { font-size: .90625rem; }
-  .dump-blm .dump-meta { flex: 1 1 0; }
+  .dump-blm .dump-meta { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 
   /* 종류 토글·마감 모드 = 탭 띠(.px-strip·.px-tab)를 작게 */
   .dump-kt { display: inline-flex; flex: none; align-self: start; gap: 2px; padding: 2px; background: var(--chip); }

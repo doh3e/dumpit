@@ -1,5 +1,6 @@
-import { isClientItem } from '../utils/dumpItems'
+import { isClientItem, sortByFirstSource } from '../utils/dumpItems'
 
+// 앱 mobile/src/brainDump/resultDraft.ts와 같은 규칙·키·모양이다. 한쪽을 바꾸면 다른 쪽도 바꾼다.
 export const RESULT_DRAFT_PREFIX = 'dumpit:brain-dump-result:v2:'
 export const RESULT_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -134,12 +135,5 @@ export function applyResultDraft(clientItems, draft) {
     return edit !== null && edit.key === item.key && isClientItem(edit) ? edit : item
   })
   const added = draft.added.filter((item) => isClientItem(item) && !serverKeys.has(item.key))
-  return [...merged, ...added]
-    .map((item, index) => ({ item, index }))
-    .sort((a, b) => {
-      const x = Math.min(...(a.item.sourceSegments ?? []))
-      const y = Math.min(...(b.item.sourceSegments ?? []))
-      return x === y ? a.index - b.index : x < y ? -1 : 1
-    })
-    .map(({ item }) => item)
+  return sortByFirstSource([...merged, ...added])
 }

@@ -11,7 +11,7 @@ import { useAuth } from '../hooks/useAuth'
 import useDarkTheme from '../hooks/useDarkTheme'
 import useDumpFlow from '../hooks/useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
-import { readPendingDump, textHash } from '../services/brainDumpPending'
+import { matchesPending, readPendingDump } from '../services/brainDumpPending'
 import { PLANET_SPRITES, spriteFor } from '../shop/registry'
 import { announce } from '../utils/announce'
 import { doneMessage } from '../utils/dumpFlow'
@@ -55,7 +55,7 @@ function saveText(accountKey, text) {
 function isFreeResend(accountKey, text) {
   const trimmed = text.trim()
   if (!accountKey || trimmed === '') return false
-  return readPendingDump(accountKey)?.textHash === textHash(trimmed)
+  return matchesPending(readPendingDump(accountKey), trimmed)
 }
 
 /** 결과(시안 A3·A4): 왼쪽 원문 판, 오른쪽 항목 목록, 아래 만들기 줄. clock은 useDumpFlow의 시계다. */

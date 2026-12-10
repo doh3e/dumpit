@@ -5,15 +5,15 @@ import PixelIcon from '../common/PixelIcon'
 import { getCategory } from '../../constants/categories'
 import { formatDueLabel } from '../../utils/dates'
 import { MOVED_NOTICE } from '../../utils/dumpFlow'
-import { highlightColor } from '../../utils/dumpItems'
+import { highlightColor, leadPart } from '../../utils/dumpItems'
 
 const KINDS = [['TASK', '할 일'], ['IDEA', '아이디어'], ['BOTH', '둘 다']]
 
 // 머리줄에서 이 요소들을 누르면 그 요소의 일만 한다(펼치기·접기 아님).
 const OWN_CLICK = 'button, input, select, textarea, a, label'
 
-const itemTitle = (item) => (item.task ?? item.idea).title
-const itemCategory = (item) => (item.task ?? item.idea).category
+const itemTitle = (item) => leadPart(item).title
+const itemCategory = (item) => leadPart(item).category
 
 export function KindToggle({ title, kind, onKind }) {
   return (

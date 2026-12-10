@@ -84,6 +84,17 @@ describe('브레인덤프 결과 조작 자리', () => {
   it('초점이_머리줄·만들기_줄_밑에_숨지_않는다', () => {
     expect(declarationsFor('.dump-result :is(.dump-it, button, input, select, textarea)')['scroll-margin']).toBe('96px 0 88px')
   })
+
+  it('원문_판과_남긴_글은_한글을_낱자에서_끊지_않는다', () => {
+    for (const selector of ['.dump-orig', '.dump-keep']) {
+      expect(declarationsFor(selector)).toMatchObject({ 'word-break': 'keep-all', 'overflow-wrap': 'anywhere' })
+    }
+  })
+
+  it('둘_다_접힌_행의_요약은_제목_옆에_안_들어가면_아래_줄로_내린다', () => {
+    expect(declarationsFor('.dump-blm')['flex-wrap']).toBe('wrap')
+    expect(declarationsFor('.dump-blm .dump-meta')).toMatchObject({ flex: '1 1 auto', 'min-width': '0' })
+  })
 })
 
 describe('브레인덤프 만들기 줄', () => {
@@ -100,6 +111,33 @@ describe('브레인덤프 만들기 줄', () => {
       atRule.walkRules('.dump-mkerr', (rule) => rule.walkDecls('flex-basis', (decl) => narrow.push(decl.value)))
     })
     expect(narrow).toEqual(['100%'])
+  })
+})
+
+describe('브레인덤프 근거 강조(.dump-hl)', () => {
+  it('원문 판(카드) 위 강조 바탕에서 본문 글자가 8개 테마 × 라이트·다크 × 고대비에서 4.5:1 이상', () => {
+    expect(declarationsFor('.dump-orig').background).toBe('var(--card)')
+    expect(declarationsFor('.dump-orig').color).toBeUndefined()
+    const light = tintPercent('.dump-hl')
+    const dark = tintPercent('[data-theme="dark"] .dump-hl')
+    const high = tintPercent(':root[data-contrast="high"] .dump-hl')
+    expect([light, dark, high]).toEqual([0.26, 0.24, 0.22])
+    const failures = []
+    for (const background of SKINS) {
+      for (const theme of ['light', 'dark']) {
+        for (const contrast of ['normal', 'high']) {
+          const resolve = palette({ background, theme, contrast })
+          // 고대비 규칙(:root[data-contrast] .dump-hl)이 다크 규칙보다 특이도가 높아 다크 고대비도 22%다
+          const percent = contrast === 'high' ? high : theme === 'dark' ? dark : light
+          for (const category of TASK_CATEGORIES) {
+            const mark = tint(highlightColor(category.value, theme === 'dark'), resolve('card'), percent)
+            const ratio = contrastRatio(resolve('fg'), mark)
+            if (ratio < 4.5) failures.push(`${background}/${theme}/${contrast}/${category.value} fg ${ratio.toFixed(2)}`)
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([])
   })
 })
 

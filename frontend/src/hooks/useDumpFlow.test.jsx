@@ -21,7 +21,12 @@ vi.mock('../utils/announce', () => ({ announce: mocks.announce }))
 import useDumpFlow, { DRAFT_WRITE_DELAY_MS } from './useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
 import { PENDING_TTL_MS, readPendingDump } from '../services/brainDumpPending'
-import { clearResultDraft, readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
+import {
+  clearResultDraft,
+  readResultDraft,
+  RESULT_DRAFT_PREFIX,
+  writeResultDraft,
+} from '../services/brainDumpResultDraft'
 import { EXTRACT_POLL } from '../services/brainDumpV2'
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../utils/dumpFlow'
 import { toClientItems } from '../utils/dumpItems'
@@ -162,6 +167,57 @@ describe('진행', () => {
     expect(readPendingDump(ACCOUNT)).toBeNull()
     expect(readDraft(ACCOUNT)).toBeNull()
     expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
+  })
+
+  describe('결과 초안을 저장소에 못 쓰면', () => {
+    let spy
+    function blockResultDraftWrites() {
+      const setItem = Storage.prototype.setItem
+      spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function blockResultDraft(key, value) {
+        if (key.startsWith(RESULT_DRAFT_PREFIX)) throw new DOMException('가득 참', 'QuotaExceededError')
+        return setItem.call(this, key, value)
+      })
+    }
+    afterEach(() => spy?.mockRestore())
+
+    it('보내는_중_표식과_v1_초안을_남긴다', async () => {
+      writeDraft(ACCOUNT, TEXT)
+      respond('create', ok(classified(), 201))
+      blockResultDraftWrites()
+      const { result } = mount()
+
+      await startFlow(result)
+
+      expect(result.current.state.phase).toBe('extracting')
+      expect(readResultDraft(ACCOUNT)).toBeNull()
+      expect(readPendingDump(ACCOUNT)).toMatchObject({ requestId: requestIds()[0] })
+      expect(readDraft(ACCOUNT)).toMatchObject({ rawText: TEXT })
+    })
+
+    it('이_덤프의_초안이_이미_있으면_표식과_v1_초안을_지운다', async () => {
+      writeDraft(ACCOUNT, TEXT)
+      respond('create', ok(classified(), 200))
+      const { result } = mount()
+      writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 4 })
+      blockResultDraftWrites()
+
+      await startFlow(result)
+
+      expect(readResultDraft(ACCOUNT)).toMatchObject({ dumpId: 'd1', nextClientKey: 4 })
+      expect(readPendingDump(ACCOUNT)).toBeNull()
+      expect(readDraft(ACCOUNT)).toBeNull()
+    })
+  })
+
+  it('뽑기가_이미_확정된_덤프를_돌려주면_초안을_버리고_입력으로', async () => {
+    respond('create', ok(classified(), 201))
+    respond('extract', ok({ ...extracted, stage: 'CONFIRMED' }))
+    const { result } = mount()
+
+    await startFlow(result)
+
+    expect(result.current.state).toMatchObject({ phase: 'input', view: null, items: [] })
+    expect(readResultDraft(ACCOUNT)).toBeNull()
   })
 
   it('같은_requestId가_돌려준_200도_사용량을_새로_읽는다', async () => {

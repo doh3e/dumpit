@@ -297,6 +297,17 @@ describe('편집', () => {
     expect(itemOf('i1').task.estimatedMinutes).toBeNull()
   })
 
+  it('예상_시간은_서버_한도_1–1440분_안의_값만_남긴다', () => {
+    render(<Harness expanded="i1" />)
+    const minutes = screen.getByRole('textbox', { name: '예상 시간' })
+    fireEvent.change(minutes, { target: { value: '0' } })
+    expect(itemOf('i1').task.estimatedMinutes).toBeNull()
+    expect(minutes).toHaveValue('')
+    fireEvent.change(minutes, { target: { value: '2000' } })
+    expect(itemOf('i1').task.estimatedMinutes).toBe(1440)
+    expect(minutes).toHaveValue('1440')
+  })
+
   it('머리글은_없음과_자손이_아닌_아이디어', () => {
     render(<Harness expanded="i3" />)
     const select = screen.getByRole('combobox', { name: '머리글' })

@@ -14,9 +14,11 @@ import {
   insertRescued,
   isClientItem,
   isDimmed,
+  leadPart,
   MAX_IDEA_CONTENT_LENGTH,
   MAX_TASK_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
+  minutesFromInput,
   parentOptions,
   rescueItem,
   sortByFirstSource,
@@ -297,6 +299,28 @@ describe('parentOptions — 공유 경우(dump-item-cases.json)', () => {
 describe('시안 편집 — 공유 경우(dump-item-cases.json scenarios)', () => {
   it.each(cases.scenarios.map((c) => [c.name, c]))('%s', (_name, scenario) => {
     expectScenario(applyEdits(fresh(), scenario.edits), scenario.expected)
+  })
+})
+
+describe('minutesFromInput — 공유 경우(dump-item-cases.json minutesCases)', () => {
+  it.each(cases.minutesCases.map((c) => [c.name, c]))('%s', (_name, minutesCase) => {
+    expect(minutesFromInput(minutesCase.input)).toBe(minutesCase.expected)
+  })
+})
+
+describe('toClientItems — 공유 경우(dump-item-cases.json clientItemCases)', () => {
+  it.each(cases.clientItemCases.map((c) => [c.name, c]))('%s', (_name, itemCase) => {
+    const [item] = toClientItems([itemCase.server], NOW)
+    expect(item).toMatchObject(itemCase.expected)
+    expect(isClientItem(JSON.parse(JSON.stringify(item)))).toBe(true)
+  })
+})
+
+describe('leadPart', () => {
+  it('할_일이_있으면_할_일_없으면_아이디어', () => {
+    const items = fresh()
+    expect(leadPart(find(items, 'i7'))).toBe(find(items, 'i7').task)
+    expect(leadPart(find(items, 'i3'))).toBe(find(items, 'i3').idea)
   })
 })
 

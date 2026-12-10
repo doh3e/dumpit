@@ -1,9 +1,9 @@
-import { test, expect, DUMP_SAMPLE } from './fixtures'
+import { test, expect, apiError, DUMP_SAMPLE } from './fixtures'
 
 // 서버 예시 항목 i10(아이디어)과 그 제목 — 종류 바꿈 시험에 쓴다.
 const I10 = DUMP_SAMPLE.items.find((item) => item.key === 'i10')
 const RESULT_DRAFT_PREFIX = 'dumpit:brain-dump-result:v2:'
-const EXTRACT_FAILED_BODY = { code: 'AI_EXTRACT_FAILED', error: '항목을 뽑다가 멈췄어요.', attemptsLeft: 1 }
+const EXTRACT_FAILED_BODY = apiError(502, 'AI_EXTRACT_FAILED', '항목을 뽑다가 멈췄어요.', { attemptsLeft: 1, refunded: false })
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' })
 
@@ -54,8 +54,8 @@ test('입력 → 정리하기 → 결과 → 종류 바꿈 → 만들기 → 완
 })
 
 test('뽑기가 실패하면 다시 시도로 이어 결과가 나오고, 점수는 한 번만 보낸 요청이다', async ({ page, app }) => {
-  app.allowConsole('error', /status of 500/, 1)
-  app.failNext('extract', 500, EXTRACT_FAILED_BODY)
+  app.allowConsole('error', /status of 502/, 1)
+  app.failNext('extract', 502, EXTRACT_FAILED_BODY)
   await openBrainDump(page)
   await pourOut(page)
 

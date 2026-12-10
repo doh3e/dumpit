@@ -1,13 +1,13 @@
 import path from 'node:path'
-import { test, expect, DUMP_SAMPLE } from './fixtures'
+import { test, expect, apiError, DUMP_SAMPLE } from './fixtures'
 
 // 브레인덤프 화면 캡처(최종 확인용). 상태별 · 폭별 · 모드별로 test-results/dump/<상태>-<폭>-<모드>.png를 남긴다.
 const NOW = '2026-12-10T09:00:00+09:00'
 const I1 = DUMP_SAMPLE.items.find((item) => item.key === 'i1')
 const I7 = DUMP_SAMPLE.items.find((item) => item.key === 'i7')
 const I10 = DUMP_SAMPLE.items.find((item) => item.key === 'i10')
-const EXTRACT_FAILED = { code: 'AI_EXTRACT_FAILED', error: '항목을 뽑다가 멈췄어요.', attemptsLeft: 1 }
-const EXTRACT_EXHAUSTED = { code: 'EXTRACT_EXHAUSTED', error: '정리하지 못했어요. 점수는 돌려드렸어요.', refunded: true }
+const EXTRACT_FAILED = apiError(502, 'AI_EXTRACT_FAILED', '항목을 뽑다가 멈췄어요.', { attemptsLeft: 1, refunded: false })
+const EXTRACT_EXHAUSTED = apiError(410, 'EXTRACT_EXHAUSTED', '정리하지 못했어요. 점수는 돌려드렸어요.', { refunded: true })
 
 const WIDTHS = [
   { name: '1280', width: 1280, height: 800 },
@@ -91,8 +91,8 @@ const STATES = [
   {
     name: '첫실패',
     run: async (page, app) => {
-      app.allowConsole('error', /status of 500/, 1)
-      app.failNext('extract', 500, EXTRACT_FAILED)
+      app.allowConsole('error', /status of 502/, 1)
+      app.failNext('extract', 502, EXTRACT_FAILED)
       await pourOut(page)
       await expect(page.getByRole('button', { name: '다시 시도 (1번 남음)' })).toBeVisible()
     },
@@ -100,9 +100,10 @@ const STATES = [
   {
     name: '두번째실패',
     run: async (page, app) => {
-      app.allowConsole('error', /status of 500/, 2)
-      app.failNext('extract', 500, EXTRACT_FAILED)
-      app.failNext('extract', 500, EXTRACT_EXHAUSTED)
+      app.allowConsole('error', /status of 502/, 1)
+      app.allowConsole('error', /status of 410/, 1)
+      app.failNext('extract', 502, EXTRACT_FAILED)
+      app.failNext('extract', 410, EXTRACT_EXHAUSTED)
       await pourOut(page)
       await page.getByRole('button', { name: '다시 시도 (1번 남음)' }).click()
       await expect(page.getByRole('button', { name: /^처음부터 다시/ })).toBeVisible()

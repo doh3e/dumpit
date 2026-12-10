@@ -51,8 +51,6 @@ export default function DeadlineModeField({
     )
   }
 
-  // 모드를 따로 고른 호출만 터치 목표 48을 맞춘다.
-  const touch48 = modes !== ALL_MODES
   return (
     <div className="space-y-2">
       <span className="block text-xs font-bold text-sub">마감</span>
@@ -63,7 +61,7 @@ export default function DeadlineModeField({
             type="button"
             onClick={() => onModeChange(m.value)}
             aria-pressed={mode === m.value}
-            className={`btn-refined !rounded-full !px-3 text-xs ${touch48 ? 'min-h-12' : ''} ${mode === m.value ? 'btn-refined-selected' : ''}`}
+            className={`btn-refined !rounded-full !px-3 text-xs ${mode === m.value ? 'btn-refined-selected' : ''}`}
           >
             {m.icon ? (
               <span className="inline-flex items-center gap-1">

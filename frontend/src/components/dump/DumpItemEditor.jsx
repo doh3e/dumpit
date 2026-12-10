@@ -8,6 +8,7 @@ import {
   MAX_IDEA_CONTENT_LENGTH,
   MAX_TASK_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
+  minutesFromInput,
   withDeadlineMode,
 } from '../../utils/dumpItems'
 
@@ -79,10 +80,6 @@ export function TitleInput({ label, field, value, onValue, invalid, errorId, inp
 }
 
 function TaskFields({ task, setTask, changeMode, now, errorOf, ids, categoryName }) {
-  const changeMinutes = (raw) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 4)
-    setTask({ estimatedMinutes: digits === '' ? null : Number(digits) })
-  }
   return (
     <>
       <span className="dump-el">마감</span>
@@ -107,7 +104,7 @@ function TaskFields({ task, setTask, changeMode, now, errorOf, ids, categoryName
           inputMode="numeric"
           placeholder="—"
           value={task.estimatedMinutes ?? ''}
-          onChange={(event) => changeMinutes(event.target.value)}
+          onChange={(event) => setTask({ estimatedMinutes: minutesFromInput(event.target.value) })}
           aria-invalid={errorOf('task.estimatedMinutes') ? 'true' : undefined}
           className="dump-fld dump-fld-num px-frame font-dungeon"
         />

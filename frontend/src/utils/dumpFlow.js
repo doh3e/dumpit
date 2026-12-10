@@ -1,5 +1,3 @@
-import { parseDate } from './dates'
-
 // mobile/src/brainDump/flow.ts와 같은 규칙 — 칸 수·칸 간격·로그 문구·라벨이 같아야 한다.
 
 /**
@@ -142,14 +140,32 @@ export function processLabel(phase) {
   }
 }
 
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/
+
+/**
+ * 서버 LocalDateTime(오프셋 없는 KST 벽시계, 마이크로초까지)을 절대 시각(ms)으로. 모양이 다르면 null.
+ * 기기 시간대로 읽으면 KST보다 앞선 곳에서 22–24시간 된 덤프가 만료로 보여 5점을 다시 내게 된다.
+ * @param {string} value
+ * @returns {number|null}
+ */
+export function kstWallClockMs(value) {
+  const match = typeof value === 'string' ? WALL_CLOCK.exec(value) : null
+  if (!match) return null
+  const [, year, month, day, hour, minute, second = '0', fraction = ''] = match
+  const ms = Number(fraction.slice(0, 3).padEnd(3, '0'))
+  return Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second), ms)
+    - KST_OFFSET_MS
+}
+
 /**
  * 뽑기 유효 기간이 지났는지. 뽑기가 끝난 덤프는 확정할 수 있어 만료가 없다.
- * createdAt은 서버(KST) 시각이고 브라우저 시각으로 읽는다. 어긋나 놓친 만료는 extract의 410이 잡는다.
+ * createdAt은 서버 KST 벽시계라 기기 시간대와 상관없이 +09:00으로 읽는다. 기기 시계가 틀려 놓친 만료는 extract의 410이 잡는다.
  * @param {{ stage: string, createdAt: string }} view
  * @param {Date} now
  */
 export function isExpired(view, now) {
   if (view.stage === 'EXTRACTED' || view.stage === 'CONFIRMED') return false
-  const created = parseDate(view.createdAt)
-  return created !== null && now.getTime() - created.getTime() > EXTRACT_WINDOW_MS
+  const created = kstWallClockMs(view.createdAt)
+  return created !== null && now.getTime() - created > EXTRACT_WINDOW_MS
 }

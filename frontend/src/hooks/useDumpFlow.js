@@ -2,7 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { dispatchAiUsed } from './useAiUsage'
 import useReducedMotion from './useReducedMotion'
 import { clearDraft } from '../services/brainDumpDraft'
-import { clearPendingDump, readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
+import {
+  clearPendingDump,
+  matchesPending,
+  readPendingDump,
+  textHash,
+  writePendingDump,
+} from '../services/brainDumpPending'
 import {
   applyResultDraft,
   clearResultDraft,
@@ -21,6 +27,8 @@ import {
 import { announce } from '../utils/announce'
 import { BAR_TICK_MS, barFilled, barWarn, isExpired, logLines, processLabel } from '../utils/dumpFlow'
 import { clearPastDeadlines, counts, toClientItems, toConfirmItems } from '../utils/dumpItems'
+
+// 앱 mobile/src/brainDump/useDumpFlow.ts와 같은 흐름이다. 한쪽을 바꾸면 다른 쪽도 바꾼다.
 
 const IDLE = {
   phase: 'input',
@@ -139,7 +147,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   // 메모리의 pending이 없으면(새로고침 뒤) 보내는 중 표식에서 같은 글의 id를 되찾는다.
   function requestIdFor(accountKey, text) {
     const marker = readPendingDump(accountKey, clock().getTime())
-    return marker?.textHash === textHash(text) ? marker.requestId : newRequestId()
+    return matchesPending(marker, text) ? marker.requestId : newRequestId()
   }
 
   // 같은 id를 다시 보낼 때는 처음 시각을 둔다 — 서버 중복 창은 처음 요청부터 센다.
@@ -150,11 +158,18 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     }
   }
 
+  /** @returns 이 덤프의 결과 초안이 저장소에 있는지(방금 썼거나 이미 있었다) */
   function keepStartedDraft(accountKey, dumpId) {
     const nowMs = clock().getTime()
-    if (readResultDraft(accountKey, nowMs)?.dumpId !== dumpId) {
-      writeResultDraft(accountKey, { dumpId, edits: {}, added: [], nextClientKey: 1 }, nowMs)
-    }
+    if (readResultDraft(accountKey, nowMs)?.dumpId === dumpId) return true
+    return writeResultDraft(accountKey, { dumpId, edits: {}, added: [], nextClientKey: 1 }, nowMs) !== null
+  }
+
+  // 결과 초안이 남은 뒤에만 표식과 v1 원문 초안을 지운다. 초안을 못 썼는데 지우면 새로고침 뒤 이 덤프로 이어 갈
+  // 길이 없고, 같은 글을 다시 보내면 새 id로 다시 차감된다 — 표식이 남아 있으면 같은 id로 이 덤프를 돌려받는다.
+  function handOverToResultDraft(accountKey, dumpId) {
+    if (!keepStartedDraft(accountKey, dumpId)) return
+    clearPendingDump(accountKey)
     try {
       clearDraft(accountKey)
     } catch { /* 원문은 덤프에 저장됐다. 못 지운 v1 초안은 7일 뒤 정리된다. */ }
@@ -228,6 +243,13 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
       return
     }
     if (!live(gen, signal)) return
+    // 다른 탭·기기가 이미 확정한 덤프는 저장된 결과를 200으로 돌려준다. 다시 편집해 만들 수 없으니 기다리기의
+    // 이미 확정 경로처럼 초안을 버리고 입력으로 간다.
+    if (result.stage === 'CONFIRMED') {
+      discardDraft(accountKey)
+      commit(gen, IDLE)
+      return
+    }
     finishExtract(gen, view, result)
   }
 
@@ -304,8 +326,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     // 화면을 떠난 뒤 온 성공은 버리되 표식은 남긴다 — 같은 글을 다시 보내면 이 덤프를 차감 없이 돌려받는다.
     if (!live(gen, signal)) return
     pending = null
-    clearPendingDump(accountKey)
-    keepStartedDraft(accountKey, created.view.dumpId)
+    handOverToResultDraft(accountKey, created.view.dumpId)
     await continueFrom(gen, signal, accountKey, created.view, null)
   }
 

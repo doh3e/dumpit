@@ -1,10 +1,8 @@
 import { Fragment, useEffect, useId, useRef } from 'react'
 import PixelMark from '../common/PixelMark'
-import { citedSegments, highlightColor, isDimmed } from '../../utils/dumpItems'
+import { citedSegments, highlightColor, isDimmed, leadPart } from '../../utils/dumpItems'
 
 const RESCUE_LABEL_CHARS = 20
-
-const categoryOf = (item) => (item.task ?? item.idea).category
 
 // 문장 앞 20자. 코드 포인트로 세어 이모지를 가르지 않는다.
 const rescueLabel = (sentence) => `'${Array.from(sentence.trim()).slice(0, RESCUE_LABEL_CHARS).join('')}' 항목으로`
@@ -35,7 +33,7 @@ export default function DumpOriginal({ text, segments, items, activeKey, selecte
   }, [selectedKey])
   const active = items.find((item) => item.key === activeKey) ?? null
   const marked = new Set(active?.sourceSegments ?? [])
-  const color = active ? highlightColor(categoryOf(active), dark) : null
+  const color = active ? highlightColor(leadPart(active).category, dark) : null
   const cited = citedSegments(items)
   const ordered = [...segments].sort((a, b) => a.start - b.start)
 
