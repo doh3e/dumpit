@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetHeroWidthLayoutTest {
+    private val TODAY_PROVIDER_MIN_SIZE = DpSize(250.dp, 170.dp)
+
     @Test
     fun `실제 크기에서 총 20dp 양쪽 여백을 제외한다`() {
         assertEquals(383.dp, widgetSafeContentWidth(423.dp))
@@ -20,20 +22,9 @@ class WidgetHeroWidthLayoutTest {
     }
 
     @Test
-    fun `이전 작은 Hero 인스턴스는 정상 내용을 잘라 표시하지 않는다`() {
-        listOf(DpSize(150.dp, 110.dp), DpSize(250.dp, 169.dp), DpSize(249.dp, 400.dp)).forEach {
-            assertEquals(HeroLayout.ResizeRequired, heroLayoutFor(it))
-            assertEquals(0, heroQueueRows(it))
-        }
-        assertEquals(HeroLayout.Wide, heroLayoutFor(HERO_MIN_SIZE))
-    }
-
-    @Test
-    fun `Hero 큐 개수는 실제 높이 170 250 310 경계에 맞춘다`() {
-        listOf(170 to 1, 249 to 1, 250 to 2, 309 to 2, 310 to 3, 600 to 3).forEach { (height, rows) ->
-            assertEquals(rows, heroQueueRows(DpSize(250.dp, height.dp)))
-        }
-        assertEquals(HeroLayout.Tall, heroLayoutFor(DpSize(250.dp, 250.dp)))
+    fun `오늘 위젯 provider 최소 크기는 시안 4×2이고 줄 없는 기본 배치다`() {
+        assertProvider("today_tasks", TODAY_PROVIDER_MIN_SIZE, 4, 2)
+        assertEquals(TodayLayout.Regular(0), todayLayoutFor(TODAY_PROVIDER_MIN_SIZE))
     }
 
     @Test
@@ -74,14 +65,6 @@ class WidgetHeroWidthLayoutTest {
     }
 
     @Test
-    fun `Hero 큰 글자와 최소 높이는 제목 한 줄로 큐 공간을 확보한다`() {
-        assertEquals(2, heroTitleMaxLines(showSuggestion = true, fontScale = 1.001f))
-        assertEquals(1, heroTitleMaxLines(showSuggestion = true, fontScale = 1.5f))
-        assertEquals(1, heroTitleMaxLines(showSuggestion = false, fontScale = 1f))
-        assertEquals(1, heroTitleMaxLines(showSuggestion = false, fontScale = 1.5f))
-    }
-
-    @Test
     fun `두 위젯은 호스트의 실제 크기를 사용한다`() {
         assertEquals(SizeMode.Exact, TodayTasksWidget().sizeMode)
         assertEquals(SizeMode.Exact, PomodoroWidget().sizeMode)
@@ -89,7 +72,6 @@ class WidgetHeroWidthLayoutTest {
 
     @Test
     fun `provider 최소 크기와 크기 안내 경계가 일치한다`() {
-        assertProvider("today_tasks", HERO_MIN_SIZE, 4, 2)
         assertProvider("pomodoro", POMODORO_MIN_SIZE, 3, 3)
     }
 

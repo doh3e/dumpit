@@ -20,6 +20,25 @@ class WidgetPixelsTest {
     }
 
     @Test
+    fun `fitScale은 정수배를 지킨 채 폭 안에 들 때까지만 줄이고 1 아래로 내리지 않는다`() {
+        assertEquals(3, fitScale(4, 111, 426f))
+        assertEquals(3, fitScale(3, 111, 426f))
+        assertEquals(4, fitScale(4, 111, 444f))
+        assertEquals(1, fitScale(4, 111, 50f))
+        assertEquals(4, fitScale(4, 111, Float.POSITIVE_INFINITY))
+        assertEquals(2, fitScale(2, 0, 10f))
+    }
+
+    @Test
+    fun `도트 문구와 그림의 dp 크기는 고른 정수배로 잰다`() {
+        assertEquals(48f * 3 / 2.625f, dotPhraseWidthDp("w_p_complete", 12f, 2.625f), 0.001f)
+        assertEquals(111f * 4 / 3f, dotPhraseWidthDp("w_p_empty", 15f, 3f), 0.001f)
+        assertEquals(0f, dotPhraseWidthDp("w_p_없음", 12f, 3f), 0f)
+        assertEquals(32f * 5 / 2.625f, dotImageSizeDp(32, 64f, 2.625f), 0.001f)
+        assertEquals(64f, dotImageSizeDp(32, 64f, 3f), 0.001f)
+    }
+
+    @Test
     fun `pxToDp는 비트맵 px를 density로 나눈다`() {
         assertEquals(16f, pxToDp(42, 2.625f).value, 0.0001f)
     }

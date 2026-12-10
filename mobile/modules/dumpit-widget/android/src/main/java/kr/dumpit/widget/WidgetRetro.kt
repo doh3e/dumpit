@@ -193,14 +193,14 @@ internal fun SteppedBox(
 }
 
 @Composable
-private fun widgetDensity(): Float = LocalContext.current.resources.displayMetrics.density
+internal fun widgetDensity(): Float = LocalContext.current.resources.displayMetrics.density
 
 // 내림 — 반올림하면 부르는 쪽이 준 폭을 1px 넘어 잘릴 수 있다
 private fun widthPx(widthDp: Float, density: Float): Int = (widthDp * density).toInt()
 
 /** 비트맵 px 그대로의 크기라 Fit이 늘이지 않는다 */
 @Composable
-private fun ExactBitmap(bitmap: Bitmap, density: Float, modifier: GlanceModifier) {
+internal fun ExactBitmap(bitmap: Bitmap, density: Float, modifier: GlanceModifier) {
     Image(
         provider = ImageProvider(bitmap),
         contentDescription = null,
@@ -209,19 +209,33 @@ private fun ExactBitmap(bitmap: Bitmap, density: Float, modifier: GlanceModifier
     )
 }
 
+/** maxWidthDp를 넘으면 들어갈 때까지 정수배를 줄인다(fitScale) */
 @Composable
-internal fun DotPhrase(res: String, targetDp: Float, color: Color, modifier: GlanceModifier = GlanceModifier) {
+internal fun DotPhrase(
+    res: String,
+    targetDp: Float,
+    color: Color,
+    modifier: GlanceModifier = GlanceModifier,
+    maxWidthDp: Float = Float.POSITIVE_INFINITY,
+) {
     val context = LocalContext.current
     val density = widgetDensity()
-    val k = crispScale(targetDp, WidgetAssets.GALMURI_EM, density)
+    val gridWidth = WidgetAssets.PHRASES[res]?.first ?: 0
+    val k = fitScale(crispScale(targetDp, WidgetAssets.GALMURI_EM, density), gridWidth, maxWidthDp * density)
     ExactBitmap(WidgetBitmaps.phrase(context, res, k, color.toArgb()), density, modifier)
 }
 
 @Composable
-internal fun DotRun(text: String, targetDp: Float, color: Color, modifier: GlanceModifier = GlanceModifier) {
+internal fun DotRun(
+    text: String,
+    targetDp: Float,
+    color: Color,
+    modifier: GlanceModifier = GlanceModifier,
+    maxWidthDp: Float = Float.POSITIVE_INFINITY,
+) {
     val context = LocalContext.current
     val density = widgetDensity()
-    val k = crispScale(targetDp, WidgetAssets.DGM_EM, density)
+    val k = fitScale(crispScale(targetDp, WidgetAssets.DGM_EM, density), dgmWidthPx(text), maxWidthDp * density)
     ExactBitmap(WidgetBitmaps.dgmRun(context, text, k, color.toArgb()), density, modifier)
 }
 

@@ -4,9 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
-import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -15,49 +14,149 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
-import androidx.glance.layout.*
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.floor
 
 const val DEEPLINK_HOME = "dumpit:///"
 const val DEEPLINK_POMODORO = "dumpit:///pomodoro"
 
-internal val HERO_MIN_SIZE = DpSize(250.dp, 170.dp)
+// 시안 today_widget()·.tw CSS(build_widgets_v1.py) — 모두 dp
+internal val TODAY_PAD_H = 12.dp
+internal val TODAY_PAD_V = 8.dp
+internal val TODAY_PAD_V_SHORT = 4.dp
+internal val TODAY_HERO_H = 85.dp
+internal val ORBIT_H = 66.dp
+internal val ORBIT_H_COMPACT = 42.dp
+internal val ROWS_GAP = 6.dp
+internal val ROW_H = 40.dp
 
-internal enum class HeroLayout { ResizeRequired, Wide, Tall }
+private val TODAY_MIN_W = 200.dp
+private val SHORT_MIN_H = TODAY_PAD_V_SHORT * 2 + TODAY_HERO_H + ORBIT_H_COMPACT
+private val REGULAR_MIN_H = TODAY_PAD_V * 2 + TODAY_HERO_H + ORBIT_H
+private const val MAX_ROWS = 3
 
-internal fun heroLayoutFor(size: DpSize): HeroLayout = when {
-    size.width < HERO_MIN_SIZE.width || size.height < HERO_MIN_SIZE.height -> HeroLayout.ResizeRequired
-    size.height >= 250.dp -> HeroLayout.Tall
-    else -> HeroLayout.Wide
+// 시안: 4×2(170)에는 완주 다음 줄이 들어가지 않는다
+private val DONE_NEXT_MIN_H = 177.dp
+
+// 히어로 틀은 2dp 십자라 시안 .pxf의 margin 2 자리에 들어간다. 큰 체크·줄 체크 틀도 같다(시안 box-shadow 틀)
+private val HERO_FRAME = 2.dp
+private val HERO_PAD_START = 12.dp
+private val HERO_PAD_END = 10.dp
+private val HERO_PAD_V = 8.dp
+private val HERO_GAP = 10.dp
+private val HERO_LINE_GAP = 2.dp
+private val BIG_CHECK_BOX = 40.dp
+private val BIG_CHECK_DROP_W = 36.dp
+private val BIG_CHECK_DROP_H = 4.dp
+private val BIG_CHECK_LABEL_GAP = 6.dp
+private val ROW_PAD_H = 2.dp
+private val ROW_GAP = 8.dp
+private val ROW_CHECK_BOX = 20.dp
+
+private const val COMPLETE_RES = "w_p_complete"
+private const val COMPLETE_DP = 12f
+private const val FINISH_RES = "w_a_finish"
+private const val FINISH_GRID = 32
+private const val FINISH_DP = 64f
+
+// Glance에는 알파가 없다 — 시안 opacity를 카드색과 미리 섞는다
+private const val CHECK_MARK_OPACITY = 0.16f
+private const val DISABLED_OPACITY = 0.35f
+
+internal sealed interface TodayLayout {
+    data object ResizeRequired : TodayLayout
+    data object Short : TodayLayout
+    data class Regular(val rows: Int) : TodayLayout
 }
 
-internal fun heroQueueRows(size: DpSize): Int = when {
-    heroLayoutFor(size) == HeroLayout.ResizeRequired -> 0
-    size.height >= 310.dp -> 3
-    size.height >= 250.dp -> 2
-    else -> 1
+/** effective는 실효 크기(effectiveWidgetSize)다 */
+internal fun todayLayoutFor(effective: DpSize): TodayLayout = when {
+    effective.width < TODAY_MIN_W || effective.height < SHORT_MIN_H -> TodayLayout.ResizeRequired
+    effective.height < REGULAR_MIN_H -> TodayLayout.Short
+    else -> TodayLayout.Regular(
+        floor((effective.height - REGULAR_MIN_H - ROWS_GAP) / ROW_H).toInt().coerceIn(0, MAX_ROWS),
+    )
+}
+
+internal fun showDoneNextLine(effective: DpSize): Boolean = effective.height >= DONE_NEXT_MIN_H
+
+internal sealed interface TodayPresentation {
+    data object Login : TodayPresentation
+    data class Ready(val view: TodayView) : TodayPresentation
+}
+
+internal fun todayPresentation(snapshot: TodaySnapshot?, view: TodayView?): TodayPresentation =
+    if (snapshot == null || !snapshot.loggedIn || view == null) TodayPresentation.Login else TodayPresentation.Ready(view)
+
+/** 완주 화면에도 지난 일이 히어로 후보로 남을 수 있다 — 마감 줄은 할 일 상태에서만 */
+internal fun heroDueLine(view: TodayView): String? {
+    val due = view.dueText?.takeIf { view.state == TodayState.Task } ?: return null
+    return if (view.overdue) "$due 마감 지남" else "$due 마감"
+}
+
+internal fun heroNextLine(view: TodayView?, showDoneNext: Boolean): String? = when (view?.state) {
+    TodayState.Empty -> view?.nextText
+    TodayState.Done -> view?.nextText?.takeIf { showDoneNext }
+    else -> null
+}
+
+/** 고정 문구는 w_p_* PNG와 같은 글이다 */
+internal fun heroDescription(view: TodayView?, nextLine: String?): String {
+    val heading = when (view?.state) {
+        null -> "로그인이 필요해요"
+        TodayState.Task -> view?.hero?.title.orEmpty()
+        TodayState.Done -> "오늘 할 일을 완주했어요"
+        TodayState.Empty -> "지금 할 일이 없어요"
+    }
+    return listOfNotNull("지금 할 일", heading, view?.let(::heroDueLine), nextLine).joinToString(", ")
+}
+
+/** 궤도선 행성은 32칸 정지 그림이다(_f1·_f2는 384px 옛 플리퍼) */
+internal fun orbitPlanetRes(planet: String): String =
+    "w_planet_${planet.takeIf { it in WidgetAssets.PLANETS } ?: "default"}"
+
+/** 시안 .hck 폭 48 — 완료하기 글자가 정수배로 더 넓게 그려지는 밀도(2.5·2.625 등)에서는 글자 폭 */
+internal fun bigCheckWidthDp(density: Float): Float =
+    maxOf(WIDGET_TOUCH_SIZE.value, dotPhraseWidthDp(COMPLETE_RES, COMPLETE_DP, density))
+
+/** rightColumnDp가 0이면 오른쪽 열과 사이 간격이 없다(로그인) */
+internal fun heroTextMaxWidthDp(innerWidthDp: Float, rightColumnDp: Float): Float {
+    val chrome = HERO_FRAME * 2 + HERO_PAD_START + HERO_PAD_END
+    val side = if (rightColumnDp > 0f) HERO_GAP.value + rightColumnDp else 0f
+    return innerWidthDp - chrome.value - side
 }
 
 // setPackage로 우리 앱에 고정한다 — dumpit 스킴은 검증되지 않은 커스텀 스킴이라, 암시적
@@ -78,18 +177,18 @@ class TodayTasksWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        // 세션 시작 시 1회: 주기 onUpdate(30분)·재부팅 등으로 렌더될 때 미러가 오래됐으면
+        // 세션 시작 시 1회: 주기 onUpdate(30분)·재부팅 등으로 렌더될 때 미러가 오래됐거나 v2가 아니면
         // 서버에서 직접 갱신. 앱발 미러 직후(updatedAt 신선)는 건너뛰어 불필요한 네트워크를 막는다.
         // 신선도 판정은 SharedPreferences(비컴포즈 문맥) 읽기로 한다.
-        val initial = HeroSnapshot.from(WidgetStore.read(context, WidgetStore.KEY_TODAY))
-        if (initial == null || initial.isStale()) {
+        val initial = TodaySnapshot.from(WidgetStore.read(context, WidgetStore.KEY_TODAY))
+        if (initial == null || initial.isStale(System.currentTimeMillis())) {
             withContext(Dispatchers.IO) { WidgetApi.refreshToday(context) }
         }
         // 세션 시작 시 SharedPreferences의 최신 스냅샷을 Glance 상태로 동기화해둔다 — 앱 업데이트
         // 직후처럼 이 GlanceId에 한 번도 상태가 쓰인 적 없을 수 있고(신선도 게이트를 안 탄 경우도
         // 포함), 매 provideGlance마다 맞춰야 한다. Glance 1.1.1 세션은 이 쓰기보다 먼저 상태를
         // 캡처하므로 첫 composition은 아래 themeJson 보완값을 사용하고, 이후 update()는 currentState를 쓴다.
-        // 테마·뽀모도로도 같은 이유로 함께 동기화한다(테마는 배경/행성, 뽀모도로는 "집중 타임" 표시).
+        // 테마·뽀모도로도 같은 이유로 함께 동기화한다(테마는 색·무늬·행성, 뽀모도로는 집중 중인 할 일을 히어로로).
         val latest = WidgetStore.read(context, WidgetStore.KEY_TODAY)
         val themeJson = WidgetStore.read(context, WidgetStore.KEY_THEME)
         val pomodoroJson = WidgetStore.read(context, WidgetStore.KEY_POMODORO)
@@ -103,7 +202,7 @@ class TodayTasksWidget : GlanceAppWidget() {
             // 생존 중 스테일해질 수 있다(실기기 확정 버그). remember로 감싸지 말 것 — 감싸면 다시
             // 스테일해진다.
             val state = currentState<Preferences>()
-            val snapshot = HeroSnapshot.from(state[WidgetStore.TODAY_STATE_KEY])
+            val snapshot = TodaySnapshot.from(state[WidgetStore.TODAY_STATE_KEY])
             // mode="system"일 때만 쓰이는 기기 다크 여부 — 런처 프로세스가 아니라 이 앱 리소스
             // 설정을 본다(위젯 호스트는 앱 컨텍스트를 상속한다).
             val systemDark = (LocalContext.current.resources.configuration.uiMode and
@@ -112,70 +211,55 @@ class TodayTasksWidget : GlanceAppWidget() {
                 themeJsonForRender(state[WidgetStore.THEME_STATE_KEY], themeJson),
                 systemDark,
             )
-            // "집중 타임"은 진행 중(일시정지·종료 아님)인 FOCUS 페이즈일 때만 — 휴식 중이나
-            // 세션 종료 후에는 평소 히어로 화면으로 돌아간다.
-            val pomodoro = PomodoroSnapshot.from(state[WidgetStore.POMODORO_STATE_KEY])
-            val focusTitle = pomodoro?.takeIf { it.pausedAt == null && !it.done }
-                ?.let { s -> s.currentPhase(System.currentTimeMillis())?.let { if (it.kind == "FOCUS") s.taskTitle else null } }
-            HeroContent(snapshot, theme, focusTitle, LocalSize.current)
+            // 집중·오늘 묶음·궤도선 위치는 그리는 시각으로 정한다. 마감 시각에는 다시 그리지 않으므로
+            // 미러·새로고침·주기 갱신 전까지 이 시각에 머문다.
+            val nowMs = System.currentTimeMillis()
+            val now = wallClock(nowMs)
+            val focusTaskId = focusTaskIdOf(PomodoroSnapshot.from(state[WidgetStore.POMODORO_STATE_KEY]), nowMs)
+            val view = snapshot?.takeIf { it.loggedIn }?.let { resolveToday(it, focusTaskId, now) }
+            val effective = effectiveWidgetSize(LocalSize.current, readResizeRatio(LocalAppWidgetOptions.current))
+            TodayContent(todayPresentation(snapshot, view), snapshot, theme, now, effective)
         }
     }
 }
 
 @Composable
-private fun HeroContent(snapshot: HeroSnapshot?, theme: WTheme, focusTitle: String?, size: DpSize) {
-    RetroFrame(theme) {
-        if (heroLayoutFor(size) == HeroLayout.ResizeRequired) {
-            WidgetResizeNotice(theme, actionStartActivity(deepLinkIntent(DEEPLINK_HOME)))
-        } else {
-            HeroRows(snapshot?.takeIf { it.loggedIn }, theme, focusTitle, size)
-        }
-    }
-}
-
-internal sealed interface WideHeroPresentation {
-    data object Login : WideHeroPresentation
-    data class Focus(val title: String) : WideHeroPresentation
-    data object AllDone : WideHeroPresentation
-    data class Suggestion(val snapshot: HeroSnapshot) : WideHeroPresentation
-}
-
-internal fun wideHeroPresentation(snapshot: HeroSnapshot?, focusTitle: String?): WideHeroPresentation = when {
-    snapshot == null -> WideHeroPresentation.Login
-    focusTitle != null -> WideHeroPresentation.Focus(focusTitle)
-    snapshot.allDone -> WideHeroPresentation.AllDone
-    else -> WideHeroPresentation.Suggestion(snapshot)
-}
-
-@Composable
-private fun HeroRows(snapshot: HeroSnapshot?, theme: WTheme, focusTitle: String?, size: DpSize) {
-    val queue = if (focusTitle == null && snapshot != null && !snapshot.allDone) {
-        snapshot.queue.take(heroQueueRows(size))
-    } else emptyList()
-    val showSuggestion = size.height >= 250.dp
-    Column(modifier = GlanceModifier.fillMaxWidth()) {
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RefreshPlanet(theme, snapshot)
-            Spacer(GlanceModifier.width(8.dp))
-            if (snapshot?.hero != null && focusTitle == null && !snapshot.allDone) {
-                HeroDetails(snapshot.hero, snapshot.suggestionMessage, theme, showSuggestion, GlanceModifier.defaultWeight())
-                Spacer(GlanceModifier.width(8.dp))
-                PixelButton("w_t_complete", theme, true,
-                    actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to snapshot.hero.taskId)),
-                    "${snapshot.hero.title} 완료")
-            } else {
-                WideSingleInfo(snapshot, theme, focusTitle, showSuggestion, GlanceModifier.defaultWeight())
-            }
-        }
-        if (queue.isNotEmpty()) {
-            Spacer(GlanceModifier.height(12.dp))
-            Column(modifier = GlanceModifier.fillMaxWidth()) {
-                queue.forEachIndexed { index, item ->
-                    Row(modifier = GlanceModifier.fillMaxWidth().height(WIDGET_TOUCH_SIZE),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        QueueInfo(item, theme, index == 0, GlanceModifier.defaultWeight().fillMaxHeight())
-                        Spacer(GlanceModifier.width(4.dp))
-                        QueueToggle(item, theme)
+private fun TodayContent(
+    presentation: TodayPresentation,
+    snapshot: TodaySnapshot?,
+    theme: WTheme,
+    now: WidgetDateTime,
+    effective: DpSize,
+) {
+    val home = actionStartActivity(deepLinkIntent(DEEPLINK_HOME))
+    val layout = todayLayoutFor(effective)
+    if (layout == TodayLayout.ResizeRequired) {
+        WidgetResizeNotice(theme, home)
+    } else {
+        val short = layout == TodayLayout.Short
+        // 비트맵 폭은 실효 폭에서 잰다 — 보고 폭으로 재면 삼성에서 넘친다
+        val innerWidthDp = effective.width.value - TODAY_PAD_H.value * 2
+        val p = theme.palette
+        NotchedPanel(p.bg, theme.patternRes, GlanceModifier.fillMaxSize()) {
+            Column(
+                modifier = GlanceModifier.fillMaxSize()
+                    .padding(horizontal = TODAY_PAD_H, vertical = if (short) TODAY_PAD_V_SHORT else TODAY_PAD_V),
+                verticalAlignment = if (presentation is TodayPresentation.Ready) Alignment.Top else Alignment.CenterVertically,
+            ) {
+                when (presentation) {
+                    TodayPresentation.Login -> TodayHero(null, showDoneNext = false, innerWidthDp, p, home)
+                    is TodayPresentation.Ready -> {
+                        val view = presentation.view
+                        TodayHero(view, showDoneNextLine(effective), innerWidthDp, p, home)
+                        Spacer(GlanceModifier.defaultWeight())
+                        TodayOrbit(
+                            view,
+                            snapshot?.startHour ?: DEFAULT_START_HOUR,
+                            snapshot?.endHour ?: DEFAULT_END_HOUR,
+                            now, theme, innerWidthDp, compact = short,
+                        )
+                        val rows = (layout as? TodayLayout.Regular)?.let { todayRows(view, it.rows, now) }.orEmpty()
+                        if (rows.isNotEmpty()) TodayRows(rows, innerWidthDp, p, home)
                     }
                 }
             }
@@ -184,146 +268,150 @@ private fun HeroRows(snapshot: HeroSnapshot?, theme: WTheme, focusTitle: String?
 }
 
 @Composable
-private fun RefreshPlanet(theme: WTheme, snapshot: HeroSnapshot?) {
-    Column(modifier = GlanceModifier.width(WIDGET_TOUCH_SIZE), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = GlanceModifier.size(WIDGET_TOUCH_SIZE)
-                .semantics { contentDescription = "오늘 할 일 새로고침" }
-                .clickable(actionRunCallback<RefreshTodayAction>()),
-            contentAlignment = Alignment.Center,
+private fun TodayHero(view: TodayView?, showDoneNext: Boolean, innerWidthDp: Float, p: WPalette, home: Action) {
+    val density = widgetDensity()
+    val rightWidthDp = when {
+        view == null -> 0f
+        view.state == TodayState.Done -> dotImageSizeDp(FINISH_GRID, FINISH_DP, density)
+        else -> bigCheckWidthDp(density)
+    }
+    SteppedBox(frame = p.pxLine, fill = p.card, modifier = GlanceModifier.fillMaxWidth()) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth()
+                .padding(start = HERO_PAD_START, top = HERO_PAD_V, end = HERO_PAD_END, bottom = HERO_PAD_V),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlanetFlipper(theme, 36.dp)
-        }
-        if (snapshot != null) Text("${snapshot.todayDone}/${snapshot.todayTotal}", maxLines = 1,
-            style = TextStyle(fontSize = 12.sp, color = ColorProvider(theme.palette.fg)))
-    }
-}
-
-@Composable
-private fun WideSingleInfo(snapshot: HeroSnapshot?, theme: WTheme, focusTitle: String?, showSuggestion: Boolean, modifier: GlanceModifier) {
-    val p = theme.palette
-    val presentation = wideHeroPresentation(snapshot, focusTitle)
-    if (presentation is WideHeroPresentation.Suggestion) {
-        WideSuggestion(presentation.snapshot, p, showSuggestion, modifier)
-        return
-    }
-    Box(
-        modifier = modifier
-            .semantics { contentDescription = if (presentation is WideHeroPresentation.Focus) "${presentation.title} 집중 중. 뽀모도로 열기" else "오늘 할 일 열기" }
-            .clickable(actionStartActivity(deepLinkIntent(if (presentation is WideHeroPresentation.Focus) DEEPLINK_POMODORO else DEEPLINK_HOME))),
-    ) {
-        Spacer(GlanceModifier.fillMaxWidth().height(48.dp))
-        Column {
-            PixelText(if (presentation is WideHeroPresentation.Focus) "w_t_focus_time" else "w_t_now", p.accentText, 13.dp, width = 60.dp)
-            Spacer(GlanceModifier.height(4.dp))
-            when (presentation) {
-                WideHeroPresentation.Login -> PixelText("w_t_login", p.sub, 14.dp)
-                is WideHeroPresentation.Focus -> Text("「${presentation.title}」 집중 중", maxLines = 1,
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ColorProvider(p.fg)))
-                WideHeroPresentation.AllDone -> PixelText("w_t_done_all", p.fg, 16.dp)
-                is WideHeroPresentation.Suggestion -> Unit
+            HeroText(view, showDoneNext, heroTextMaxWidthDp(innerWidthDp, rightWidthDp), p, home, GlanceModifier.defaultWeight())
+            if (view != null) {
+                Spacer(GlanceModifier.width(HERO_GAP))
+                if (view.state == TodayState.Done) {
+                    DotImage(FINISH_RES, FINISH_GRID, FINISH_DP, null)
+                } else {
+                    BigCheck(view, rightWidthDp, p)
+                }
             }
         }
     }
 }
 
+/** 도트 문구는 정수배라 남는 폭을 넘으면 잘린다 — maxWidthDp 안에 들 때까지 정수배를 줄인다 */
 @Composable
-private fun HeroDetails(hero: HeroTask, suggestion: String?, theme: WTheme, showSuggestion: Boolean, modifier: GlanceModifier) {
-    val p = theme.palette
-    val titleLines = heroTitleMaxLines(showSuggestion, LocalContext.current.resources.configuration.fontScale)
-    Box(modifier = modifier.semantics { contentDescription = "${hero.title} 열기" }
-        .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_HOME)))) {
-        Spacer(GlanceModifier.fillMaxWidth().height(48.dp))
-        Column {
-            PixelText("w_t_now", p.accentText, 13.dp, width = 60.dp)
-            Text(hero.title, maxLines = titleLines,
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ColorProvider(p.fg)))
-            if (hero.deadlineLabel != null) Text(hero.deadlineLabel, maxLines = 1,
-                style = TextStyle(fontSize = 12.sp, color = ColorProvider(p.warn)))
-            if (showSuggestion && !suggestion.isNullOrBlank()) Text(suggestion, maxLines = 1,
-                style = TextStyle(fontSize = 12.sp, color = ColorProvider(p.sub)))
-        }
-    }
-}
-
-internal fun heroTitleMaxLines(showSuggestion: Boolean, fontScale: Float): Int =
-    if (showSuggestion && fontScale < 1.2f) 2 else 1
-
-@Composable
-private fun WideSuggestion(snapshot: HeroSnapshot, p: WPalette, showSuggestion: Boolean, modifier: GlanceModifier) {
-    Box(modifier = modifier.semantics { contentDescription = "오늘 할 일 열기" }
-        .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_HOME)))) {
-        Spacer(GlanceModifier.fillMaxWidth().height(48.dp))
-        Column(modifier = GlanceModifier.fillMaxWidth()) {
-            PixelText("w_t_now", p.accentText, 13.dp, width = 60.dp)
-            Text(snapshot.suggestionTitle?.takeIf { it.isNotBlank() } ?: "지금은 비어 있는 시간이에요.", maxLines = 1,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = ColorProvider(p.fg)))
-            if (showSuggestion) Text(snapshot.suggestionMessage?.takeIf { it.isNotBlank() } ?: "가벼운 일부터 하나 시작해볼까요?", maxLines = 1,
-                style = TextStyle(fontSize = 12.sp, color = ColorProvider(p.sub)))
-        }
-    }
-}
-
-@Composable
-private fun QueueInfo(item: QueueItem, theme: WTheme, showNext: Boolean, modifier: GlanceModifier) {
-    val p = theme.palette
-    Box(modifier = modifier.semantics { contentDescription = "${item.title} 열기" }
-        .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_HOME)))) {
-        Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            if (showNext) {
-                PixelText("w_t_next", p.sub, 11.dp, width = 34.dp)
-                Spacer(GlanceModifier.width(4.dp))
+private fun HeroText(
+    view: TodayView?,
+    showDoneNext: Boolean,
+    maxWidthDp: Float,
+    p: WPalette,
+    home: Action,
+    modifier: GlanceModifier,
+) {
+    val next = heroNextLine(view, showDoneNext)
+    val due = view?.let(::heroDueLine)
+    val description = heroDescription(view, next)
+    Column(modifier = modifier.semantics { contentDescription = description }.clickable(home)) {
+        DotPhrase("w_p_now", 12f, p.accentText, maxWidthDp = maxWidthDp)
+        Spacer(GlanceModifier.height(HERO_LINE_GAP))
+        when (view?.state) {
+            null -> DotPhrase("w_p_login", 15f, p.sub, maxWidthDp = maxWidthDp)
+            TodayState.Task -> {
+                Text(
+                    view?.hero?.title.orEmpty(), maxLines = 1,
+                    style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = ColorProvider(p.fg)),
+                )
+                if (due != null) {
+                    Spacer(GlanceModifier.height(HERO_LINE_GAP))
+                    DotRun(due, 13f, if (view?.overdue == true) p.dangerText else p.warnText, maxWidthDp = maxWidthDp)
+                }
             }
-            Box(modifier = GlanceModifier.background(p.chip).cornerRadius(6.dp).padding(horizontal = 5.dp, vertical = 2.dp)) {
-                PixelText(bucketRes(item.bucket), readableWidgetText(p.sub, p.chip), 11.dp)
+            TodayState.Done -> {
+                DotPhrase("w_p_alldone_1", 15f, p.fg, maxWidthDp = maxWidthDp)
+                Spacer(GlanceModifier.height(HERO_LINE_GAP))
+                DotPhrase("w_p_alldone_2", 15f, p.fg, maxWidthDp = maxWidthDp)
             }
-            Spacer(GlanceModifier.width(6.dp))
-            Text(item.title, maxLines = 1, style = TextStyle(fontSize = 13.sp, color = ColorProvider(p.fg),
-                textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None),
-                modifier = GlanceModifier.defaultWeight())
+            TodayState.Empty -> DotPhrase("w_p_empty", 15f, p.fg, maxWidthDp = maxWidthDp)
+        }
+        if (next != null) {
+            Spacer(GlanceModifier.height(HERO_LINE_GAP))
+            Text(next, maxLines = 1, style = TextStyle(fontSize = 12.sp, color = ColorProvider(p.sub)))
         }
     }
 }
 
+/** 빈 날은 앱처럼 흐리게 두고 누를 수 없다 */
 @Composable
-private fun QueueToggle(item: QueueItem, theme: WTheme) {
-    Box(modifier = GlanceModifier.size(48.dp), contentAlignment = Alignment.Center) {
-        PixelIcon(if (item.done) "w_i_check_on" else "w_i_check_off", theme.palette.accentFill, 18.dp,
-            actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to item.taskId)),
-            if (item.done) "${item.title} 완료 취소" else "${item.title} 완료")
+private fun BigCheck(view: TodayView, widthDp: Float, p: WPalette) {
+    val task = view.hero?.takeIf { view.state == TodayState.Task }
+    fun tone(color: Color) = if (task == null) mixColor(color, p.card, DISABLED_OPACITY) else color
+    val column = GlanceModifier.width(widthDp.dp)
+    val modifier = if (task == null) column else column
+        .semantics { contentDescription = "${task.title} 완료" }
+        .clickable(actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to task.taskId)))
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        SteppedBox(frame = tone(p.accentFill), fill = p.card, modifier = GlanceModifier.size(BIG_CHECK_BOX)) {
+            DotImage("w_m_check", 12, 24f, tone(mixColor(p.accentFill, p.card, CHECK_MARK_OPACITY)))
+        }
+        Box(modifier = GlanceModifier.size(BIG_CHECK_DROP_W, BIG_CHECK_DROP_H).background(tone(p.accentDrop))) {}
+        Spacer(GlanceModifier.height(BIG_CHECK_LABEL_GAP))
+        DotPhrase(COMPLETE_RES, COMPLETE_DP, tone(p.accentText))
     }
 }
 
-/**
- * 행성 2프레임 자동 플립 — Glance에는 애니메이션이 없어 RemoteViews(ViewFlipper)로 우회한다.
- * drawableId는 @Composable이라 RemoteViews를 만들기 전에 지역변수로 뽑아둔다. 미지 행성 코드
- * (에셋 없는 신규 스킨 등)는 0을 반환해 런처에서 크래시가 나므로 기본 행성으로 폴백한다.
- */
 @Composable
-private fun PlanetFlipper(theme: WTheme, size: Dp) {
+private fun TodayOrbit(
+    view: TodayView,
+    startHour: Int,
+    endHour: Int,
+    now: WidgetDateTime,
+    theme: WTheme,
+    innerWidthDp: Float,
+    compact: Boolean,
+) {
     val context = LocalContext.current
-    val f1 = drawableId("w_planet_${theme.planetSuffix}_f1")
-    val f2 = drawableId("w_planet_${theme.planetSuffix}_f2")
-    val fallback1 = drawableId("w_planet_default_f1")
-    val fallback2 = drawableId("w_planet_default_f2")
-    val rv = RemoteViews(context.packageName, R.layout.widget_planet_flipper).apply {
-        setImageViewResource(R.id.widget_planet_f1, if (f1 != 0) f1 else fallback1)
-        setImageViewResource(R.id.widget_planet_f2, if (f2 != 0) f2 else fallback2)
-    }
-    // fillMaxSize 필수 — AndroidRemoteViews 기본은 wrap이라 nodpi 비트맵의 intrinsic 크기
-    // (픽셀=dp 그대로)로 렌더돼 박스 크기를 무시한다(실기기: 토마토 18dp·행성 시트 띠 증상).
-    Box(modifier = GlanceModifier.size(size)) {
-        AndroidRemoteViews(remoteViews = rv, modifier = GlanceModifier.fillMaxSize())
+    val density = widgetDensity()
+    val layout = layoutOrbit(view.today, view.hotId, now, startHour, endHour, innerWidthDp, density, compact)
+    val bitmap = OrbitBitmap.draw(context, layout, OrbitColors.from(theme.palette), orbitPlanetRes(theme.planetSuffix))
+    ExactBitmap(
+        bitmap, density,
+        GlanceModifier.semantics { contentDescription = "오늘 할 일 새로고침" }.clickable(actionRunCallback<RefreshTodayAction>()),
+    )
+}
+
+@Composable
+private fun TodayRows(rows: List<WidgetTask>, innerWidthDp: Float, p: WPalette, home: Action) {
+    Column(modifier = GlanceModifier.fillMaxWidth().padding(top = ROWS_GAP)) {
+        rows.forEach { TodayRow(it, innerWidthDp, p, home) }
     }
 }
 
-/** 버킷 → 뱃지 리소스. 서버가 새 버킷을 추가해도 0(미존재 리소스) 크래시가 안 나도록 기본값을 둔다. */
-private fun bucketRes(bucket: String): String = when (bucket) {
-    "OVERDUE" -> "w_b_overdue"
-    "TODAY" -> "w_b_today"
-    "TOMORROW" -> "w_b_tomorrow"
-    "NEXT_7_DAYS" -> "w_b_next7"
-    "LATER" -> "w_b_later"
-    "SOMEDAY" -> "w_b_someday"
-    else -> "w_b_today"
+/** 체크 칸은 48×40이다 — 줄 높이가 40이라 계획에서 정한 예외(시안 4×3 설명) */
+@Composable
+private fun TodayRow(task: WidgetTask, innerWidthDp: Float, p: WPalette, home: Action) {
+    Box(modifier = GlanceModifier.fillMaxWidth().height(ROW_H)) {
+        Row(
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = ROW_PAD_H),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier.size(WIDGET_TOUCH_SIZE, ROW_H)
+                    .semantics { contentDescription = "${task.title} 완료" }
+                    .clickable(actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to task.taskId))),
+                contentAlignment = Alignment.Center,
+            ) {
+                SteppedBox(frame = p.pxLine, fill = p.card, modifier = GlanceModifier.size(ROW_CHECK_BOX)) {}
+            }
+            Spacer(GlanceModifier.width(ROW_GAP))
+            DotImage("w_i_cat_${task.category}", 24, 24f, null)
+            Spacer(GlanceModifier.width(ROW_GAP))
+            Box(
+                modifier = GlanceModifier.defaultWeight().fillMaxHeight()
+                    .semantics { contentDescription = "${task.title} 열기" }.clickable(home),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(task.title, maxLines = 1, style = TextStyle(fontSize = 14.sp, color = ColorProvider(p.fg)))
+            }
+            Spacer(GlanceModifier.width(ROW_GAP))
+            task.deadline?.let { DotRun(hhmm(it), 12f, p.sub) }
+        }
+        // 시안 .trow::before — 줄 맨 위에 겹쳐 그린다
+        DotLine(p.pxDot, innerWidthDp)
+    }
 }

@@ -4,12 +4,27 @@ import android.os.Bundle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** 앱 crispDp·웹 crispPx와 같은 식 — 원본 격자의 정수배만 쓴다 */
 internal fun crispScale(baseDp: Float, gridPx: Int, density: Float): Int =
     max(1, (baseDp * density / gridPx).roundToInt())
+
+/** 정수배를 지킨 채 폭이 maxWidthPx를 넘지 않을 때까지 k를 줄인다 — 비트맵 글자는 …로 자를 수 없어 넘치면 잘린다 */
+internal fun fitScale(k: Int, gridWidthPx: Int, maxWidthPx: Float): Int =
+    if (gridWidthPx <= 0 || maxWidthPx.isInfinite()) k
+    else max(1, min(k, floor(maxWidthPx / gridWidthPx).toInt()))
+
+/** DotPhrase가 maxWidth 없이 그리는 폭 */
+internal fun dotPhraseWidthDp(res: String, targetDp: Float, density: Float): Float =
+    (WidgetAssets.PHRASES[res]?.first ?: 0) * crispScale(targetDp, WidgetAssets.GALMURI_EM, density) / density
+
+/** DotImage가 그리는 한 변 */
+internal fun dotImageSizeDp(gridPx: Int, baseDp: Float, density: Float): Float =
+    gridPx * crispScale(baseDp, gridPx, density) / density
 
 internal fun pxToDp(px: Int, density: Float): Dp = (px / density).dp
 
