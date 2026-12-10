@@ -1,5 +1,5 @@
 {
-  "about": "브레인덤프 v2 항목 규칙의 공유 경우. 서버(DumpParentPlanTest·DumpPairingTest·DumpSplitterTest), 웹(dumpItems.test.js), 앱(items.test.ts)이 모두 이 파일을 읽는다. 기대값을 테스트에 옮겨 적지 말고 여기서 읽는다.",
+  "about": "브레인덤프 v2 항목 규칙의 공유 경우. 서버(DumpParentPlanTest·DumpPairingTest·DumpSplitterTest), 웹(dumpItems.test.js), 앱(items.test.ts)이 모두 이 파일을 읽는다(scenarios는 웹·앱만). 기대값을 테스트에 옮겨 적지 말고 여기서 읽는다.",
   "parentCasesAbout": "items는 결과 화면 항목이다(selected가 없으면 true). 확정 본문에는 고른 항목만 실린다. parentKey는 종류에 아이디어가 있을 때만 idea.parentKey가 된다. expected.parentOf는 확정 본문의 아이디어 항목마다 최종 부모다(null = 뿌리). 부모가 본문에 있고(고른 상태), 종류에 아이디어가 있고, 자기 자신이 아니고, 순환에 들지 않을 때만 잇는다. 순환에 든 항목은 모두 뿌리다. 깊이 3(뿌리 = 1)을 넘으면 깊이 2 조상 밑으로 옮긴다. 웹·앱 buildTree의 배치와 같아야 한다. expected.saveOrder는 서버 저장 순서다. 뿌리를 요청 순서로 놓고 각 항목 바로 뒤에 그 자식을 요청 순서로 깊이 우선으로 놓는다(buildTree를 깊이 우선으로 펼쳐 고른 아이디어 항목만 남긴 순서).",
   "parentCases": [
     {
@@ -149,6 +149,46 @@
       ],
       "target": "i2",
       "expected": []
+    }
+  ],
+  "scenariosAbout": "시안 항목(mock.items를 mock.now로 옮긴 결과 화면 항목)에 edits를 차례로 한 뒤의 결과. 웹 dumpItems.test.js와 앱 items.test.ts가 읽는다. edits 원소는 {key, selected: false}(고르기 해제) 또는 {key, kind}(종류 바꾸기)다. expected의 있는 칸만 본다. parentOf는 키별 실효 부모이고, 확정 본문에 실리는 항목(고른 상태이고 종류에 아이디어가 있음)은 본문 idea.parentKey도 같다. roots는 묶음 뿌리 순서, children은 키별 자식 순서, parentOptions는 키별 머리글 선택지 순서다.",
+  "scenarios": [
+    {
+      "name": "시안_그대로는_i3_밑에_자식_셋",
+      "edits": [],
+      "expected": {
+        "roots": ["i1", "i2", "i3", "i7", "i8", "i9", "i10"],
+        "children": {"i3": ["i4", "i5", "i6"], "i4": [], "i5": [], "i6": []},
+        "parentOptions": {"i3": ["i7", "i10"]}
+      }
+    },
+    {
+      "name": "머리글_i3을_해제하면_i4~i6이_뿌리로",
+      "edits": [{"key": "i3", "selected": false}],
+      "expected": {
+        "parentOf": {"i4": null, "i5": null, "i6": null},
+        "roots": ["i1", "i2", "i3", "i4", "i5", "i6", "i7", "i8", "i9", "i10"]
+      }
+    },
+    {
+      "name": "i3을_할일로_바꾸면_i4~i6이_뿌리로",
+      "edits": [{"key": "i3", "kind": "TASK"}],
+      "expected": {"parentOf": {"i4": null, "i5": null, "i6": null}}
+    },
+    {
+      "name": "i3을_둘다로_바꾸면_묶음이_남는다",
+      "edits": [{"key": "i3", "kind": "BOTH"}],
+      "expected": {"parentOf": {"i4": "i3", "i5": "i3", "i6": "i3"}}
+    },
+    {
+      "name": "i5를_할일로_바꾸면_i5만_묶음에서_빠진다",
+      "edits": [{"key": "i5", "kind": "TASK"}],
+      "expected": {"parentOf": {"i4": "i3", "i5": null, "i6": "i3"}, "children": {"i3": ["i4", "i6"]}}
+    },
+    {
+      "name": "고르지_않은_자식도_고른_부모_밑에_남는다",
+      "edits": [{"key": "i5", "selected": false}],
+      "expected": {"parentOf": {"i5": "i3"}}
     }
   ],
   "mock": {

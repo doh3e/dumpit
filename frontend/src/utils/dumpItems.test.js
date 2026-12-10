@@ -85,6 +85,42 @@ function expectParentRules(items, expected) {
   expect(saveOrder).toEqual(expected.saveOrder)
 }
 
+function applyEdits(items, edits) {
+  return edits.reduce((acc, { key, kind, selected }) => {
+    if (kind !== undefined) return switched(acc, key, kind)
+    return update(acc, key, (item) => ({ ...item, selected }))
+  }, items)
+}
+
+function findNode(nodes, key) {
+  for (const node of nodes) {
+    if (node.item.key === key) return node
+    const found = findNode(node.children, key)
+    if (found) return found
+  }
+  return null
+}
+
+function expectScenario(items, expected) {
+  const byKey = byKeyOf(items)
+  const tree = buildTree(items)
+  if (expected.parentOf) {
+    const body = byKeyOf(toConfirmItems(items, NOW))
+    for (const [key, parent] of Object.entries(expected.parentOf)) {
+      expect(effectiveParentKey(byKey.get(key), byKey), `effectiveParentKey ${key}`).toBe(parent)
+      if (body.has(key) && body.get(key).idea) expect(body.get(key).idea.parentKey, `본문 ${key}`).toBe(parent)
+    }
+  }
+  if (expected.roots) expect(tree.map((node) => node.item.key)).toEqual(expected.roots)
+  for (const [key, children] of Object.entries(expected.children ?? {})) {
+    expect(findNode(tree, key).children.map((node) => node.item.key), `children ${key}`).toEqual(children)
+  }
+  for (const [key, options] of Object.entries(expected.parentOptions ?? {})) {
+    expect(parentOptions(byKey.get(key), items))
+      .toEqual(options.map((option) => ({ key: option, title: byKey.get(option).idea.title })))
+  }
+}
+
 describe('toClientItems', () => {
   it('서버 항목을 모두 고른 상태로 옮긴다', () => {
     const items = fresh()
@@ -256,12 +292,11 @@ describe('parentOptions — 공유 경우(dump-item-cases.json)', () => {
     const target = find(items, optionCase.target)
     expect(parentOptions(target, items).map((option) => option.key)).toEqual(optionCase.expected)
   })
+})
 
-  it('시안_머리글_i3은_자식을_빼고_둘다와_i10의_아이디어_제목', () => {
-    expect(parentOptions(find(fresh(), 'i3'), fresh())).toEqual([
-      { key: 'i7', title: serverItem('i7').idea.title },
-      { key: 'i10', title: serverItem('i10').idea.title },
-    ])
+describe('시안 편집 — 공유 경우(dump-item-cases.json scenarios)', () => {
+  it.each(cases.scenarios.map((c) => [c.name, c]))('%s', (_name, scenario) => {
+    expectScenario(applyEdits(fresh(), scenario.edits), scenario.expected)
   })
 })
 
@@ -295,52 +330,6 @@ describe('종류·한도', () => {
 
   it('한도는_서버_확정_검증과_같다', () => {
     expect([MAX_TITLE_LENGTH, MAX_TASK_DESCRIPTION_LENGTH, MAX_IDEA_CONTENT_LENGTH]).toEqual([200, 1000, 5000])
-  })
-})
-
-describe('실효부모', () => {
-  const parentsOf = (items, keys) => {
-    const byKey = byKeyOf(items)
-    return keys.map((key) => effectiveParentKey(byKey.get(key), byKey))
-  }
-
-  it('머리글 i3을 해제하면 i4~i6이 뿌리로 올라간다', () => {
-    const items = deselected(fresh(), 'i3')
-    expect(parentsOf(items, ['i4', 'i5', 'i6'])).toEqual([null, null, null])
-    expect(buildTree(items).map((node) => node.item.key))
-      .toEqual(['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8', 'i9', 'i10'])
-  })
-
-  it('i3을 할 일로 바꾸면 i4~i6이 뿌리로 올라간다', () => {
-    const items = switched(fresh(), 'i3', 'TASK')
-    expect(parentsOf(items, ['i4', 'i5', 'i6'])).toEqual([null, null, null])
-  })
-
-  it('i3을 둘 다로 바꾸면 묶음이 남는다', () => {
-    const items = switched(fresh(), 'i3', 'BOTH')
-    expect(parentsOf(items, ['i4', 'i5', 'i6'])).toEqual(['i3', 'i3', 'i3'])
-  })
-
-  it('i5를 할 일로 바꾸면 i5만 묶음에서 빠진다', () => {
-    const items = switched(fresh(), 'i5', 'TASK')
-    expect(parentsOf(items, ['i4', 'i5', 'i6'])).toEqual(['i3', null, 'i3'])
-    const i3 = buildTree(items).find((node) => node.item.key === 'i3')
-    expect(i3.children.map((node) => node.item.key)).toEqual(['i4', 'i6'])
-  })
-
-  it('고르지 않은 자식도 고른 부모 밑에 남는다', () => {
-    const items = deselected(fresh(), 'i5')
-    expect(parentsOf(items, ['i5'])).toEqual(['i3'])
-  })
-})
-
-describe('buildTree', () => {
-  it('시안 순서 그대로 뿌리를 놓고 i3 밑에 자식 셋을 묶는다', () => {
-    const tree = buildTree(fresh())
-    expect(tree.map((node) => node.item.key)).toEqual(['i1', 'i2', 'i3', 'i7', 'i8', 'i9', 'i10'])
-    const i3 = tree.find((node) => node.item.key === 'i3')
-    expect(i3.children.map((node) => node.item.key)).toEqual(['i4', 'i5', 'i6'])
-    expect(i3.children.every((node) => node.children.length === 0)).toBe(true)
   })
 })
 
@@ -442,11 +431,6 @@ describe('toConfirmItems', () => {
   it('고르지 않은 항목은 빠진다', () => {
     const body = toConfirmItems(deselected(fresh(), 'i2'), NOW)
     expect(body.map((item) => item.key)).toEqual(mock.items.map((item) => item.key).filter((key) => key !== 'i2'))
-  })
-
-  it('해제된 부모 자식의 parentKey는 null이다', () => {
-    const body = bodyOf(deselected(fresh(), 'i3'))
-    expect(['i4', 'i5', 'i6'].map((key) => body.get(key).idea.parentKey)).toEqual([null, null, null])
   })
 
   it('TODAY는 오늘 23:59:00, NONE은 null, CUSTOM은 고른 마감이다', () => {

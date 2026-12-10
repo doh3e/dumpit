@@ -7,6 +7,7 @@ import {
   clearResultDraft,
   pruneExpiredResultDrafts,
   readResultDraft,
+  updateResultDraft,
   writeResultDraft,
 } from '../resultDraft';
 
@@ -78,6 +79,27 @@ describe('resultDraft 저장소', () => {
     await clearResultDraft(ACCOUNT);
     expect(await readResultDraft(ACCOUNT, NOW)).toBeNull();
     expect(await readResultDraft('b@example.com', NOW)).not.toBeNull();
+  });
+
+  it('updateResultDraft는_저장된_초안을_보고_쓰거나_건너뛴다', async () => {
+    const seen: unknown[] = [];
+    expect(await updateResultDraft(ACCOUNT, (stored) => { seen.push(stored); return null; }, NOW)).toBeNull();
+    expect(await readResultDraft(ACCOUNT, NOW)).toBeNull();
+
+    await writeResultDraft(ACCOUNT, baseDraft(), NOW);
+    const next = { ...baseDraft(), nextClientKey: 5 };
+    const written = await updateResultDraft(ACCOUNT, (stored) => { seen.push(stored?.dumpId); return next; }, NOW + 1);
+    expect(written).toEqual({ version: 2, updatedAt: NOW + 1, ...next });
+    expect(await readResultDraft(ACCOUNT, NOW + 1)).toEqual(written);
+    expect(seen).toEqual([null, 'd1']);
+  });
+
+  it('updateResultDraft_뒤에_줄선_지우기가_마지막이다', async () => {
+    await writeResultDraft(ACCOUNT, baseDraft(), NOW);
+    const updating = updateResultDraft(ACCOUNT, (stored) => (stored ? { ...baseDraft(), nextClientKey: 9 } : null), NOW);
+    const clearing = clearResultDraft(ACCOUNT);
+    await Promise.all([updating, clearing]);
+    expect(await readResultDraft(ACCOUNT, NOW)).toBeNull();
   });
 
   it('applyResultDraft는_편집을_덮고_구제_항목을_붙인다', () => {

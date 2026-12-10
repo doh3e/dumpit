@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ClientItem } from '../api/types';
 import { runSerialized } from './draft';
+import { isClientItem } from './items';
 
 // 웹 frontend/src/services/brainDumpResultDraft.js와 같은 규칙·키·모양이다. 한쪽을 바꾸면 다른 쪽도 바꾼다.
 export const RESULT_DRAFT_PREFIX = 'dumpit:brain-dump-result:v2:';
@@ -38,34 +39,6 @@ function draftKey(accountKey: string): string {
 type Obj = Record<string, unknown>;
 const isObject = (value: unknown): value is Obj =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const isString = (value: unknown): value is string => typeof value === 'string';
-const isStringOrNull = (value: unknown) => value === null || isString(value);
-const isNumberOrNull = (value: unknown) => value === null || (typeof value === 'number' && Number.isFinite(value));
-const KINDS = new Set(['TASK', 'IDEA', 'BOTH']);
-const DEADLINE_MODES = new Set(['TODAY', 'NONE', 'CUSTOM']);
-
-function isTaskEdit(task: unknown): boolean {
-  return isObject(task) && isString(task.title) && isStringOrNull(task.description)
-    && isStringOrNull(task.deadline) && DEADLINE_MODES.has(task.deadlineMode as string)
-    && isNumberOrNull(task.estimatedMinutes) && isNumberOrNull(task.priorityScore) && isString(task.category);
-}
-
-function isIdeaEdit(idea: unknown): boolean {
-  return isObject(idea) && isString(idea.title) && isString(idea.content)
-    && isString(idea.category) && isStringOrNull(idea.parentKey);
-}
-
-/** 임시 저장에서 되읽은 값이 ClientItem 모양인지. 웹 isClientItem(utils/dumpItems.js)과 같다. */
-export function isClientItem(value: unknown): value is ClientItem {
-  if (!isObject(value) || !isString(value.key) || value.key === '' || !KINDS.has(value.kind as string)) return false;
-  if (!Array.isArray(value.sourceSegments) || !value.sourceSegments.every(Number.isInteger)) return false;
-  if (typeof value.selected !== 'boolean') return false;
-  const hasTask = value.kind !== 'IDEA';
-  const hasIdea = value.kind !== 'TASK';
-  const taskOk = hasTask ? isTaskEdit(value.task) : value.task === null;
-  const ideaOk = hasIdea ? isIdeaEdit(value.idea) : value.idea === null;
-  return taskOk && ideaOk;
-}
 
 function parseDraft(raw: string, now: number): ResultDraft | null {
   let value: unknown;
@@ -118,14 +91,7 @@ export async function readResultDraft(accountKey: string, now: number = Date.now
   return runSerialized(key, () => readKey(key, checkedAt));
 }
 
-/** @returns 저장한 초안. 저장소 예외면 null. */
-export async function writeResultDraft(
-  accountKey: string,
-  draft: ResultDraftInput,
-  now: number = Date.now(),
-): Promise<ResultDraft | null> {
-  const key = draftKey(accountKey);
-  assertNow(now);
+async function storeKey(key: string, draft: ResultDraftInput, now: number): Promise<ResultDraft | null> {
   const stored: ResultDraft = {
     version: 2,
     dumpId: draft.dumpId,
@@ -134,13 +100,40 @@ export async function writeResultDraft(
     added: draft.added,
     nextClientKey: draft.nextClientKey,
   };
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(stored));
+  } catch {
+    return null;
+  }
+  return stored;
+}
+
+/** @returns 저장한 초안. 저장소 예외면 null. */
+export async function writeResultDraft(
+  accountKey: string,
+  draft: ResultDraftInput,
+  now: number = Date.now(),
+): Promise<ResultDraft | null> {
+  const key = draftKey(accountKey);
+  assertNow(now);
+  return runSerialized(key, () => storeKey(key, draft, now));
+}
+
+/**
+ * 저장된 초안을 보고 쓸 값을 정해 쓴다. 읽기와 쓰기가 한 차례라 사이에 지우기(로그아웃·탈퇴·버리기·확정)가
+ * 끼지 못한다 — 따로 읽고 쓰면 지운 초안을 되살린다. decide가 null이면 쓰지 않는다.
+ * @returns 저장한 초안. 쓰지 않았거나 저장소 예외면 null.
+ */
+export async function updateResultDraft(
+  accountKey: string,
+  decide: (stored: ResultDraft | null) => ResultDraftInput | null,
+  now: number = Date.now(),
+): Promise<ResultDraft | null> {
+  const key = draftKey(accountKey);
+  assertNow(now);
   return runSerialized(key, async () => {
-    try {
-      await AsyncStorage.setItem(key, JSON.stringify(stored));
-    } catch {
-      return null;
-    }
-    return stored;
+    const draft = decide(await readKey(key, now));
+    return draft === null ? null : storeKey(key, draft, now);
   });
 }
 
