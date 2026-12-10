@@ -7,6 +7,7 @@ import com.dumpit.service.impl.UnifiedDumpServiceImpl;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +16,6 @@ import tools.jackson.databind.JsonNode;
 
 import javax.sql.DataSource;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +48,17 @@ class BrainDumpV2TransactionBoundaryTest extends ApiIntegrationTestBase {
 
     private int activeConnections() throws Exception {
         return dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().getActiveConnections();
+    }
+
+    // 앞선 요청이 연결을 반납하는 시점이 늦을 수 있어 기준선과 같아질 때까지 잠깐 기다린 뒤 마지막 값을 돌려준다
+    private int settledDelta(int baseline) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        int delta = activeConnections() - baseline;
+        while (delta != 0 && System.nanoTime() < deadline) {
+            Thread.sleep(25);
+            delta = activeConnections() - baseline;
+        }
+        return delta;
     }
 
     private UUID createDump() throws Exception {
@@ -85,7 +96,7 @@ class BrainDumpV2TransactionBoundaryTest extends ApiIntegrationTestBase {
                     .andReturn());
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
 
-            assertThat(activeConnections() - baseline).isZero();
+            assertThat(settledDelta(baseline)).isZero();
             release.countDown();
             assertThat(request.get(10, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(201);
         } finally {
@@ -121,7 +132,7 @@ class BrainDumpV2TransactionBoundaryTest extends ApiIntegrationTestBase {
                     mockMvc.perform(post("/brain-dump/{dumpId}/extract", dumpId).with(asUser(USER_A))).andReturn());
             assertThat(bothEntered.await(5, TimeUnit.SECONDS)).isTrue();
 
-            assertThat(activeConnections() - baseline).isZero();
+            assertThat(settledDelta(baseline)).isZero();
             release.countDown();
             assertThat(request.get(10, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(200);
         } finally {
@@ -133,13 +144,14 @@ class BrainDumpV2TransactionBoundaryTest extends ApiIntegrationTestBase {
 
     @Test
     void 모델을_부르는_서비스_메서드에는_Transactional이_없다() {
-        assertThat(UnifiedDumpServiceImpl.class.isAnnotationPresent(Transactional.class)).isFalse();
+        assertThat(AnnotatedElementUtils.hasAnnotation(UnifiedDumpServiceImpl.class, Transactional.class)).isFalse();
+        assertThat(AnnotatedElementUtils.hasAnnotation(UnifiedDumpServiceImpl.class,
+                jakarta.transaction.Transactional.class)).isFalse();
         List<String> annotated = new ArrayList<>();
         for (Method m : UnifiedDumpServiceImpl.class.getDeclaredMethods()) {
-            if (Modifier.isPublic(m.getModifiers()) && m.isAnnotationPresent(Transactional.class)
-                    && !m.getName().equals("confirm")) {
-                annotated.add(m.getName());
-            }
+            boolean transactional = AnnotatedElementUtils.hasAnnotation(m, Transactional.class)
+                    || AnnotatedElementUtils.hasAnnotation(m, jakarta.transaction.Transactional.class);
+            if (transactional && !m.getName().equals("confirm")) annotated.add(m.getName());
         }
         assertThat(annotated).isEmpty();
     }
