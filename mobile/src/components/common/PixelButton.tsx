@@ -9,13 +9,15 @@ type Props = {
   disabled?: boolean;
   busy?: boolean;
   accessibilityLabel?: string;
+  /** 칸 너비 전체를 쓴다 */
+  block?: boolean;
 };
 
 const LINE = 16;
 const PAD_V = 8;
 const BAND_MIN = LINE + PAD_V * 2;
 
-export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel }: Props) {
+export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block }: Props) {
   const { colors, fonts } = useTheme();
   const inactive = disabled || busy;
   return (
@@ -24,7 +26,7 @@ export default function PixelButton({ label, onPress, disabled, busy, accessibil
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       onPress={inactive ? undefined : onPress}
-      style={styles.target}
+      style={[styles.target, block && styles.block]}
     >
       <PixelFrame color={colors.accentFill} style={{ opacity: disabled ? 0.5 : 1 }}>
         <View style={[styles.band, { backgroundColor: colors.accentFill }]}>
@@ -42,5 +44,6 @@ export default function PixelButton({ label, onPress, disabled, busy, accessibil
 const styles = StyleSheet.create({
   // 터치 영역은 자기 박스가 48dp여야 한다(hitSlop은 부모 밖에서 안 먹는다). 띠는 글자 크기에 따라 자란다.
   target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center' },
+  block: { alignSelf: 'stretch' },
   band: { minHeight: BAND_MIN, paddingVertical: PAD_V, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
 });

@@ -11,7 +11,8 @@ export const HOME = {
   rowPadV: 9, rowTitleLine: 23, rowMetaLine: 21, rowDivider: 2,
 } as const;
 
-export const SHELL = { statusBar: 28, tabBar: 56, gestureBar: 16, strip: 51, screenH: 780 } as const;
+/** stackHeader: 탭바 없는 쌓인 화면(brain-dump)의 ← + 제목 머리줄(시안 dump_v1 .phone .hdr) */
+export const SHELL = { statusBar: 28, tabBar: 56, gestureBar: 16, strip: 51, screenH: 780, stackHeader: 56 } as const;
 
 /** 히어로가 가장 클 때(제목 2줄·마감·설명 모두 있음)의 높이 */
 export function heroMaxHeight(): number {

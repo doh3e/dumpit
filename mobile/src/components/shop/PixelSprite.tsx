@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
 import type { SpriteEntry } from '../../shop/spriteRegistry';
 
-type Props = { sprite: SpriteEntry; size: number };
+type Props = {
+  sprite: SpriteEntry;
+  size: number;
+  /** 프레임 시트를 첫 칸에 멈춘다(브레인덤프 행성은 진행 중일 때만 움직인다) */
+  paused?: boolean;
+};
 
-export function PixelSprite({ sprite, size }: Props) {
+export function PixelSprite({ sprite, size, paused = false }: Props) {
   const [reduceMotion, setReduceMotion] = useState(true);
 
   useEffect(() => {
@@ -24,17 +29,18 @@ export function PixelSprite({ sprite, size }: Props) {
     };
   }, []);
 
+  const still = reduceMotion || paused;
   return (
     <SpriteFrame
-      key={`${sprite.img}:${sprite.frames ?? 1}:${sprite.fps ?? 5}:${reduceMotion}`}
+      key={`${sprite.img}:${sprite.frames ?? 1}:${sprite.fps ?? 5}:${still}`}
       sprite={sprite}
       size={size}
-      reduceMotion={reduceMotion}
+      reduceMotion={still}
     />
   );
 }
 
-function SpriteFrame({ sprite, size, reduceMotion }: Props & { reduceMotion: boolean }) {
+function SpriteFrame({ sprite, size, reduceMotion }: Omit<Props, 'paused'> & { reduceMotion: boolean }) {
   const frames = sprite.frames ?? 1;
   const fps = sprite.fps ?? 5;
   const [frame, setFrame] = useState(0);

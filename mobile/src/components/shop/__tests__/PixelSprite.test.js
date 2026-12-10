@@ -135,6 +135,22 @@ describe('PixelSprite 모션 감소 수명', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
+  it('paused면 타이머 없이 첫 프레임에 멈추고, 풀면 처음부터 재생한다', async () => {
+    let tree;
+    await act(async () => { tree = create(<PixelSprite sprite={whale} size={44} paused />); });
+    trees.push(tree);
+    act(() => jest.advanceTimersByTime(1000));
+    expect(translation(tree)).toBe(0);
+    expect(jest.getTimerCount()).toBe(0);
+    await act(async () => { tree.update(<PixelSprite sprite={whale} size={44} />); });
+    act(() => jest.advanceTimersByTime(200));
+    expect(translation(tree)).toBe(-44);
+    act(() => jest.advanceTimersByTime(200));
+    await act(async () => { tree.update(<PixelSprite sprite={whale} size={44} paused />); });
+    expect(translation(tree)).toBe(0);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
   it('언마운트 시 타이머와 접근성 구독을 해제한다', async () => {
     const tree = await render();
     expect(jest.getTimerCount()).toBe(1);
