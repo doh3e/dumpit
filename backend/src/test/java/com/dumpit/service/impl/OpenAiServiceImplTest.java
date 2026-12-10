@@ -7,6 +7,7 @@ import com.dumpit.service.dump.SegmentLabel;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -449,10 +450,55 @@ class OpenAiServiceImplTest {
         assertThat(OpenAiServiceImpl.describeApiError(400, "{\"error\":\"plain string\"}")).isEqualTo("status=400");
     }
 
+    @Test
+    void 기존_기능은_30초_그대로() {
+        OpenAiServiceImpl service = new OpenAiServiceImpl(
+                "", "m", "none", Duration.ofSeconds(12), Duration.ofSeconds(34), OM);
+
+        assertThat(service.readTimeoutFor(OpenAiServiceImpl.Purpose.DEFAULT)).isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void 분류와_추출은_설정값을_쓴다() {
+        OpenAiServiceImpl service = new OpenAiServiceImpl(
+                "", "m", "none", Duration.ofSeconds(12), Duration.ofSeconds(34), OM);
+
+        assertThat(service.readTimeoutFor(OpenAiServiceImpl.Purpose.DUMP_CLASSIFY)).isEqualTo(Duration.ofSeconds(12));
+        assertThat(service.readTimeoutFor(OpenAiServiceImpl.Purpose.DUMP_EXTRACT)).isEqualTo(Duration.ofSeconds(34));
+    }
+
+    @Test
+    void 네_인자_생성자는_잠정값() {
+        OpenAiServiceImpl service = new OpenAiServiceImpl("", "m", "none", OM);
+
+        assertThat(service.readTimeoutFor(OpenAiServiceImpl.Purpose.DUMP_CLASSIFY)).isEqualTo(Duration.ofSeconds(30));
+        assertThat(service.readTimeoutFor(OpenAiServiceImpl.Purpose.DUMP_EXTRACT)).isEqualTo(Duration.ofSeconds(50));
+    }
+
+    @Test
+    void 분류와_추출은_각자_목적으로_호출한다() {
+        List<OpenAiServiceImpl.Purpose> purposes = new ArrayList<>();
+        OpenAiServiceImpl service = new OpenAiServiceImpl("", "gpt-6.1-terra", "none", OM) {
+            @Override
+            String callChatApi(Map<String, Object> body, Purpose purpose) {
+                purposes.add(purpose);
+                return purpose == Purpose.DUMP_CLASSIFY
+                        ? "{\"segments\":[{\"n\":1,\"label\":\"TASK\"}]}"
+                        : "{\"tasks\":[],\"ideas\":[]}";
+            }
+        };
+        service.classifySegments(List.of("a"), "");
+        service.extractDumpTasks(List.of("a"), Set.of(1), CLOCK_NOW, ActiveHours.DEFAULT, "");
+        service.extractDumpIdeas(List.of("a"), Set.of(1), "");
+
+        assertThat(purposes).containsExactly(OpenAiServiceImpl.Purpose.DUMP_CLASSIFY,
+                OpenAiServiceImpl.Purpose.DUMP_EXTRACT, OpenAiServiceImpl.Purpose.DUMP_EXTRACT);
+    }
+
     private static OpenAiServiceImpl stubbedService(List<Map<String, Object>> sent, String modelJson) {
         return new OpenAiServiceImpl("", "gpt-6.1-terra", "none", OM) {
             @Override
-            String callChatApi(Map<String, Object> body) {
+            String callChatApi(Map<String, Object> body, Purpose purpose) {
                 sent.add(body);
                 return modelJson;
             }

@@ -60,6 +60,10 @@ openai:
   api-key: ${OPENAI_API_KEY}
   model: gpt-6.1-terra
   reasoning-effort: none
+  timeout:
+    # 값 근거: 계획 2026-12-10 Task 1 실측 최장의 2배 — 웹·앱 DUMP_TIMEOUTS는 이 값 + 15초 이상이어야 한다
+    dump-classify-read: 20s
+    dump-extract-read: 50s
 
 mail:
   resend:

@@ -7,6 +7,7 @@ import com.dumpit.service.dump.SegmentLabel;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
@@ -51,15 +52,33 @@ public class OpenAiServiceImpl implements OpenAiService {
             Return only the requested JSON shape.
             """;
 
+    enum Purpose { DEFAULT, DUMP_CLASSIFY, DUMP_EXTRACT }
+
+    private static final Duration DEFAULT_READ = Duration.ofSeconds(30);
+    // 4인자 생성자(스모크)용 잠정값. 운영은 openai.timeout.* 설정이 정한다.
+    private static final Duration PROVISIONAL_CLASSIFY_READ = Duration.ofSeconds(30);
+    private static final Duration PROVISIONAL_EXTRACT_READ = Duration.ofSeconds(50);
+
     private final RestClient restClient;
+    private final RestClient classifyClient;
+    private final RestClient extractClient;
+    private final Duration classifyRead;
+    private final Duration extractRead;
     private final ObjectMapper objectMapper;
     private final String model;
     private final String reasoningEffort;
 
+    public OpenAiServiceImpl(String apiKey, String model, String reasoningEffort, ObjectMapper objectMapper) {
+        this(apiKey, model, reasoningEffort, PROVISIONAL_CLASSIFY_READ, PROVISIONAL_EXTRACT_READ, objectMapper);
+    }
+
+    @Autowired
     public OpenAiServiceImpl(
             @Value("${openai.api-key:}") String apiKey,
             @Value("${openai.model:gpt-6.1-terra}") String model,
             @Value("${openai.reasoning-effort:none}") String reasoningEffort,
+            @Value("${openai.timeout.dump-classify-read:20s}") Duration classifyRead,
+            @Value("${openai.timeout.dump-extract-read:50s}") Duration extractRead,
             ObjectMapper objectMapper) {
 
         log.info("Initializing OpenAI service with model [{}], api key configured: [{}]", model, !apiKey.isBlank());
@@ -67,15 +86,31 @@ public class OpenAiServiceImpl implements OpenAiService {
         this.model = model;
         this.reasoningEffort = reasoningEffort;
         this.objectMapper = objectMapper;
-        this.restClient = RestClient.builder()
+        this.classifyRead = classifyRead;
+        this.extractRead = extractRead;
+        this.restClient = buildClient(apiKey, DEFAULT_READ);
+        this.classifyClient = buildClient(apiKey, classifyRead);
+        this.extractClient = buildClient(apiKey, extractRead);
+    }
+
+    private static RestClient buildClient(String apiKey, Duration read) {
+        return RestClient.builder()
                 .baseUrl("https://api.openai.com/v1")
                 .requestFactory(ClientHttpRequestFactoryBuilder.detect()
                         .build(HttpClientSettings.defaults()
                                 .withConnectTimeout(Duration.ofSeconds(5))
-                                .withReadTimeout(Duration.ofSeconds(30))))
+                                .withReadTimeout(read)))
                 .defaultHeader("Authorization", "Bearer " + apiKey)
                 .defaultHeader("Content-Type", "application/json")
                 .build();
+    }
+
+    Duration readTimeoutFor(Purpose purpose) {
+        return switch (purpose) {
+            case DEFAULT -> DEFAULT_READ;
+            case DUMP_CLASSIFY -> classifyRead;
+            case DUMP_EXTRACT -> extractRead;
+        };
     }
 
     @Override
@@ -290,7 +325,8 @@ public class OpenAiServiceImpl implements OpenAiService {
     @Override
     public List<SegmentLabel> classifySegments(List<String> segments, String userMemory) {
         try {
-            String json = callChatApi(classifyRequestBody(model, reasoningEffort, segments, userMemory));
+            String json = callChatApi(classifyRequestBody(model, reasoningEffort, segments, userMemory),
+                    Purpose.DUMP_CLASSIFY);
             return parseLabels(json, segments.size());
         } catch (Exception e) {
             // 파싱 예외 메시지에는 모델 응답 조각이 실릴 수 있어 종류만 남긴다
@@ -324,7 +360,7 @@ public class OpenAiServiceImpl implements OpenAiService {
                                              ActiveHours activeHours, String userMemory) {
         try {
             String json = callChatApi(extractTasksRequestBody(
-                    model, reasoningEffort, segments, targets, now, activeHours, userMemory));
+                    model, reasoningEffort, segments, targets, now, activeHours, userMemory), Purpose.DUMP_EXTRACT);
             return parseDumpTasks(objectMapper, json, targets, LocalDateTime.now());
         } catch (Exception e) {
             log.error("Dump task extraction failed: {}", e.getClass().getSimpleName());
@@ -335,7 +371,8 @@ public class OpenAiServiceImpl implements OpenAiService {
     @Override
     public List<DumpIdeaNodeV2> extractDumpIdeas(List<String> segments, Set<Integer> targets, String userMemory) {
         try {
-            String json = callChatApi(extractIdeasRequestBody(model, reasoningEffort, segments, targets, userMemory));
+            String json = callChatApi(extractIdeasRequestBody(model, reasoningEffort, segments, targets, userMemory),
+                    Purpose.DUMP_EXTRACT);
             return parseDumpIdeas(objectMapper, json, targets);
         } catch (Exception e) {
             log.error("Dump idea extraction failed: {}", e.getClass().getSimpleName());
@@ -519,10 +556,19 @@ public class OpenAiServiceImpl implements OpenAiService {
         return callChatApi(chatRequestBody(model, reasoningEffort, systemPrompt, userPrompt, responseFormat));
     }
 
+    private String callChatApi(Map<String, Object> body) {
+        return callChatApi(body, Purpose.DEFAULT);
+    }
+
     // 테스트가 덮어써서 실제로 보낸 본문과 시각 배선을 확인한다
-    String callChatApi(Map<String, Object> body) {
+    String callChatApi(Map<String, Object> body, Purpose purpose) {
+        RestClient client = switch (purpose) {
+            case DEFAULT -> restClient;
+            case DUMP_CLASSIFY -> classifyClient;
+            case DUMP_EXTRACT -> extractClient;
+        };
         try {
-            String raw = restClient.post()
+            String raw = client.post()
                     .uri("/chat/completions")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
