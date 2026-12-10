@@ -1,5 +1,7 @@
 package com.dumpit.api;
 
+import com.dumpit.service.OpenAiService.DumpIdeaNodeV2;
+import com.dumpit.service.OpenAiService.DumpTaskV2;
 import com.dumpit.service.dump.SegmentLabel;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -8,10 +10,16 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static com.dumpit.service.dump.SegmentLabel.IDEA;
 import static com.dumpit.service.dump.SegmentLabel.NOISE;
@@ -19,8 +27,11 @@ import static com.dumpit.service.dump.SegmentLabel.TASK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -260,5 +271,146 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
                 .andReturn();
         assertKoreanError(result);
         assertNothingStoredOrCharged();
+    }
+
+    // ---------- requestId 10분 중복 막기 ----------
+
+    private String dumpIdOf(MvcResult result) throws Exception {
+        return objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .get("dumpId").asString();
+    }
+
+    private void setCreatedAt(String dumpId, LocalDateTime createdAt) {
+        jdbcTemplate.update("UPDATE brain_dumps SET created_at = ? WHERE dump_id = ?", createdAt, UUID.fromString(dumpId));
+    }
+
+    private int costSum() {
+        return jdbcTemplate.queryForObject("SELECT COALESCE(SUM(cost), 0) FROM ai_usage_logs", Integer.class);
+    }
+
+    @Test
+    void 같은_requestId_10분_안이면_같은_덤프_200_재과금없음() throws Exception {
+        given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK, NOISE, IDEA));
+        UUID requestId = UUID.randomUUID();
+        String dumpId = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+
+        submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dumpId").value(dumpId))
+                .andExpect(jsonPath("$.stage").value("CLASSIFIED"))
+                .andExpect(jsonPath("$.text").value(SAMPLE_STORED))
+                .andExpect(jsonPath("$.segments.length()").value(3))
+                .andExpect(jsonPath("$.segments[2].start").value(19))
+                .andExpect(jsonPath("$.segments[2].label").value("IDEA"))
+                .andExpect(jsonPath("$.segments[2].heading").value(true))
+                .andExpect(jsonPath("$.extractAttempts").value(0))
+                .andExpect(jsonPath("$.createdAt").isString());
+
+        assertThat(rows("brain_dumps")).isEqualTo(1);
+        assertThat(rows("ai_usage_logs")).isEqualTo(1);
+        verify(openAiService, times(1)).classifySegments(anyList(), any());
+    }
+
+    @Test
+    void 이미_뽑은_덤프면_지금_상태를_돌려준다() throws Exception {
+        given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK, NOISE, IDEA));
+        willReturn(List.of(new DumpTaskV2("회의 준비", null, null, 30, 0.5, "WORK", List.of(1))))
+                .given(openAiService).extractDumpTasks(anyList(), anySet(), any(), any(), any());
+        willReturn(List.of(new DumpIdeaNodeV2("여행 앱", null, "HOBBY", List.of(3), List.of())))
+                .given(openAiService).extractDumpIdeas(anyList(), anySet(), any());
+        UUID requestId = UUID.randomUUID();
+        String dumpId = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+        mockMvc.perform(post("/brain-dump/{dumpId}/extract", dumpId).with(asUser(USER_A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACTED"));
+
+        submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dumpId").value(dumpId))
+                .andExpect(jsonPath("$.stage").value("EXTRACTED"))
+                .andExpect(jsonPath("$.extractAttempts").value(1))
+                .andExpect(jsonPath("$.segments.length()").value(3));
+
+        assertThat(rows("brain_dumps")).isEqualTo(1);
+        assertThat(rows("ai_usage_logs")).isEqualTo(1);
+        verify(openAiService, times(1)).classifySegments(anyList(), any());
+    }
+
+    @Test
+    void 같은_requestId가_10분_지났으면_409() throws Exception {
+        labelEverySegmentAs(TASK);
+        UUID requestId = UUID.randomUUID();
+        String dumpId = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+
+        setCreatedAt(dumpId, LocalDateTime.now().minusMinutes(9));
+        submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dumpId").value(dumpId));
+
+        setCreatedAt(dumpId, LocalDateTime.now().minusMinutes(11));
+        MvcResult result = submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_ID_REUSED"))
+                .andExpect(jsonPath("$.error").value("이미 쓴 요청이에요. 새로 쏟아내 주세요."))
+                .andReturn();
+        assertKoreanError(result);
+
+        assertThat(rows("brain_dumps")).isEqualTo(1);
+        assertThat(rows("ai_usage_logs")).isEqualTo(1);
+        verify(openAiService, times(1)).classifySegments(anyList(), any());
+    }
+
+    @Test
+    void 다른_사용자의_같은_requestId는_별개() throws Exception {
+        labelEverySegmentAs(TASK);
+        UUID requestId = UUID.randomUUID();
+
+        String dumpA = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+        String dumpB = dumpIdOf(submit(USER_B, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+
+        assertThat(dumpB).isNotEqualTo(dumpA);
+        assertThat(rows("brain_dumps")).isEqualTo(2);
+        assertThat(costSum()).isEqualTo(10);
+        verify(openAiService, times(2)).classifySegments(anyList(), any());
+    }
+
+    @Test
+    void 동시에_같은_requestId_둘이면_덤프_하나_순차감_5() throws Exception {
+        CountDownLatch bothClassifying = new CountDownLatch(2);
+        given(openAiService.classifySegments(anyList(), any())).willAnswer(inv -> {
+            bothClassifying.countDown();
+            assertThat(bothClassifying.await(10, TimeUnit.SECONDS)).as("두 요청이 모두 중복 확인을 지나 분류에 들어와야 한다").isTrue();
+            return List.of(TASK, NOISE, IDEA);
+        });
+        UUID requestId = UUID.randomUUID();
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        List<MvcResult> results;
+        try {
+            Future<MvcResult> first = pool.submit(() -> submit(USER_A, SAMPLE, requestId).andReturn());
+            Future<MvcResult> second = pool.submit(() -> submit(USER_A, SAMPLE, requestId).andReturn());
+            results = List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(results).extracting(r -> r.getResponse().getStatus()).containsExactlyInAnyOrder(201, 200);
+        assertThat(dumpIdOf(results.get(0))).isEqualTo(dumpIdOf(results.get(1)));
+        for (MvcResult result : results) {
+            JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+            assertThat(body.get("stage").asString()).isEqualTo("CLASSIFIED");
+            assertThat(body.get("segments").size()).isEqualTo(3);
+        }
+
+        assertThat(rows("brain_dumps")).isEqualTo(1);
+        List<Map<String, Object>> refunds = jdbcTemplate.queryForList(
+                "SELECT user_id, usage_type, cost FROM ai_usage_logs WHERE note = 'REFUND_DUPLICATE_REQUEST'");
+        assertThat(refunds).hasSize(1);
+        assertThat(refunds.get(0).get("user_id")).isEqualTo(userA.getUserId());
+        assertThat(refunds.get(0).get("usage_type")).isEqualTo("BRAIN_DUMP");
+        assertThat(((Number) refunds.get(0).get("cost")).intValue()).isEqualTo(-5);
+        assertThat(rows("ai_usage_logs")).isEqualTo(3);
+        assertThat(costSum()).isEqualTo(5);
+        verify(openAiService, times(2)).classifySegments(anyList(), any());
     }
 }

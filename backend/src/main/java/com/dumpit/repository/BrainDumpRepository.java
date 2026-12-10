@@ -27,6 +27,8 @@ public interface BrainDumpRepository extends JpaRepository<BrainDump, UUID> {
     @EntityGraph(attributePaths = "user")
     Optional<BrainDump> findWithUserByDumpId(UUID dumpId);
 
+    Optional<BrainDump> findByUserAndClientRequestId(User user, UUID clientRequestId);
+
     // extract 상태 기계(설계 §4.3). 선점 토큰은 extract_started_at이다 — EXTRACTING을 떠나는 모든 UPDATE가
     // stage = 'EXTRACTING'을 조건으로 걸어서, 시도 2의 실패 환불은 markExtractFailed·failStaleExhausted 중 한쪽에서만 난다.
     @Modifying(clearAutomatically = true, flushAutomatically = true)

@@ -27,16 +27,21 @@ import com.dumpit.service.dump.SegmentLabel;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.SQLException;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -58,6 +63,12 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     // 2단계 읽기 제한(호출마다 50초)보다 길어야 살아 있는 시도를 멈춘 것으로 보지 않는다
     static final Duration EXTRACT_STALE_AFTER = Duration.ofSeconds(90);
     static final Duration EXTRACT_WINDOW = Duration.ofHours(24);
+
+    static final Duration REQUEST_DEDUP_WINDOW = Duration.ofMinutes(10);
+    // V16 마이그레이션·BrainDump 엔티티의 고유 제약 이름과 같아야 한다
+    static final String REQUEST_ID_CONSTRAINT = "uk_brain_dumps_user_request";
+    // AiUsageServiceImpl이 Redis 키 날짜를 정하는 시간대 — refund가 같은 날 차감인지 이 날짜로 가린다
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     private static final String DUMP_NOT_FOUND = "브레인덤프를 찾을 수 없습니다.";
 
@@ -89,9 +100,13 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         }
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
+        Optional<BrainDump> earlier = brainDumpRepository.findByUserAndClientRequestId(user, requestId);
+        if (earlier.isPresent()) {
+            return reuse(earlier.get());
+        }
         String userMemory = userSettingsService.aiMemory(email);
 
-        aiUsageService.consume(email, AiUsageService.UsageType.BRAIN_DUMP);
+        Charge charge = charge(email);
 
         List<SegmentLabel> labels;
         try {
@@ -111,9 +126,67 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
                     labels.get(i).name(), segment.heading()));
         }
 
-        BrainDump dump = brainDumpRepository.saveAndFlush(BrainDump.classified(
-                user, text, objectMapper.writeValueAsString(segmentJson), requestId));
+        String segmentsJson = objectMapper.writeValueAsString(segmentJson);
+        BrainDump dump;
+        try {
+            dump = brainDumpRepository.saveAndFlush(BrainDump.classified(user, text, segmentsJson, requestId));
+        } catch (DataIntegrityViolationException e) {
+            if (!isDuplicateRequest(e)) {
+                throw e;
+            }
+            // 같은 requestId 요청이 함께 중복 확인을 지나 먼저 저장했다. 진 쪽은 자기 차감을 되돌리고 이긴 덤프를 돌려준다.
+            charge.refundOnce("REFUND_DUPLICATE_REQUEST");
+            return reuse(brainDumpRepository.findByUserAndClientRequestId(user, requestId).orElseThrow(() -> e));
+        }
         return new Created(view(dump, segmentJson), false);
+    }
+
+    private Created reuse(BrainDump earlier) {
+        if (earlier.getCreatedAt().isBefore(LocalDateTime.now().minus(REQUEST_DEDUP_WINDOW))) {
+            throw new ApiException(HttpStatus.CONFLICT, "REQUEST_ID_REUSED", "이미 쓴 요청이에요. 새로 쏟아내 주세요.");
+        }
+        return new Created(view(earlier, segmentsOf(earlier)), true);
+    }
+
+    /**
+     * Hibernate의 getConstraintName()은 영어 메시지의 `constraint "…"`에서만 이름을 뽑아서 lc_messages가 ko-KR인
+     * DB(로컬 테스트 DB)에서는 null이다. 번역된 메시지에도 제약 이름은 그대로 들어가므로 23505 메시지에서 찾는다.
+     */
+    static boolean isDuplicateRequest(DataIntegrityViolationException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && "23505".equals(sql.getSQLState())
+                    && sql.getMessage() != null && sql.getMessage().contains(REQUEST_ID_CONSTRAINT)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Charge charge(String email) {
+        LocalDate chargedOn = LocalDate.now(KST);
+        aiUsageService.consume(email, AiUsageService.UsageType.BRAIN_DUMP);
+        return new Charge(email, chargedOn);
+    }
+
+    /** /v2의 5점 차감. 되돌릴 갈래가 여럿이어도 −5 보정 행은 하나여야 하므로 되돌림은 refundOnce로만 한다. */
+    private final class Charge {
+        private final String email;
+        private final LocalDate chargedOn;
+        private boolean refunded;
+
+        private Charge(String email, LocalDate chargedOn) {
+            this.email = email;
+            this.chargedOn = chargedOn;
+        }
+
+        void refundOnce(String note) {
+            if (refunded) {
+                return;
+            }
+            // 부르기 전에 표시한다 — refund가 Redis를 줄인 뒤 기록에서 던졌을 때 다시 부르면 두 번 줄인다
+            refunded = true;
+            aiUsageService.refund(email, AiUsageService.UsageType.BRAIN_DUMP, chargedOn, note);
+        }
     }
 
     @Override
@@ -140,7 +213,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             throw new ApiException(HttpStatus.GONE, "DUMP_EXPIRED", "정리할 수 있는 시간이 지났어요.");
         }
 
-        List<DumpSegmentJson> segments = List.of(objectMapper.readValue(dump.getSegments(), DumpSegmentJson[].class));
+        List<DumpSegmentJson> segments = segmentsOf(dump);
         List<String> texts = segments.stream()
                 .map(segment -> dump.getRawText().substring(segment.start(), segment.end())).toList();
         List<SegmentLabel> labels = segments.stream().map(segment -> SegmentLabel.valueOf(segment.label())).toList();
@@ -298,6 +371,10 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
 
     private static boolean isJsTrimSpace(char c) {
         return Character.isWhitespace(c) || c == 0x00A0 || c == 0x2007 || c == 0x202F || c == 0xFEFF;
+    }
+
+    private List<DumpSegmentJson> segmentsOf(BrainDump dump) {
+        return List.of(objectMapper.readValue(dump.getSegments(), DumpSegmentJson[].class));
     }
 
     private static DumpV2View view(BrainDump dump, List<DumpSegmentJson> segments) {
