@@ -11,6 +11,7 @@ import api from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
 import { watchSystemTheme } from '../../utils/theme'
 import { watchSystemContrast } from '../../utils/a11y'
+import useLiveRefresh from '../../hooks/useLiveRefresh'
 import useDocumentTitle, { titleFor } from '../../hooks/useDocumentTitle'
 
 const HELP_SEEN_KEY = 'dumpit_help_seen'
@@ -61,16 +62,11 @@ export default function Layout() {
       .then((res) => setUnreadNotices(Array.isArray(res.data) ? res.data : []))
       .catch(() => setUnreadNotices([]))
 
-    const interval = window.setInterval(fetchTasks, 60000)
-    window.addEventListener('focus', fetchTasks)
     window.addEventListener('dumpit:tasks-updated', fetchTasks)
-
-    return () => {
-      window.clearInterval(interval)
-      window.removeEventListener('focus', fetchTasks)
-      window.removeEventListener('dumpit:tasks-updated', fetchTasks)
-    }
+    return () => window.removeEventListener('dumpit:tasks-updated', fetchTasks)
   }, [fetchTasks, user])
+
+  useLiveRefresh(fetchTasks, { enabled: !!user })
 
   useEffect(() => {
     if (!localStorage.getItem(HELP_SEEN_KEY)) {

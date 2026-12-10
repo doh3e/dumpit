@@ -1,5 +1,6 @@
-﻿import { useEffect, useId, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
+import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
 import { parseDate } from '../utils/dates'
 import Dialog from '../components/Dialog'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
@@ -91,6 +92,7 @@ export default function RoutinePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [pendingCategoryChange, setPendingCategoryChange] = useState(null)
+  const [guard] = useState(createMutationGuard)
 
   const sortedRoutines = useMemo(
     () => [...routines].sort((a, b) => Number(b.enabled) - Number(a.enabled)),
@@ -105,6 +107,15 @@ export default function RoutinePage() {
   }
 
   useEffect(() => { fetchRoutines() }, [])
+
+  // 폼(form·editingId)은 목록과 따로라 갱신이 덮지 않는다. 실패하면 있던 목록을 그대로 둔다.
+  const refreshQuietly = useCallback(() => {
+    const token = guard.begin()
+    return api.get('/routines')
+      .then((res) => { if (!guard.isStale(token)) setRoutines(res.data) })
+      .catch(() => {})
+  }, [guard])
+  useLiveRefresh(refreshQuietly)
 
   const resetForm = () => {
     setEditingId(null)
@@ -156,6 +167,7 @@ export default function RoutinePage() {
   const persistRoutine = async (applyCategoryToPast) => {
     setSaving(true)
     setError(null)
+    guard.bump()
 
     try {
       if (editingId) await api.patch(`/routines/${editingId}`, { ...buildPayload(), applyCategoryToPast })
@@ -165,6 +177,7 @@ export default function RoutinePage() {
     } catch (err) {
       setError(getApiErrorMessage(err, '루틴을 저장하지 못했어요.'))
     } finally {
+      guard.bump()
       setSaving(false)
     }
   }
@@ -198,22 +211,28 @@ export default function RoutinePage() {
   }
 
   const toggleEnabled = async (routine) => {
+    guard.bump()
     try {
       await api.patch(`/routines/${routine.routineId}/enabled`, { enabled: !routine.enabled })
       fetchRoutines()
     } catch (err) {
       setError(getApiErrorMessage(err, '루틴 상태를 바꾸지 못했어요.'))
+    } finally {
+      guard.bump()
     }
   }
 
   const deleteRoutine = async (routine) => {
     if (!window.confirm('이 루틴을 삭제할까요? 이미 생성된 태스크는 남아 있어요.')) return
+    guard.bump()
     try {
       await api.delete(`/routines/${routine.routineId}`)
       if (editingId === routine.routineId) resetForm()
       fetchRoutines()
     } catch (err) {
       setError(getApiErrorMessage(err, '루틴을 삭제하지 못했어요.'))
+    } finally {
+      guard.bump()
     }
   }
 

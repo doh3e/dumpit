@@ -7,6 +7,7 @@ import { iconProps } from '../assets/icons'
 import Dialog from '../components/Dialog'
 import { useAuth } from '../hooks/useAuth'
 import useReducedMotion from '../hooks/useReducedMotion'
+import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
 import { getCategory } from '../constants/categories'
 
 function useDragScroll() {
@@ -208,6 +209,9 @@ export default function MyPage() {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false)
   const [routinePeriod, setRoutinePeriod] = useState('30d')
   const [routineStats, setRoutineStats] = useState(null)
+  const [guard] = useState(createMutationGuard)
+  const periodRef = useRef(routinePeriod)
+  periodRef.current = routinePeriod
   const bioRef = useRef(null)
   const aiMemoryRef = useRef(null)
   const sliderDrag = useDragScroll()
@@ -237,6 +241,22 @@ export default function MyPage() {
       .catch(() => { if (!cancelled) setRoutineStats(null) })
     return () => { cancelled = true }
   }, [routinePeriod])
+
+  // 통계·기한 초과·루틴 기록만 갱신한다. 프로필·AI 메모리와 그 편집 입력(bioInput 등)은 건드리지 않는다.
+  // 각 요청은 따로 실패해도 나머지를 반영하고, 실패하면 있던 값을 둔다. 루틴 기록은 응답이 올 때의 기간과 같을 때만 반영한다.
+  const refreshQuietly = useCallback(() => {
+    const token = guard.begin()
+    const period = periodRef.current
+    const live = () => !guard.isStale(token)
+    return Promise.all([
+      api.get('/me/stats').then((r) => { if (live()) setStats(r.data) }).catch(() => {}),
+      api.get('/tasks/overdue').then((r) => { if (live()) setOverdue(r.data) }).catch(() => {}),
+      api.get('/me/routine-stats', { params: { period } })
+        .then((r) => { if (live() && periodRef.current === period) setRoutineStats(r.data) })
+        .catch(() => {}),
+    ])
+  }, [guard])
+  useLiveRefresh(refreshQuietly, { enabled: !loadingProfile })
 
   useEffect(() => {
     if (editingBio && bioRef.current) bioRef.current.focus()
@@ -275,6 +295,7 @@ export default function MyPage() {
 
   const handleCompleteOverdue = async (taskId) => {
     setCompletingTask(taskId)
+    guard.bump()
     try {
       await api.patch(`/tasks/${taskId}`, { status: 'DONE' })
       setOverdue((prev) => prev.filter((t) => t.taskId !== taskId))
@@ -284,6 +305,7 @@ export default function MyPage() {
     } catch (err) {
       alert(getApiErrorMessage(err, '완료 처리에 실패했어요.'))
     } finally {
+      guard.bump()
       setCompletingTask(null)
     }
   }

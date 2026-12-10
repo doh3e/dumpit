@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import RoutinePage from './RoutinePage'
 
@@ -75,6 +75,42 @@ describe('RoutinePage', () => {
     fireEvent.click(remove)
     expect(confirmSpy).toHaveBeenCalledWith('이 루틴을 삭제할까요? 이미 생성된 태스크는 남아 있어요.')
     expect(mocks.delete).not.toHaveBeenCalled()
+  })
+
+  it('창 focus가 오면 다시 받아 목록에 반영한다', async () => {
+    render(<RoutinePage />)
+    await screen.findByRole('button', { name: /아침 스트레칭/ })
+    mocks.get.mockResolvedValue({ data: [routine, { ...routine, routineId: 8, name: '저녁 산책' }] })
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(await screen.findByRole('button', { name: /저녁 산책/ })).toBeInTheDocument()
+  })
+
+  it('편집 중인 폼은 자동 갱신에 덮이지 않는다', async () => {
+    render(<RoutinePage />)
+    fireEvent.click(await screen.findByRole('button', { name: /아침 스트레칭/ }))
+    const name = screen.getByRole('textbox', { name: '루틴명 *' })
+    fireEvent.change(name, { target: { value: '고치는 중' } })
+    mocks.get.mockResolvedValue({ data: [{ ...routine, name: '서버에서 바뀜' }] })
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(screen.getByRole('button', { name: /서버에서 바뀜/ })).toBeInTheDocument())
+    expect(screen.getByRole('textbox', { name: '루틴명 *' })).toHaveValue('고치는 중')
+  })
+
+  it('활성 토글 요청 뒤에 도착한 옛 자동 갱신 응답은 화면을 되돌리지 않는다', async () => {
+    render(<RoutinePage />)
+    await screen.findByRole('button', { name: /아침 스트레칭/ })
+    let resolveAuto
+    mocks.get
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveAuto = resolve }))
+      .mockResolvedValue({ data: [{ ...routine, enabled: false }] })
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+
+    fireEvent.click(screen.getByRole('button', { name: '끄기' }))
+    expect(await screen.findByRole('button', { name: '켜기' })).toBeInTheDocument()
+
+    await act(async () => { resolveAuto({ data: [routine] }) })
+    expect(screen.getByRole('button', { name: '켜기' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '끄기' })).not.toBeInTheDocument()
   })
 
   it('반복·시간·시작/종료일 payload를 보존하고 선택 상태와 44px 조작 영역을 노출한다', async () => {

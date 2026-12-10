@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import MyPage from './MyPage'
@@ -261,5 +261,41 @@ describe('MyPage', () => {
     renderPage()
     expect(await screen.findByText('우주정리인')).toBeInTheDocument()
     expect(await screen.findByText('아직 루틴 기록이 없어요.')).toBeInTheDocument()
+  })
+
+  it('창 focus가 오면 통계·기한 초과·루틴 기록을 다시 받되 프로필 편집 입력은 건드리지 않는다', async () => {
+    renderPage()
+    const profileCard = (await screen.findByText('우주정리인')).closest('.surface-refined')
+    fireEvent.click(within(profileCard).getByRole('button', { name: '수정' }))
+    const bio = screen.getByRole('textbox', { name: '자기소개를 입력하세요' })
+    fireEvent.change(bio, { target: { value: '쓰는 중' } })
+    const base = mocks.get.getMockImplementation()
+    const overdueTask = { taskId: 5, title: '밀린 일', deadline: '2026-12-01T10:00:00' }
+    mocks.get.mockImplementation((url, ...rest) => (url === '/tasks/overdue' ? Promise.resolve({ data: [overdueTask] }) : base(url, ...rest)))
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(await screen.findByText('밀린 일')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '자기소개를 입력하세요' })).toHaveValue('쓰는 중')
+  })
+
+  it('기한 초과 완료 요청 뒤에 도착한 옛 자동 갱신 응답은 완료한 일을 되살리지 않는다', async () => {
+    const overdueTask = { taskId: 5, title: '밀린 일', deadline: '2026-12-01T10:00:00' }
+    const base = mocks.get.getMockImplementation()
+    let overdueList = [overdueTask]
+    mocks.get.mockImplementation((url, ...rest) => (url === '/tasks/overdue' ? Promise.resolve({ data: overdueList }) : base(url, ...rest)))
+    renderPage()
+    await screen.findByText('밀린 일')
+    let resolveAuto
+    mocks.get.mockImplementation((url, ...rest) => {
+      if (url === '/tasks/overdue') return new Promise((resolve) => { resolveAuto = resolve })
+      return base(url, ...rest)
+    })
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    mocks.get.mockImplementation((url, ...rest) => (url === '/tasks/overdue' ? Promise.resolve({ data: [] }) : base(url, ...rest)))
+
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    await waitFor(() => expect(screen.queryByText('밀린 일')).not.toBeInTheDocument())
+
+    await act(async () => { resolveAuto({ data: overdueList }) })
+    expect(screen.queryByText('밀린 일')).not.toBeInTheDocument()
   })
 })

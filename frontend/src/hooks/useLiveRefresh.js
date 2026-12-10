@@ -17,7 +17,8 @@ export default function useLiveRefresh(refetch, { intervalMs = 60000, minGapMs =
       const now = Date.now()
       if (now - lastRun < minGapMs) return
       lastRun = now
-      refetchRef.current?.()
+      // 자동 갱신 실패는 조용히 넘긴다. 화면의 토스트·상태는 각 refetch가 정한다.
+      Promise.resolve(refetchRef.current?.()).catch(() => {})
     }
     const onFocus = () => run()
     const onVisibility = () => {

@@ -83,6 +83,26 @@ describe('useLiveRefresh', () => {
     expect(refetch).not.toHaveBeenCalled()
   })
 
+  it('마운트된 채 enabled가 true에서 false로 바뀌면 더 이상 부르지 않는다', () => {
+    const refetch = vi.fn()
+    const { rerender } = renderHook(({ on }) => useLiveRefresh(refetch, { enabled: on }), { initialProps: { on: true } })
+    rerender({ on: false })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    advance(120_000)
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
+  it('비동기 refetch가 거부돼도 처리되지 않은 rejection을 만들지 않는다', async () => {
+    const rejection = Promise.reject(new Error('boom'))
+    const catchSpy = vi.spyOn(rejection, 'catch')
+    const refetch = vi.fn(() => rejection)
+    renderHook(() => useLiveRefresh(refetch))
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    expect(catchSpy).toHaveBeenCalledTimes(1)
+    await expect(rejection.then(() => 'ok', () => 'handled')).resolves.toBe('handled')
+  })
+
   it('언마운트 뒤에는 부르지 않는다', () => {
     const refetch = vi.fn()
     const { unmount } = renderHook(() => useLiveRefresh(refetch))

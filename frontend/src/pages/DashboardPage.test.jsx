@@ -348,6 +348,43 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('checkbox', { name: '보고서 마감 완료' })).toBeInTheDocument()
   })
 
+  it('창 focus가 오면 조용히 다시 받아 목록에 반영한다', async () => {
+    renderPage(planningOf(), planningOf({ today: [REPORT, GROCERY, { ...DENTIST, taskId: 9, title: '새로 생긴 일', deadline: at(0, 21) }] }))
+    await heroRegion()
+    expect(screen.queryByRole('checkbox', { name: '새로 생긴 일 완료' })).not.toBeInTheDocument()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(await screen.findByRole('checkbox', { name: '새로 생긴 일 완료' })).toBeInTheDocument()
+  })
+
+  it('자동 갱신이 실패해도 알림 없이 목록을 그대로 둔다', async () => {
+    renderPage(planningOf())
+    await heroRegion()
+    planningQueue.push({ error: new Error('network') })
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning')).toHaveLength(2))
+    await act(async () => {})
+    expect(toasts).toEqual([])
+    expect(screen.getByRole('checkbox', { name: '보고서 마감 완료' })).toBeInTheDocument()
+  })
+
+  it('체크 요청 뒤에 도착한 옛 자동 갱신 응답은 화면을 되돌리지 않는다', async () => {
+    const afterDone = planningOf({
+      today: [REPORT], recentDone: [LAUNDRY, { ...GROCERY, status: 'DONE', completedAt: at(0, 10), coinsGranted: 3 }], nowTask: REPORT,
+    })
+    const auto = deferred()
+    renderPage(planningOf(), auto.promise, afterDone)
+    mocks.patch.mockResolvedValueOnce({ data: { ...GROCERY, status: 'DONE', coinsGranted: 3 } })
+    await heroRegion()
+
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning')).toHaveLength(2))
+    fireEvent.click(screen.getByRole('checkbox', { name: '장보기 완료' }))
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: '장보기 완료' })).not.toBeInTheDocument())
+
+    await act(async () => { auto.resolve({ data: planningOf() }) })
+    expect(screen.queryByRole('checkbox', { name: '장보기 완료' })).not.toBeInTheDocument()
+  })
+
   it('처음 불러오기 실패는 상자 없는 글자로 알린다', async () => {
     planningQueue = []
     mocks.get.mockImplementation((url) => (url === '/dashboard/planning' ? Promise.reject(new Error('down')) : handleGet(url)))

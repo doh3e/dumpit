@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
+import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
 import AiUsageBadge from '../components/AiUsageBadge'
 import MarkdownEditor from '../components/MarkdownEditor'
@@ -165,6 +166,7 @@ export default function IdeaDumpPage() {
   const [newContent, setNewContent] = useState('')
   const [newCategory, setNewCategory] = useState('OTHER')
   const [newParentId, setNewParentId] = useState('')
+  const [guard] = useState(createMutationGuard)
   const aiUsage = useAiUsage()
 
   const selectedIdea = useMemo(
@@ -249,6 +251,25 @@ export default function IdeaDumpPage() {
 
   useEffect(() => { fetchIdeas() }, [fetchIdeas])
 
+  // 선택한 아이디어가 바뀌면 아래 효과가 detailForm을 서버 값으로 덮으므로, 수정 중(isDirty)에는 자동 갱신을 통째로 건너뛴다.
+  const isDirtyRef = useRef(false)
+  isDirtyRef.current = isDirty
+  const refreshQuietly = useCallback(() => {
+    if (isDirtyRef.current) return Promise.resolve()
+    const token = guard.begin()
+    return api.get('/ideas')
+      .then((res) => {
+        if (guard.isStale(token) || isDirtyRef.current || !Array.isArray(res.data)) return
+        setIdeas(res.data)
+        // 다른 기기에서 지운 아이디어를 가리키고 있으면 첫 항목으로 옮긴다
+        setSelectedId((current) => (
+          current && res.data.some((idea) => idea.ideaId === current) ? current : res.data[0]?.ideaId || null
+        ))
+      })
+      .catch(() => {})
+  }, [guard])
+  useLiveRefresh(refreshQuietly)
+
   useEffect(() => {
     if (inputMode !== 'dump') newTitleRef.current?.focus()
   }, [inputMode])
@@ -271,6 +292,7 @@ export default function IdeaDumpPage() {
     if (e.key !== 'Enter' || !newTitle.trim() || saving) return
     setSaving(true)
     setError(null)
+    guard.bump()
     try {
       const res = await api.post('/ideas', {
         title: newTitle.trim(),
@@ -287,6 +309,7 @@ export default function IdeaDumpPage() {
     } catch (err) {
       setError(getApiErrorMessage(err, '아이디어를 저장하지 못했어요.'))
     } finally {
+      guard.bump()
       setSaving(false)
     }
   }
@@ -319,6 +342,7 @@ export default function IdeaDumpPage() {
     if (!extractResult || saving) return
     setSaving(true)
     setError(null)
+    guard.bump()
     try {
       await api.post('/ideas/ai-extract/confirm', { ideas: extractResult })
       setScratchText('')
@@ -328,6 +352,7 @@ export default function IdeaDumpPage() {
     } catch (err) {
       setError(getApiErrorMessage(err, '아이디어 저장에 실패했어요.'))
     } finally {
+      guard.bump()
       setSaving(false)
     }
   }
@@ -336,6 +361,7 @@ export default function IdeaDumpPage() {
     if (!selectedIdea || !detailForm.title.trim() || saving) return
     setSaving(true)
     setError(null)
+    guard.bump()
     try {
       const res = await api.patch(`/ideas/${selectedIdea.ideaId}`, {
         title: detailForm.title.trim(),
@@ -349,6 +375,7 @@ export default function IdeaDumpPage() {
     } catch (err) {
       setError(getApiErrorMessage(err, '아이디어를 수정하지 못했어요.'))
     } finally {
+      guard.bump()
       setSaving(false)
     }
   }
@@ -357,6 +384,7 @@ export default function IdeaDumpPage() {
     if (!selectedIdea || saving) return
     setSaving(true)
     setError(null)
+    guard.bump()
     try {
       const res = await api.post('/ideas', {
         title: '새 하위 아이디어',
@@ -370,6 +398,7 @@ export default function IdeaDumpPage() {
     } catch (err) {
       setError(getApiErrorMessage(err, '하위 아이디어를 만들지 못했어요.'))
     } finally {
+      guard.bump()
       setSaving(false)
     }
   }
@@ -378,6 +407,7 @@ export default function IdeaDumpPage() {
     if (!selectedIdea || selectedIdea.convertedTaskId || saving) return
     setSaving(true)
     setError(null)
+    guard.bump()
     try {
       await api.post(`/ideas/${selectedIdea.ideaId}/convert-to-task`)
       dispatchAiUsed()
@@ -385,12 +415,14 @@ export default function IdeaDumpPage() {
     } catch (err) {
       setError(getApiErrorMessage(err, '태스크로 전환하지 못했어요.'))
     } finally {
+      guard.bump()
       setSaving(false)
     }
   }
 
   const handleStickerSelect = async (idea, code) => {
     setError(null)
+    guard.bump()
     try {
       const res = await api.put(`/ideas/${idea.ideaId}/sticker`, { code })
       // 목록 재조회 대신 제자리 갱신 — updatedAt이 바뀌지 않으므로 순서도 그대로 유지된다.
@@ -399,17 +431,22 @@ export default function IdeaDumpPage() {
       )
     } catch (err) {
       setError(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
+    } finally {
+      guard.bump()
     }
   }
 
   const deleteSelected = async () => {
     if (!selectedIdea || !window.confirm('이 아이디어를 삭제할까요?')) return
+    guard.bump()
     try {
       await api.delete(`/ideas/${selectedIdea.ideaId}`)
       setSelectedId(null)
       fetchIdeas()
     } catch (err) {
       setError(getApiErrorMessage(err, '아이디어를 삭제하지 못했어요.'))
+    } finally {
+      guard.bump()
     }
   }
 

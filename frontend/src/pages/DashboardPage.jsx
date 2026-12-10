@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useId, useRef } from 'react'
 import api, { getApiErrorMessage, isErrorToasted } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
+import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
 import { notifyToast } from '../services/notifyToast'
 import { getUserSettings, subscribeUserSettings } from '../services/userSettings'
 import { getPomodoroFocus, subscribePomodoroFocus } from '../services/pomodoroFocus'
@@ -95,20 +96,27 @@ export default function DashboardPage() {
   const togglingIds = useRef(new Set())
   const stickerSeq = useRef(new Map())
   const calendarHeadingId = useId()
+  const [guard] = useState(createMutationGuard)
+  const modalOpenRef = useRef(false)
+  modalOpenRef.current = showAddModal || editingTask != null
 
   useEffect(() => subscribeUserSettings(setSettings), [])
 
   // 성공하면 true, 실패하면 false로 끝난다(reject하지 않는다).
   // 다시 불러오기 실패는 있던 목록을 지우지 않는다 — 달력(가져오기 중복 방지 상태를 품은 인스턴스)이 다시 마운트되지 않게 한다.
   // 처음 불러오기 실패는 본문 문구가 알리고, 403·5xx는 인터셉터가 이미 알린다.
+  const applyPlanning = useCallback((res) => {
+    const data = res.data || {}
+    setPlanning(data)
+    setTasks(Array.isArray(data.tasks) ? data.tasks : [])
+    loadedRef.current = true
+    setSyncKey((n) => n + 1)
+  }, [])
+
   const fetchTasks = useCallback(() => {
     return api.get('/dashboard/planning')
       .then((res) => {
-        const data = res.data || {}
-        setPlanning(data)
-        setTasks(Array.isArray(data.tasks) ? data.tasks : [])
-        loadedRef.current = true
-        setSyncKey((n) => n + 1)
+        applyPlanning(res)
         return true
       })
       .catch((err) => {
@@ -116,9 +124,24 @@ export default function DashboardPage() {
         return false
       })
       .finally(() => setLoading(false))
-  }, [])
+  }, [applyPlanning])
 
   useEffect(() => { fetchTasks() }, [fetchTasks])
+
+  // 창 복귀·주기 갱신. 조용히 실패하고(알림 없음, 목록 유지), 시작 뒤 사용자 변경이 있었으면 응답을 버린다.
+  // 일정 추가·수정 모달은 요청을 모달 안에서 보내 변경 직전에 bump할 수 없으므로, 열 때 bump하고 열려 있는 동안은 건너뛴다.
+  const refreshQuietly = useCallback(() => {
+    if (modalOpenRef.current) return Promise.resolve()
+    const token = guard.begin()
+    return api.get('/dashboard/planning')
+      .then((res) => {
+        if (guard.isStale(token) || modalOpenRef.current) return
+        applyPlanning(res)
+        setLoading(false)
+      })
+      .catch(() => {})
+  }, [guard, applyPlanning])
+  useLiveRefresh(refreshQuietly)
 
   // 서버 sections(오늘·마감 지남 칸)는 불러온 시각 기준이다 — 자정을 넘기면 한 번 다시 받는다
   const dayRef = useRef(now)
@@ -145,18 +168,20 @@ export default function DashboardPage() {
   }, [])
 
   const handleTaskUpdated = useCallback((updatedTask) => {
+    guard.bump()
     setEditingTask(null)
     if (updatedTask?.taskId) {
       applyTaskPatch(updatedTask)
       window.dispatchEvent(new CustomEvent('dumpit:tasks-updated'))
     }
     fetchTasks()
-  }, [applyTaskPatch, fetchTasks])
+  }, [guard, applyTaskPatch, fetchTasks])
 
   // 열린 모달의 스냅샷(editingTask)을 목록에 덮지 않는다 — 그사이 다시 불러온 제목 등이 옛 값으로 돌아간다.
   // 응답·되돌리기는 같은 태스크의 가장 최근 요청 것만 반영한다.
   const handleStickerChange = async ({ taskId, stickerCode }) => {
     const previous = editingTask?.taskId === taskId ? (editingTask.stickerCode ?? null) : null
+    guard.bump()
     const seq = (stickerSeq.current.get(taskId) ?? 0) + 1
     stickerSeq.current.set(taskId, seq)
     const sync = (code) => {
@@ -166,10 +191,12 @@ export default function DashboardPage() {
     sync(stickerCode)
     try {
       const res = await api.put(`/tasks/${taskId}/sticker`, { code: stickerCode })
+      guard.bump()
       if (stickerSeq.current.get(taskId) !== seq) return
       sync(res.data?.stickerCode !== undefined ? res.data.stickerCode : stickerCode)
       window.dispatchEvent(new CustomEvent('dumpit:tasks-updated'))
     } catch (err) {
+      guard.bump()
       if (stickerSeq.current.get(taskId) !== seq) return
       sync(previous)
       if (!isErrorToasted(err)) notifyToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
@@ -191,6 +218,7 @@ export default function DashboardPage() {
   const toggleStatus = async (task, origin) => {
     if (togglingIds.current.has(task.taskId)) return null
     togglingIds.current.add(task.taskId)
+    guard.bump()
     try {
       const next = task.status === 'DONE' ? 'TODO' : 'DONE'
       let res
@@ -199,6 +227,8 @@ export default function DashboardPage() {
       } catch (err) {
         if (!isErrorToasted(err)) notifyToast(getApiErrorMessage(err, '할 일 상태를 바꾸지 못했어요.'))
         throw err
+      } finally {
+        guard.bump()
       }
       const updated = res.data?.taskId ? res.data : { taskId: task.taskId, status: next }
       applyTaskPatch(updated)
@@ -345,9 +375,9 @@ export default function DashboardPage() {
                 sections={sections}
                 now={now}
                 onToggle={handleListToggle}
-                onEdit={setEditingTask}
+                onEdit={(task) => { guard.bump(); setEditingTask(task) }}
                 actions={(
-                  <button type="button" onClick={() => setShowAddModal(true)} className="px-btn px-hit shrink-0">
+                  <button type="button" onClick={() => { guard.bump(); setShowAddModal(true) }} className="px-btn px-hit shrink-0">
                     <span aria-hidden="true">+</span> 태스크 추가
                   </button>
                 )}
@@ -375,7 +405,7 @@ export default function DashboardPage() {
       {showAddModal && (
         <AddTaskModal
           onClose={() => setShowAddModal(false)}
-          onCreated={() => { setShowAddModal(false); fetchTasks() }}
+          onCreated={() => { guard.bump(); setShowAddModal(false); fetchTasks() }}
         />
       )}
 
