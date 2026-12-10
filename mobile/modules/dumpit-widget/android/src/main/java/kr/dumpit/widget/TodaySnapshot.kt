@@ -3,6 +3,7 @@ package kr.dumpit.widget
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.TimeZone
 
 private const val TODAY_SNAPSHOT_VERSION = 2
 
@@ -39,8 +40,12 @@ data class TodaySnapshot(
     val suggestedId: String?,
     val tasks: List<WidgetTask>,
 ) {
-    /** 30분 주기 onUpdate·재부팅 등으로 렌더될 때 미러가 오래됐으면 신선도 게이트가 서버에서 직접 갱신하도록 판정한다. */
-    fun isStale(nowMs: Long): Boolean = nowMs - updatedAt > 25 * 60_000L
+    /**
+     * 30분 주기 onUpdate·재부팅 등으로 렌더될 때 미러가 오래됐으면 신선도 게이트가 서버에서 직접 갱신하도록 판정한다.
+     * 만든 날과 그리는 날이 다르면 25분이 안 지났어도 오래된 것이다 — 서버 칸(마감 지남·오늘)과 추천이 전날 기준이다.
+     */
+    fun isStale(nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
+        nowMs - updatedAt > 25 * 60_000L || wallClock(updatedAt, zone).epochDay != wallClock(nowMs, zone).epochDay
 
     companion object {
         fun from(json: String?): TodaySnapshot? = runCatching {

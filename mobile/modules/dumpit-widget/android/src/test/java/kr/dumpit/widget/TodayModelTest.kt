@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 class TodayModelTest {
     private val now = WidgetDateTime(2026, 12, 9, 14, 0)
@@ -226,6 +227,21 @@ class TodayModelTest {
         assertNull(golden.tasks.first { it.taskId == "t-bad" }.deadline)
         assertTrue(golden.isStale(25 * 60_000L + 1))
         assertFalse(golden.isStale(25 * 60_000L))
+    }
+
+    @Test
+    fun `자정을 넘기면 25분이 안 지났어도 오래된 스냅샷이다`() {
+        val seoul = TimeZone.getTimeZone("Asia/Seoul")
+        val utc = TimeZone.getTimeZone("UTC")
+        val at2350 = 1_796_914_200_000L
+        assertEquals(WidgetDateTime(2026, 12, 10, 23, 50), wallClock(at2350, seoul))
+        val built = goldenSnapshot().copy(updatedAt = at2350)
+
+        assertFalse(built.isStale(at2350 + 9 * 60_000L, seoul))
+        assertTrue(built.isStale(at2350 + 15 * 60_000L, seoul))
+        // 같은 순간도 시간대가 날짜를 넘지 않으면 25분 규칙만 본다
+        assertFalse(built.isStale(at2350 + 15 * 60_000L, utc))
+        assertTrue(built.isStale(at2350 + 25 * 60_000L + 1, utc))
     }
 
     @Test
