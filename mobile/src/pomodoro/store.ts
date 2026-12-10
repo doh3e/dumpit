@@ -54,6 +54,7 @@ async function setSession(next: Session | null): Promise<void> {
 export async function initPomodoro(): Promise<SettleResult | null> {
   session = await persistence.loadSession();
   emit();
+  void mirrorPomodoro(session);
   return reconcile();
 }
 

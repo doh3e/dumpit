@@ -1,5 +1,6 @@
-import { buildHeroMirror, buildPomodoroMirror, buildThemeMirror, clearWidgetMirrors } from '../mirror';
+import { buildHeroMirror, buildPomodoroMirror, mirrorPomodoro, buildThemeMirror, clearWidgetMirrors } from '../mirror';
 import { widgetNative } from '../native';
+import { loadSettings } from '../../pomodoro/persistence';
 import { pause, resume, type Session } from '../../pomodoro/engine';
 import type { PlanningResponse } from '../../api/types';
 
@@ -11,6 +12,8 @@ jest.mock('../native', () => ({
     mirrorTheme: jest.fn(async () => {}),
   },
 }));
+
+jest.mock('../../pomodoro/persistence', () => ({ loadSettings: jest.fn() }));
 
 test('buildThemeMirror가 장착 코드를 접미사로 변환한다', () => {
   const json = JSON.parse(buildThemeMirror('dark', {
@@ -43,6 +46,26 @@ const session: Session = {
 describe('buildPomodoroMirror', () => {
   it('세션 없음 → null', () => {
     expect(buildPomodoroMirror(null, NOW)).toBeNull();
+  });
+
+  it('세션 taskId를 싣는다', () => {
+    const json = JSON.parse(buildPomodoroMirror({ ...session, taskId: 't1', taskTitle: '그림' }, NOW)!);
+    expect(json.taskId).toBe('t1');
+  });
+
+  it('세션이 없고 설정을 주면 대기 JSON', () => {
+    const idle = { ...session.settings, focusMin: 50, setsTarget: 4 };
+    expect(JSON.parse(buildPomodoroMirror(null, NOW, idle)!)).toEqual({ idle: true, focusMin: 50, setsTarget: 4 });
+  });
+
+  it('세션도 설정도 없으면 null', () => {
+    expect(buildPomodoroMirror(null, NOW, undefined)).toBeNull();
+  });
+
+  it('mirrorPomodoro(null)은 저장된 설정으로 대기 JSON을 보낸다', async () => {
+    (loadSettings as jest.Mock).mockResolvedValue({ ...session.settings, focusMin: 50, setsTarget: 4 });
+    await mirrorPomodoro(null);
+    expect(JSON.parse((widgetNative!.mirrorPomodoro as jest.Mock).mock.calls.at(-1)![0])).toEqual({ idle: true, focusMin: 50, setsTarget: 4 });
   });
 
   it('실행 중 세션은 페이즈 타임라인을 담는다', () => {

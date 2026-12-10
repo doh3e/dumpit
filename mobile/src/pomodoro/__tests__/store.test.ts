@@ -3,6 +3,7 @@ import { patchTask } from '../../api/tasks';
 import { DEFAULT_SETTINGS, type Session } from '../engine';
 import * as notifications from '../notifications';
 import * as persistence from '../persistence';
+import { mirrorPomodoro } from '../../widget/mirror';
 import {
   getSession, initPomodoro, pauseSession, reconcile, resetSession,
   resetStoreForTest, resumeSession, startSession, takePendingSettleResult,
@@ -10,6 +11,7 @@ import {
 
 jest.mock('../notifications');
 jest.mock('../persistence');
+jest.mock('../../widget/mirror');
 jest.mock('../../api/pomodoro');
 jest.mock('../../api/tasks');
 
@@ -73,6 +75,17 @@ describe('reconcile', () => {
     expect(notifications.cancelAll).toHaveBeenCalled();
     expect(mockClear).toHaveBeenCalled();
     expect(getSession()).toBeNull();
+  });
+
+  it('initPomodoro는 복원한 세션(없으면 null)을 미러한다', async () => {
+    mockLoad.mockResolvedValue(null);
+    await initPomodoro();
+    expect(mirrorPomodoro).toHaveBeenLastCalledWith(null);
+
+    const restored = sessionAt({ taskId: 't1' });
+    mockLoad.mockResolvedValue(restored);
+    await initPomodoro();
+    expect(mirrorPomodoro).toHaveBeenCalledWith(restored);
   });
 
   it('진행 중이면 settle(finished=false) + 알림 재계획', async () => {

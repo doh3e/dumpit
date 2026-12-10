@@ -20,10 +20,11 @@ import {
   checkExactAlarm, openAlarmSettings, requestNotificationPermission,
 } from '../src/pomodoro/notifications';
 import { loadSettings, saveSettings } from '../src/pomodoro/persistence';
-import { pauseSession, reconcile, resumeSession, startSession } from '../src/pomodoro/store';
+import { getSession, pauseSession, reconcile, resumeSession, startSession } from '../src/pomodoro/store';
 import { resetPomodoro, useResetConfirm } from '../src/pomodoro/useResetConfirm';
 import { usePomodoroClock } from '../src/pomodoro/useSessionClock';
 import { keys } from '../src/query/keys';
+import { mirrorPomodoroIdle } from '../src/widget/mirror';
 import { useTheme } from '../src/theme/useTheme';
 
 export default function PomodoroScreen() {
@@ -102,6 +103,7 @@ export default function PomodoroScreen() {
   const applySettings = useCallback((s: PomodoroSettings) => {
     setSettings(s);
     saveSettings(s);
+    if (!getSession()) void mirrorPomodoroIdle(s);
     settingsSheet.current?.dismiss();
   }, []);
 

@@ -44,6 +44,7 @@ data class HeroSnapshot(
 
 data class PomodoroPhase(val kind: String, val index: Int, val long: Boolean, val startsAt: Long, val endsAt: Long)
 data class PomodoroSnapshot(
+    val taskId: String?,
     val taskTitle: String?,
     val pausedAt: Long?,
     val remainingSecAtPause: Long?,
@@ -79,6 +80,7 @@ data class PomodoroSnapshot(
             val o = JSONObject(json ?: return null)
             val arr = o.getJSONArray("phases")
             PomodoroSnapshot(
+                taskId = if (o.isNull("taskId")) null else o.optString("taskId").ifEmpty { null },
                 taskTitle = if (o.isNull("taskTitle")) null else o.getString("taskTitle"),
                 pausedAt = if (o.isNull("pausedAt")) null else o.getLong("pausedAt"),
                 remainingSecAtPause = if (o.isNull("remainingSecAtPause")) null else o.getLong("remainingSecAtPause"),
@@ -95,4 +97,22 @@ data class PomodoroSnapshot(
             )
         }.getOrNull()
     }
+}
+
+/** 세션이 없을 때 앱이 미러하는 대기 설정 — 세션 JSON·깨진 JSON·null은 기본값(25분·1세트). */
+data class PomodoroIdle(val focusMin: Int, val setsTarget: Int) {
+    companion object {
+        fun from(json: String?): PomodoroIdle = runCatching {
+            val o = JSONObject(json ?: return@runCatching null)
+            if (!o.optBoolean("idle", false)) return@runCatching null
+            PomodoroIdle(o.optInt("focusMin", 25), o.optInt("setsTarget", 1))
+        }.getOrNull() ?: PomodoroIdle(25, 1)
+    }
+}
+
+/** 지금 집중 중인 할 일 id — 일시정지·휴식·완료·id 없음이면 null. */
+internal fun focusTaskIdOf(snapshot: PomodoroSnapshot?, nowMs: Long): String? {
+    val s = snapshot ?: return null
+    if (s.pausedAt != null || s.effectivelyDone(nowMs)) return null
+    return if (s.currentPhase(nowMs)?.kind == "FOCUS") s.taskId else null
 }

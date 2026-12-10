@@ -5,6 +5,8 @@ const { Image, StyleSheet, Text } = require('react-native');
 
 let mockTheme;
 let mockClock;
+let mockSheetProps;
+let mockStoreSession = null;
 
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (e, f) => f }));
@@ -13,7 +15,10 @@ jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ error
 jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
-jest.mock('../components/pomodoro/PomodoroSettingsSheet', () => ({ PomodoroSettingsSheet: () => null }));
+jest.mock('../components/pomodoro/PomodoroSettingsSheet', () => ({
+  PomodoroSettingsSheet: (props) => { mockSheetProps = props; return null; },
+}));
+jest.mock('../widget/mirror', () => ({ mirrorPomodoroIdle: jest.fn() }));
 jest.mock('../components/pomodoro/TaskPickerSheet', () => ({ TaskPickerSheet: () => null }));
 jest.mock('../pomodoro/notifications', () => ({
   checkExactAlarm: jest.fn(), openAlarmSettings: jest.fn(), requestNotificationPermission: jest.fn(),
@@ -23,7 +28,7 @@ jest.mock('../pomodoro/persistence', () => ({
   saveSettings: jest.fn(),
 }));
 jest.mock('../pomodoro/store', () => ({
-  pauseSession: jest.fn(), reconcile: jest.fn(), resumeSession: jest.fn(), startSession: jest.fn(),
+  getSession: () => mockStoreSession, pauseSession: jest.fn(), reconcile: jest.fn(), resumeSession: jest.fn(), startSession: jest.fn(),
 }));
 jest.mock('../pomodoro/useResetConfirm', () => ({ resetPomodoro: jest.fn(), useResetConfirm: () => jest.fn() }));
 jest.mock('../components/common/PixelGlyph', () => ({
@@ -35,6 +40,7 @@ jest.mock('../pomodoro/useSessionClock', () => ({ usePomodoroClock: () => mockCl
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { DEFAULT_SETTINGS } = require('../pomodoro/engine');
+const { mirrorPomodoroIdle } = require('../widget/mirror');
 const PomodoroScreen = require('../../app/pomodoro').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,6 +73,8 @@ const labelColor = (tree, label) => StyleSheet.flatten(
 beforeEach(() => {
   setTheme();
   mockClock = { session: null, now: NOW };
+  mockStoreSession = null;
+  jest.clearAllMocks();
 });
 
 describe('뽀모도로 화면 색·아이콘', () => {
@@ -127,6 +135,25 @@ describe('뽀모도로 화면 색·아이콘', () => {
     mockClock = { session: session({ settings: { ...DEFAULT_SETTINGS, setsTarget: 2 }, anchor: NOW - 10 * 60 * 60_000 }), now: NOW };
     const tree = await render();
     expect(glyphNames(tree)).toEqual(['tomato', 'party', 'party']);
+    await act(async () => tree.unmount());
+  });
+});
+
+describe('뽀모도로 설정 적용 미러', () => {
+  it('세션이 없을 때 설정 적용은 대기 미러를 보낸다', async () => {
+    const tree = await render();
+    const next = { ...DEFAULT_SETTINGS, focusMin: 50, setsTarget: 4 };
+    await act(async () => mockSheetProps.onApply(next));
+    expect(mirrorPomodoroIdle).toHaveBeenCalledWith(next);
+    await act(async () => tree.unmount());
+  });
+
+  it('세션이 있으면 대기 미러를 보내지 않는다', async () => {
+    mockStoreSession = session();
+    mockClock = { session: mockStoreSession, now: NOW };
+    const tree = await render();
+    await act(async () => mockSheetProps.onApply({ ...DEFAULT_SETTINGS, focusMin: 50 }));
+    expect(mirrorPomodoroIdle).not.toHaveBeenCalled();
     await act(async () => tree.unmount());
   });
 });

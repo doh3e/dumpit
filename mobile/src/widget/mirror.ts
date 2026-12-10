@@ -1,6 +1,7 @@
 import { widgetNative } from './native';
 import { API_BASE_URL } from '../api/client';
-import { deriveState, phasesFrom, phaseProgress, type Session } from '../pomodoro/engine';
+import { deriveState, phasesFrom, phaseProgress, type PomodoroSettings, type Session } from '../pomodoro/engine';
+import { loadSettings } from '../pomodoro/persistence';
 import type { PlanningResponse } from '../api/types';
 import { formatDeadline, formatTime, isToday } from '../tasks/dates';
 import { buildHeroQueue } from '../tasks/heroQueue';
@@ -15,13 +16,23 @@ export async function mirrorConfig(): Promise<void> {
 }
 
 /** 순수 — 렌더 밖(스토어 훅·구독 콜백)에서 now를 주입해 호출한다 */
-export function buildPomodoroMirror(session: Session | null, now: number): string | null {
-  if (!session) return null;
+export function buildPomodoroMirror(
+  session: Session | null,
+  now: number,
+  idleSettings?: PomodoroSettings,
+): string | null {
+  if (!session) {
+    // 대기 JSON엔 phases가 없다 — Kotlin PomodoroSnapshot.from은 이를 세션 없음(null)으로 읽는다
+    return idleSettings
+      ? JSON.stringify({ idle: true, focusMin: idleSettings.focusMin, setsTarget: idleSettings.setsTarget })
+      : null;
+  }
   const d = deriveState(session, now);
   // phaseDone/focusDone(+total)은 phasesFrom()이 못 담는 "이미 끝난 만큼"을 실어보낸다 — 위젯
   // 세션 링·세트 도트가 재미러(일시정지·재개·reconcile)마다 리셋되던 버그의 원인이 이 누락이었다.
   const progress = phaseProgress(session, now);
   return JSON.stringify({
+    taskId: session.taskId,
     taskTitle: session.taskTitle,
     pausedAt: session.pausedAt,
     remainingSecAtPause: session.pausedAt != null ? d.remainingSec : null,
@@ -35,7 +46,14 @@ export function buildPomodoroMirror(session: Session | null, now: number): strin
 }
 
 export async function mirrorPomodoro(session: Session | null): Promise<void> {
-  await widgetNative?.mirrorPomodoro(buildPomodoroMirror(session, Date.now()));
+  if (!widgetNative) return;
+  const idle = session ? undefined : await loadSettings();
+  await widgetNative.mirrorPomodoro(buildPomodoroMirror(session, Date.now(), idle));
+}
+
+/** 세션이 없을 때 설정이 바뀌면 위젯 대기 화면(집중 시간·세트)을 갱신한다 */
+export async function mirrorPomodoroIdle(settings: PomodoroSettings): Promise<void> {
+  await widgetNative?.mirrorPomodoro(buildPomodoroMirror(null, Date.now(), settings));
 }
 
 /**
