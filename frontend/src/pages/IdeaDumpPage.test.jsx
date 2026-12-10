@@ -194,11 +194,23 @@ describe('IdeaDumpPage', () => {
     expect(await screen.findByText('브레인덤프 화면')).toBeInTheDocument()
   })
 
-  it('예전 덤프 입력칸이 남긴 로컬 저장 글을 비운다', async () => {
+  it('예전 덤프 입력칸이 남긴 로컬 저장 글은 지우지 않는다', async () => {
     localStorage.setItem('dumpit:idea-scratch', '예전에 쓰던 글')
     renderPage()
     await screen.findByRole('textbox', { name: '아이디어 제목' })
-    expect(localStorage.getItem('dumpit:idea-scratch')).toBeNull()
+    expect(localStorage.getItem('dumpit:idea-scratch')).toBe('예전에 쓰던 글')
+  })
+
+  it('쏟아내기 길 머리줄은 점선 구분선과 12 화살표', async () => {
+    renderPage()
+    await screen.findByRole('textbox', { name: '아이디어 제목' })
+    const link = screen.getByRole('link', { name: '브레인덤프에서 쏟아내기' })
+    const chevron = link.querySelectorAll('svg')[1]
+    expect(chevron).toHaveAttribute('viewBox', '0 0 12 12')
+    expect(chevron).toHaveAttribute('width', '12')
+    const head = screen.getByRole('heading', { name: '새 아이디어' }).parentElement
+    expect(head).toHaveClass('border-dotted', 'border-[color:var(--px-dot)]')
+    expect(head.outerHTML).not.toMatch(/text-\[\d+px\]/)
   })
 
   it('선택한 아이디어를 삭제하면 남은 첫 아이디어를 선택한다', async () => {

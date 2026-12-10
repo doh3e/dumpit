@@ -13,8 +13,6 @@ import PixelIcon from '../components/common/PixelIcon'
 import PixelMark from '../components/common/PixelMark'
 
 const EMPTY_DETAIL = { title: '', content: '', category: 'OTHER', pinned: false, parentIdeaId: '' }
-// 예전 덤프 입력칸이 원문을 남겨 둔 키. 칸이 없어졌으니 한 번 비운다.
-const LEGACY_SCRATCH_KEY = 'dumpit:idea-scratch'
 
 function formatDate(value) {
   const date = parseDate(value)
@@ -244,12 +242,6 @@ export default function IdeaDumpPage() {
   useLiveRefresh(refreshQuietly)
 
   useEffect(() => {
-    try {
-      localStorage.removeItem(LEGACY_SCRATCH_KEY)
-    } catch { /* 저장소를 못 쓰는 환경에서는 비우기도 건너뛴다 */ }
-  }, [])
-
-  useEffect(() => {
     if (!selectedIdea) {
       setDetailForm(EMPTY_DETAIL)
       return
@@ -398,14 +390,14 @@ export default function IdeaDumpPage() {
       </div>
 
       <div className="surface-refined space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b-2 border-dashed border-line pb-3">
-          <h2 className="font-galmuri text-[15px] font-bold text-dark">새 아이디어</h2>
-          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-sub">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b-2 border-dotted border-[color:var(--px-dot)] pb-3">
+          <h2 className="font-galmuri text-[0.9375rem] font-bold text-dark">새 아이디어</h2>
+          <p className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-sub">
             여러 생각을 한꺼번에 적으려면
-            <Link to="/brain-dump" className="inline-flex min-h-[max(44px,2.75rem)] items-center gap-1 font-galmuri text-[14px] font-bold text-primary">
+            <Link to="/brain-dump" className="inline-flex min-h-[max(44px,2.75rem)] items-center gap-1 font-galmuri text-sm font-bold text-primary">
               <PixelIcon name="dump" size={24} />
               브레인덤프에서 쏟아내기
-              <PixelMark name="chevron" size={24} className="-rotate-90" />
+              <PixelMark name="chevron" size={12} className="-rotate-90" />
             </Link>
           </p>
         </div>
