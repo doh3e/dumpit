@@ -1,16 +1,26 @@
 package com.dumpit.api;
 
+import com.dumpit.entity.BrainDump;
+import com.dumpit.repository.BrainDumpRepository;
+import com.dumpit.service.AiUsageLimitExceededException;
+import com.dumpit.service.AiUsageService;
 import com.dumpit.service.OpenAiService.DumpIdeaNodeV2;
 import com.dumpit.service.OpenAiService.DumpTaskV2;
 import com.dumpit.service.dump.SegmentLabel;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Optional;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +40,10 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,6 +56,11 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
     private static final String SAMPLE = "  내일 회의 준비해야 함. 아 졸려\n<여행 앱>  ";
     private static final String SAMPLE_STORED = "내일 회의 준비해야 함. 아 졸려\n<여행 앱>";
     private static final String TOO_LONG_MESSAGE = "1,500자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.";
+
+    // 되돌림 호출(날짜·메모)과 저장 실패·중복 경쟁을 만들기 위해 실제 빈을 감시한다. Redis는 test 프로파일에서 막혀 있어
+    // Redis 감소 자체는 AiUsageServiceImplTest가 검증한다.
+    @MockitoSpyBean private AiUsageService aiUsageService;
+    @MockitoSpyBean private BrainDumpRepository brainDumpRepository;
 
     private ResultActions submit(String email, String rawText, UUID requestId) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -210,32 +229,116 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
         assertThat(logs.get(0).get("usage_type")).isEqualTo("BRAIN_DUMP");
         assertThat(((Number) logs.get(0).get("cost")).intValue()).isEqualTo(5);
         assertThat(logs.get(0).get("allowed")).isEqualTo(true);
+        verify(aiUsageService, never()).refund(anyString(), any(), any(), anyString());
+    }
+
+    private List<Map<String, Object>> refundRows() {
+        return jdbcTemplate.queryForList("SELECT cost, usage_type, note FROM ai_usage_logs WHERE cost < 0");
     }
 
     @Test
-    void 분류_실패는_502_AI_CLASSIFY_FAILED이고_행이_없다() throws Exception {
+    void 분류_실패는_환불하고_502_refunded_true() throws Exception {
         given(openAiService.classifySegments(anyList(), any()))
                 .willThrow(new RuntimeException("AI segment classification failed."));
 
         MvcResult result = submit(USER_A, SAMPLE, UUID.randomUUID())
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("AI_CLASSIFY_FAILED"))
-                .andExpect(jsonPath("$.error").value("문장을 나누다가 멈췄어요."))
+                .andExpect(jsonPath("$.error").value("문장을 나누다가 멈췄어요. 점수는 돌려드렸어요."))
+                .andExpect(jsonPath("$.refunded").value(true))
                 .andReturn();
         assertKoreanError(result);
+
         assertThat(rows("brain_dumps")).isZero();
+        assertThat(rows("ai_usage_logs")).isEqualTo(2);
+        assertThat(refundRows()).hasSize(1);
+        assertThat(refundRows().get(0).get("note")).isEqualTo("REFUND_CLASSIFY_FAILED");
+        assertThat(((Number) refundRows().get(0).get("cost")).intValue()).isEqualTo(-5);
+        assertThat(costSum()).isZero();
+        verify(aiUsageService).refund(eq(USER_A), eq(AiUsageService.UsageType.BRAIN_DUMP),
+                eq(LocalDate.now(ZoneId.of("Asia/Seoul"))), eq("REFUND_CLASSIFY_FAILED"));
     }
 
     @Test
-    void 분류_라벨_수가_문장_수와_다르면_502_AI_CLASSIFY_FAILED() throws Exception {
+    void 분류_라벨_수가_문장_수와_다르면_환불하고_502_AI_CLASSIFY_FAILED() throws Exception {
         given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK));
 
         MvcResult result = submit(USER_A, SAMPLE, UUID.randomUUID())
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("AI_CLASSIFY_FAILED"))
+                .andExpect(jsonPath("$.refunded").value(true))
                 .andReturn();
         assertKoreanError(result);
         assertThat(rows("brain_dumps")).isZero();
+        assertThat(refundRows()).hasSize(1);
+        assertThat(costSum()).isZero();
+    }
+
+    @Test
+    void 분류_실패_뒤_같은_requestId로_다시_보내면_새로_분류한다() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        given(openAiService.classifySegments(anyList(), any()))
+                .willThrow(new RuntimeException("AI segment classification failed."))
+                .willReturn(List.of(TASK, NOISE, IDEA));
+
+        submit(USER_A, SAMPLE, requestId).andExpect(status().isBadGateway());
+        submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated());
+
+        assertThat(rows("brain_dumps")).isEqualTo(1);
+        assertThat(costSum()).isEqualTo(5);
+        verify(openAiService, times(2)).classifySegments(anyList(), any());
+    }
+
+    @Test
+    void 한도_초과_429면_환불하지_않고_모델도_부르지_않는다() throws Exception {
+        doThrow(new AiUsageLimitExceededException())
+                .when(aiUsageService).consume(USER_A, AiUsageService.UsageType.BRAIN_DUMP);
+
+        submit(USER_A, SAMPLE, UUID.randomUUID())
+                .andExpect(status().is(429))
+                .andExpect(jsonPath("$.code").value("AI_USAGE_LIMIT_EXCEEDED"));
+
+        assertNothingStoredOrCharged();
+        verify(aiUsageService, never()).refund(anyString(), any(), any(), anyString());
+    }
+
+    @Test
+    void 저장_실패는_한_번만_환불하고_오류를_그대로_낸다() throws Exception {
+        labelEverySegmentAs(TASK);
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException("db down")).when(brainDumpRepository).saveAndFlush(any(BrainDump.class));
+
+        submit(USER_A, SAMPLE, UUID.randomUUID()).andExpect(status().is5xxServerError());
+
+        assertThat(rows("brain_dumps")).isZero();
+        assertThat(refundRows()).hasSize(1);
+        assertThat(refundRows().get(0).get("note")).isEqualTo("REFUND_CREATE_FAILED");
+        assertThat(costSum()).isZero();
+        verify(aiUsageService, times(1)).refund(anyString(), any(), any(), anyString());
+    }
+
+    @Test
+    void 중복_requestId_진_쪽이_409로_끝나도_환불은_한_번() throws Exception {
+        labelEverySegmentAs(TASK);
+        UUID requestId = UUID.randomUUID();
+        String dumpId = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+        setCreatedAt(dumpId, LocalDateTime.now().minusMinutes(30));
+        // 첫 중복 확인은 비어 있게 지나가고 저장에서 고유 제약에 걸린 뒤, 이긴 덤프(10분 지남)를 찾아 409로 끝나는 경쟁
+        Optional<BrainDump> winner = brainDumpRepository.findByUserAndClientRequestId(
+                userRepository.findByEmail(USER_A).orElseThrow(), requestId);
+        doReturn(Optional.empty(), winner)
+                .when(brainDumpRepository).findByUserAndClientRequestId(any(), eq(requestId));
+        doThrow(new DataIntegrityViolationException("dup", new SQLException(
+                "중복된 키 값이 \"uk_brain_dumps_user_request\" 고유 제약 조건을 위반함", "23505")))
+                .when(brainDumpRepository).saveAndFlush(any(BrainDump.class));
+
+        submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REQUEST_ID_REUSED"));
+
+        assertThat(refundRows()).hasSize(1);
+        assertThat(refundRows().get(0).get("note")).isEqualTo("REFUND_DUPLICATE_REQUEST");
+        assertThat(costSum()).isEqualTo(5);
+        verify(aiUsageService, times(1)).refund(anyString(), any(), any(), anyString());
     }
 
     @Test

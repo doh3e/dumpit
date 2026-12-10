@@ -107,16 +107,33 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         String userMemory = userSettingsService.aiMemory(email);
 
         Charge charge = charge(email);
+        try {
+            return createCharged(user, text, segments, userMemory, requestId, charge);
+        } catch (ClassifyFailed e) {
+            boolean refunded = refundQuietly(charge, "REFUND_CLASSIFY_FAILED");
+            throw refunded
+                    ? new DetailedApiException(HttpStatus.BAD_GATEWAY, "AI_CLASSIFY_FAILED",
+                            "문장을 나누다가 멈췄어요. 점수는 돌려드렸어요.", Map.of("refunded", true))
+                    : new DetailedApiException(HttpStatus.BAD_GATEWAY, "AI_CLASSIFY_FAILED",
+                            "문장을 나누다가 멈췄어요.", Map.of("refunded", false));
+        } catch (RuntimeException e) {
+            // 차감 뒤의 어떤 실패든(직렬화·저장 포함) 5점은 한 번만 돌려준다. 중복 요청 진 쪽은 이미 돌려줘서 아무것도 하지 않는다.
+            refundQuietly(charge, "REFUND_CREATE_FAILED");
+            throw e;
+        }
+    }
 
+    private Created createCharged(User user, String text, List<DumpSegment> segments, String userMemory,
+                                  UUID requestId, Charge charge) {
         List<SegmentLabel> labels;
         try {
             labels = openAiService.classifySegments(
                     segments.stream().map(segment -> segment.textOf(text)).toList(), userMemory);
         } catch (RuntimeException e) {
-            labels = null;
+            throw new ClassifyFailed();
         }
         if (labels == null || labels.size() != segments.size()) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_CLASSIFY_FAILED", "문장을 나누다가 멈췄어요.");
+            throw new ClassifyFailed();
         }
 
         List<DumpSegmentJson> segmentJson = new ArrayList<>(segments.size());
@@ -139,6 +156,23 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             return reuse(brainDumpRepository.findByUserAndClientRequestId(user, requestId).orElseThrow(() -> e));
         }
         return new Created(view(dump, segmentJson), false);
+    }
+
+    private static final class ClassifyFailed extends RuntimeException {
+        ClassifyFailed() {
+            super(null, null, false, false);
+        }
+    }
+
+    /** 되돌림이 실패해도 원래 실패를 가리지 않도록 로그만 남기고 성공 여부를 돌려준다. */
+    private boolean refundQuietly(Charge charge, String note) {
+        try {
+            charge.refundOnce(note);
+            return true;
+        } catch (RuntimeException refundFailure) {
+            log.error("Dump charge refund failed: note={}, cause={}", note, refundFailure.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private Created reuse(BrainDump earlier) {
