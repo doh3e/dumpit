@@ -23,6 +23,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,11 +60,9 @@ public class OpenAiServiceImpl implements OpenAiService {
     private static final Duration PROVISIONAL_CLASSIFY_READ = Duration.ofSeconds(30);
     private static final Duration PROVISIONAL_EXTRACT_READ = Duration.ofSeconds(50);
 
-    private final RestClient restClient;
-    private final RestClient classifyClient;
-    private final RestClient extractClient;
-    private final Duration classifyRead;
-    private final Duration extractRead;
+    // 목적별 읽기 제한 시간과 그 시간으로 만든 클라이언트를 한 표에서 함께 만든다
+    private final Map<Purpose, Duration> readTimeouts;
+    private final Map<Purpose, RestClient> clients;
     private final ObjectMapper objectMapper;
     private final String model;
     private final String reasoningEffort;
@@ -86,11 +85,14 @@ public class OpenAiServiceImpl implements OpenAiService {
         this.model = model;
         this.reasoningEffort = reasoningEffort;
         this.objectMapper = objectMapper;
-        this.classifyRead = classifyRead;
-        this.extractRead = extractRead;
-        this.restClient = buildClient(apiKey, DEFAULT_READ);
-        this.classifyClient = buildClient(apiKey, classifyRead);
-        this.extractClient = buildClient(apiKey, extractRead);
+        Map<Purpose, Duration> timeouts = new EnumMap<>(Purpose.class);
+        timeouts.put(Purpose.DEFAULT, DEFAULT_READ);
+        timeouts.put(Purpose.DUMP_CLASSIFY, classifyRead);
+        timeouts.put(Purpose.DUMP_EXTRACT, extractRead);
+        Map<Purpose, RestClient> built = new EnumMap<>(Purpose.class);
+        timeouts.forEach((purpose, read) -> built.put(purpose, buildClient(apiKey, read)));
+        this.readTimeouts = Map.copyOf(timeouts);
+        this.clients = Map.copyOf(built);
     }
 
     private static RestClient buildClient(String apiKey, Duration read) {
@@ -106,11 +108,7 @@ public class OpenAiServiceImpl implements OpenAiService {
     }
 
     Duration readTimeoutFor(Purpose purpose) {
-        return switch (purpose) {
-            case DEFAULT -> DEFAULT_READ;
-            case DUMP_CLASSIFY -> classifyRead;
-            case DUMP_EXTRACT -> extractRead;
-        };
+        return readTimeouts.get(purpose);
     }
 
     @Override
@@ -562,11 +560,7 @@ public class OpenAiServiceImpl implements OpenAiService {
 
     // 테스트가 덮어써서 실제로 보낸 본문과 시각 배선을 확인한다
     String callChatApi(Map<String, Object> body, Purpose purpose) {
-        RestClient client = switch (purpose) {
-            case DEFAULT -> restClient;
-            case DUMP_CLASSIFY -> classifyClient;
-            case DUMP_EXTRACT -> extractClient;
-        };
+        RestClient client = clients.get(purpose);
         try {
             String raw = client.post()
                     .uri("/chat/completions")
