@@ -190,6 +190,13 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     keepClearedDeadlines(gen, cleaned.cleared)
   }
 
+  // 확정한 덤프를 보낸 표식을 지운다. 결과 초안을 못 써 표식이 남았으면(handOverToResultDraft) 같은 글을 10분 안에
+  // 다시 보낼 때 이미 확정한 덤프가 말없이 돌아온다. 그사이 새로 보낸 다른 요청의 표식은 지우지 않는다.
+  function clearConfirmedMarker(accountKey, requestId) {
+    if (!accountKey || !requestId) return
+    if (readPendingDump(accountKey, clock().getTime())?.requestId === requestId) clearPendingDump(accountKey)
+  }
+
   // 비운 지난 마감을 바로 남긴다. 남기지 않으면 편집 없이 다시 열 때마다 같은 알림이 뜬다.
   function keepClearedDeadlines(gen, cleared) {
     if (cleared > 0 && gen === generation) writeDraftNow()
@@ -406,6 +413,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     const { signal } = controller
     const accountKey = accountRef.current
     const { dumpId } = core.view
+    const { requestId } = core
     const chosen = counts(core.items)
     commit(gen, { phase: 'confirming', error: null })
 
@@ -417,13 +425,15 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     try {
       created = await confirmDump(dumpId, body)
     } catch (requestError) {
-      if (!live(gen, signal)) return
       const error = classifyDumpError(requestError)
+      if (error.kind === 'alreadyConfirmed') clearConfirmedMarker(accountKey, requestId)
+      if (!live(gen, signal)) return
       // 앞선 확정(시간 초과로 포기한 요청·다른 탭)이 이미 만들었다. 지금 고른 수로 완료를 보인다.
       if (error.kind === 'alreadyConfirmed') finish({ tasks: chosen.tasks, ideas: chosen.ideas })
       else commit(gen, { phase: 'result', error })
       return
     }
+    clearConfirmedMarker(accountKey, requestId)
     if (!live(gen, signal)) return
     finish({ tasks: created.tasks?.length ?? 0, ideas: created.ideas?.length ?? 0 })
   }

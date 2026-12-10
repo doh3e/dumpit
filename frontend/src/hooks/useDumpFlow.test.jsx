@@ -207,6 +207,24 @@ describe('진행', () => {
       expect(readPendingDump(ACCOUNT)).toBeNull()
       expect(readDraft(ACCOUNT)).toBeNull()
     })
+
+    it('확정에_성공하면_남은_보내는_중_표식을_지운다', async () => {
+      // 표식이 남으면 같은 글을 10분 안에 다시 보낼 때 이미 확정한 덤프가 말없이 돌아온다
+      respond('create', ok(classified(), 201))
+      respond('extract', ok(extracted))
+      respond('confirm', ok({ tasks: [{}], ideas: [] }, 201))
+      blockResultDraftWrites()
+      const { result } = mount()
+      await startFlow(result)
+      expect(result.current.state.phase).toBe('result')
+      expect(readPendingDump(ACCOUNT)).toMatchObject({ requestId: requestIds()[0] })
+
+      await act(async () => { result.current.confirm() })
+      await flush()
+
+      expect(result.current.state.phase).toBe('done')
+      expect(readPendingDump(ACCOUNT)).toBeNull()
+    })
   })
 
   it('뽑기가_이미_확정된_덤프를_돌려주면_초안을_버리고_입력으로', async () => {
