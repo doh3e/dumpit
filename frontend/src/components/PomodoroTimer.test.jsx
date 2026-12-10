@@ -239,6 +239,33 @@ describe('PomodoroTimer', () => {
 
       await act(async () => { handler('openSettings') })
       expect(btn).toHaveAttribute('aria-expanded', 'true')
+      await advance(16)
+      expect(btn).toHaveFocus()
+    })
+
+    it('테마·스킨이 그대로면 타이머가 흘러도 색 프로브를 다시 풀지 않는다', async () => {
+      const updatePomodoroState = vi.fn()
+      window.dumpitDesktop = { updatePomodoroState }
+      document.documentElement.style.setProperty('--px-line', '#445566')
+      const spy = vi.spyOn(window, 'getComputedStyle')
+      const probeCalls = () => spy.mock.calls.filter(([el]) => !el.isConnected).length
+      render(<PomodoroTimer />)
+      try {
+        const first = probeCalls()
+        expect(first).toBeGreaterThan(0)
+
+        await click('시작')
+        await advance(3000)
+        expect(updatePomodoroState.mock.calls.filter(([s]) => s.active).length).toBeGreaterThanOrEqual(3)
+        expect(probeCalls()).toBe(first)
+
+        await act(async () => { document.documentElement.dataset.contrast = 'high' })
+        expect(probeCalls()).toBeGreaterThan(first)
+      } finally {
+        delete document.documentElement.dataset.contrast
+        document.documentElement.style.removeProperty('--px-line')
+        spy.mockRestore()
+      }
     })
 
     it('대기 중 고대비를 바꾸면 데스크톱 위젯에 바뀐 색을 다시 보낸다', async () => {

@@ -43,12 +43,15 @@ function notifyDesktopPomodoroComplete(mode, { autoContinue = false } = {}) {
   }).catch(() => {})
 }
 
-// 데스크톱 위젯 창은 CSS를 해석하지 못하므로 color-mix() 등 토큰은 프로브 요소의 계산 색(rgb)으로 풀어 보낸다.
+// 위젯 창에는 var() 문맥이 없고 preload가 색을 JS로 직접 파싱한다. color-mix() 같은 토큰은
+// 프로브 요소의 계산 색으로 풀어 보낸다(계산 결과는 rgb() 또는 color(srgb …) 형태다).
 function resolveCssColor(style, name) {
   const raw = style.getPropertyValue(name).trim()
   if (!raw) return ''
   const probe = document.createElement('span')
   probe.style.color = raw
+  // 브라우저가 못 읽는 값은 대입이 무시되어 상속색(검정 등)이 계산되므로, 그걸 보내지 않고 원문을 넘긴다
+  if (!probe.style.color) return raw
   probe.style.display = 'none'
   document.documentElement.appendChild(probe)
   const resolved = getComputedStyle(probe).color
@@ -346,6 +349,8 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
   // data-skin-bg: 배경 테마는 위젯 크롬 토큰(--bg 등)을 바꾸므로 함께 감시
   // data-contrast: 스킨 미장착 뽀모도로 색은 고대비에서 바뀌므로(옅은 바탕 = 채움) 함께 감시
   const [skinTick, setSkinTick] = useState(0)
+  // 프로브 해석은 getComputedStyle을 부르므로 매초가 아니라 테마·스킨이 바뀔 때(skinTick)만 다시 한다
+  const resolvedColorsRef = useRef(null)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.dumpitDesktop) return undefined
     const observer = new MutationObserver(() => setSkinTick((t) => t + 1))
@@ -360,6 +365,15 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
     if (typeof window === 'undefined' || !window.dumpitDesktop?.updatePomodoroState) return
 
     const style = getComputedStyle(document.documentElement)
+    if (resolvedColorsRef.current?.tick !== skinTick) {
+      resolvedColorsRef.current = {
+        tick: skinTick,
+        onFocus: resolveCssColor(style, '--on-pomo-focus'),
+        accentText: resolveCssColor(style, '--accent-text'),
+        pxLine: resolveCssColor(style, '--px-line'),
+      }
+    }
+    const resolved = resolvedColorsRef.current
     window.dumpitDesktop.updatePomodoroState({
       active: true,
       mode,
@@ -391,9 +405,9 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
         chip: style.getPropertyValue('--chip').trim(),
         shadowSm: style.getPropertyValue('--shadow-sm').trim(),
         onAccent: style.getPropertyValue('--on-accent').trim(),
-        onFocus: resolveCssColor(style, '--on-pomo-focus'),
-        accentText: resolveCssColor(style, '--accent-text'),
-        pxLine: resolveCssColor(style, '--px-line'),
+        onFocus: resolved.onFocus,
+        accentText: resolved.accentText,
+        pxLine: resolved.pxLine,
       },
     })
   }, [mode, min, sec, running, progress, selectedTask, selectedTaskId, desktopTasks, skinTick, modeLabel, elapsedSec, total, isIdle, completedCount])
