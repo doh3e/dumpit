@@ -39,7 +39,7 @@ test('입력 → 정리하기 → 결과 → 종류 바꿈 → 만들기 → 완
   await expect(makeBar(page)).toContainText('할 일 6 · 아이디어 5')
 
   await makeBar(page).getByRole('button', { name: '만들기 (10)' }).click()
-  await expect(page.getByText('할 일 6 · 아이디어 5 만들었어요')).toBeVisible()
+  await expect(page.getByRole('main').getByText('할 일 6 · 아이디어 5 만들었어요')).toBeVisible()
 
   const [confirm] = app.requests('POST', `/api/brain-dump/${app.state.dumps.keys().next().value}/confirm-v2`)
   expect(confirm.body.items).toHaveLength(10)

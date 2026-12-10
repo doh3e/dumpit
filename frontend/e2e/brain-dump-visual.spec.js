@@ -141,7 +141,7 @@ const STATES = [
     run: async (page) => {
       await toResult(page)
       await page.getByRole('button', { name: /^만들기 \(10\)$/ }).click()
-      await expect(page.getByText('할 일 5 · 아이디어 6 만들었어요')).toBeVisible()
+      await expect(page.getByRole('main').getByText('할 일 5 · 아이디어 6 만들었어요')).toBeVisible()
     },
   },
 ]
