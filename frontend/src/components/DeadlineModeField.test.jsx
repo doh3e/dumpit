@@ -39,6 +39,21 @@ describe('DeadlineModeField', () => {
     expect(onModeChange).toHaveBeenCalledWith('NONE')
   })
 
+  it('strip은 칸 이름 없이 마감 띠 옆에 도움말이나 마감 칸을 둔다', () => {
+    const onDeadlineChange = vi.fn()
+    const strip = { ...base, onDeadlineChange, variant: 'strip', modes: ['TODAY', 'NONE', 'CUSTOM'] }
+    const { rerender } = render(<DeadlineModeField {...strip} mode="NONE" />)
+    expect(screen.queryByText('마감')).toBeNull()
+    expect(screen.getByRole('group', { name: '마감' })).toBeTruthy()
+    expect(screen.getByText('기한 없는 일로 만들어요.')).toBeTruthy()
+    expect(screen.queryByLabelText('마감 시간')).toBeNull()
+
+    rerender(<DeadlineModeField {...strip} mode="CUSTOM" deadline="" />)
+    expect(screen.queryByText('마감 날짜와 시간을 직접 정해요.')).toBeNull()
+    fireEvent.change(screen.getByLabelText('마감 시간'), { target: { value: '2026-12-12T00:00' } })
+    expect(onDeadlineChange.mock.calls[0][0].target.value).toBe('2026-12-12T23:59')
+  })
+
   it('modes를 넘기면 단추가 터치 목표 48(min-h-12)을 갖는다', () => {
     render(<DeadlineModeField {...base} modes={['TODAY', 'NONE', 'CUSTOM']} />)
     screen.getAllByRole('button').forEach((b) => expect(b.className).toContain('min-h-12'))

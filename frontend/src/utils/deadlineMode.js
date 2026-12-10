@@ -3,6 +3,13 @@ function formatDateTimeInput(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// 빈 칸에서 날짜만 고르면 브라우저가 00:00을 채운다 — 그때만 기본 시각으로 바꾼다.
+export function applyDefaultTime(nextValue, currentValue, defaultTimeWhenEmpty) {
+  if (!defaultTimeWhenEmpty) return nextValue
+  if (currentValue || !nextValue || !nextValue.endsWith('T00:00')) return nextValue
+  return `${nextValue.slice(0, 11)}${defaultTimeWhenEmpty}`
+}
+
 export function getTodayDeadline() {
   const d = new Date()
   d.setHours(23, 59, 0, 0)

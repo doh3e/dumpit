@@ -1,11 +1,5 @@
 import { useCallback, useId, useRef } from 'react'
-
-
-function applyDefaultTime(nextValue, currentValue, defaultTimeWhenEmpty) {
-  if (!defaultTimeWhenEmpty) return nextValue
-  if (currentValue || !nextValue || !nextValue.endsWith('T00:00')) return nextValue
-  return `${nextValue.slice(0, 11)}${defaultTimeWhenEmpty}`
-}
+import { applyDefaultTime } from '../utils/deadlineMode'
 
 export function TaskDateTimeField({
   label,

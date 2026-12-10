@@ -111,6 +111,18 @@ export function logLines({ phase, failedStage = null, view }) {
   }
 }
 
+/** 종류를 바꾼 뒤 토글 아래 한 줄(switchKind의 moved 값별). */
+export const MOVED_NOTICE = {
+  toDescription: '내용을 설명으로 옮겼어요. 마감은 비어 있어요.',
+  toContent: '설명을 내용으로 옮겼어요.',
+  filled: '없는 쪽 칸을 채웠어요.',
+}
+
+/** 완료 화면 큰 글(시안 A5). 낭독도 같은 글이다. */
+export function doneMessage({ tasks, ideas }) {
+  return `할 일 ${tasks} · 아이디어 ${ideas} 만들었어요`
+}
+
 /** 처리 라벨. 입력·복원 중에는 처리 블록이 없어 빈 문자열이다. */
 export function processLabel(phase) {
   switch (phase) {

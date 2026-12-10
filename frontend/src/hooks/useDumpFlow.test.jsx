@@ -18,7 +18,7 @@ vi.mock('../services/api', () => ({
 vi.mock('./useAiUsage', () => ({ dispatchAiUsed: mocks.dispatchAiUsed }))
 vi.mock('../utils/announce', () => ({ announce: mocks.announce }))
 
-import useDumpFlow from './useDumpFlow'
+import useDumpFlow, { DRAFT_WRITE_DELAY_MS } from './useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
 import { PENDING_TTL_MS, readPendingDump } from '../services/brainDumpPending'
 import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
@@ -760,6 +760,90 @@ describe('확정', () => {
       phase: 'result', error: { kind: 'itemInvalid', itemKey: 'i8', field: 'task.deadline' },
     })
     expect(readResultDraft(ACCOUNT)).not.toBeNull()
+  })
+})
+
+describe('결과 편집 임시 저장', () => {
+  const rescued = (n, segment) => ({
+    key: `c${n}`, kind: 'IDEA', sourceSegments: [segment], selected: true, task: null,
+    idea: { title: '아 졸려', content: '', category: 'OTHER', parentKey: null },
+  })
+  const retitle = (key, title) => (items) => items.map((item) => (
+    item.key === key ? { ...item, task: { ...item.task, title } } : item
+  ))
+
+  async function toResult() {
+    respond('create', ok(classified(), 201))
+    respond('extract', ok(extracted))
+    const view = mount()
+    await startFlow(view.result)
+    expect(view.result.current.state.phase).toBe('result')
+    return view
+  }
+
+  it('편집은_400ms_모아_한_번에_쓴다', async () => {
+    const { result } = await toResult()
+    await act(async () => { result.current.setItems(retitle('i1', '안건 1')) })
+    await act(async () => { vi.advanceTimersByTime(200) })
+    await act(async () => { result.current.setItems(retitle('i1', '안건 2')) })
+    await act(async () => { vi.advanceTimersByTime(399) })
+    expect(readResultDraft(ACCOUNT).edits).toEqual({})
+
+    await act(async () => { vi.advanceTimersByTime(1) })
+    const draft = readResultDraft(ACCOUNT)
+    expect(draft.dumpId).toBe('d1')
+    expect(draft.edits.i1.task.title).toBe('안건 2')
+    expect(Object.keys(draft.edits)).toEqual(mock.items.map((item) => item.key))
+    expect(draft.added).toEqual([])
+  })
+
+  it('구제_항목은_added에_가고_nextClientKey가_넘어간다', async () => {
+    const { result } = await toResult()
+    expect(result.current.state.nextClientKey).toBe(1)
+    await act(async () => { result.current.setItems((items) => [...items, rescued(1, 2)]) })
+    expect(result.current.state.nextClientKey).toBe(2)
+    await act(async () => { result.current.setItems((items) => [...items, rescued(2, 12)]) })
+    expect(result.current.state.nextClientKey).toBe(3)
+
+    await act(async () => { vi.advanceTimersByTime(DRAFT_WRITE_DELAY_MS) })
+    const draft = readResultDraft(ACCOUNT)
+    expect(draft.added.map((item) => item.key)).toEqual(['c1', 'c2'])
+    expect(draft.nextClientKey).toBe(3)
+    expect(draft.edits.c1).toBeUndefined()
+  })
+
+  it('복원으로_비운_지난_마감은_편집_없이도_곧바로_남아_알림이_되풀이되지_않는다', async () => {
+    const restoredAt = new Date(2026, 11, 11, 9, 0, 0)
+    vi.setSystemTime(restoredAt)
+    writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 })
+    respond('get', ok({ ...classified(), ...extracted }), ok({ ...classified(), ...extracted }))
+    const first = mount()
+    await flush()
+    expect(first.result.current.state.restoredCleared).toBe(2)
+    expect(readResultDraft(ACCOUNT).edits.i8.task).toMatchObject({ deadlineMode: 'NONE', deadline: null })
+    first.unmount()
+
+    const second = mount()
+    await flush()
+    expect(second.result.current.state).toMatchObject({ phase: 'result', restoredCleared: 0 })
+  })
+
+  it('버린_뒤에는_모아_둔_편집을_쓰지_않는다', async () => {
+    const { result } = await toResult()
+    await act(async () => { result.current.setItems(retitle('i1', '버릴 편집')) })
+    await act(async () => { result.current.reset() })
+    await act(async () => { vi.advanceTimersByTime(DRAFT_WRITE_DELAY_MS * 2) })
+    expect(readResultDraft(ACCOUNT)).toBeNull()
+  })
+
+  it('확정이_실패해도_방금_편집은_초안에_남는다', async () => {
+    const { result } = await toResult()
+    respond('confirm', reject({ code: 'ERR_NETWORK' }))
+    await act(async () => { result.current.setItems(retitle('i1', '확정 직전 편집')) })
+    await act(async () => { result.current.confirm() })
+    await flush()
+    expect(result.current.state).toMatchObject({ phase: 'result', error: { kind: 'network' } })
+    expect(readResultDraft(ACCOUNT).edits.i1.task.title).toBe('확정 직전 편집')
   })
 })
 

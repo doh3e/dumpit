@@ -54,6 +54,21 @@ function nextClientKeyOf(items, stored = 1) {
   }, Math.max(1, stored))
 }
 
+// 편집을 이만큼 모아 결과 임시 저장 v2에 쓴다(설계 §6).
+export const DRAFT_WRITE_DELAY_MS = 400
+
+// 서버 항목(i…)은 edits에, 구제한 항목(c…)은 added에 둔다 — applyResultDraft가 같은 나눔으로 되읽는다.
+function draftOf({ view, items, nextClientKey }) {
+  const serverKeys = new Set((view.items ?? []).map((item) => item.key))
+  const edits = {}
+  const added = []
+  for (const item of items) {
+    if (serverKeys.has(item.key)) edits[item.key] = item
+    else added.push(item)
+  }
+  return { dumpId: view.dumpId, edits, added, nextClientKey }
+}
+
 // 환불은 화면을 떠났어도 이미 일어났다. 사용량 새로 읽기는 응답이 아직 쓸모 있는지 보기 전에 한다.
 function noteRefund(refunded) {
   if (refunded === true) dispatchAiUsed()
@@ -71,6 +86,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   let pending = null
   // 서버는 덤프를 만든 때를 "지금"으로 보고 뽑는다. 복원해 이어 뽑는 덤프는 오래됐을 수 있어 지난 마감이 온다.
   let resumed = false
+  let draftTimer = null
 
   const clock = () => nowRef.current()
 
@@ -80,10 +96,29 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     setCore(core)
   }
 
+  function cancelDraftWrite() {
+    clearTimeout(draftTimer)
+    draftTimer = null
+  }
+
+  // 결과 단계에서만 쓴다 — 버리기·확정 뒤 늦게 도는 타이머가 지운 초안을 되살리면 다음 방문에 지난 결과가 열린다.
+  function writeDraftNow() {
+    cancelDraftWrite()
+    const accountKey = accountRef.current
+    if (!accountKey || core.phase !== 'result' || !core.view) return
+    writeResultDraft(accountKey, draftOf(core), clock().getTime())
+  }
+
+  function scheduleDraftWrite() {
+    cancelDraftWrite()
+    draftTimer = setTimeout(writeDraftNow, DRAFT_WRITE_DELAY_MS)
+  }
+
   function begin() {
     generation += 1
     controller.abort()
     controller = new AbortController()
+    cancelDraftWrite()
     return { gen: generation, signal: controller.signal }
   }
 
@@ -129,6 +164,12 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
       error: null,
       restoredCleared: cleaned.cleared,
     })
+    keepClearedDeadlines(gen, cleaned.cleared)
+  }
+
+  // 비운 지난 마감을 바로 남긴다. 남기지 않으면 편집 없이 다시 열 때마다 같은 알림이 뜬다.
+  function keepClearedDeadlines(gen, cleared) {
+    if (cleared > 0 && gen === generation) writeDraftNow()
   }
 
   function failExtract(gen, view, error) {
@@ -205,6 +246,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
         restoredCleared: restored.cleared,
         nextClientKey: nextClientKeyOf(restored.items, draft?.nextClientKey),
       })
+      keepClearedDeadlines(gen, restored.cleared)
       return
     }
     if (isExpired(view, now)) {
@@ -315,15 +357,22 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     return classify(trimmed, pending.requestId)
   }
 
+  /** 구제 항목(c…)을 더하면 nextClientKey도 그 뒤로 넘긴다. */
   function setItems(updater) {
     if (core.phase !== 'result') return
-    commit(generation, (state) => ({ items: typeof updater === 'function' ? updater(state.items) : updater }))
+    commit(generation, (state) => {
+      const items = typeof updater === 'function' ? updater(state.items) : updater
+      return { items, nextClientKey: nextClientKeyOf(items, state.nextClientKey) }
+    })
+    scheduleDraftWrite()
   }
 
   async function confirm() {
     if (core.phase !== 'result' || !core.view) return
     const body = toConfirmItems(core.items, clock())
     if (body.length === 0) return
+    // 확정이 실패해 결과로 돌아온 뒤 새로고침해도 방금 편집이 남게 모아 둔 편집을 먼저 쓴다.
+    if (draftTimer !== null) writeDraftNow()
     const gen = generation
     const { signal } = controller
     const accountKey = accountRef.current
@@ -370,6 +419,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   function dispose() {
     generation += 1
     controller.abort()
+    cancelDraftWrite()
   }
 
   return { start, retry, restartFresh, setItems, confirm, reset, restore, tick, dispose }

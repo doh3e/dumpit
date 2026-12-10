@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import cases from '../../../backend/src/test/resources/dump-v2/dump-item-cases.json'
 
 const mocks = vi.hoisted(() => ({
@@ -26,9 +26,10 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user }) }))
 import BrainDumpPage from './BrainDumpPage'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
 import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
-import { writeResultDraft } from '../services/brainDumpResultDraft'
+import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
 import { PLANET_SPRITES, spriteFor } from '../shop/registry'
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../utils/dumpFlow'
+import { toClientItems, toConfirmItems, todayDeadline } from '../utils/dumpItems'
 
 const { mock } = cases
 const ACCOUNT = 'a@example.com'
@@ -105,15 +106,24 @@ async function submit(text = TEXT) {
   await flush()
 }
 
+beforeAll(() => {
+  // jsdom은 dialog의 showModal/close를 구현하지 않는다
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', '') }
+    HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open') }
+  }
+})
+
 beforeEach(() => {
   // 흐름이 만료 판정·임시 저장에 쓰는 시계만 고정한다. 타이머는 진짜라 waitFor가 돈다.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   localStorage.clear()
-  routes = { create: [], extract: [], get: [] }
+  routes = { create: [], extract: [], get: [], confirm: [] }
   mocks.post.mockReset().mockImplementation((url) => {
     if (url === '/brain-dump/v2') return next('create')
     if (url.endsWith('/extract')) return next('extract')
+    if (url.endsWith('/confirm-v2')) return next('confirm')
     throw new Error(`unexpected POST ${url}`)
   })
   mocks.get.mockReset().mockImplementation(() => next('get'))
@@ -508,19 +518,205 @@ describe('복원', () => {
   })
 })
 
-describe('결과 자리', () => {
+describe('결과', () => {
+  const extracted = (over = {}) => ok({ dumpId: 'd1', stage: 'EXTRACTED', items: mock.items, truncated: false, ...over })
+  const makeButton = () => screen.getByRole('button', { name: /^만들기 \(\d+\)$/ })
+  const rowOf = (title) => screen.getByRole('checkbox', { name: `${title} 고르기` }).closest('.dump-it')
+
+  async function toResult(over) {
+    respond('create', ok(classified(), 201))
+    respond('extract', extracted(over))
+    const view = renderPage()
+    await submit()
+    return view
+  }
+
   it('지난_마감_알림은_결과에서만_보인다', async () => {
     const restoredAt = new Date(2026, 11, 11, 9, 0, 0)
     vi.setSystemTime(restoredAt)
     writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 })
     respond('get', ok(classified({ stage: 'EXTRACTING', extractAttempts: 1 })))
-    respond('extract', ok({ dumpId: 'd1', stage: 'EXTRACTED', items: mock.items, truncated: false }))
-    const { container } = renderPage()
+    respond('extract', extracted())
+    renderPage()
     await flush()
 
-    expect(screen.getByText('지난 마감 2개를 비웠어요.')).toBeInTheDocument()
-    expect(screen.getByText('정리했어요')).toBeInTheDocument()
-    expect(bar()).toHaveAttribute('aria-valuenow', '20')
-    expect(stage(container)).not.toHaveClass('is-run')
+    expect(screen.getByRole('status')).toHaveTextContent('지난 마감 2개를 비웠어요.')
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.getByText('항목 10개')).toBeInTheDocument()
+
+    respond('confirm', ok({ tasks: [], ideas: [] }, 201))
+    fireEvent.click(makeButton())
+    await flush()
+    expect(screen.queryByText('지난 마감 2개를 비웠어요.')).not.toBeInTheDocument()
+  })
+
+  it('결과_도착_항목수와_만들기_N', async () => {
+    const { container } = await toResult()
+
+    expect(screen.getByText('항목 10개')).toBeInTheDocument()
+    expect(screen.getByText('— 만들 것만 골라요', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('적은 글')).toBeInTheDocument()
+    expect(screen.getByText('흐린 문장은 잡담으로 뺀 문장이에요.')).toBeInTheDocument()
+    expect(container.querySelector('.dump-res > .dump-ocol')).toBeInTheDocument()
+    expect(screen.getByText('할 일 5 · 아이디어 6')).toHaveClass('font-dungeon')
+    expect(makeButton()).toHaveTextContent('만들기 (10)')
+    expect(screen.getByRole('button', { name: '전체 해제' })).toBeInTheDocument()
+    expect(screen.queryByText('할 일이 많아 20개까지만 정리했어요')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: '모임 공지 초안 쓰기 고르기' }))
+    expect(makeButton()).toHaveTextContent('만들기 (9)')
+    expect(screen.getByText('할 일 4 · 아이디어 5')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '전체 선택' }))
+    expect(makeButton()).toHaveTextContent('만들기 (10)')
+    fireEvent.click(screen.getByRole('button', { name: '전체 해제' }))
+    expect(makeButton()).toHaveTextContent('만들기 (0)')
+    expect(makeButton()).toBeDisabled()
+  })
+
+  it('펼친_항목의_근거를_칠하고_가리키면_미리_칠한다', async () => {
+    const { container } = await toResult()
+    const marked = () => Array.from(container.querySelectorAll('.dump-hl')).map((span) => span.textContent)
+    expect(marked()).toEqual([])
+
+    fireEvent.click(rowOf('회의 안건 정리하기').querySelector('.dump-ttl'))
+    expect(marked()).toHaveLength(2)
+    fireEvent.mouseEnter(rowOf('개발 일지 블로그 연재'))
+    expect(marked()).toEqual(['블로그에 개발 일지 연재하면 재밌을 듯'])
+    fireEvent.mouseLeave(rowOf('개발 일지 블로그 연재'))
+    expect(marked()).toHaveLength(2)
+  })
+
+  it('항목으로_누르면_c1이_펼쳐진다', async () => {
+    await toResult()
+    fireEvent.click(screen.getByRole('button', { name: "'아 졸려' 항목으로" }))
+
+    const title = screen.getByRole('textbox', { name: '아이디어 제목' })
+    expect(title).toHaveValue('아 졸려')
+    expect(title).toHaveFocus()
+    expect(screen.queryByRole('button', { name: "'아 졸려' 항목으로" })).not.toBeInTheDocument()
+    expect(screen.getByText('항목 11개')).toBeInTheDocument()
+    expect(makeButton()).toHaveTextContent('만들기 (11)')
+    // 문장 순서 자리(1번 근거 다음)에 들어간다
+    const order = Array.from(document.querySelectorAll('.dump-rows [role="checkbox"]'))
+      .map((box) => box.getAttribute('aria-label'))
+    expect(order.slice(0, 3)).toEqual(['회의 안건 정리하기 고르기', '아 졸려 고르기', '엄마 생신 선물 사기 고르기'])
+
+    fireEvent.click(screen.getByRole('button', { name: "'요즘 왜 이렇게 피곤하지' 항목으로" }))
+    respond('confirm', ok({ tasks: [], ideas: [] }, 201))
+    fireEvent.click(makeButton())
+    await flush()
+    const [, body] = mocks.post.mock.calls.find(([url]) => url.endsWith('/confirm-v2'))
+    expect(body.items.filter((item) => item.key.startsWith('c')).map((item) => item.key)).toEqual(['c1', 'c2'])
+  })
+
+  it('truncated면_잘림_안내', async () => {
+    await toResult({ truncated: true })
+    expect(screen.getByText('할 일이 많아 20개까지만 정리했어요')).toHaveClass('is-warn')
+  })
+
+  it('만들기는_toConfirmItems_본문', async () => {
+    await toResult()
+    fireEvent.click(screen.getByRole('checkbox', { name: '엄마 생신 선물 사기 고르기' }))
+    fireEvent.click(rowOf('세탁소에서 코트 찾기').querySelector('.dump-ttl'))
+    fireEvent.click(screen.getByRole('button', { name: '오늘까지' }))
+    respond('confirm', ok({ tasks: [{}, {}, {}, {}], ideas: [{}, {}, {}, {}, {}, {}] }, 201))
+    fireEvent.click(makeButton())
+    await flush()
+
+    const confirmCalls = mocks.post.mock.calls.filter(([url]) => url.endsWith('/confirm-v2'))
+    expect(confirmCalls).toHaveLength(1)
+    const expected = toClientItems(mock.items, NOW).map((item) => {
+      if (item.key === 'i2') return { ...item, selected: false }
+      if (item.key === 'i9') return { ...item, task: { ...item.task, deadlineMode: 'TODAY', deadline: todayDeadline(NOW) } }
+      return item
+    })
+    expect(confirmCalls[0][0]).toBe('/brain-dump/d1/confirm-v2')
+    expect(confirmCalls[0][1]).toEqual({ items: toConfirmItems(expected, NOW) })
+  })
+
+  it('완료는_할일보기가_dashboard_tab_all', async () => {
+    await toResult()
+    respond('confirm', ok({ tasks: [{}, {}, {}, {}, {}], ideas: [{}, {}, {}, {}, {}, {}] }, 201))
+    makeButton().focus()
+    fireEvent.click(makeButton())
+    await flush()
+
+    expect(screen.getByText('할 일 5 · 아이디어 6 만들었어요')).toBeInTheDocument()
+    expect(mocks.announce).toHaveBeenCalledWith('할 일 5 · 아이디어 6 만들었어요')
+    expect(screen.getByRole('link', { name: '할 일 보기' })).toHaveAttribute('href', '/dashboard?tab=all')
+    expect(screen.getByRole('link', { name: '아이디어 보기' })).toHaveAttribute('href', '/ideas')
+    expect(screen.queryByRole('button', { name: /^만들기/ })).not.toBeInTheDocument()
+    expect(readResultDraft(ACCOUNT)).toBeNull()
+    await waitFor(() => expect(heading()).toHaveFocus())
+
+    fireEvent.click(screen.getByRole('button', { name: '새로 쏟아내기' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(input()).toHaveValue('')
+  })
+
+  it('이미_만든_정리면_완료로', async () => {
+    await toResult()
+    respond('confirm', fail(409, { code: 'DUMP_ALREADY_CONFIRMED', error: '이미 만든 정리예요.' }))
+    fireEvent.click(makeButton())
+    await flush()
+    expect(screen.getByText('할 일 5 · 아이디어 6 만들었어요')).toBeInTheDocument()
+  })
+
+  it('항목_검증_실패는_그_항목을_펼치고_alert', async () => {
+    await toResult()
+    const message = '마감일시는 현재 시간 이후로 설정해야 합니다.'
+    respond('confirm', fail(400, { code: 'DUMP_ITEM_INVALID', itemKey: 'i8', field: 'task.deadline', error: message }))
+    fireEvent.click(makeButton())
+    await flush()
+
+    const row = rowOf('도서관 책 반납')
+    expect(row).toHaveClass('is-sel')
+    expect(within(row).getByRole('textbox', { name: '할 일 제목' })).toHaveValue('도서관 책 반납')
+    expect(within(row).getByRole('alert')).toHaveTextContent(message)
+    expect(makeButton()).toBeEnabled()
+
+    fireEvent.click(within(row).getByRole('button', { name: '언젠가' }))
+    expect(within(row).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('항목이_아닌_확정_실패는_만들기_줄에_알린다', async () => {
+    await toResult()
+    respond('confirm', fail(500, { error: '요청을 처리하지 못했어요.' }))
+    fireEvent.click(makeButton())
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('요청을 처리하지 못했어요.')
+    expect(makeButton()).toBeEnabled()
+  })
+
+  it('새로_쏟아내기는_확인창을_거친다', async () => {
+    await toResult()
+    fireEvent.click(screen.getByRole('button', { name: '새로 쏟아내기' }))
+    const dialog = screen.getByRole('dialog', { name: '새로 쏟아내기' })
+    expect(within(dialog).getByText('정리한 항목은 저장되지 않아요.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '닫기' })).toHaveFocus()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('항목 10개')).toBeInTheDocument()
+    expect(readResultDraft(ACCOUNT)).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '새로 쏟아내기' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '새로 쏟아내기' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(input()).toHaveValue('')
+    expect(readResultDraft(ACCOUNT)).toBeNull()
+  })
+
+  it('편집은_결과_초안에_저장된다', async () => {
+    await toResult()
+    fireEvent.click(rowOf('회의 안건 정리하기').querySelector('.dump-ttl'))
+    fireEvent.change(screen.getByRole('textbox', { name: '할 일 제목' }), { target: { value: '회의 안건 다듬기' } })
+    fireEvent.click(screen.getByRole('button', { name: "'아 졸려' 항목으로" }))
+
+    await waitFor(() => expect(readResultDraft(ACCOUNT).edits.i1.task.title).toBe('회의 안건 다듬기'))
+    const draft = readResultDraft(ACCOUNT)
+    expect(draft.added.map((item) => item.key)).toEqual(['c1'])
+    expect(draft.nextClientKey).toBe(2)
   })
 })
