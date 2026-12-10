@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +43,7 @@ import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -71,9 +73,13 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
     // ---------- 도우미 ----------
 
     private UUID createDump(String email, SegmentLabel... labels) throws Exception {
+        return createDump(email, TEXT, labels);
+    }
+
+    private UUID createDump(String email, String text, SegmentLabel... labels) throws Exception {
         given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(labels));
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("rawText", TEXT);
+        body.put("rawText", text);
         body.put("requestId", UUID.randomUUID());
         MvcResult result = mockMvc.perform(post("/brain-dump/v2").with(asUser(email))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -196,6 +202,37 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
         ArgumentCaptor<LocalDateTime> now = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(openAiService).extractDumpTasks(anyList(), anySet(), now.capture(), any(), any());
         assertThat(now.getValue()).isEqualTo(createdAt);
+    }
+
+    @Test
+    void 할일_25개면_items의_할일이_20개이고_truncated_true() throws Exception {
+        int count = 25;
+        String text = java.util.stream.IntStream.rangeClosed(1, count)
+                .mapToObj(n -> "할 일 " + n + "번 하기").collect(java.util.stream.Collectors.joining("\n"));
+        SegmentLabel[] labels = new SegmentLabel[count];
+        Arrays.fill(labels, TASK);
+        UUID dumpId = createDump(USER_A, text, labels);
+        List<DumpTaskV2> many = java.util.stream.IntStream.rangeClosed(1, count)
+                .mapToObj(n -> new DumpTaskV2("할 일 " + n, null, null, 10, 0.5, "WORK", List.of(n))).toList();
+        willReturn(many).given(openAiService).extractDumpTasks(anyList(), anySet(), any(), any(), any());
+
+        extract(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACTED"))
+                .andExpect(jsonPath("$.truncated").value(true))
+                .andExpect(jsonPath("$.items.length()").value(20))
+                .andExpect(jsonPath("$.items[19].key").value("i20"))
+                .andExpect(jsonPath("$.items[19].task.title").value("할 일 20"));
+
+        JsonNode stored = objectMapper.readTree((String) row(dumpId).get("items_json"));
+        assertThat(stored.get("truncated").asBoolean()).isTrue();
+        assertThat(stored.get("items")).hasSize(20);
+
+        mockMvc.perform(get("/brain-dump/{dumpId}", dumpId).with(asUser(USER_A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.truncated").value(true))
+                .andExpect(jsonPath("$.items.length()").value(20));
+        assertThat(refundRows()).isZero();
     }
 
     @Test

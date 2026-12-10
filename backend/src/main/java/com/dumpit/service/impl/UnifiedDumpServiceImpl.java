@@ -36,6 +36,7 @@ import com.dumpit.service.UserSettingsService;
 import com.dumpit.service.dump.DumpItem;
 import com.dumpit.service.dump.DumpItemKind;
 import com.dumpit.service.dump.DumpPairing;
+import com.dumpit.service.dump.DumpTaskCap;
 import com.dumpit.service.dump.DumpParentPlan;
 import com.dumpit.service.dump.DumpSegment;
 import com.dumpit.service.dump.DumpSplitter;
@@ -368,11 +369,11 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         // 선점 직후에 읽어야 한다. 실패로 되돌린 뒤에 읽으면 그사이 다음 시도가 선점해 시도 수가 바뀔 수 있다.
         int attempt = brainDumpRepository.findExtractAttempts(dumpId);
 
-        List<DumpItem> items;
+        DumpTaskCap.Capped capped;
         String itemsJson;
         try {
-            items = extractItems(dump, texts, labels, activeHours, userMemory);
-            itemsJson = objectMapper.writeValueAsString(new StoredItems(items, false));
+            capped = DumpTaskCap.cap(extractItems(dump, texts, labels, activeHours, userMemory), DumpTaskCap.MAX_TASKS);
+            itemsJson = objectMapper.writeValueAsString(new StoredItems(capped.items(), capped.truncated()));
         } catch (RuntimeException e) {
             boolean modelCallFailed = e instanceof CompletionException;
             Throwable cause = modelCallFailed && e.getCause() != null ? e.getCause() : e;
@@ -390,7 +391,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         if (brainDumpRepository.saveExtracted(dumpId, token, itemsJson) == 0) {
             return settleWithoutClaim(email, reload(dumpId), staleBefore, UnifiedDumpServiceImpl::extractInProgress);
         }
-        return new DumpItemsResponse(dumpId, BrainDump.Stage.EXTRACTED.name(), items, false);
+        return new DumpItemsResponse(dumpId, BrainDump.Stage.EXTRACTED.name(), capped.items(), capped.truncated());
     }
 
     /** brain_dumps.items의 모양 */
