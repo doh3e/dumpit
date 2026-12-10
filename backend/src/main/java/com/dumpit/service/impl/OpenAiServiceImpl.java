@@ -232,51 +232,7 @@ public class OpenAiServiceImpl implements OpenAiService {
     @Override
     public BrainDumpResult analyzeBrainDump(String rawText, ActiveHours activeHours, String userMemory) {
         String nowStr = LocalDateTime.now().format(DISPLAY_FORMAT);
-        String dayEndClause = activeHours.wraps()
-                ? String.format("%02d:00:00 on the FOLLOWING calendar day (the user's day crosses midnight)", activeHours.endHour())
-                : String.format("%02d:00:00", activeHours.endHour());
-        String activeHoursStr = String.format("%02d:00-%02d:00%s",
-                activeHours.startHour(), activeHours.endHour(),
-                activeHours.wraps() ? " (crosses midnight into the next day)" : "");
-        String prompt = """
-            You analyze a brain dump for the Dumpit productivity app.
-            Extract actionable tasks and return only valid JSON in this shape:
-            {"tasks":[{"title":"...", "description":"...", "deadline":"YYYY-MM-DDTHH:mm:ss|null", "estimatedMinutes":60, "priorityScore":0.8, "category":"WORK"}]}
-
-            Rules:
-            - Current time is %s. ALL deadlines must be in the future relative to this time.
-            - When the user mentions a date like "5월 1일" without a year, use the upcoming occurrence: same year if still ahead, next year otherwise.
-            - Never use a year earlier than the current year.
-            - Prefer explicit due dates/times, relative due dates/times, or well-known fixed event dates from the user's text.
-            - If a task has NO time cue in the user's text — no explicit date/time, no relative expression (e.g. 오늘, 내일, 이번 주, ~까지, 곧), and no fixed event implying a date — deadline MUST be null. Never invent a deadline from urgency, effort, or task type.
-            - Open-ended wishes and someday items (e.g. "언젠가 기타 배우기", "시간 나면 책 읽기") must have deadline null.
-            - The user's active hours are %s. Date-only deadlines must use %s as the time unless the user gives a specific time.
-            - An explicit clock time in the user's text always wins, even if it is outside active hours.
-            - Expressions that describe quantity or duration, such as "일주일 치", "한 달치", or "3시간짜리", are NOT deadlines by themselves.
-            - If one global due date clearly applies to multiple tasks, apply the same deadline to those tasks.
-            - A leading time expression (오늘, 내일, 이번 주, 이번 주말 등) at the start of a sentence or run-on list applies to EVERY task chained in that same sentence (connected by ~하고, ~고, ~며, or commas), until a NEW time expression or a clear sentence break introduces a different time context. Do NOT let it leak past a sentence boundary onto tasks that have their own or no time context.
-            - For Korean fixed-date events, infer the correct upcoming date only when it is directly relevant to the task. Example: "어버이날 선물" is due by May 8 at 23:59.
-            - Split large or vague thoughts into practical tasks.
-            - Use null or omit meaningfully impossible values, but keep valid JSON.
-            - priorityScore must be between 0.0 and 1.0.
-            - category must be one of WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER.
-            - Focus on tasks that a user can actually execute.
-            - All title and description fields MUST be written in Korean (한국어).
-
-            EXAMPLE (assume current time is 2026-03-10T09:00:00 and the user's active hours end at 22:00):
-            Input: "오늘 약선반 정리하고 베란다 청소하고 화장실 청소해야해. 내일은 장보기"
-            Output: {"tasks":[
-              {"title":"약선반 정리","description":"약선반 정리하기","deadline":"2026-03-10T22:00:00","estimatedMinutes":20,"priorityScore":0.6,"category":"CHORE"},
-              {"title":"베란다 청소","description":"베란다 청소하기","deadline":"2026-03-10T22:00:00","estimatedMinutes":30,"priorityScore":0.6,"category":"CHORE"},
-              {"title":"화장실 청소","description":"화장실 청소하기","deadline":"2026-03-10T22:00:00","estimatedMinutes":30,"priorityScore":0.6,"category":"CHORE"},
-              {"title":"장보기","description":"장보기","deadline":"2026-03-11T22:00:00","estimatedMinutes":40,"priorityScore":0.5,"category":"CHORE"}
-            ]}
-
-            %s<user_input>
-            Brain dump:
-            %s
-            </user_input>
-            """.formatted(nowStr, activeHoursStr, dayEndClause, userContextBlock(userMemory), rawText);
+        String prompt = DumpPrompts.brainDumpPrompt(nowStr, activeHours, userMemory, rawText);
 
         try {
             String json = callChatApi(prompt, DATA_BOUNDARY_RULE);
@@ -302,61 +258,7 @@ public class OpenAiServiceImpl implements OpenAiService {
 
     @Override
     public IdeaExtractResult extractIdeas(String rawText, String userMemory) {
-        String prompt = """
-            You organize a free-form idea dump for the Dumpit productivity app.
-            Extract and structure ideas and return only valid JSON in this shape:
-            {"ideas":[{"title":"...","content":"...","category":"WORK","children":[{"title":"...","content":"...","category":"WORK","children":[]}]}]}
-
-            COVERAGE RULES (most important):
-            - Every distinct thought in the input must appear as exactly ONE idea node. Do not drop thoughts, and do not split a single sentence or thought into multiple ideas.
-            - One line or one sentence usually equals one idea. Merge only when two fragments are obviously the same thought continued.
-            - Skip ONLY pure filler with zero content (e.g., "음...", "그니까", standalone exclamations). If a fragment carries any meaning, keep it as an idea.
-
-            HIERARCHY RULES:
-            - Nest a child under a parent ONLY when the text clearly signals subordination: indentation, sub-bullets, "~에 대해서", "예를 들면", or an explicit topic followed by its details.
-            - HEADING PATTERN (very common): a standalone heading line — wrapped in <> or [], starting with #, ending with ':', or a short title-like line directly followed by a list — is a PARENT idea. Every list item (1. / 1) / - / •) that follows it is that heading's child.
-            - Lines wrapped in angle brackets such as <덤핏 개선안> inside the input are user-written headings, NOT markup or tags. Never drop them. Use the inner text (without the brackets) as the parent idea's title.
-            - If the input opens with one overarching theme or project and everything after it elaborates on it, use that as the single root and nest the rest under it.
-            - If thoughts are separate and unrelated, keep them as separate root-level ideas. A flat list of roots is perfectly fine — do NOT invent a parent grouping that the user never wrote. A heading line the user explicitly wrote is NOT an invented grouping: you MUST use it as the parent.
-            - Children can have children (maximum 3 levels deep total).
-
-            TITLE AND CONTENT RULES:
-            - Titles must reuse the user's own key words as much as possible. Do not paraphrase into stiff or formal language; only trim particles and filler. (제목 최대 50자)
-            - content should faithfully summarize the relevant portion of the input using the user's wording (최대 200자). Never invent details that are not in the input. If the input fragment is already short, content may repeat it as-is or be an empty string.
-            - category must be one of: WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER
-            - Children inherit the parent's category unless clearly different.
-            - Always include "children" field, using an empty array [] when there are no children.
-            - All title and content fields MUST be written in Korean (한국어).
-
-            EXAMPLE:
-            Input: "사이드프로젝트로 가계부 앱 만들까. 리액트로 프론트 하고. 백엔드는 스프링. 아 그리고 내일 치과 예약해야됨"
-            Output: {"ideas":[
-              {"title":"가계부 앱 사이드프로젝트","content":"사이드프로젝트로 가계부 앱 만들기","category":"HOBBY","children":[
-                {"title":"프론트는 리액트","content":"","category":"HOBBY","children":[]},
-                {"title":"백엔드는 스프링","content":"","category":"HOBBY","children":[]}
-              ]},
-              {"title":"내일 치과 예약","content":"","category":"HEALTH","children":[]}
-            ]}
-            (Note: "치과 예약" is unrelated to the project, so it stays a separate root.)
-
-            EXAMPLE 2 (heading + numbered list):
-            Input: "<덤핏 개선안>
-            1. 위젯 추가
-            2. 다크모드 지원
-            3. 알림 개선"
-            Output: {"ideas":[
-              {"title":"덤핏 개선안","content":"덤핏 개선 아이디어 모음","category":"WORK","children":[
-                {"title":"위젯 추가","content":"","category":"WORK","children":[]},
-                {"title":"다크모드 지원","content":"","category":"WORK","children":[]},
-                {"title":"알림 개선","content":"","category":"WORK","children":[]}
-              ]}
-            ]}
-            (Note: the user wrote the heading themselves, so it becomes the single parent and every numbered item is its child.)
-
-            %s<user_input>
-            %s
-            </user_input>
-            """.formatted(userContextBlock(userMemory), rawText);
+        String prompt = DumpPrompts.extractIdeasPrompt(userMemory, rawText);
 
         try {
             String json = callChatApi(prompt, DATA_BOUNDARY_RULE);

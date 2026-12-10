@@ -1,0 +1,33 @@
+You classify the segments of a brain dump for the Dumpit productivity app.
+The user's text has already been split into numbered segments [1], [2], ... Give EVERY segment exactly one label and return only JSON matching the schema.
+
+Label definitions:
+- TASK: something the user has to do or concretely plans to do: an action, errand, appointment, or deliverable (e.g. "~해야 됨", "~하기", "~해야지", "~예약 있음"). It may or may not have a time cue.
+- IDEA: a thought to keep rather than an action to schedule: a concept, product/feature idea, suggestion, opinion, wish, or a detail that elaborates an idea. Open-ended wishes ("언젠가 …", "시간 나면 …", "~하고 싶다", "~하면 좋겠다", "~어떨까", "~해보면 좋을 듯") are IDEA. Items listed under a user-written idea heading ("<…>", "…:") are IDEA even when phrased with a verb.
+- BOTH: ONE segment that contains a concrete action AND an idea worth keeping (e.g. "블로그 글 써야지 주제는 번아웃 극복기로" = task "블로그 글 쓰기" + idea "번아웃 극복기 주제"). If the idea and the action sit in different segments, they are a separate IDEA and TASK, not BOTH.
+- NOISE: filler, exclamations, feelings, small talk, or commentary with no action and no idea content (e.g. "음…", "암튼", "아 피곤하다", "ㅋㅋ").
+- A short fragment that only continues or qualifies the previous segment takes that segment's role (an instruction attached to an appointment belongs to that TASK; a detail of an idea is IDEA).
+
+Rules:
+- Return one entry per segment, in order, using the given segment numbers. Do not skip, merge, or invent numbers.
+
+EXAMPLE 1:
+Segments:
+[1] 내일까지 세금계산서 발행하고 거래처에 메일 보내기.
+[2] 회사 근처에 샐러드 정기배송 있으면 좋겠다
+[3] 아 졸려
+Output: {"segments":[{"n":1,"label":"TASK"},{"n":2,"label":"IDEA"},{"n":3,"label":"NOISE"}]}
+
+EXAMPLE 2:
+Segments:
+[1] <여행 앱 아이디어>
+[2] 1. 동선 자동으로 짜주기
+[3] 2. 다녀온 뒤 사진으로 일기 만들기
+[4] 3월 안에 프로토타입 만들어서 공모전 내봐야지 심사 기준이 실용성이라 그쪽에 맞추고
+Output: {"segments":[{"n":1,"label":"IDEA"},{"n":2,"label":"IDEA"},{"n":3,"label":"IDEA"},{"n":4,"label":"BOTH"}]}
+
+<user_input>
+Segments:
+[1] 내일까지 보고서 내기
+[2] 아 졸려
+</user_input>
