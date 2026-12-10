@@ -182,7 +182,7 @@ describe('PomodoroTimer', () => {
         const payload = updatePomodoroState.mock.calls.find(([state]) => state.active)?.[0]
         expect(Object.keys(payload.colors)).toEqual([
           'focus', 'break', 'breakOn', 'breakLine', 'ring', 'soft', 'bg', 'card', 'fg', 'sub', 'line', 'edge',
-          'chip', 'shadowSm', 'onAccent',
+          'chip', 'shadowSm', 'onAccent', 'onFocus', 'accentText', 'pxLine',
         ])
         expect(payload.colors.breakOn).toBe('#FFFBF0')
         expect(payload.colors.breakLine).toBe('#932B20')
@@ -195,6 +195,50 @@ describe('PomodoroTimer', () => {
         document.documentElement.style.removeProperty('--on-pomo-break')
         document.documentElement.style.removeProperty('--pomo-break-line')
       }
+    })
+
+    it('데스크톱 페이로드에 위젯 창용 상태와 해석된 색을 담는다', async () => {
+      localStorage.setItem('dumpit_pomodoro_focus', '25')
+      localStorage.setItem('dumpit_pomodoro_sets', '1')
+      const root = document.documentElement
+      root.style.setProperty('--on-pomo-focus', '#FFFFFF')
+      root.style.setProperty('--accent-text', '#112233')
+      root.style.setProperty('--px-line', '#445566')
+      const updatePomodoroState = vi.fn()
+      window.dumpitDesktop = { updatePomodoroState }
+      render(<PomodoroTimer />)
+
+      try {
+        const last = () => updatePomodoroState.mock.calls.map(([s]) => s).filter((s) => s.active).at(-1)
+        expect(last()).toMatchObject({
+          modeLabel: 'FOCUS 1/1', elapsed: '00:00', total: '25:00', idle: true, completedCount: 0,
+        })
+        expect(last().colors.onFocus).toBe('rgb(255, 255, 255)')
+        expect(last().colors.accentText).toBe('rgb(17, 34, 51)')
+        expect(last().colors.pxLine).toBe('rgb(68, 85, 102)')
+
+        await click('시작')
+        await advance(2000)
+        expect(last()).toMatchObject({ idle: false, elapsed: '00:02' })
+      } finally {
+        root.style.removeProperty('--on-pomo-focus')
+        root.style.removeProperty('--accent-text')
+        root.style.removeProperty('--px-line')
+      }
+    })
+
+    it('openSettings 명령은 설정 칸을 연다', async () => {
+      let handler
+      window.dumpitDesktop = {
+        updatePomodoroState: vi.fn(),
+        onPomodoroCommand: (fn) => { handler = fn; return () => {} },
+      }
+      render(<PomodoroTimer />)
+      const btn = screen.getByRole('button', { name: '뽀모도로 설정' })
+      expect(btn).toHaveAttribute('aria-expanded', 'false')
+
+      await act(async () => { handler('openSettings') })
+      expect(btn).toHaveAttribute('aria-expanded', 'true')
     })
 
     it('대기 중 고대비를 바꾸면 데스크톱 위젯에 바뀐 색을 다시 보낸다', async () => {

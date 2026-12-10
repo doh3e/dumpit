@@ -43,6 +43,19 @@ function notifyDesktopPomodoroComplete(mode, { autoContinue = false } = {}) {
   }).catch(() => {})
 }
 
+// 데스크톱 위젯 창은 CSS를 해석하지 못하므로 color-mix() 등 토큰은 프로브 요소의 계산 색(rgb)으로 풀어 보낸다.
+function resolveCssColor(style, name) {
+  const raw = style.getPropertyValue(name).trim()
+  if (!raw) return ''
+  const probe = document.createElement('span')
+  probe.style.color = raw
+  probe.style.display = 'none'
+  document.documentElement.appendChild(probe)
+  const resolved = getComputedStyle(probe).color
+  probe.remove()
+  return resolved || raw
+}
+
 function openDesktopPomodoroWidget() {
   if (typeof window === 'undefined') return
   window.dumpitDesktop?.openPomodoroWidget?.()
@@ -325,6 +338,9 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
 
   const isFocus = mode === MODE.FOCUS
   const isDesktop = typeof window !== 'undefined' && Boolean(window.dumpitDesktop)
+  const elapsedSec = total - remaining
+  const isIdle = !running && isFocus && remaining === total && currentSet === 0
+  const modeLabel = pomodoroModeLabel({ running, mode, remaining, total, currentSet, setsTarget })
 
   // 유휴 중 테마/스킨 변경 감지 — applyTheme·applySkins 모두 <html> dataset을 바꾸므로 observer 하나로 커버
   // data-skin-bg: 배경 테마는 위젯 크롬 토큰(--bg 등)을 바꾸므로 함께 감시
@@ -353,6 +369,11 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
       taskTitle: selectedTask?.title || '',
       selectedTaskId: String(selectedTaskId || ''),
       tasks: desktopTasks,
+      modeLabel,
+      elapsed: mmss(elapsedSec),
+      total: mmss(total),
+      idle: isIdle,
+      completedCount: Number.isFinite(Number(completedCount)) ? Math.max(0, Math.floor(Number(completedCount))) : 0,
       colors: {
         focus: style.getPropertyValue('--pomo-focus').trim(),
         break: style.getPropertyValue('--pomo-break').trim(),
@@ -370,9 +391,12 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
         chip: style.getPropertyValue('--chip').trim(),
         shadowSm: style.getPropertyValue('--shadow-sm').trim(),
         onAccent: style.getPropertyValue('--on-accent').trim(),
+        onFocus: resolveCssColor(style, '--on-pomo-focus'),
+        accentText: resolveCssColor(style, '--accent-text'),
+        pxLine: resolveCssColor(style, '--px-line'),
       },
     })
-  }, [mode, min, sec, running, progress, selectedTask, selectedTaskId, desktopTasks, skinTick])
+  }, [mode, min, sec, running, progress, selectedTask, selectedTaskId, desktopTasks, skinTick, modeLabel, elapsedSec, total, isIdle, completedCount])
 
   useEffect(() => {
     return () => {
@@ -392,17 +416,18 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
       if (command === 'reset') {
         reset()
       }
+      if (command === 'openSettings') {
+        setShowSettings(true)
+        requestAnimationFrame(() => settingsButtonRef.current?.focus())
+      }
       if (command?.type === 'selectTask') {
         setSelectedTaskId(command.taskId ? String(command.taskId) : '')
       }
     })
   }, [toggle, reset])
 
-  const elapsedSec = total - remaining
   const fillPct = `${Math.min(100, Math.max(0, progress))}%`
   const lineColor = isFocus ? 'var(--pomo-focus)' : 'var(--pomo-break-line)'
-  const isIdle = !running && isFocus && remaining === total && currentSet === 0
-  const modeLabel = pomodoroModeLabel({ running, mode, remaining, total, currentSet, setsTarget })
   const hasTasks = activeTasks.length > 0
   const emptyTaskLabel = hasTasks ? '선택 안 함' : '할 일이 없어요'
   const showCoin = coinToast > 0

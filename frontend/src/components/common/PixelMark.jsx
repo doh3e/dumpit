@@ -5,6 +5,7 @@ const GRID = 12
 const PATHS = {
   check: 'M1 5h2v2h-2zM2 6h2v2h-2zM3 7h2v2h-2zM4 8h2v2h-2zM5 7h2v2h-2zM6 6h2v2h-2zM7 5h2v2h-2zM8 4h2v2h-2zM9 3h2v2h-2zM10 2h2v2h-2z',
   chevron: 'M2 4h2v1h-2zM3 5h2v1h-2zM4 6h2v1h-2zM5 7h2v1h-2zM6 6h2v1h-2zM7 5h2v1h-2zM8 4h2v1h-2z',
+  close: 'M2 2h2v2h-2zM3 3h2v2h-2zM4 4h2v2h-2zM5 5h2v2h-2zM6 6h2v2h-2zM7 7h2v2h-2zM8 8h2v2h-2zM8 2h2v2h-2zM7 3h2v2h-2zM6 4h2v2h-2zM5 5h2v2h-2zM4 6h2v2h-2zM3 7h2v2h-2zM2 8h2v2h-2z',
 }
 
 export default function PixelMark({ name, size = 12, className }) {

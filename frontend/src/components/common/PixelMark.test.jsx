@@ -25,6 +25,13 @@ describe('PixelMark', () => {
     )
   })
 
+  it('close는 시안 경로', () => {
+    const { container } = render(<PixelMark name="close" />)
+    expect(container.querySelector('path').getAttribute('d')).toBe(
+      'M2 2h2v2h-2zM3 3h2v2h-2zM4 4h2v2h-2zM5 5h2v2h-2zM6 6h2v2h-2zM7 7h2v2h-2zM8 8h2v2h-2zM8 2h2v2h-2zM7 3h2v2h-2zM6 4h2v2h-2zM5 5h2v2h-2zM4 6h2v2h-2zM3 7h2v2h-2zM2 8h2v2h-2z',
+    )
+  })
+
   it('size=48은 dpr 1에서 48', () => {
     const { container } = render(<PixelMark name="check" size={48} />)
     expect(container.querySelector('svg').getAttribute('width')).toBe('48')
