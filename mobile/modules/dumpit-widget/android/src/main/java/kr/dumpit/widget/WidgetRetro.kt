@@ -233,15 +233,11 @@ internal fun DotImage(res: String, gridPx: Int, baseDp: Float, tint: Color?, mod
     ExactBitmap(WidgetBitmaps.image(context, res, k, tint?.toArgb()), density, modifier)
 }
 
-private const val DOT_LINE_DP = 2f
-private const val DOT_LINE_GRID = 2
-
 /** widthDp는 실효 위젯 폭(effectiveWidgetSize)에서 구한다 — fillMaxWidth로 늘이면 도트 간격이 깨진다 */
 @Composable
 internal fun DotLine(color: Color, widthDp: Float, modifier: GlanceModifier = GlanceModifier) {
     val density = widgetDensity()
-    val unit = crispScale(DOT_LINE_DP, DOT_LINE_GRID, density)
-    ExactBitmap(WidgetBitmaps.dottedLine(widthPx(widthDp, density), unit, color.toArgb()), density, modifier)
+    ExactBitmap(WidgetBitmaps.dottedLine(widthPx(widthDp, density), dotLineUnitPx(density), color.toArgb()), density, modifier)
 }
 
 @Composable

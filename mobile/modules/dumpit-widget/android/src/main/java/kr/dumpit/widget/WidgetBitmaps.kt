@@ -51,15 +51,14 @@ internal object WidgetBitmaps {
         out
     }
 
-    /** 1배 무늬는 2칸 칠·2칸 빔, 높이 2칸이다. unitPx = 한 칸의 px */
+    /** 점·간격·높이가 모두 unitPx다 */
     fun dottedLine(widthPx: Int, unitPx: Int, color: Int): Bitmap = cached("l|$widthPx|$unitPx|$color") {
-        val dot = unitPx * 2
-        val out = Bitmap.createBitmap(max(1, widthPx), dot, Bitmap.Config.ARGB_8888)
+        val out = Bitmap.createBitmap(max(1, widthPx), unitPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = solidPaint(color)
-        repeat(dotCount(widthPx, dot, dot)) { i ->
-            val left = i * dot * 2
-            canvas.drawRect(Rect(left, 0, left + dot, dot), paint)
+        repeat(dotCount(widthPx, unitPx, unitPx)) { i ->
+            val left = i * unitPx * 2
+            canvas.drawRect(Rect(left, 0, left + unitPx, unitPx), paint)
         }
         out
     }

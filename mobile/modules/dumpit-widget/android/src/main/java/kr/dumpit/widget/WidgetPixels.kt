@@ -79,6 +79,11 @@ internal fun barGeometry(widthPx: Int, density: Float, fraction: Float): BarGeom
 internal fun dotCount(widthPx: Int, dotPx: Int, gapPx: Int): Int =
     max(0, (widthPx + gapPx) / (dotPx + gapPx))
 
+private const val DOT_LINE_DP = 2f
+
+/** 시안 점선은 점·간격·높이가 모두 2dp다 */
+internal fun dotLineUnitPx(density: Float): Int = crispScale(DOT_LINE_DP, 1, density)
+
 private const val HS_RESIZE_RATIO = "hsResizeRatio"
 
 /** 값이 Float로도 Double로도 들어온다 — getFloat만 쓰면 Double일 때 기본값이 나온다 */

@@ -108,6 +108,14 @@ class WidgetPixelsTest {
         assertEquals(1, dotCount(2, 2, 2))
     }
 
+    @Test
+    fun `점선 한 칸은 시안 2dp에 가장 가까운 정수 px다`() {
+        assertEquals(3, dotLineUnitPx(1.5f))
+        assertEquals(5, dotLineUnitPx(2.625f))
+        assertEquals(6, dotLineUnitPx(3f))
+        assertEquals(2, dotLineUnitPx(1f))
+    }
+
     private fun resourceFile(relative: String): File? =
         sequenceOf("", "../modules/dumpit-widget/android/", "modules/dumpit-widget/android/", "mobile/modules/dumpit-widget/android/")
             .map { File(it + relative) }.firstOrNull(File::isFile)
