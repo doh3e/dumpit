@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -71,6 +72,18 @@ public interface BrainDumpRepository extends JpaRepository<BrainDump, UUID> {
 
     @Query("select b.extractAttempts from BrainDump b where b.dumpId = :id")
     int findExtractAttempts(@Param("id") UUID id);
+
+    // 확정은 이 조건부 UPDATE로 한 번만 된다. 확정 트랜잭션 안에서만 불러야 항목 검증·저장이 실패할 때 단계도 함께 되돌아간다.
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Query(nativeQuery = true, value = """
+        UPDATE brain_dumps SET stage = 'CONFIRMED'
+        WHERE dump_id = :id AND stage = 'EXTRACTED'
+    """)
+    int markConfirmed(@Param("id") UUID id);
+
+    @Query("select b.stage from BrainDump b where b.dumpId = :id")
+    BrainDump.Stage findStage(@Param("id") UUID id);
 
     // Admin 유저 목록에서 유저당 1쿼리씩 도는 N+1을 피하기 위한 집계 쿼리 — AdminUserController 참고
     @Query("""

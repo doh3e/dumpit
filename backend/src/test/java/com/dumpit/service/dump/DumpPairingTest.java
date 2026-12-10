@@ -3,7 +3,13 @@ package com.dumpit.service.dump;
 import com.dumpit.service.OpenAiService.DumpIdeaNodeV2;
 import com.dumpit.service.OpenAiService.DumpTaskV2;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static com.dumpit.service.dump.SegmentLabel.BOTH;
@@ -156,6 +162,24 @@ class DumpPairingTest {
 
         assertThat(items).extracting(i -> i.idea().title()).containsExactly("자식", "부모");
         assertThat(items.get(0).idea().parentKey()).isEqualTo("i2");
+    }
+
+    @Test
+    void 공유_자료의_시안_항목은_짝짓기_결과와_같다() throws IOException {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode mock;
+        try (InputStream in = DumpPairingTest.class.getResourceAsStream("/dump-v2/dump-item-cases.json")) {
+            mock = mapper.readTree(in).get("mock");
+        }
+        List<SegmentLabel> labels = new ArrayList<>();
+        mock.get("segments").forEach(s -> labels.add(SegmentLabel.valueOf(s.get("label").asString())));
+        List<DumpTaskV2> tasks = Arrays.asList(mapper.treeToValue(mock.get("model").get("tasks"), DumpTaskV2[].class));
+        List<DumpIdeaNodeV2> ideas =
+                Arrays.asList(mapper.treeToValue(mock.get("model").get("ideas"), DumpIdeaNodeV2[].class));
+
+        assertThat(DumpPairing.pair(labels, tasks, ideas))
+                .containsExactly(mapper.treeToValue(mock.get("items"), DumpItem[].class));
+        assertThat(labels).isEqualTo(mockLabels());
     }
 
     @Test

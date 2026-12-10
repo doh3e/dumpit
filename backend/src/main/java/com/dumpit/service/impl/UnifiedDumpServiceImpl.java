@@ -1,10 +1,20 @@
 package com.dumpit.service.impl;
 
 import com.dumpit.common.ActiveHours;
+import com.dumpit.common.SnapshotText;
+import com.dumpit.dto.DumpConfirmV2Request;
+import com.dumpit.dto.DumpConfirmV2Request.IdeaInput;
+import com.dumpit.dto.DumpConfirmV2Request.Item;
+import com.dumpit.dto.DumpConfirmV2Request.TaskInput;
+import com.dumpit.dto.DumpConfirmV2Response;
 import com.dumpit.dto.DumpItemsResponse;
 import com.dumpit.dto.DumpSegmentJson;
 import com.dumpit.dto.DumpV2View;
+import com.dumpit.dto.IdeaResponse;
+import com.dumpit.dto.TaskResponse;
 import com.dumpit.entity.BrainDump;
+import com.dumpit.entity.Idea;
+import com.dumpit.entity.Task;
 import com.dumpit.entity.User;
 import com.dumpit.exception.ApiException;
 import com.dumpit.exception.BadRequestException;
@@ -12,15 +22,21 @@ import com.dumpit.exception.DetailedApiException;
 import com.dumpit.exception.ForbiddenException;
 import com.dumpit.exception.NotFoundException;
 import com.dumpit.repository.BrainDumpRepository;
+import com.dumpit.repository.IdeaRepository;
+import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.AiUsageService;
+import com.dumpit.service.DeadlineNudgeService;
 import com.dumpit.service.OpenAiService;
 import com.dumpit.service.OpenAiService.DumpIdeaNodeV2;
 import com.dumpit.service.OpenAiService.DumpTaskV2;
 import com.dumpit.service.UnifiedDumpService;
 import com.dumpit.service.UserSettingsService;
 import com.dumpit.service.dump.DumpItem;
+import com.dumpit.service.dump.DumpItemKind;
 import com.dumpit.service.dump.DumpPairing;
+import com.dumpit.service.dump.DumpParentPlan;
 import com.dumpit.service.dump.DumpSegment;
 import com.dumpit.service.dump.DumpSplitter;
 import com.dumpit.service.dump.SegmentLabel;
@@ -31,6 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.sql.SQLException;
@@ -39,6 +56,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,7 +75,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
-/** 모델 호출 동안 DB 연결을 잡지 않도록 클래스·메서드에 트랜잭션을 두지 않는다. 저장은 저장소 호출 한 번씩이다. */
+/**
+ * 모델 호출 동안 DB 연결을 잡지 않도록 클래스·메서드에 트랜잭션을 두지 않는다. 저장은 저장소 호출 한 번씩이다.
+ * 예외는 모델을 부르지 않는 confirm 하나다(BrainDumpV2TransactionBoundaryTest가 고정한다).
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -77,11 +100,23 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
 
     private static final String DUMP_NOT_FOUND = "브레인덤프를 찾을 수 없습니다.";
 
+    // 확정 항목 칸 한도. 웹·앱 편집 칸과 구 TaskRequest·IdeaRequest 한도와 같다.
+    static final int MAX_ITEM_KEY_LENGTH = 20;
+    static final int MAX_TITLE_LENGTH = 200;
+    static final int MAX_TASK_DESCRIPTION_LENGTH = 1000;
+    static final int MAX_IDEA_CONTENT_LENGTH = 5000;
+    static final int MAX_CATEGORY_LENGTH = 50;
+    static final int MAX_ESTIMATED_MINUTES = 1440;
+
     private final BrainDumpRepository brainDumpRepository;
     private final UserRepository userRepository;
+    private final TaskRepository taskRepository;
+    private final IdeaRepository ideaRepository;
     private final OpenAiService openAiService;
     private final AiUsageService aiUsageService;
     private final UserSettingsService userSettingsService;
+    private final DeadlineNudgeService deadlineNudgeService;
+    private final ActivityLogService activityLogService;
     private final ObjectMapper objectMapper;
 
     // ExecutorService를 빈으로 올리면 Boot의 applicationTaskExecutor 자동 구성이 물러나 @Async 실행기가 바뀐다
@@ -281,14 +316,20 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         }
     }
 
-    @Override
-    public DumpItemsResponse extract(String email, UUID dumpId) {
+    /** 구 경로 행(stage NULL)은 없는 덤프로 본다. */
+    private BrainDump findOwnedV2Dump(String email, UUID dumpId) {
         BrainDump dump = brainDumpRepository.findWithUserByDumpId(dumpId)
                 .filter(found -> found.getStage() != null)
                 .orElseThrow(() -> new NotFoundException(DUMP_NOT_FOUND));
         if (!dump.getUser().getEmail().equals(email)) {
             throw new ForbiddenException("이 브레인덤프에 접근할 권한이 없습니다.");
         }
+        return dump;
+    }
+
+    @Override
+    public DumpItemsResponse extract(String email, UUID dumpId) {
+        BrainDump dump = findOwnedV2Dump(email, dumpId);
         if (isDone(dump)) {
             return storedItems(dump);
         }
@@ -446,6 +487,190 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     private DumpItemsResponse storedItems(BrainDump dump) {
         StoredItems stored = objectMapper.readValue(dump.getItems(), StoredItems.class);
         return new DumpItemsResponse(dump.getDumpId(), dump.getStage().name(), stored.items(), stored.truncated());
+    }
+
+    @Override
+    @Transactional
+    public DumpConfirmV2Response confirm(String email, UUID dumpId, DumpConfirmV2Request req) {
+        BrainDump dump = findOwnedV2Dump(email, dumpId);
+        if (brainDumpRepository.markConfirmed(dumpId) == 0) {
+            // 엔티티에서 읽지 않는다 — 동시 확정에 진 요청의 dump는 상대가 커밋하기 전 값이다
+            throw brainDumpRepository.findStage(dumpId) == BrainDump.Stage.CONFIRMED
+                    ? new ApiException(HttpStatus.CONFLICT, "DUMP_ALREADY_CONFIRMED", "이미 만든 정리예요.")
+                    : new ApiException(HttpStatus.CONFLICT, "DUMP_NOT_READY", "아직 정리가 끝나지 않았어요.");
+        }
+        List<Item> items = req.items();
+        validateConfirmItems(items, LocalDateTime.now());
+
+        User user = dump.getUser();
+        DumpParentPlan.Plan plan = DumpParentPlan.resolve(items);
+        Map<String, Item> byKey = new HashMap<>();
+        items.forEach(item -> byKey.put(item.key(), item));
+        Map<String, Idea> ideas = new HashMap<>();
+        for (String key : plan.ideaSaveOrder()) {
+            String parentKey = plan.parentOf().get(key);
+            ideas.put(key, createIdea(user, byKey.get(key).idea(), parentKey == null ? null : ideas.get(parentKey)));
+        }
+
+        List<TaskResponse> tasks = new ArrayList<>();
+        for (Item item : items) {
+            if (item.kind() == DumpItemKind.IDEA) continue;
+            Task task = createTask(user, dump, item.task());
+            if (item.kind() == DumpItemKind.BOTH) {
+                convert(user, ideas.get(item.key()), task);
+            }
+            tasks.add(TaskResponse.from(task));
+        }
+        List<IdeaResponse> createdIdeas = items.stream()
+                .filter(DumpParentPlan::hasIdea)
+                .map(item -> IdeaResponse.from(ideas.get(item.key())))
+                .toList();
+        return new DumpConfirmV2Response(tasks, createdIdeas);
+    }
+
+    /** 저장 전에 모든 항목을 본다. 첫 오류에서 멈추고, 호출한 트랜잭션이 단계 변경까지 되돌린다. */
+    private static void validateConfirmItems(List<Item> items, LocalDateTime now) {
+        Set<String> keys = new HashSet<>();
+        for (Item item : items) {
+            String key = item.key() == null ? "" : item.key();
+            if (key.isBlank() || key.length() > MAX_ITEM_KEY_LENGTH) {
+                throw itemInvalid(key, "key", "항목 키가 올바르지 않습니다.");
+            }
+            if (!keys.add(key)) {
+                throw itemInvalid(key, "key", "항목 키가 중복되었습니다.");
+            }
+            if (item.kind() == null) {
+                throw itemInvalid(key, "kind", "항목 종류를 선택해주세요.");
+            }
+            if (item.kind() != DumpItemKind.IDEA) {
+                validateTaskInput(key, item.task(), now);
+            }
+            if (item.kind() != DumpItemKind.TASK) {
+                validateIdeaInput(key, item.idea());
+            }
+        }
+    }
+
+    private static void validateTaskInput(String key, TaskInput task, LocalDateTime now) {
+        if (task == null || task.title() == null || task.title().isBlank()) {
+            throw itemInvalid(key, "task.title", "할 일 제목을 입력해주세요.");
+        }
+        if (task.title().trim().length() > MAX_TITLE_LENGTH) {
+            throw itemInvalid(key, "task.title", "할 일 제목은 200자 이하로 입력해주세요.");
+        }
+        if (task.description() != null && task.description().trim().length() > MAX_TASK_DESCRIPTION_LENGTH) {
+            throw itemInvalid(key, "task.description", "할 일 설명은 1,000자 이하로 입력해주세요.");
+        }
+        if (task.estimatedMinutes() != null
+                && (task.estimatedMinutes() < 1 || task.estimatedMinutes() > MAX_ESTIMATED_MINUTES)) {
+            throw itemInvalid(key, "task.estimatedMinutes", "예상 시간은 1분부터 1,440분까지 입력할 수 있습니다.");
+        }
+        if (task.category() != null && task.category().length() > MAX_CATEGORY_LENGTH) {
+            throw itemInvalid(key, "task.category", "카테고리 값이 올바르지 않습니다.");
+        }
+        if (task.deadline() != null && !task.deadline().isAfter(now)) {
+            throw itemInvalid(key, "task.deadline", "마감일시는 현재 시간 이후로 설정해야 합니다.");
+        }
+    }
+
+    private static void validateIdeaInput(String key, IdeaInput idea) {
+        if (idea == null || idea.title() == null || idea.title().isBlank()) {
+            throw itemInvalid(key, "idea.title", "아이디어 제목을 입력해주세요.");
+        }
+        if (idea.title().trim().length() > MAX_TITLE_LENGTH) {
+            throw itemInvalid(key, "idea.title", "아이디어 제목은 200자 이하로 입력해주세요.");
+        }
+        if (idea.content() != null && idea.content().trim().length() > MAX_IDEA_CONTENT_LENGTH) {
+            throw itemInvalid(key, "idea.content", "아이디어 내용은 5,000자 이하로 입력해주세요.");
+        }
+        if (idea.category() != null && idea.category().length() > MAX_CATEGORY_LENGTH) {
+            throw itemInvalid(key, "idea.category", "카테고리 값이 올바르지 않습니다.");
+        }
+        if (idea.parentKey() != null && idea.parentKey().length() > MAX_ITEM_KEY_LENGTH) {
+            throw itemInvalid(key, "idea.parentKey", "머리글 값이 올바르지 않습니다.");
+        }
+    }
+
+    private static DetailedApiException itemInvalid(String itemKey, String field, String message) {
+        return new DetailedApiException(HttpStatus.BAD_REQUEST, "DUMP_ITEM_INVALID", message,
+                Map.of("itemKey", itemKey, "field", field));
+    }
+
+    private Idea createIdea(User user, IdeaInput input, Idea parent) {
+        Idea idea = Idea.of(user, input.title().trim(), trimToNull(input.content()));
+        idea.update(null, null, false, parseCategory(input.category()), parent);
+        Idea saved = ideaRepository.save(idea);
+        activityLogService.record(user, "IDEA_CREATED", "IDEA", saved.getIdeaId(), null, ideaSnapshot(saved));
+        return saved;
+    }
+
+    private Task createTask(User user, BrainDump dump, TaskInput input) {
+        Task task = Task.of(user, input.title().trim(), trimToNull(input.description()),
+                input.deadline(), input.estimatedMinutes());
+        task.setBrainDump(dump);
+        task.setAiPriorityScore(input.priorityScore() == null ? 0.5 : Math.clamp(input.priorityScore(), 0.0, 1.0));
+        task.setCategory(parseCategory(input.category()));
+        Task saved = taskRepository.save(task);
+        deadlineNudgeService.index(saved);
+        activityLogService.record(user, "TASK_CREATED", "TASK", saved.getTaskId(), null, taskSnapshot(saved));
+        return saved;
+    }
+
+    /** 둘 다의 아이디어를 그 할 일로 전환된 것으로 잇는다. 기존 "태스크로 전환"(IDEA_CONVERT 비용)은 다시 일어나지 않는다. */
+    private void convert(User user, Idea idea, Task task) {
+        Map<String, Object> before = ideaSnapshot(idea);
+        idea.markConverted(task);
+        ideaRepository.save(idea);
+        activityLogService.record(user, "IDEA_CONVERTED", "IDEA", idea.getIdeaId(), before, ideaSnapshot(idea));
+    }
+
+    /** 루틴은 카테고리로 고를 수 없다(루틴 분리). 모르는 값도 OTHER다. */
+    private static Task.Category parseCategory(String raw) {
+        if (raw == null || raw.isBlank()) return Task.Category.OTHER;
+        try {
+            Task.Category category = Task.Category.valueOf(raw.trim().toUpperCase());
+            return category == Task.Category.ROUTINE ? Task.Category.OTHER : category;
+        } catch (IllegalArgumentException e) {
+            return Task.Category.OTHER;
+        }
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** IdeaServiceImpl.snapshot과 같은 칸 */
+    private static Map<String, Object> ideaSnapshot(Idea idea) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("ideaId", idea.getIdeaId());
+        SnapshotText.putMasked(values, "title", idea.getTitle());
+        SnapshotText.putMasked(values, "content", idea.getContent());
+        values.put("category", idea.getCategory());
+        values.put("pinned", idea.getPinned());
+        values.put("parentIdeaId", idea.getParentIdea() != null ? idea.getParentIdea().getIdeaId() : null);
+        values.put("convertedTaskId", idea.getConvertedTask() != null ? idea.getConvertedTask().getTaskId() : null);
+        values.put("convertedAt", idea.getConvertedAt());
+        values.put("stickerCode", idea.getStickerCode());
+        values.put("deletedAt", idea.getDeletedAt());
+        return values;
+    }
+
+    /** 구 브레인덤프 확정(BrainDumpServiceImpl.taskSnapshot)과 같은 칸 */
+    private static Map<String, Object> taskSnapshot(Task task) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("taskId", task.getTaskId());
+        SnapshotText.putMasked(values, "title", task.getTitle());
+        SnapshotText.putMasked(values, "description", task.getDescription());
+        values.put("status", task.getStatus());
+        values.put("category", task.getCategory());
+        values.put("deadline", task.getDeadline());
+        values.put("estimatedMinutes", task.getEstimatedMinutes());
+        values.put("aiPriorityScore", task.getAiPriorityScore());
+        values.put("brainDumpId", task.getBrainDump() != null ? task.getBrainDump().getDumpId() : null);
+        values.put("deletedAt", task.getDeletedAt());
+        return values;
     }
 
     /**

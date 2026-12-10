@@ -1,0 +1,151 @@
+{
+  "about": "브레인덤프 v2 항목 규칙의 공유 경우. 서버(DumpParentPlanTest·DumpPairingTest·DumpSplitterTest), 웹(dumpItems.test.js), 앱(items.test.ts)이 모두 이 파일을 읽는다. 기대값을 테스트에 옮겨 적지 말고 여기서 읽는다.",
+  "parentCasesAbout": "items는 결과 화면 항목이다(selected가 없으면 true). 확정 본문에는 고른 항목만 실린다. parentKey는 종류에 아이디어가 있을 때만 idea.parentKey가 된다. expected.parentOf는 확정 본문의 아이디어 항목마다 최종 부모다(null = 뿌리). 부모가 본문에 있고(고른 상태), 종류에 아이디어가 있고, 자기 자신이 아니고, 순환에 들지 않을 때만 잇는다. 순환에 든 항목은 모두 뿌리다. 깊이 3(뿌리 = 1)을 넘으면 깊이 2 조상 밑으로 옮긴다. 웹·앱 buildTree의 배치와 같아야 한다. expected.saveOrder는 서버 저장 순서다. 뿌리를 요청 순서로 놓고 각 항목 바로 뒤에 그 자식을 요청 순서로 깊이 우선으로 놓는다(buildTree를 깊이 우선으로 펼쳐 고른 아이디어 항목만 남긴 순서).",
+  "parentCases": [
+    {
+      "name": "부모가_할일이면_뿌리",
+      "items": [
+        {"key": "i1", "kind": "TASK", "parentKey": null},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"}
+      ],
+      "expected": {"parentOf": {"i2": null}, "saveOrder": ["i2"]}
+    },
+    {
+      "name": "부모가_요청에_없으면_뿌리",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": "i9"},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i2": "i1"}, "saveOrder": ["i1", "i2"]}
+    },
+    {
+      "name": "부모를_고르지_않으면_뿌리",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": null, "selected": false},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"},
+        {"key": "i3", "kind": "BOTH", "parentKey": "i1"}
+      ],
+      "expected": {"parentOf": {"i2": null, "i3": null}, "saveOrder": ["i2", "i3"]}
+    },
+    {
+      "name": "부모가_둘다면_이어진다",
+      "items": [
+        {"key": "i1", "kind": "BOTH", "parentKey": null},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"},
+        {"key": "i3", "kind": "BOTH", "parentKey": "i1"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i2": "i1", "i3": "i1"}, "saveOrder": ["i1", "i2", "i3"]}
+    },
+    {
+      "name": "할일이_된_자식은_묶음에서_빠진다",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": null},
+        {"key": "i2", "kind": "TASK", "parentKey": "i1"},
+        {"key": "i3", "kind": "IDEA", "parentKey": "i1"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i3": "i1"}, "saveOrder": ["i1", "i3"]}
+    },
+    {
+      "name": "자기_자신이_부모면_뿌리",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": "i1"},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i2": "i1"}, "saveOrder": ["i1", "i2"]}
+    },
+    {
+      "name": "순환은_뿌리",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": "i3"},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"},
+        {"key": "i3", "kind": "IDEA", "parentKey": "i2"},
+        {"key": "i4", "kind": "IDEA", "parentKey": "i2"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i2": null, "i3": null, "i4": "i2"}, "saveOrder": ["i1", "i2", "i4", "i3"]}
+    },
+    {
+      "name": "깊이4는_깊이2_조상_밑으로",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": null},
+        {"key": "i2", "kind": "IDEA", "parentKey": "i1"},
+        {"key": "i3", "kind": "IDEA", "parentKey": "i2"},
+        {"key": "i4", "kind": "IDEA", "parentKey": "i3"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i2": "i1", "i3": "i2", "i4": "i2"}, "saveOrder": ["i1", "i2", "i3", "i4"]}
+    },
+    {
+      "name": "깊이5도_깊이2_조상_밑으로",
+      "items": [
+        {"key": "i1", "kind": "IDEA", "parentKey": null},
+        {"key": "i2", "kind": "BOTH", "parentKey": "i1"},
+        {"key": "i3", "kind": "IDEA", "parentKey": "i2"},
+        {"key": "i4", "kind": "BOTH", "parentKey": "i3"},
+        {"key": "i5", "kind": "IDEA", "parentKey": "i4"}
+      ],
+      "expected": {"parentOf": {"i1": null, "i2": "i1", "i3": "i2", "i4": "i2", "i5": "i2"}, "saveOrder": ["i1", "i2", "i3", "i4", "i5"]}
+    },
+    {
+      "name": "저장_순서는_부모_먼저",
+      "items": [
+        {"key": "c1", "kind": "IDEA", "parentKey": "i2"},
+        {"key": "i2", "kind": "BOTH", "parentKey": "i3"},
+        {"key": "i3", "kind": "IDEA", "parentKey": null},
+        {"key": "i4", "kind": "IDEA", "parentKey": null},
+        {"key": "i5", "kind": "IDEA", "parentKey": "i3"}
+      ],
+      "expected": {"parentOf": {"c1": "i2", "i2": "i3", "i3": null, "i4": null, "i5": "i3"}, "saveOrder": ["i3", "i2", "c1", "i5", "i4"]}
+    }
+  ],
+  "mock": {
+    "about": "시안 dump_v1(build_dump_v1.py SEGS·ITEMS)의 서버 응답 모양. 오늘은 now. text·segments는 /v2, items는 extract 응답과 같다. 서버는 segments를 분할기로, items를 짝짓기(model.tasks·model.ideas)로 다시 만들어 맞춰 본다.",
+    "now": "2026-12-10T09:00:00",
+    "text": "내일 오전 10시 팀 회의 전까지 회의 안건 정리해야 함. 아 졸려\n토요일까지 엄마 생신 선물 사야 하는데 아직 못 골랐다.\n<여행 앱 아이디어>\n- 일정 짜면 동선을 지도에 자동으로 그려 주기\n- 같이 가는 친구랑 경비 나눠 내기\n- 비 오는 날 대체 코스 추천\n동아리에서 보드게임 모임 열면 좋겠다, 이번 주 안에 공지 초안 써 두기.\n오늘 할 일:\n- 저녁 9시까지 도서관 책 반납\n- 세탁소에서 코트 찾아오기\n요즘 왜 이렇게 피곤하지\n블로그에 개발 일지 연재하면 재밌을 듯\n아 그리고 안건에 예산 얘기도 넣어야 함.",
+    "segments": [
+      {"n": 1, "start": 0, "end": 32, "label": "TASK", "heading": false},
+      {"n": 2, "start": 33, "end": 37, "label": "NOISE", "heading": false},
+      {"n": 3, "start": 38, "end": 69, "label": "TASK", "heading": false},
+      {"n": 4, "start": 70, "end": 81, "label": "IDEA", "heading": true},
+      {"n": 5, "start": 82, "end": 108, "label": "IDEA", "heading": false},
+      {"n": 6, "start": 109, "end": 129, "label": "IDEA", "heading": false},
+      {"n": 7, "start": 130, "end": 147, "label": "IDEA", "heading": false},
+      {"n": 8, "start": 148, "end": 189, "label": "BOTH", "heading": false},
+      {"n": 9, "start": 190, "end": 197, "label": "NOISE", "heading": true},
+      {"n": 10, "start": 198, "end": 216, "label": "TASK", "heading": false},
+      {"n": 11, "start": 217, "end": 232, "label": "TASK", "heading": false},
+      {"n": 12, "start": 233, "end": 246, "label": "NOISE", "heading": false},
+      {"n": 13, "start": 247, "end": 268, "label": "IDEA", "heading": false},
+      {"n": 14, "start": 269, "end": 292, "label": "TASK", "heading": false}
+    ],
+    "model": {
+      "tasks": [
+        {"title": "회의 안건 정리하기", "description": "예산 얘기도 안건에 넣기", "deadline": "2026-12-11T10:00:00", "estimatedMinutes": 30, "priorityScore": 0.5, "category": "WORK", "sourceSegments": [1, 14]},
+        {"title": "엄마 생신 선물 사기", "description": "", "deadline": "2026-12-12T23:59:00", "estimatedMinutes": 60, "priorityScore": 0.5, "category": "OTHER", "sourceSegments": [3]},
+        {"title": "모임 공지 초안 쓰기", "description": "동아리 단톡방에 올릴 공지", "deadline": "2026-12-13T23:59:00", "estimatedMinutes": 20, "priorityScore": 0.5, "category": "HOBBY", "sourceSegments": [8]},
+        {"title": "도서관 책 반납", "description": "", "deadline": "2026-12-10T21:00:00", "estimatedMinutes": 15, "priorityScore": 0.5, "category": "STUDY", "sourceSegments": [10]},
+        {"title": "세탁소에서 코트 찾기", "description": "", "deadline": "2026-12-10T23:59:00", "estimatedMinutes": 20, "priorityScore": 0.5, "category": "CHORE", "sourceSegments": [11]}
+      ],
+      "ideas": [
+        {"title": "여행 앱 아이디어", "content": "", "category": "WORK", "sourceSegments": [4], "children": [
+          {"title": "동선을 지도에 자동으로 그리기", "content": "일정을 짜면 동선을 지도에 자동으로 그려 준다", "category": "WORK", "sourceSegments": [5], "children": []},
+          {"title": "친구와 경비 나눠 내기", "content": "같이 가는 친구와 경비를 나눠 낸다", "category": "WORK", "sourceSegments": [6], "children": []},
+          {"title": "비 오는 날 대체 코스 추천", "content": "", "category": "WORK", "sourceSegments": [7], "children": []}
+        ]},
+        {"title": "동아리 보드게임 모임", "content": "동아리에서 보드게임 모임 열기", "category": "HOBBY", "sourceSegments": [8], "children": []},
+        {"title": "개발 일지 블로그 연재", "content": "블로그에 개발 일지를 시리즈로 연재하기", "category": "HOBBY", "sourceSegments": [13], "children": []}
+      ]
+    },
+    "items": [
+      {"key": "i1", "kind": "TASK", "sourceSegments": [1, 14], "task": {"title": "회의 안건 정리하기", "description": "예산 얘기도 안건에 넣기", "deadline": "2026-12-11T10:00:00", "estimatedMinutes": 30, "priorityScore": 0.5, "category": "WORK"}, "idea": null},
+      {"key": "i2", "kind": "TASK", "sourceSegments": [3], "task": {"title": "엄마 생신 선물 사기", "description": "", "deadline": "2026-12-12T23:59:00", "estimatedMinutes": 60, "priorityScore": 0.5, "category": "OTHER"}, "idea": null},
+      {"key": "i3", "kind": "IDEA", "sourceSegments": [4], "task": null, "idea": {"title": "여행 앱 아이디어", "content": "", "category": "WORK", "parentKey": null}},
+      {"key": "i4", "kind": "IDEA", "sourceSegments": [5], "task": null, "idea": {"title": "동선을 지도에 자동으로 그리기", "content": "일정을 짜면 동선을 지도에 자동으로 그려 준다", "category": "WORK", "parentKey": "i3"}},
+      {"key": "i5", "kind": "IDEA", "sourceSegments": [6], "task": null, "idea": {"title": "친구와 경비 나눠 내기", "content": "같이 가는 친구와 경비를 나눠 낸다", "category": "WORK", "parentKey": "i3"}},
+      {"key": "i6", "kind": "IDEA", "sourceSegments": [7], "task": null, "idea": {"title": "비 오는 날 대체 코스 추천", "content": "", "category": "WORK", "parentKey": "i3"}},
+      {"key": "i7", "kind": "BOTH", "sourceSegments": [8], "task": {"title": "모임 공지 초안 쓰기", "description": "동아리 단톡방에 올릴 공지", "deadline": "2026-12-13T23:59:00", "estimatedMinutes": 20, "priorityScore": 0.5, "category": "HOBBY"}, "idea": {"title": "동아리 보드게임 모임", "content": "동아리에서 보드게임 모임 열기", "category": "HOBBY", "parentKey": null}},
+      {"key": "i8", "kind": "TASK", "sourceSegments": [10], "task": {"title": "도서관 책 반납", "description": "", "deadline": "2026-12-10T21:00:00", "estimatedMinutes": 15, "priorityScore": 0.5, "category": "STUDY"}, "idea": null},
+      {"key": "i9", "kind": "TASK", "sourceSegments": [11], "task": {"title": "세탁소에서 코트 찾기", "description": "", "deadline": "2026-12-10T23:59:00", "estimatedMinutes": 20, "priorityScore": 0.5, "category": "CHORE"}, "idea": null},
+      {"key": "i10", "kind": "IDEA", "sourceSegments": [13], "task": null, "idea": {"title": "개발 일지 블로그 연재", "content": "블로그에 개발 일지를 시리즈로 연재하기", "category": "HOBBY", "parentKey": null}}
+    ],
+    "expected": {"parentOf": {"i3": null, "i4": "i3", "i5": "i3", "i6": "i3", "i7": null, "i10": null}, "saveOrder": ["i3", "i4", "i5", "i6", "i7", "i10"]}
+  }
+}

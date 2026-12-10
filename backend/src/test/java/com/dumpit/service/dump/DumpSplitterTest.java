@@ -66,6 +66,19 @@ class DumpSplitterTest {
     }
 
     @Test
+    void 공유_자료의_시안_글은_같은_문장으로_나뉜다() throws IOException {
+        JsonNode mock = load("dump-item-cases.json").get("mock");
+        List<DumpSegment> segs = DumpSplitter.split(mock.get("text").asString());
+        JsonNode expected = mock.get("segments");
+        assertThat(segs).hasSize(expected.size());
+        for (int i = 0; i < segs.size(); i++) {
+            JsonNode e = expected.get(i);
+            assertThat(segs.get(i)).as("문장 %d", i + 1).isEqualTo(new DumpSegment(
+                    e.get("n").asInt(), e.get("start").asInt(), e.get("end").asInt(), e.get("heading").asBoolean()));
+        }
+    }
+
+    @Test
     void 위치는_UTF16_부분문자열이다() {
         String text = "오늘 🍎 사기. 내일 운동";
         List<DumpSegment> segs = DumpSplitter.split(text);

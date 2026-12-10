@@ -1,5 +1,7 @@
 package com.dumpit.controller;
 
+import com.dumpit.dto.DumpConfirmV2Request;
+import com.dumpit.dto.DumpConfirmV2Response;
 import com.dumpit.dto.DumpItemsResponse;
 import com.dumpit.dto.DumpV2Request;
 import com.dumpit.dto.DumpV2View;
@@ -41,5 +43,15 @@ public class BrainDumpV2Controller {
             @PathVariable UUID dumpId) {
 
         return ResponseEntity.ok(unifiedDumpService.extract(principal.getAttribute("email"), dumpId));
+    }
+
+    @PostMapping("/{dumpId}/confirm-v2")
+    public ResponseEntity<DumpConfirmV2Response> confirm(
+            @AuthenticationPrincipal OAuth2User principal,
+            @PathVariable UUID dumpId,
+            @Valid @RequestBody DumpConfirmV2Request req) {
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(unifiedDumpService.confirm(principal.getAttribute("email"), dumpId, req));
     }
 }
