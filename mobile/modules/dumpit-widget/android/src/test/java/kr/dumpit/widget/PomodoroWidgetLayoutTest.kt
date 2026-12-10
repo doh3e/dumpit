@@ -103,6 +103,30 @@ class PomodoroWidgetLayoutTest {
     }
 
     @Test
+    fun `작은 변형에 제목 한 줄도 넘치는 큰 글자면 넓은 변형이 들 때 넓은 변형 줄이기로 넘긴다`() {
+        val w = 317f * 0.8f
+        val h = 268f * 0.8f
+        assertEquals(PomodoroLayout.Compact, pomodoroLayoutFor(size(w, h)))
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 2, true), plan(w, h, 1.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, true), plan(w, h, 1.3f))
+        listOf(1.5f, 2.0f).forEach { scale ->
+            val label = pomoLineDp(POMO_PICK_LABEL_SP * scale)
+            val title = pomoLineDp(POMO_PICK_TITLE_SP * scale)
+            // 작은 변형은 제목 한 줄로도 넘친다
+            val compactOneLine = pomodoroContentHeight(PomodoroLayout.Compact) -
+                (POMO_PICK_LABEL_H + POMO_PICK_VALUE_LINE_H * 2) + (label + title).dp
+            assertTrue("$scale", compactOneLine.value > h)
+            // 넓은 변형은 이름 줄까지 든다
+            val wideWithLabel = pomodoroContentHeight(PomodoroLayout.Wide) -
+                (POMO_PICK_LABEL_H + POMO_PICK_VALUE_LINE_H) + (label + title).dp
+            assertTrue("$scale", wideWithLabel.value <= h)
+            assertEquals("$scale", PomodoroPlan(PomodoroLayout.Wide, 1, true), plan(w, h, scale))
+        }
+        // 넓은 변형이 들지 않는 폭은 작은 변형 그대로다
+        assertEquals(PomodoroLayout.Compact, plan(200f, h, 2.0f).layout)
+    }
+
+    @Test
     fun `작은 넓은 변형은 넓은 변형에서 집중할 일 칸만 뺀 높이이고 재생바 줄은 버튼 줄 안에 든다`() {
         assertEquals(
             POMO_TOP_H + POMO_WIDE_ROW_TOP + POMO_BTN_H + POMO_PAD_BOTTOM,
