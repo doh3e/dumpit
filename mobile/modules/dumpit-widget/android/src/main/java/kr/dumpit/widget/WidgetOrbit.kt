@@ -291,7 +291,7 @@ object OrbitBitmap {
             stamp(text, labelLeft(dot.labelX, text.width), l.timeLabelTop)
         }
 
-        // 384px 옛 플리퍼 프레임(_f1·_f2)을 정수배로 키우면 줄 전체를 덮는다 — 1배 원본 폭을 먼저 확인한다
+        // 32칸이 아닌 원본을 정수배로 키우면 줄 전체를 덮는다 — 1배 원본 폭을 먼저 확인한다
         val sourceWidth = WidgetBitmaps.image(context, planetRes, 1, null).width
         if (sourceWidth == ORB_PLANET_GRID) {
             stamp(WidgetBitmaps.image(context, planetRes, l.planetSizePx / ORB_PLANET_GRID, null), l.planetLeft, l.planetTop)

@@ -26,27 +26,11 @@ data class WTheme(
 
 /** Android 색상 API 없이 단위 검사 가능한 sRGB 대비 계산. */
 object WidgetContrast {
-    private const val OPAQUE_BLACK = 0xFF000000L
-    private const val OPAQUE_WHITE = 0xFFFFFFFFL
-
     fun contrastRatio(foreground: Long, background: Long): Double {
         val lighter = maxOf(luminance(foreground), luminance(background))
         val darker = minOf(luminance(foreground), luminance(background))
         return (lighter + 0.05) / (darker + 0.05)
     }
-
-    fun ensureMinimumContrast(foreground: Long, background: Long, minimum: Double = 4.5): Long {
-        if (contrastRatio(foreground, background) >= minimum) return foreground
-        val target = if (contrastRatio(OPAQUE_BLACK, background) >= contrastRatio(OPAQUE_WHITE, background)) OPAQUE_BLACK else OPAQUE_WHITE
-        for (step in 1..100) {
-            val candidate = blend(foreground, target, step / 100.0)
-            if (contrastRatio(candidate, background) >= minimum) return candidate
-        }
-        return target
-    }
-
-    fun secondaryButtonBorder(border: Long, background: Long): Long =
-        ensureMinimumContrast(border, background, 3.0)
 
     private fun luminance(color: Long): Double {
         fun channel(shift: Int): Double {
@@ -55,30 +39,7 @@ object WidgetContrast {
         }
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
-
-    private fun blend(from: Long, to: Long, amount: Double): Long {
-        fun channel(shift: Int): Long {
-            val start = (from shr shift) and 0xFF
-            val end = (to shr shift) and 0xFF
-            return (start + ((end - start) * amount)).toLong() shl shift
-        }
-        return OPAQUE_BLACK or channel(16) or channel(8) or channel(0)
-    }
 }
-
-fun readableWidgetText(foreground: Color, background: Color): Color = Color(
-    WidgetContrast.ensureMinimumContrast(
-        foreground.toArgb().toLong() and 0xFFFFFFFFL,
-        background.toArgb().toLong() and 0xFFFFFFFFL,
-    ).toInt(),
-)
-
-fun readableWidgetBorder(border: Color, background: Color): Color = Color(
-    WidgetContrast.secondaryButtonBorder(
-        border.toArgb().toLong() and 0xFFFFFFFFL,
-        background.toArgb().toLong() and 0xFFFFFFFFL,
-    ).toInt(),
-)
 
 /** mobile/src/theme/mix.ts mixHex와 같은 식 — 채널마다 round(a×t + b×(1−t)), 0.5는 올림 */
 internal fun mixColor(a: Color, b: Color, t: Float): Color {

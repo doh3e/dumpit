@@ -202,11 +202,15 @@ describe('위젯 딥링크 시트 파라미터', () => {
     expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
   });
 
-  it('모르는 값은 열지 않는다', async () => {
+  it('모르는 값은 열지 않고 파라미터를 지우며, 다시 그려도 또 지우지 않는다', async () => {
     mockParams = { sheet: 'evil' };
-    await render();
+    const tree = await render();
     expect(mockPresentPicker).not.toHaveBeenCalled();
     expect(mockPresentSettings).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledTimes(1);
+    expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
+    await act(async () => tree.update(React.createElement(PomodoroScreen)));
+    expect(mockSetParams).toHaveBeenCalledTimes(1);
   });
 
   it('파라미터가 없으면 아무것도 하지 않는다', async () => {

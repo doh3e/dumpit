@@ -109,6 +109,9 @@ class GenWidgetAssetsTest(unittest.TestCase):
         on_disk = {f[len("w_planet_"):-4] for f in os.listdir(self.out) if f.startswith("w_planet_")}
         self.assertEqual(planets, on_disk)
 
+    def test_drawable_nodpi_has_only_generated_files(self):
+        self.assertEqual(set(os.listdir(g.OUT)), set(os.listdir(self.out)))
+
     def test_import_has_no_side_effects(self):
         with tempfile.TemporaryDirectory() as cwd:
             before = set(os.listdir(g.OUT)) if os.path.isdir(g.OUT) else None

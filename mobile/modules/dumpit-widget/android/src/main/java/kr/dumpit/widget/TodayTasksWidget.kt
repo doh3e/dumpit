@@ -146,7 +146,7 @@ internal fun heroDescription(view: TodayView?, nextLine: String?): String {
     return listOfNotNull("지금 할 일", heading, view?.let(::heroDueLine), nextLine).joinToString(", ")
 }
 
-/** 궤도선 행성은 32칸 정지 그림이다(_f1·_f2는 384px 옛 플리퍼) */
+/** 궤도선 행성은 32칸 정지 그림이다 */
 internal fun orbitPlanetRes(planet: String): String =
     "w_planet_${planet.takeIf { it in WidgetAssets.PLANETS } ?: "default"}"
 

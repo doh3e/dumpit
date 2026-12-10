@@ -8,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
-// 1분 틱은 깨우지 않는다 — 화면이 꺼지면 미뤄졌다가 켜질 때 한 번 와서 현재 상태로 다시 그린다.
-// 페이즈 경계는 깨운다(FOCUS→휴식 전환·종료 처리가 늦어지면 안 된다).
+// 다음 1분 틱보다 가까운 페이즈 경계는 깨운다(FOCUS→휴식 전환·종료 처리가 늦어지면 안 된다).
+// 그 밖의 1분 틱은 깨우지 않는다 — 화면이 꺼지면 미뤄졌다가 켜질 때 한 번 와서 현재 상태로 다시 그린다.
 internal data class WidgetTick(val atMs: Long, val wakeup: Boolean)
 
 /** 일시정지·완료·페이즈 없음이면 null. 1분 틱은 현재 페이즈 시작에 맞춘다. */

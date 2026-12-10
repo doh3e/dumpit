@@ -27,9 +27,6 @@ import { keys } from '../src/query/keys';
 import { mirrorPomodoroIdle } from '../src/widget/mirror';
 import { useTheme } from '../src/theme/useTheme';
 
-// 위젯 딥링크 — 고정 열거값만 받는다(보안 감사 재감사 트리거 참조). 값에 id·토큰을 싣지 않는다.
-const SHEET_PARAMS = ['task', 'settings'];
-
 export default function PomodoroScreen() {
   const { sheet } = useLocalSearchParams<{ sheet?: string }>();
   const { colors, fonts, pomo } = useTheme();
@@ -49,11 +46,12 @@ export default function PomodoroScreen() {
     loadSettings().then(setSettings);
   }, []);
 
+  // 위젯 딥링크 — 고정 열거값만 받는다(보안 감사 재감사 트리거 참조). 값에 id·토큰을 싣지 않는다.
   useEffect(() => {
     if (!sheet) return;
     if (!session) {
-      if (sheet === SHEET_PARAMS[0]) pickerSheet.current?.present();
-      else if (sheet === SHEET_PARAMS[1]) settingsSheet.current?.present();
+      if (sheet === 'task') pickerSheet.current?.present();
+      else if (sheet === 'settings') settingsSheet.current?.present();
     }
     router.setParams({ sheet: undefined });
   }, [sheet, session]);

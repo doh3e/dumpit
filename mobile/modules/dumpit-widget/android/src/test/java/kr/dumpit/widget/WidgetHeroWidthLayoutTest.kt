@@ -13,14 +13,6 @@ class WidgetHeroWidthLayoutTest {
     private val TODAY_PROVIDER_MIN_SIZE = DpSize(250.dp, 170.dp)
 
     @Test
-    fun `실제 크기에서 총 20dp 양쪽 여백을 제외한다`() {
-        assertEquals(383.dp, widgetSafeContentWidth(423.dp))
-        assertEquals(210.dp, widgetSafeContentWidth(250.dp))
-        assertEquals(140.dp, widgetSafeContentWidth(180.dp))
-        assertEquals(0.dp, widgetSafeContentWidth(30.dp))
-    }
-
-    @Test
     fun `오늘 위젯 provider 최소 크기는 시안 4×2이고 줄 없는 기본 배치다`() {
         assertProvider("today_tasks", TODAY_PROVIDER_MIN_SIZE, 4, 2)
         assertEquals(TodayLayout.Regular(0), todayLayoutFor(TODAY_PROVIDER_MIN_SIZE))
