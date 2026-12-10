@@ -1,7 +1,7 @@
 const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Image, PixelRatio, StyleSheet, Text } = require('react-native');
+const { BackHandler, Image, PixelRatio, StyleSheet, Text } = require('react-native');
 
 let mockTheme;
 let mockWindow = { width: 360, height: 780, scale: 3, fontScale: 1 };
@@ -311,6 +311,37 @@ describe('OrbitLine', () => {
     await press(dotNamed(plain, '할 일 c, 18:00 마감'));
     expect(hasText(plain, '18:00 마감')).toBe(true);
     act(() => plain.unmount());
+  });
+
+  it('말풍선이 열린 동안만 뒤로 버튼을 구독하고, 뒤로는 말풍선을 먼저 닫는다', async () => {
+    const remove = jest.fn();
+    let handler = null;
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, fn) => {
+      expect(event).toBe('hardwareBackPress');
+      handler = fn;
+      return { remove };
+    });
+    const tree = await render({ items: [item('a', 12), item('b', 18)] });
+    expect(add).not.toHaveBeenCalled();
+
+    await press(dotNamed(tree, '할 일 a, 12:00 마감'));
+    expect(add).toHaveBeenCalledTimes(1);
+    // 열린 채 다른 점으로 옮겨도 다시 구독하지 않는다
+    await press(dotNamed(tree, '할 일 b, 18:00 마감'));
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+
+    let result;
+    await act(async () => { result = handler(); });
+    expect(result).toBe(true);
+    expect(hostOrNull(tree, 'orbit-tip')).toBeNull();
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    // 열린 채 사라지면 구독을 푼다
+    await press(dotNamed(tree, '할 일 a, 12:00 마감'));
+    expect(add).toHaveBeenCalledTimes(2);
+    act(() => tree.unmount());
+    expect(remove).toHaveBeenCalledTimes(2);
   });
 
   it('점 누르는 영역은 48×48', async () => {

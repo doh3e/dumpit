@@ -1,5 +1,5 @@
-import { Fragment, useState } from 'react';
-import { PixelRatio, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Fragment, useEffect, useState } from 'react';
+import { BackHandler, PixelRatio, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { HOME } from '../../layout/homeMetrics';
 import type { SpriteEntry } from '../../shop/spriteRegistry';
 import { hhmm } from '../../tasks/dates';
@@ -102,6 +102,17 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   const measured = tipWidth > 0;
   const openX = open ? open.center : 0;
   const tipX = measured ? Math.min(Math.max(openX - tipWidth / 2, -SIDE), width - tipWidth + SIDE) : 0;
+
+  const tipOpen = open != null;
+  // 뒤로 버튼은 말풍선부터 닫는다. 열린 동안만 구독해야 닫힌 뒤의 뒤로(탭·앱 이동)를 가로채지 않는다
+  useEffect(() => {
+    if (!tipOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setOpenId(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [tipOpen]);
 
   const close = () => setOpenId(null);
   const toggle = (id: string) => setOpenId((current) => (current === id ? null : id));
