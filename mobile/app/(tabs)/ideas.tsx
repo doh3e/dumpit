@@ -5,6 +5,8 @@ import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInp
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchIdeas } from '../../src/api/ideas';
 import { PixelIcon } from '../../src/components/common/PixelIcon';
+import PixelGlyph from '../../src/components/common/PixelGlyph';
+import PixelMark from '../../src/components/common/PixelMark';
 import { RetroBadge } from '../../src/components/retro/RetroBadge';
 import { RetroButton } from '../../src/components/retro/RetroButton';
 import { RetroCard } from '../../src/components/retro/RetroCard';
@@ -55,11 +57,19 @@ export default function IdeasScreen() {
         <View style={styles.headerRow}>
           <Text style={[styles.heading, { color: colors.fg, fontFamily: fonts.displayBold }]}>아이디어</Text>
           <View style={styles.headerActions}>
-            {/* 아이디어 계열 기호는 전구로 통일 — 말풍선은 브레인덤프 전용 */}
-            <RetroButton appearance="refined" label="덤프하기" icon={<PixelIcon name="bulb" size={13} />} size="sm" variant="ghost" onPress={() => router.push('/idea-dump' as Href)} />
             <RetroButton appearance="refined" label="＋ 새 아이디어" size="sm" onPress={() => router.push('/idea-edit' as Href)} />
           </View>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/brain-dump' as Href)}
+          style={({ pressed }) => [styles.dumpRow, { backgroundColor: colors.chip, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <PixelGlyph name="dump" size={24} />
+          <Text style={[styles.dumpLabel, { color: colors.accentText, fontFamily: fonts.displayBold }]}>브레인덤프에서 쏟아내기</Text>
+          <PixelMark name="chevron" size={12} color={colors.accentText} rotate={270} />
+        </Pressable>
 
         {/* 한글 IME 조합 보호 — uncontrolled */}
         <TextInput
@@ -130,6 +140,11 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   heading: { fontSize: 22 },
   headerActions: { flexDirection: 'row', gap: 6 },
+  dumpRow: {
+    height: 48, flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingLeft: 10, paddingRight: 8, marginTop: 4, marginBottom: 12,
+  },
+  dumpLabel: { flex: 1, fontSize: 14 },
   search: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, minHeight: 44 },
   listCard: { gap: 0 },
   empty: { fontSize: 13, lineHeight: 20, paddingVertical: 10 },

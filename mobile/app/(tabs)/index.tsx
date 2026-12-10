@@ -1,5 +1,5 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { announce } from '../../src/a11y/announce';
@@ -46,6 +46,7 @@ type Undo = { key: number; message: string; task: TaskResponse };
 /** 홈 — 설계 §4.1 고정 순서: 앱바 → 하루 제목 → 히어로 → 궤도선 → 해야 할 일(달력) → 탭 → 목록 → 오늘 끝낸 일 */
 export default function HomeScreen() {
   const { colors, fonts } = useTheme();
+  const { tab, at } = useLocalSearchParams<{ tab?: string; at?: string }>();
   const frame = useContentFrame();
   const { me, refresh } = useAuth();
   const toast = useToast();
@@ -272,6 +273,8 @@ export default function HomeScreen() {
               onPressTask={editTask}
               onOpenCalendar={openCalendar}
               now={now}
+              initialTab={tab}
+              initialTabKey={at}
             />
           </>
         ) : planning.isError ? (

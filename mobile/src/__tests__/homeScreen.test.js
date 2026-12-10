@@ -9,6 +9,7 @@ let mockBottomInset = 0;
 let mockPlanning;
 let mockServer;
 let mockSession = null;
+let mockParams = {};
 let mockCalendarProps = null;
 const mockSyncKey = 7;
 const mockNow = new Date(2026, 11, 9, 10, 0, 0);
@@ -36,6 +37,7 @@ jest.mock('expo-router', () => {
   const React = require('react');
   return {
     router: { push: jest.fn() },
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (effect) => {
       React.useEffect(() => {
         let cleanup = effect();
@@ -243,6 +245,7 @@ beforeEach(() => {
   mockWindow = { width: 360, height: 780, scale: 3, fontScale: 1 };
   mockBottomInset = 0;
   mockSession = null;
+  mockParams = {};
   mockCalendarProps = null;
   mockFocus.blur = null;
   setServer(seedTasks());
@@ -731,5 +734,36 @@ describe('홈 — 궤도 말풍선(인계 d·e)', () => {
 
     await act(async () => { mockFocus.blur(); });
     expect(hosts(tree, 'orbit-tip')).toHaveLength(0);
+  });
+});
+
+describe('홈 — tab 파라미터', () => {
+  const selectedTab = (tree) => {
+    const strip = host(tree, 'home-tabs');
+    const picked = strip.findAll((n) => n.props.accessibilityState?.selected === true && typeof n.props.onPress === 'function');
+    return picked.map((n) => n.props.accessibilityLabel ?? n.findAllByType(Text)[0]?.props.children);
+  };
+
+  it('홈_tab_all이면_전부_탭', async () => {
+    mockParams = { tab: 'all', at: '1' };
+    const tree = await renderHome();
+    expect(selectedTab(tree)).toEqual(['전부']);
+  });
+
+  it('at이_바뀌면_다시_전부로', async () => {
+    mockParams = { tab: 'all', at: '1' };
+    const tree = await renderHome();
+    const pick = (label) => host(tree, 'home-tabs').find((n) => n.props.accessibilityState && typeof n.props.onPress === 'function' && n.findAllByType(Text).some((t) => t.props.children === label));
+    await act(async () => pick('내일').props.onPress());
+    expect(selectedTab(tree)).toEqual(['내일']);
+    mockParams = { tab: 'all', at: '2' };
+    await act(async () => { tree.update(<HomeScreen />); });
+    expect(selectedTab(tree)).toEqual(['전부']);
+  });
+
+  it('이상한_tab은_무시', async () => {
+    mockParams = { tab: 'nonsense', at: '1' };
+    const tree = await renderHome();
+    expect(selectedTab(tree)).toEqual(['오늘']);
   });
 });

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PlanningSections, TaskResponse, TaskStatus } from '../../api/types';
 import { HOME } from '../../layout/homeMetrics';
@@ -19,15 +19,23 @@ type Props = {
   onOpenCalendar: () => void;
   /** 마감 글자·오늘 끝낸 일의 기준 시계(useMinuteClock) */
   now: Date;
+  /** 라우트 파라미터로 들어온 탭 — TASK_TABS에 없으면 무시한다 */
+  initialTab?: string;
+  /** 바뀔 때마다 initialTab을 다시 적용한다(같은 탭으로 거듭 돌아오는 경우) */
+  initialTabKey?: string;
 };
 
 /**
  * "해야 할 일" 목록 — 상자 없이 행 사이 점선만 둔다(설계 §2-2, 웹 TaskListCard와 같은 규칙).
  * 부모 좌우 여백 16을 상쇄해 행 누름 영역이 화면 끝까지 닿는다.
  */
-export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, now }: Props) {
+export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, now, initialTab, initialTabKey }: Props) {
   const { colors, fonts } = useTheme();
   const [tab, setTab] = useState<TaskTabId>('today');
+  useEffect(() => {
+    const next = TASK_TABS.find((t) => t.id === initialTab);
+    if (next) setTab(next.id);
+  }, [initialTab, initialTabKey]);
   const [doneOpen, setDoneOpen] = useState(false);
   const rows = useMemo(() => tabRows(sections, tab), [sections, tab]);
   const doneRows = useMemo(() => doneToday(sections, now), [sections, now]);
