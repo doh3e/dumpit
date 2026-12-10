@@ -8,9 +8,6 @@ let mockRoutineResult;
 const mockMutate = jest.fn();
 const mockPush = jest.fn();
 const mockToastError = jest.fn();
-const mockExtractIdeas = jest.fn();
-const mockConfirmExtract = jest.fn();
-const mockInvalidateAfterAi = jest.fn();
 const mockInvalidateQueries = jest.fn();
 
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
@@ -25,28 +22,18 @@ jest.mock('expo-router', () => {
   return { router: { push: mockPush }, Redirect: (props) => React.createElement('Redirect', props) };
 });
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
-jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn(),
-}));
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
   useQuery: () => ({ data: [], refetch: jest.fn(() => Promise.resolve()) }),
 }));
 jest.mock('../api/ideas', () => ({
   fetchIdeas: jest.fn(),
-  extractIdeas: (...args) => mockExtractIdeas(...args),
-  confirmExtract: (...args) => mockConfirmExtract(...args),
-}));
-jest.mock('../query/hooks', () => ({
-  useAiUsage: () => ({ data: { used: 0, limit: 100, remaining: 100, resetAt: '2026-09-13T00:00:00' } }),
-  invalidateAfterAi: (...args) => mockInvalidateAfterAi(...args),
 }));
 
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { RetroButton } = require('../components/retro/RetroButton');
 const { RetroCard } = require('../components/retro/RetroCard');
-const AsyncStorage = require('@react-native-async-storage/async-storage');
 const RoutineScreen = require('../../app/(tabs)/routine').default;
 const { Redirect } = require('expo-router');
 const IdeasScreen = require('../../app/(tabs)/ideas').default;
@@ -68,19 +55,6 @@ function pressableStyle(node, pressed = false) {
   return StyleSheet.flatten(node.props.style({ pressed }));
 }
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
-  return { promise, resolve, reject };
-}
-
-function control(tree, label) {
-  return tree.root.find(
-    (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label,
-  );
-}
-
 beforeEach(() => {
   setTheme();
   mockRoutineResult = { data: [{
@@ -93,13 +67,7 @@ beforeEach(() => {
   mockMutate.mockReset();
   mockPush.mockReset();
   mockToastError.mockReset();
-  mockExtractIdeas.mockReset();
-  mockConfirmExtract.mockReset();
-  mockInvalidateAfterAi.mockReset();
   mockInvalidateQueries.mockReset();
-  AsyncStorage.getItem.mockResolvedValue('');
-  AsyncStorage.setItem.mockResolvedValue();
-  AsyncStorage.removeItem.mockResolvedValue();
 });
 
 describe('루틴 화면의 refined 목록 표면', () => {

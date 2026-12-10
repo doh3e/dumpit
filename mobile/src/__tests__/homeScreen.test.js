@@ -761,6 +761,16 @@ describe('홈 — tab 파라미터', () => {
     expect(selectedTab(tree)).toEqual(['전부']);
   });
 
+  it('첫_렌더부터_전부_탭(오늘_프레임_없음)', async () => {
+    const taskTabs = require('../tasks/taskTabs');
+    const spy = jest.spyOn(taskTabs, 'tabRows');
+    mockParams = { tab: 'all', at: '1' };
+    await renderHome();
+    expect(spy).toHaveBeenCalled();
+    expect(spy.mock.calls.every(([, id]) => id === 'all')).toBe(true);
+    spy.mockRestore();
+  });
+
   it('이상한_tab은_무시', async () => {
     mockParams = { tab: 'nonsense', at: '1' };
     const tree = await renderHome();

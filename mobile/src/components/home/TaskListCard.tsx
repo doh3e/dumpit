@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PlanningSections, TaskResponse, TaskStatus } from '../../api/types';
 import { HOME } from '../../layout/homeMetrics';
@@ -31,11 +31,14 @@ type Props = {
  */
 export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, now, initialTab, initialTabKey }: Props) {
   const { colors, fonts } = useTheme();
-  const [tab, setTab] = useState<TaskTabId>('today');
-  useEffect(() => {
-    const next = TASK_TABS.find((t) => t.id === initialTab);
-    if (next) setTab(next.id);
-  }, [initialTab, initialTabKey]);
+  const requested = TASK_TABS.find((t) => t.id === initialTab)?.id;
+  const [tab, setTab] = useState<TaskTabId>(requested ?? 'today');
+  // 렌더 중 이전 값과 비교해 적용한다(효과로 하면 첫 화면이 '오늘'로 한 프레임 깜빡인다)
+  const [applied, setApplied] = useState({ tab: initialTab, key: initialTabKey });
+  if (applied.tab !== initialTab || applied.key !== initialTabKey) {
+    setApplied({ tab: initialTab, key: initialTabKey });
+    if (requested) setTab(requested);
+  }
   const [doneOpen, setDoneOpen] = useState(false);
   const rows = useMemo(() => tabRows(sections, tab), [sections, tab]);
   const doneRows = useMemo(() => doneToday(sections, now), [sections, now]);
