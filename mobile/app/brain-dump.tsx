@@ -284,6 +284,8 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
   }, [startOver]);
 
   const handleTextChange = useCallback((next: string) => {
+    // 로그아웃으로 화면이 내려간 뒤 남은 입력 콜백이 지운 초안을 되살리지 않게 한다.
+    if (!mountedRef.current) return;
     setText(next);
     setQuietError(state.error);
     if (accountKey && next.length <= DRAFT_MAX_LENGTH) {
@@ -394,10 +396,12 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
 
       {phase === 'done' && state.done ? (
         <ScrollView testID="dump-body" contentContainerStyle={[styles.body, frame, { paddingBottom: insets.bottom + 24 }]}>
+          {/* dismissTo(POP_TO)는 이 화면을 걷어내고 아래 탭으로 돌아간다 — navigate는 이 화면 위에 탭을 하나 더 쌓는다.
+              '/'는 인증 게이트 app/index.tsx와도 맞아 파라미터 없이 넘어가므로 탭 묶음 경로를 쓴다. */}
           <DumpDone
             done={state.done}
-            onTasks={() => router.navigate({ pathname: '/', params: { tab: 'all', at: String(Date.now()) } } as Href)}
-            onIdeas={() => router.navigate('/ideas' as Href)}
+            onTasks={() => router.dismissTo({ pathname: '/(tabs)', params: { tab: 'all', at: String(Date.now()) } } as Href)}
+            onIdeas={() => router.dismissTo('/(tabs)/ideas' as Href)}
             onReset={startOver}
           />
         </ScrollView>

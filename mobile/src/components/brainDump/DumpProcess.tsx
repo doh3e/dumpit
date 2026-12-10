@@ -158,11 +158,11 @@ const styles = StyleSheet.create({
   label: { fontSize: 15, lineHeight: PROCESS.labelLine },
   barBox: { width: PROCESS.barWidth, maxWidth: '100%' },
   log: { width: PROCESS.barWidth, maxWidth: '100%', paddingTop: 3, gap: 3 },
-  logLine: { fontSize: 13, lineHeight: 20 },
+  logLine: { fontSize: 13, lineHeight: 20.8 },
   retry: { alignSelf: 'stretch', alignItems: 'center', gap: 10 },
   note: { fontSize: 12.5, lineHeight: 19, textAlign: 'center' },
   stopped: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
   keepLabel: { fontSize: 15, lineHeight: 22, marginTop: 28, marginBottom: 8 },
   keep: { margin: 2, paddingVertical: 12, paddingHorizontal: 14 },
-  keepText: { fontSize: 14, lineHeight: 24 },
+  keepText: { fontSize: 14, lineHeight: 24.5 },
 });

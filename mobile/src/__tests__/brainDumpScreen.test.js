@@ -285,6 +285,17 @@ describe('입력', () => {
     expect((await readDraft(ACCOUNT)).rawText).toBe('새로 쓴 글');
   });
 
+  it('로그아웃으로_화면이_내려간_뒤_캡처된_입력_callback은_초안을_되살리지_않는다', async () => {
+    const { tree } = await renderScreen();
+    const lateInput = inputs(tree)[0].props.onChangeText;
+    await unmount(tree);
+
+    await act(async () => lateInput('늦은 로그아웃 입력'));
+    await flush();
+
+    expect(await readDraft(ACCOUNT)).toBeNull();
+  });
+
   it('점수가_모자라도_보내는_중_표식과_같은_글이면_막지_않는다', async () => {
     mockUsage = { used: 100, limit: 100, remaining: 0, resetAt: '2026-12-11T00:00:00' };
     await writeDraft(ACCOUNT, TEXT);

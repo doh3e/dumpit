@@ -12,7 +12,7 @@ import { readDraft, writeDraft } from '../draft';
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../flow';
 import { toClientItems } from '../items';
 import { PENDING_PREFIX, PENDING_TTL_MS, readPendingDump } from '../pending';
-import { clearResultDraft, readResultDraft, writeResultDraft } from '../resultDraft';
+import { clearResultDraft, readResultDraft, RESULT_DRAFT_PREFIX, writeResultDraft } from '../resultDraft';
 import { DRAFT_WRITE_DELAY_MS, isFreeResend, useDumpFlow, type DumpFlow, type DumpFlowOptions } from '../useDumpFlow';
 
 jest.mock('../../api/client', () => ({
@@ -1148,6 +1148,35 @@ describe('정리와 버리기', () => {
       expect(await storedDraft()).toMatchObject({ dumpId: 'd1' });
       expect(await storedPending()).toBeNull();
     });
+  });
+
+  it('결과_초안을_다_쓴_뒤에야_보내는_중_표식을_지운다', async () => {
+    // 표식을 먼저 지우고 초안 쓰기 전에 앱이 죽으면 둘 다 없어 같은 글이 새 id로 다시 차감된다
+    const set = AsyncStorage.setItem as unknown as jest.Mock;
+    const original = set.getMockImplementation();
+    const gate = deferred<void>();
+    set.mockImplementation((key: string, value: string) => (key.startsWith(RESULT_DRAFT_PREFIX)
+      ? gate.promise.then(() => AsyncStorage.multiSet([[key, value]]))
+      : AsyncStorage.multiSet([[key, value]])));
+    try {
+      respond('create', ok(classified(), 201));
+      const { result } = await mount();
+      await startFlow(result);
+      // 초안 읽기는 붙잡힌 쓰기 뒤에 줄을 서므로 저장소 키로 직접 본다
+      const draftKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(RESULT_DRAFT_PREFIX));
+      expect(await storedPending()).toMatchObject({ requestId: expect.any(String) });
+      expect(await draftKeys()).toEqual([]);
+
+      await act(async () => { gate.resolve(); });
+      await flush();
+      expect(await storedDraft()).toMatchObject({ dumpId: 'd1' });
+      expect(await storedPending()).toBeNull();
+    } finally {
+      // 붙잡은 쓰기를 풀어 두어야 같은 계정 키 줄에 선 다음 테스트의 저장이 막히지 않는다
+      gate.resolve();
+      await flush();
+      set.mockImplementation(original);
+    }
   });
 
   it('announceDetail은_단계_라벨과_한_번에_알린다', async () => {

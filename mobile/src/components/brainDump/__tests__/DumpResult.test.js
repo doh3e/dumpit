@@ -9,6 +9,7 @@ let mockTheme;
 let mockUser;
 const mockRouterBack = jest.fn();
 const mockNavigate = jest.fn();
+const mockDismissTo = jest.fn();
 const mockAnnounce = jest.fn();
 const mockInvalidateQueries = jest.fn();
 const mockDismiss = jest.fn();
@@ -26,7 +27,11 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('../../../a11y/announce', () => ({ announce: (...args) => mockAnnounce(...args) }));
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
-  router: { back: (...args) => mockRouterBack(...args), navigate: (...args) => mockNavigate(...args) },
+  router: {
+    back: (...args) => mockRouterBack(...args),
+    navigate: (...args) => mockNavigate(...args),
+    dismissTo: (...args) => mockDismissTo(...args),
+  },
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
@@ -221,6 +226,7 @@ beforeEach(async () => {
   mockUser = { email: ACCOUNT, equipments: {} };
   mockRouterBack.mockReset();
   mockNavigate.mockReset();
+  mockDismissTo.mockReset();
   mockAnnounce.mockReset();
   mockInvalidateQueries.mockReset();
   mockDismiss.mockReset();
@@ -662,10 +668,13 @@ describe('만들기와 완료', () => {
     // 머리줄의 새로 쏟아내기는 결과 단계에만 있다(시안 B5)
     expect(texts(one(tree.root, 'dump-header'))).toEqual(['←', '브레인덤프']);
 
+    // 쌓인 브레인덤프 화면을 걷어내고 아래 탭 화면으로 돌아간다(POP_TO) — 뒤로가 완료 화면으로 오지 않는다.
+    // '/'는 인증 게이트 app/index.tsx와도 맞아 탭 파라미터를 잃는다 — 탭 묶음 경로를 쓴다.
     await press(button(done, '할 일 보기'));
-    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/', params: { tab: 'all', at: String(Date.now()) } });
+    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/(tabs)', params: { tab: 'all', at: String(Date.now()) } });
     await press(button(done, '아이디어 보기'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('/ideas');
+    expect(mockDismissTo).toHaveBeenLastCalledWith('/(tabs)/ideas');
+    expect(mockNavigate).not.toHaveBeenCalled();
 
     // 완료 화면의 새로 쏟아내기는 묻지 않고 입력으로 간다
     const alert = jest.spyOn(Alert, 'alert');

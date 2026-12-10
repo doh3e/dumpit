@@ -403,11 +403,11 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
     // 화면을 떠난 뒤 온 성공은 버리되 표식은 남긴다 — 같은 글을 다시 보내면 이 덤프를 차감 없이 돌려받는다.
     if (!live(gen, signal)) return;
     pending = null;
-    // 결과 초안 쓰기를 살아 있는 지금 표식 지우기보다 먼저 줄 세운다. 그 뒤 로그아웃이 지우는 초안은 이 쓰기 뒤에 서서
-    // 되살아나지 않고, 화면만 떠났으면 초안이 남아 다시 열 때 이 덤프로 이어 간다(표식은 이미 지웠다).
-    const kept = keepStartedDraft(accountKey, created.view.dumpId);
+    // 결과 초안 쓰기를 살아 있는 지금 줄 세운다. 그 뒤 로그아웃이 지우는 초안은 이 쓰기 뒤에 서서 되살아나지 않고,
+    // 화면만 떠났으면 초안이 남아 다시 열 때 이 덤프로 이어 간다.
+    // 표식은 쓰기가 끝난 뒤에 지운다 — 사이에 앱이 죽으면 표식도 초안도 없어 같은 글이 새 id로 다시 차감된다.
+    await keepStartedDraft(accountKey, created.view.dumpId);
     await clearPendingDump(accountKey);
-    await kept;
     if (!live(gen, signal)) return;
     await continueFrom(gen, signal, accountKey, created.view, null);
   }

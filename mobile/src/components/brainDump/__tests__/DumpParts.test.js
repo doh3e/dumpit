@@ -329,6 +329,8 @@ describe('DumpProcess', () => {
     expect(lines.map((l) => l.props.accessibilityLabel)).toEqual(['문장 21개로 나눴어요', '할 일과 아이디어를 뽑는 중…']);
     expect(flat(lines[0]).color).toBe(mockTheme.colors.fg);
     expect(flat(lines[1]).color).toBe(mockTheme.colors.sub);
+    // 시안 .phone .log 13px × .log 1.6
+    expect(flat(lines[0])).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 20.8 }));
     expect(texts(tree.root)).toContain('정리하는 중');
   });
 
@@ -394,6 +396,9 @@ describe('DumpProcess', () => {
       '정리하지 못했어요. 점수는 돌려드렸어요.', '적은 글', '회의 자료 만들기\n운동 가기',
     ]));
     expect(byTestId(tree.root, 'dump-log-line')).toHaveLength(0);
+    // 시안 .phone .keep 14px × 1.75
+    const kept = tree.root.findAllByType(Text).find((n) => n.props.children === '회의 자료 만들기\n운동 가기');
+    expect(flat(kept)).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 24.5 }));
     const restart = byLabel(tree.root, '처음부터 다시 (5점)');
     expect(flat(restart).alignSelf).toBe('stretch');
     act(() => restart.props.onPress());
