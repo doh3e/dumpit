@@ -206,8 +206,14 @@ export default function HomeScreen() {
   const { refetch: refetchAiUsage } = aiUsage;
   const onRefresh = useCallback(() => {
     setPulling(true);
-    Promise.all([refetchPlanning(), refetchAiUsage()]).finally(() => setPulling(false));
-  }, [refetchPlanning, refetchAiUsage]);
+    Promise.all([refetchPlanning(), refetchAiUsage()])
+      .then(([result]) => {
+        // 실패해도 있던 목록은 그대로 보이므로 따로 알린다(웹 fetchTasks). 처음 실패는 본문 문구가 알린다.
+        // 모바일 API 계층·쿼리 캐시는 토스트를 띄우지 않으므로 여기 한 번만이다.
+        if (result.isError && result.data !== undefined) toast.error('목록을 새로 불러오지 못했어요');
+      })
+      .finally(() => setPulling(false));
+  }, [refetchPlanning, refetchAiUsage, toast]);
 
   const hero = planning.data ? heroModel(planning.data, focusTaskId, now) : null;
 

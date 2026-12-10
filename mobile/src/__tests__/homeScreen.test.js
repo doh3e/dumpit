@@ -114,6 +114,7 @@ const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { HOME } = require('../layout/homeMetrics');
 const { default: PixelButton } = require('../components/common/PixelButton');
+const { default: PixelDots } = require('../components/common/PixelDots');
 const { default: PixelFrame } = require('../components/common/PixelFrame');
 const { NowHeroCard } = require('../components/home/NowHeroCard');
 const { OrbitLine } = require('../components/home/OrbitLine');
@@ -355,6 +356,14 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
       const metaLine = row.find((n) => typeof n.type === 'string' && n.props.testID === 'task-meta');
       expect(flat(metaLine).height).toBe(HOME.rowMetaLine);
     }
+
+    // 행 사이 점선 높이도 HOME에서 온다(PixelDots 기본값에 기대지 않는다)
+    const dividers = host(tree, 'home-tasks').findAllByType(PixelDots);
+    expect(dividers).toHaveLength(2);
+    for (const divider of dividers) {
+      expect(divider.props.dot).toBe(HOME.rowDivider);
+      expect(flat(divider.find((n) => typeof n.type === 'string')).height).toBe(HOME.rowDivider);
+    }
   });
 
   it('궤도선은 ScrollView 콘텐츠의 직접 자식이다(zIndex는 형제 사이에서만 먹는다)', async () => {
@@ -397,6 +406,32 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
     await act(async () => tree.unmount());
     trees = [];
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('목록이 있는 채로 당겨서 새로고침이 실패하면 한 번 알린다 — 성공은 조용하다', async () => {
+    const tree = await renderHome();
+    const pull = () => tree.root.findByType(ScrollView).props.refreshControl.props.onRefresh();
+
+    await act(async () => { pull(); });
+    await flush();
+    expect(mockToast.error).not.toHaveBeenCalled();
+
+    // react-query는 다시 불러오기가 실패해도 있던 data를 남기고 isError로 끝낸다(throw하지 않는다)
+    mockRefetch.mockResolvedValueOnce({ isSuccess: false, isError: true, data: mockPlanning.data });
+    await act(async () => { pull(); });
+    await flush();
+    expect(mockToast.error.mock.calls).toEqual([['목록을 새로 불러오지 못했어요']]);
+    expect(hosts(tree, 'home-hero')).toHaveLength(1);
+    expect(tree.root.findByType(ScrollView).props.refreshControl.props.refreshing).toBe(false);
+  });
+
+  it('처음 불러오기 실패에서 당기면 본문 문구가 알리므로 토스트를 띄우지 않는다', async () => {
+    mockPlanning = { data: undefined, error: new Error('x'), isError: true, isLoading: false, dataUpdatedAt: 0, refetch: mockRefetch };
+    mockRefetch.mockResolvedValue({ isSuccess: false, isError: true, data: undefined });
+    const tree = await renderHome();
+    await act(async () => { tree.root.findByType(ScrollView).props.refreshControl.props.onRefresh(); });
+    await flush();
+    expect(mockToast.error).not.toHaveBeenCalled();
   });
 
   it('불러오는 중은 accentFill 표시, 실패는 상자 없이 문구 + 다시 시도', async () => {
@@ -459,6 +494,36 @@ describe('홈 — 완료·되돌리기·코인', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][1]).toBe('focus');
     expect(send.mock.calls[0][0].props.accessibilityLabel).toBe('완료하기 발표 자료 초안 정리하기');
+  });
+
+  it('히어로 완료는 다시 불러오기가 끝난 뒤에 풀린다 — 그 전엔 되돌리기 없음·체크 유지', async () => {
+    jest.useFakeTimers();
+    const tree = await renderHome();
+    let finishRefetch = null;
+    mockRefetch.mockImplementationOnce(() => new Promise((resolve) => {
+      finishRefetch = () => {
+        setPlanning(mockServer);
+        resolve({ isSuccess: true, data: mockPlanning.data });
+      };
+    }));
+
+    await act(async () => { heroCheck(tree).props.onPress(heroPress); });
+    await flush();
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    expect(finishRefetch).not.toBeNull();
+    // 다시 불러오기가 끝나지 않았으니 550ms 붙잡기도 시작하지 않는다
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(hosts(tree, 'undo-toast')).toHaveLength(0);
+    expect(heroCheck(tree).props.accessibilityState.checked).toBe(true);
+    expect(mockAnnounce).not.toHaveBeenCalled();
+
+    await act(async () => { finishRefetch(); });
+    await flush();
+    expect(hosts(tree, 'undo-toast')).toHaveLength(1);
+    expect(heroCheck(tree).props.accessibilityState.checked).toBe(true);
+    await act(async () => { jest.advanceTimersByTime(550); });
+    expect(heroCheck(tree).props.accessibilityState.checked).toBe(false);
+    expect(mockAnnounce.mock.calls).toEqual([['"발표 자료 초안 정리하기" 완료']]);
   });
 
   it('이미 해제된 태스크는 되돌리기에서 PATCH하지 않는다', async () => {

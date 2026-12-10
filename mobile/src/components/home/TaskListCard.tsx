@@ -64,7 +64,7 @@ export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, 
       ) : (
         rows.map(({ task, overdue, child }, i) => (
           <Fragment key={task.taskId}>
-            {i > 0 ? <PixelDots style={styles.dots} /> : null}
+            {i > 0 ? <PixelDots dot={HOME.rowDivider} style={styles.dots} /> : null}
             <TaskRow task={task} overdue={overdue} child={child} onToggle={onToggle} onPress={onPressTask} now={now} />
           </Fragment>
         ))
@@ -88,7 +88,7 @@ export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, 
           {doneOpen
             ? doneRows.map((task, i) => (
               <Fragment key={task.taskId}>
-                {i > 0 ? <PixelDots style={styles.dots} /> : null}
+                {i > 0 ? <PixelDots dot={HOME.rowDivider} style={styles.dots} /> : null}
                 <TaskRow task={task} onToggle={onToggle} onPress={onPressTask} now={now} />
               </Fragment>
             ))

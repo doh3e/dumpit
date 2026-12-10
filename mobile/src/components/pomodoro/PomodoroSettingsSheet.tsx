@@ -3,6 +3,7 @@ import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetFocus } from '../../a11y/useSheetFocus';
+import { useSheetHandle } from '../../hooks/useSheetHandle';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { clampSettings, type PomodoroSettings } from '../../pomodoro/engine';
 import { useTheme } from '../../theme/useTheme';
@@ -57,7 +58,8 @@ export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
     const { height: windowHeight } = useWindowDimensions();
     const topInset = insets.top + 12;
     const maxContentHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
-    const { headingRef, onChange } = useSheetFocus();
+    const sheetRef = useSheetHandle(ref);
+    const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
     const [draftState, setDraftState] = useState(() => ({ initial, draft: initial }));
     if (!sameSettings(draftState.initial, initial)) {
       setDraftState({ initial, draft: initial });
@@ -77,7 +79,7 @@ export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
 
     return (
       <BottomSheetModal
-        ref={ref}
+        ref={sheetRef}
         enableDynamicSizing
         topInset={topInset}
         maxDynamicContentSize={maxContentHeight}
@@ -94,7 +96,7 @@ export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
         >
           <View style={styles.headingRow}>
             <Text ref={headingRef} accessibilityRole="header" style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>타이머 설정</Text>
-            <Pressable onPress={() => (ref as React.RefObject<BottomSheetModal | null>)?.current?.dismiss()} accessibilityRole="button" accessibilityLabel="타이머 설정 취소" style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.chip : 'transparent' }]}>
+            <Pressable onPress={() => sheetRef.current?.dismiss()} accessibilityRole="button" accessibilityLabel="타이머 설정 취소" style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.chip : 'transparent' }]}>
               <Text style={{ color: colors.fg, fontFamily: fonts.chrome }}>취소</Text>
             </Pressable>
           </View>

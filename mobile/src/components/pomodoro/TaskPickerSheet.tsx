@@ -3,6 +3,7 @@ import { forwardRef, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetFocus } from '../../a11y/useSheetFocus';
+import { useSheetHandle } from '../../hooks/useSheetHandle';
 import type { TaskResponse, TaskStatus } from '../../api/types';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { usePlanning } from '../../query/hooks';
@@ -25,7 +26,8 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
     const topInset = insets.top + 12;
     const maxContentHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
     const planning = usePlanning();
-    const { headingRef, onChange } = useSheetFocus();
+    const sheetRef = useSheetHandle(ref);
+    const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
 
     const candidates = useMemo(() => {
       const tasks = planning.data?.tasks ?? [];
@@ -37,7 +39,7 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
 
     return (
       <BottomSheetModal
-        ref={ref}
+        ref={sheetRef}
         enableDynamicSizing
         topInset={topInset}
         maxDynamicContentSize={Math.min(Math.round(windowHeight * 0.62), maxContentHeight)}
@@ -54,7 +56,7 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
         >
           <View style={styles.headingRow}>
             <Text ref={headingRef} accessibilityRole="header" style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>무엇에 집중할까요?</Text>
-            <Pressable onPress={() => (ref as React.RefObject<BottomSheetModal | null>)?.current?.dismiss()} accessibilityRole="button" accessibilityLabel="태스크 선택 닫기" style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.chip : 'transparent' }]}>
+            <Pressable onPress={() => sheetRef.current?.dismiss()} accessibilityRole="button" accessibilityLabel="태스크 선택 닫기" style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.chip : 'transparent' }]}>
               <Text style={{ color: colors.fg, fontFamily: fonts.chrome }}>✕</Text>
             </Pressable>
           </View>

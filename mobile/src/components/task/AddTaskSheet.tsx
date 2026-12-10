@@ -4,6 +4,7 @@ import { forwardRef, useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeMethods } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSheetFocus } from '../../a11y/useSheetFocus';
+import { useSheetHandle } from '../../hooks/useSheetHandle';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { useSheetKeyboardOverlap } from '../../layout/useSheetKeyboardOverlap';
 import { getApiErrorMessage } from '../../api/client';
@@ -46,7 +47,8 @@ export const AddTaskSheet = forwardRef<BottomSheetModal>(function AddTaskSheet(_
   const toast = useToast();
   const qc = useQueryClient();
   const aiUsage = useAiUsage();
-  const { headingRef, onChange } = useSheetFocus();
+  const sheetRef = useSheetHandle(ref);
+  const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
   const scrollRef = useRef<(BottomSheetScrollViewMethods & NativeMethods) | null>(null);
   const { keyboardOverlap, onViewportLayout, resetKeyboardOverlap } = useSheetKeyboardOverlap(scrollRef);
 
@@ -90,8 +92,8 @@ export const AddTaskSheet = forwardRef<BottomSheetModal>(function AddTaskSheet(_
     reset();
   }, [reset, resetKeyboardOverlap]);
   const dismiss = useCallback(() => {
-    (ref as React.RefObject<BottomSheetModal | null>)?.current?.dismiss();
-  }, [ref]);
+    sheetRef.current?.dismiss();
+  }, [sheetRef]);
 
   const submit = useCallback(async () => {
     setSaving(true);
@@ -108,17 +110,17 @@ export const AddTaskSheet = forwardRef<BottomSheetModal>(function AddTaskSheet(_
       invalidateAfterAi(qc);
       toast.show('덤프 완료! 할 일에 추가했어요.');
       reset();
-      (ref as React.RefObject<BottomSheetModal | null>)?.current?.dismiss();
+      sheetRef.current?.dismiss();
     } catch (e) {
       toast.error(getApiErrorMessage(e, '추가에 실패했어요.'));
     } finally {
       setSaving(false);
     }
-  }, [title, description, deadline, noDeadline, startTime, useEstimate, estimate, category, qc, toast, reset, ref]);
+  }, [title, description, deadline, noDeadline, startTime, useEstimate, estimate, category, qc, toast, reset, sheetRef]);
 
   return (
     <BottomSheetModal
-      ref={ref}
+      ref={sheetRef}
       enableDynamicSizing
       topInset={topInset}
       maxDynamicContentSize={maxContentHeight}

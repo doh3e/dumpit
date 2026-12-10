@@ -952,3 +952,35 @@ describe('뽀모도로 일반 조작', () => {
     });
   });
 });
+
+// 홈·탭바·＋에서 닿는 시트 — 열린 동안 하드웨어 뒤로가기는 화면(앱)을 떠나지 않고 시트를 닫는다(Task 14 이월 g)
+describe('하드웨어 뒤로가기는 열린 시트를 먼저 닫는다', () => {
+  const settings = { focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, setsTarget: 4 };
+  it.each([
+    ['태스크 추가(＋)', (ref) => <AddTaskSheet ref={ref} />],
+    ['집중할 태스크 선택(뽀모도로)', (ref) => <TaskPickerSheet ref={ref} onPick={jest.fn()} />],
+    ['타이머 설정(뽀모도로)', (ref) => <PomodoroSettingsSheet ref={ref} initial={settings} onApply={jest.fn()} />],
+  ])('%s — 콜백 ref로 열고, 열린 동안만 뒤로가기를 가로채 dismiss한다', async (_name, element) => {
+    const { BackHandler } = require('react-native');
+    const handlers = [];
+    const remove = jest.fn();
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, handler) => {
+      handlers.push({ event, handler });
+      return { remove };
+    });
+    let handle = null;
+    const tree = await render(element((instance) => { handle = instance; }));
+    expect(handlers).toHaveLength(0);
+
+    await act(async () => handle.present());
+    expect(handlers.map((h) => h.event)).toEqual(['hardwareBackPress']);
+    let consumed;
+    await act(async () => { consumed = handlers[0].handler(); });
+    expect(consumed).toBe(true);
+    expect(mockDismiss).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(tree.root.findByProps({ testID: 'bottom-sheet-modal' }).props.accessibilityState.expanded).toBe(false);
+    await act(async () => tree.unmount());
+    spy.mockRestore();
+  });
+});

@@ -64,7 +64,7 @@ export function CelebrationOverlay({ onDone, codeOverride }: { onDone: () => voi
             ))}
           </View>
         )}
-        <Text style={[styles.bannerText, { color: colors.fg, fontFamily: fonts.chrome }]}>오늘 할 일 완주!</Text>
+        <Text style={[styles.bannerText, { color: colors.fg, fontFamily: fonts.chrome }]}>오늘 할 일을 완주했어요</Text>
       </View>
     </View>
   );
