@@ -50,6 +50,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -595,5 +596,206 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
         assertThat(rows("ai_usage_logs")).isEqualTo(3);
         assertThat(costSum()).isEqualTo(5);
         verify(openAiService, times(2)).classifySegments(anyList(), any());
+    }
+
+    // ---------- GET /brain-dump/{id} ----------
+
+    private static final String STORED_ITEMS = """
+            {"items":[{"key":"i1","kind":"TASK","sourceSegments":[1],
+              "task":{"title":"회의 준비","description":null,"deadline":null,"estimatedMinutes":30,
+                      "priorityScore":0.5,"category":"WORK"},"idea":null}],"truncated":true}""";
+
+    private ResultActions fetch(String email, Object dumpId) throws Exception {
+        return mockMvc.perform(get("/brain-dump/{dumpId}", dumpId).with(asUser(email)));
+    }
+
+    private String classifiedDump() throws Exception {
+        given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK, NOISE, IDEA));
+        return dumpIdOf(submit(USER_A, SAMPLE, UUID.randomUUID()).andExpect(status().isCreated()).andReturn());
+    }
+
+    private void storeItems(String dumpId, String stage) {
+        jdbcTemplate.update("UPDATE brain_dumps SET stage = ?, extract_attempts = 1, items = ?::jsonb WHERE dump_id = ?",
+                stage, STORED_ITEMS, UUID.fromString(dumpId));
+    }
+
+    private int extractRefunds() {
+        return jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM ai_usage_logs WHERE cost = -5 AND note = 'REFUND_EXTRACT_FAILED'", Integer.class);
+    }
+
+    @Test
+    void 분류만_된_덤프는_items_없이() throws Exception {
+        String dumpId = classifiedDump();
+
+        fetch(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dumpId").value(dumpId))
+                .andExpect(jsonPath("$.stage").value("CLASSIFIED"))
+                .andExpect(jsonPath("$.text").value(SAMPLE_STORED))
+                .andExpect(jsonPath("$.segments.length()").value(3))
+                .andExpect(jsonPath("$.segments[2].heading").value(true))
+                .andExpect(jsonPath("$.extractAttempts").value(0))
+                .andExpect(jsonPath("$.items").doesNotExist())
+                .andExpect(jsonPath("$.truncated").doesNotExist())
+                .andExpect(jsonPath("$.refunded").doesNotExist());
+        assertThat(fetch(USER_A, dumpId).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("\"items\"");
+    }
+
+    @Test
+    void 뽑은_덤프는_items와_truncated() throws Exception {
+        String dumpId = classifiedDump();
+        storeItems(dumpId, "EXTRACTED");
+
+        fetch(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACTED"))
+                .andExpect(jsonPath("$.extractAttempts").value(1))
+                .andExpect(jsonPath("$.truncated").value(true))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].key").value("i1"))
+                .andExpect(jsonPath("$.items[0].task.title").value("회의 준비"));
+    }
+
+    @Test
+    void 확정한_덤프는_stage_CONFIRMED와_items() throws Exception {
+        String dumpId = classifiedDump();
+        storeItems(dumpId, "CONFIRMED");
+
+        fetch(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("CONFIRMED"))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.truncated").value(true));
+    }
+
+    @Test
+    void 실패_뒤에는_extractAttempts_1과_EXTRACT_FAILED() throws Exception {
+        String dumpId = classifiedDump();
+        jdbcTemplate.update("UPDATE brain_dumps SET stage = 'EXTRACT_FAILED', extract_attempts = 1 WHERE dump_id = ?",
+                UUID.fromString(dumpId));
+
+        fetch(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACT_FAILED"))
+                .andExpect(jsonPath("$.extractAttempts").value(1))
+                .andExpect(jsonPath("$.items").doesNotExist())
+                .andExpect(jsonPath("$.refunded").doesNotExist());
+        assertThat(extractRefunds()).isZero();
+    }
+
+    @Test
+    void 남의_덤프는_403이고_상태를_바꾸지_않는다() throws Exception {
+        String dumpId = classifiedDump();
+        jdbcTemplate.update("UPDATE brain_dumps SET stage = 'EXTRACTING', extract_attempts = 2, extract_started_at = ? "
+                + "WHERE dump_id = ?", LocalDateTime.now().minusSeconds(120), UUID.fromString(dumpId));
+
+        MvcResult result = fetch(USER_B, dumpId)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andReturn();
+        assertKoreanError(result);
+
+        assertThat(jdbcTemplate.queryForObject("SELECT stage FROM brain_dumps WHERE dump_id = ?", String.class,
+                UUID.fromString(dumpId))).isEqualTo("EXTRACTING");
+        assertThat(extractRefunds()).isZero();
+    }
+
+    @Test
+    void 구경로_덤프는_404() throws Exception {
+        BrainDump legacy = brainDumpRepository.save(BrainDump.of(userA, "구 경로 원문"));
+
+        MvcResult result = fetch(USER_A, legacy.getDumpId())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andReturn();
+        assertKoreanError(result);
+    }
+
+    @Test
+    void 없는_덤프는_404_미인증은_401() throws Exception {
+        fetch(USER_A, UUID.randomUUID()).andExpect(status().isNotFound());
+        mockMvc.perform(get("/brain-dump/{dumpId}", UUID.randomUUID())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 사용량_기록_없음() throws Exception {
+        String dumpId = classifiedDump();
+        int usageRows = rows("ai_usage_logs");
+
+        fetch(USER_A, dumpId).andExpect(status().isOk());
+        fetch(USER_A, dumpId).andExpect(status().isOk());
+
+        assertThat(rows("ai_usage_logs")).isEqualTo(usageRows);
+        verify(aiUsageService, times(1)).consume(anyString(), any());
+        verify(openAiService, times(1)).classifySegments(anyList(), any());
+    }
+
+    @Test
+    void 응답_createdAt은_201과_GET과_재사용_200이_글자까지_같다() throws Exception {
+        given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK, NOISE, IDEA));
+        UUID requestId = UUID.randomUUID();
+        MvcResult created = submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn();
+        String dumpId = dumpIdOf(created);
+        String createdAt = objectMapper.readTree(created.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .get("createdAt").asString();
+
+        MvcResult got = fetch(USER_A, dumpId).andReturn();
+        MvcResult reused = submit(USER_A, SAMPLE, requestId).andExpect(status().isOk()).andReturn();
+
+        for (MvcResult other : List.of(got, reused)) {
+            assertThat(objectMapper.readTree(other.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                    .get("createdAt").asString()).isEqualTo(createdAt);
+        }
+        assertThat(java.time.LocalDateTime.parse(createdAt).getNano() % 1000).isZero();
+    }
+
+    @Test
+    void 뽑은_덤프의_requestId_재사용_200도_items를_싣는다() throws Exception {
+        given(openAiService.classifySegments(anyList(), any())).willReturn(List.of(TASK, NOISE, IDEA));
+        UUID requestId = UUID.randomUUID();
+        String dumpId = dumpIdOf(submit(USER_A, SAMPLE, requestId).andExpect(status().isCreated()).andReturn());
+        storeItems(dumpId, "EXTRACTED");
+
+        submit(USER_A, SAMPLE, requestId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACTED"))
+                .andExpect(jsonPath("$.items[0].key").value("i1"))
+                .andExpect(jsonPath("$.truncated").value(true));
+    }
+
+    @Test
+    void 멈춘_시도2는_GET이_실패로_닫고_한_번_환불한다() throws Exception {
+        String dumpId = classifiedDump();
+        jdbcTemplate.update("UPDATE brain_dumps SET stage = 'EXTRACTING', extract_attempts = 2, extract_started_at = ? "
+                + "WHERE dump_id = ?", LocalDateTime.now().minusSeconds(91), UUID.fromString(dumpId));
+
+        fetch(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACT_FAILED"))
+                .andExpect(jsonPath("$.extractAttempts").value(2))
+                .andExpect(jsonPath("$.refunded").value(true))
+                .andExpect(jsonPath("$.items").doesNotExist());
+        assertThat(extractRefunds()).isEqualTo(1);
+
+        fetch(USER_A, dumpId)
+                .andExpect(jsonPath("$.stage").value("EXTRACT_FAILED"))
+                .andExpect(jsonPath("$.refunded").value(true));
+        assertThat(extractRefunds()).isEqualTo(1);
+        assertThat(costSum()).isZero();
+    }
+
+    @Test
+    void 팔십오초_멈춘_시도2는_GET이_건드리지_않는다() throws Exception {
+        String dumpId = classifiedDump();
+        jdbcTemplate.update("UPDATE brain_dumps SET stage = 'EXTRACTING', extract_attempts = 2, extract_started_at = ? "
+                + "WHERE dump_id = ?", LocalDateTime.now().minusSeconds(85), UUID.fromString(dumpId));
+
+        fetch(USER_A, dumpId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACTING"))
+                .andExpect(jsonPath("$.refunded").doesNotExist());
+        assertThat(extractRefunds()).isZero();
     }
 }

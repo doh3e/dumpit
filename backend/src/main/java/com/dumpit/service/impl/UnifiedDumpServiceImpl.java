@@ -328,6 +328,18 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     }
 
     @Override
+    public DumpV2View get(String email, UUID dumpId) {
+        BrainDump dump = findOwnedV2Dump(email, dumpId);
+        LocalDateTime staleBefore = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS).minus(EXTRACT_STALE_AFTER);
+        if (isStaleExhausted(dump, staleBefore)) {
+            failStaleExhaustedAndRefund(email, dump, staleBefore);
+            // 조건부 UPDATE에 진 쪽도 이긴 쪽이 닫은 상태를 읽는다
+            dump = reload(dumpId);
+        }
+        return view(dump, segmentsOf(dump));
+    }
+
+    @Override
     public DumpItemsResponse extract(String email, UUID dumpId) {
         BrainDump dump = findOwnedV2Dump(email, dumpId);
         if (isDone(dump)) {
@@ -484,8 +496,12 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         return dump.getStage() == BrainDump.Stage.EXTRACTED || dump.getStage() == BrainDump.Stage.CONFIRMED;
     }
 
+    private StoredItems readStored(BrainDump dump) {
+        return objectMapper.readValue(dump.getItems(), StoredItems.class);
+    }
+
     private DumpItemsResponse storedItems(BrainDump dump) {
-        StoredItems stored = objectMapper.readValue(dump.getItems(), StoredItems.class);
+        StoredItems stored = readStored(dump);
         return new DumpItemsResponse(dump.getDumpId(), dump.getStage().name(), stored.items(), stored.truncated());
     }
 
@@ -697,8 +713,13 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         return List.of(objectMapper.readValue(dump.getSegments(), DumpSegmentJson[].class));
     }
 
-    private static DumpV2View view(BrainDump dump, List<DumpSegmentJson> segments) {
+    /** 201·재사용 200·GET이 모두 이 뷰를 쓴다. */
+    private DumpV2View view(BrainDump dump, List<DumpSegmentJson> segments) {
+        StoredItems stored = isDone(dump) ? readStored(dump) : null;
+        Boolean refunded = dump.getStage() == BrainDump.Stage.EXTRACT_FAILED
+                && dump.getExtractAttempts() >= MAX_EXTRACT_ATTEMPTS ? true : null;
         return new DumpV2View(dump.getDumpId(), dump.getStage().name(), dump.getRawText(), segments,
-                dump.getExtractAttempts(), dump.getCreatedAt());
+                dump.getExtractAttempts(), dump.getCreatedAt(),
+                stored == null ? null : stored.items(), stored == null ? null : stored.truncated(), refunded);
     }
 }

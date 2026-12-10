@@ -5,9 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.ColumnTransformer;
-import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Entity
@@ -37,7 +37,7 @@ public class BrainDump {
     @Column(nullable = false)
     private Status status = Status.PENDING;
 
-    @CreationTimestamp
+    @Column(updatable = false)
     private LocalDateTime createdAt;
 
     private LocalDateTime deletedAt;
@@ -65,6 +65,15 @@ public class BrainDump {
 
     @Column(name = "client_request_id")
     private UUID clientRequestId;
+
+    // Postgres timestamp가 마이크로초라, 저장 전에 잘라 두어야 201 응답과 DB에서 읽은 응답의 createdAt이 같다.
+    // 추출 프롬프트의 "지금"도 이 값이다.
+    @PrePersist
+    void stampCreatedAt() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        }
+    }
 
     public static BrainDump of(User user, String rawText) {
         BrainDump dump = new BrainDump();

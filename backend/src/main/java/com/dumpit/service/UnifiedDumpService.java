@@ -11,6 +11,9 @@ public interface UnifiedDumpService {
 
     Created create(String email, String rawText, UUID requestId);
 
+    /** 임시 저장 복원용 조회. 과금 없음. 멈춘 시도 2는 여기서도 실패로 닫고 환불한다. */
+    DumpV2View get(String email, UUID dumpId);
+
     /** 2단계. 이미 EXTRACTED·CONFIRMED면 저장된 결과를 돌려주고 모델을 부르지 않는다. 과금 없음. */
     DumpItemsResponse extract(String email, UUID dumpId);
 
