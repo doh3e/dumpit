@@ -3,13 +3,13 @@
   "availableFocusMinutes": 160,
   "tasks": [
     { "taskId": "t-late", "parentTaskId": null, "title": "어제 보고서", "status": "TODO", "category": "WORK", "deadline": "2026-12-09T18:00:00", "completedAt": null },
-    { "taskId": "t-meet", "parentTaskId": null, "title": "팀 회의 준비", "status": "DONE", "category": "WORK", "deadline": "2026-12-10T10:00:00", "completedAt": "2026-12-10T09:50:00" },
+    { "taskId": "t-meet", "parentTaskId": null, "title": "팀 회의 준비", "status": "DONE", "category": "ROUTINE", "deadline": "2026-12-10T10:00:00", "completedAt": "2026-12-10T09:50:00" },
     { "taskId": "t-lunch", "parentTaskId": null, "title": "점심 약속 장소 예약", "status": "DONE", "category": "APPOINTMENT", "deadline": [2026, 12, 10, 12, 30], "completedAt": "2026-12-10T11:40:00" },
     { "taskId": "t-slide", "parentTaskId": null, "title": "발표 자료 만들기", "status": "IN_PROGRESS", "category": "WORK", "deadline": "2026-12-10T17:00:00", "completedAt": null },
     { "taskId": "t-gym", "parentTaskId": null, "title": "헬스장 가기", "status": "TODO", "category": "HEALTH", "deadline": "2026-12-10T19:00:00", "completedAt": null },
     { "taskId": "t-book", "parentTaskId": null, "title": "도서관 책 반납", "status": "TODO", "category": "STUDY", "deadline": "2026-12-10T21:00:00", "completedAt": null },
     { "taskId": "t-cancel", "parentTaskId": null, "title": "취소한 일", "status": "CANCELLED", "category": "OTHER", "deadline": "2026-12-10T15:00:00", "completedAt": null },
-    { "taskId": "t-tmr", "parentTaskId": null, "title": "내일 팀 회의", "status": "TODO", "category": "WORK", "deadline": "2026-12-11T10:00:00", "completedAt": null },
+    { "taskId": "t-tmr", "parentTaskId": null, "title": "내일 팀 회의", "status": "TODO", "category": "OTHER", "deadline": "2026-12-11T10:00:00", "completedAt": null },
     { "taskId": "t-bad", "parentTaskId": null, "title": "마감이 이상한 일", "status": "TODO", "category": "HOBBY", "deadline": "2026-13-40T99:99", "completedAt": null },
     { "taskId": "t-focus", "parentTaskId": null, "title": "주간 회의록 정리", "status": "TODO", "category": "CHORE", "deadline": null, "completedAt": null }
   ],
@@ -33,7 +33,7 @@
       { "taskId": "t-bad", "parentTaskId": null, "title": "마감이 이상한 일", "status": "TODO", "category": "HOBBY", "deadline": "2026-13-40T99:99", "completedAt": null }
     ],
     "tomorrow": [
-      { "taskId": "t-tmr", "parentTaskId": null, "title": "내일 팀 회의", "status": "TODO", "category": "WORK", "deadline": "2026-12-11T10:00:00", "completedAt": null }
+      { "taskId": "t-tmr", "parentTaskId": null, "title": "내일 팀 회의", "status": "TODO", "category": "OTHER", "deadline": "2026-12-11T10:00:00", "completedAt": null }
     ],
     "next7Days": [],
     "later": [],
@@ -41,7 +41,7 @@
       { "taskId": "t-focus", "parentTaskId": null, "title": "주간 회의록 정리", "status": "TODO", "category": "CHORE", "deadline": null, "completedAt": null }
     ],
     "recentDone": [
-      { "taskId": "t-meet", "parentTaskId": null, "title": "팀 회의 준비", "status": "DONE", "category": "WORK", "deadline": "2026-12-10T10:00:00", "completedAt": "2026-12-10T09:50:00" },
+      { "taskId": "t-meet", "parentTaskId": null, "title": "팀 회의 준비", "status": "DONE", "category": "ROUTINE", "deadline": "2026-12-10T10:00:00", "completedAt": "2026-12-10T09:50:00" },
       { "taskId": "t-lunch", "parentTaskId": null, "title": "점심 약속 장소 예약", "status": "DONE", "category": "APPOINTMENT", "deadline": [2026, 12, 10, 12, 30], "completedAt": "2026-12-10T11:40:00" }
     ]
   }

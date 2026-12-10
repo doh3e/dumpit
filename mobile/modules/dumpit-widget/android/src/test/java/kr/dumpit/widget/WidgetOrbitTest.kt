@@ -1,6 +1,7 @@
 package kr.dumpit.widget
 
 import androidx.compose.ui.graphics.toArgb
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,6 +41,9 @@ class WidgetOrbitTest {
     ) = layoutOrbit(tasks, hotId, now, startHour, endHour, innerWidthDp, density, compact)
 
     private fun timeWidth(l: OrbitLayout, dot: OrbitDot) = dgmWidthPx(dot.time) * l.k
+
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResource("widget-fixtures/$name")).readText()
 
     @Test
     fun `activeHours는 0 이상 시작 미만 끝 24 이하가 아니면 9시·22시`() {
@@ -98,6 +102,31 @@ class WidgetOrbitTest {
         assertEquals((12 * 2.625f).roundToInt(), l.planetTop)
         assertEquals(l.goneRight - l.planetSizePx / 2, l.planetLeft)
         assertEquals(l.goneRight, l.nowLabelX)
+    }
+
+    @Test
+    fun `앱 orbit_ts로 만든 시안 다섯 점 픽스처와 같다`() {
+        val o = JSONObject(fixture("today_model.expected.json")).getJSONObject("orbit")
+        val now = requireNotNull(parseDeadline(o.getString("now")))
+        val start = o.getInt("startHour")
+        val end = o.getInt("endHour")
+        // 앱 줄 폭 = 위젯 판 안쪽 − 줄 좌우 들임 2×2
+        val railWidthDp = o.getDouble("widthDp").toFloat()
+        val view = resolveToday(requireNotNull(TodaySnapshot.from(fixture("today_snapshot_v2.golden.json"))), null, now)
+        val l = layout(view.today, now = now, innerWidthDp = railWidthDp + 4f, hotId = view.hotId, startHour = start, endHour = end)
+
+        assertEquals(o.getDouble("labelGap"), orbitLabelGapPct(railWidthDp).toDouble(), 1e-4)
+        assertEquals(o.getDouble("nowPos"), orbitPos(now, start, end).toDouble(), 1e-4)
+        val dots = o.getJSONArray("dots")
+        assertEquals(dots.length(), l.dots.size)
+        for (i in 0 until dots.length()) {
+            val d = dots.getJSONObject(i)
+            val task = view.today.first { it.taskId == d.getString("id") }
+            assertEquals(d.toString(), d.getDouble("pos"), orbitPos(requireNotNull(task.deadline), start, end).toDouble(), 1e-4)
+            assertEquals(d.toString(), d.getString("time"), l.dots[i].time)
+            assertEquals(d.toString(), d.getBoolean("done"), l.dots[i].kind == OrbitDotKind.Done)
+            assertEquals(d.toString(), d.getBoolean("labelHidden"), l.dots[i].labelHidden)
+        }
     }
 
     @Test

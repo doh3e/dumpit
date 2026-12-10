@@ -15,7 +15,7 @@ private const val WIDGET_UPCOMING_LIMIT = 5
 private val HERO_SECTIONS = listOf("overdue", "today")
 private val UPCOMING_SECTIONS = listOf("overdue", "today", "tomorrow", "next7Days", "later")
 
-// mobile/src/tasks/constants.ts CATEGORIES의 value → catKey
+// mobile/src/tasks/constants.ts CATEGORIES의 value → catKey — 골든 스냅샷이 8종을 모두 실어 표류를 잡는다
 private val CATEGORY_KEYS = mapOf(
     "WORK" to "work", "STUDY" to "study", "APPOINTMENT" to "appointment", "CHORE" to "chore",
     "ROUTINE" to "routine", "HEALTH" to "health", "HOBBY" to "hobby", "OTHER" to "other",

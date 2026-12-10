@@ -1,4 +1,4 @@
-// 규칙 원본은 mobile/src/tasks/heroModel.ts·taskTabs.ts — 바꾸면 함께 고친다
+// 규칙 원본은 mobile/src/tasks/heroModel.ts·taskTabs.ts — 바꾸면 함께 고친다. 기대값 픽스처(widget-fixtures/today_model.expected.json)가 둘을 묶는다
 package kr.dumpit.widget
 
 enum class TodayState { Task, Done, Empty }

@@ -1,3 +1,4 @@
+// activeHours·orbitPos·orbitLabelGap·layoutOrbitDots는 위젯 modules/dumpit-widget WidgetOrbit.kt가 옮겨 쓴다 — 바꾸면 함께 고치고 widget-fixtures 기대값을 다시 만든다
 import type { TaskResponse } from '../api/types';
 import { hhmm, parseDate } from './dates';
 

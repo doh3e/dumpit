@@ -1,0 +1,299 @@
+{
+  "today": [
+    {
+      "now": "2026-12-10T14:20",
+      "suggested": true,
+      "focusTaskId": null,
+      "state": "task",
+      "heroId": "t-slide",
+      "dueText": "17:00",
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T14:20",
+      "suggested": true,
+      "focusTaskId": "t-focus",
+      "state": "task",
+      "heroId": "t-focus",
+      "dueText": null,
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T14:20",
+      "suggested": false,
+      "focusTaskId": null,
+      "state": "task",
+      "heroId": "t-late",
+      "dueText": "12/9(수) 18:00",
+      "overdue": true,
+      "nextText": "다음은 오늘 17:00 발표 자료 만들기",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T14:20",
+      "suggested": false,
+      "focusTaskId": "t-focus",
+      "state": "task",
+      "heroId": "t-focus",
+      "dueText": null,
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T23:59",
+      "suggested": true,
+      "focusTaskId": null,
+      "state": "task",
+      "heroId": "t-slide",
+      "dueText": "17:00",
+      "overdue": true,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T23:59",
+      "suggested": true,
+      "focusTaskId": "t-focus",
+      "state": "task",
+      "heroId": "t-focus",
+      "dueText": null,
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T23:59",
+      "suggested": false,
+      "focusTaskId": null,
+      "state": "task",
+      "heroId": "t-late",
+      "dueText": "12/9(수) 18:00",
+      "overdue": true,
+      "nextText": "다음은 오늘 17:00 발표 자료 만들기",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-10T23:59",
+      "suggested": false,
+      "focusTaskId": "t-focus",
+      "state": "task",
+      "heroId": "t-focus",
+      "dueText": null,
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-meet",
+        "t-lunch",
+        "t-slide",
+        "t-gym",
+        "t-book"
+      ]
+    },
+    {
+      "now": "2026-12-11T00:05",
+      "suggested": true,
+      "focusTaskId": null,
+      "state": "task",
+      "heroId": "t-slide",
+      "dueText": "12/10(목) 17:00",
+      "overdue": true,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-tmr"
+      ]
+    },
+    {
+      "now": "2026-12-11T00:05",
+      "suggested": true,
+      "focusTaskId": "t-focus",
+      "state": "task",
+      "heroId": "t-focus",
+      "dueText": null,
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-tmr"
+      ]
+    },
+    {
+      "now": "2026-12-11T00:05",
+      "suggested": false,
+      "focusTaskId": null,
+      "state": "task",
+      "heroId": "t-late",
+      "dueText": "12/9(수) 18:00",
+      "overdue": true,
+      "nextText": "다음은 12/10(목) 17:00 발표 자료 만들기",
+      "todayIds": [
+        "t-tmr"
+      ]
+    },
+    {
+      "now": "2026-12-11T00:05",
+      "suggested": false,
+      "focusTaskId": "t-focus",
+      "state": "task",
+      "heroId": "t-focus",
+      "dueText": null,
+      "overdue": false,
+      "nextText": "다음은 12/9(수) 18:00 어제 보고서",
+      "todayIds": [
+        "t-tmr"
+      ]
+    }
+  ],
+  "orbit": {
+    "now": "2026-12-10T14:20",
+    "startHour": 9,
+    "endHour": 22,
+    "widthDp": 222,
+    "labelGap": 14.18918918918919,
+    "nowPos": 41,
+    "dots": [
+      {
+        "id": "t-meet",
+        "time": "10:00",
+        "pos": 7.7,
+        "done": true,
+        "labelHidden": false
+      },
+      {
+        "id": "t-lunch",
+        "time": "12:30",
+        "pos": 26.9,
+        "done": true,
+        "labelHidden": false
+      },
+      {
+        "id": "t-slide",
+        "time": "17:00",
+        "pos": 61.5,
+        "done": false,
+        "labelHidden": false
+      },
+      {
+        "id": "t-gym",
+        "time": "19:00",
+        "pos": 76.9,
+        "done": false,
+        "labelHidden": false
+      },
+      {
+        "id": "t-book",
+        "time": "21:00",
+        "pos": 92.3,
+        "done": false,
+        "labelHidden": false
+      }
+    ]
+  },
+  "modeLabels": [
+    {
+      "phase": "IDLE",
+      "index": 1,
+      "setsTarget": 4,
+      "label": "FOCUS 1/4"
+    },
+    {
+      "phase": "IDLE",
+      "index": 1,
+      "setsTarget": 1,
+      "label": "FOCUS 1/1"
+    },
+    {
+      "phase": "IDLE",
+      "index": 1,
+      "setsTarget": 0,
+      "label": "FOCUS 1"
+    },
+    {
+      "phase": "FOCUS",
+      "index": 2,
+      "setsTarget": 4,
+      "label": "FOCUS 2/4"
+    },
+    {
+      "phase": "FOCUS",
+      "index": 4,
+      "setsTarget": 4,
+      "label": "FOCUS 4/4"
+    },
+    {
+      "phase": "BREAK",
+      "index": 2,
+      "setsTarget": 4,
+      "label": "BREAK 2/4"
+    },
+    {
+      "phase": "FOCUS",
+      "index": 3,
+      "setsTarget": 0,
+      "label": "FOCUS 3"
+    },
+    {
+      "phase": "BREAK",
+      "index": 2,
+      "setsTarget": 0,
+      "label": "BREAK 2"
+    },
+    {
+      "phase": "FOCUS",
+      "index": 3,
+      "setsTarget": 2,
+      "label": "FOCUS 2/2"
+    },
+    {
+      "phase": "PAUSED",
+      "index": 2,
+      "setsTarget": 4,
+      "label": "PAUSE"
+    }
+  ]
+}

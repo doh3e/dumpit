@@ -1,4 +1,4 @@
-// 모드 글자(pomodoroView)는 웹 frontend/src/utils/pomodoroCycle.js pomodoroModeLabel과 같아야 한다
+// 모드 글자(pomodoroView)는 웹 frontend/src/utils/pomodoroCycle.js pomodoroModeLabel과 같아야 한다 — 기대값 픽스처(widget-fixtures/today_model.expected.json)가 둘을 묶는다
 
 package kr.dumpit.widget
 

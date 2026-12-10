@@ -1,5 +1,6 @@
 package kr.dumpit.widget
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -253,10 +254,33 @@ class TodayModelTest {
         assertNull(TodaySnapshot.from(null))
     }
 
+    @Test
+    fun `앱 heroModel로 만든 기대값 픽스처와 같다`() {
+        val cases = JSONObject(fixture("today_model.expected.json")).getJSONArray("today")
+        assertEquals(12, cases.length())
+        val golden = goldenSnapshot()
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val now = requireNotNull(parseDeadline(c.getString("now")))
+            val snapshot = if (c.getBoolean("suggested")) golden else golden.copy(suggestedId = null)
+            val v = resolveToday(snapshot, c.stringOrNull("focusTaskId"), now)
+            val where = c.toString()
+            assertEquals(where, c.getString("state"), v.state.name.lowercase())
+            assertEquals(where, c.stringOrNull("heroId"), v.hero?.taskId)
+            assertEquals(where, c.stringOrNull("dueText"), v.dueText)
+            assertEquals(where, c.getBoolean("overdue"), v.overdue)
+            assertEquals(where, c.getString("nextText"), v.nextText)
+            val todayIds = c.getJSONArray("todayIds")
+            assertEquals(where, (0 until todayIds.length()).map(todayIds::getString), ids(v.today))
+        }
+    }
+
     private val fixtureNow = WidgetDateTime(2026, 12, 10, 14, 20)
 
-    private fun goldenSnapshot(): TodaySnapshot {
-        val url = requireNotNull(javaClass.classLoader?.getResource("widget-fixtures/today_snapshot_v2.golden.json"))
-        return requireNotNull(TodaySnapshot.from(url.readText()))
-    }
+    private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else getString(key)
+
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResource("widget-fixtures/$name")).readText()
+
+    private fun goldenSnapshot(): TodaySnapshot = requireNotNull(TodaySnapshot.from(fixture("today_snapshot_v2.golden.json")))
 }

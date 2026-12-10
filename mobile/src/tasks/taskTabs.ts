@@ -60,6 +60,7 @@ export function doneToday(sections: PlanningSections | null | undefined, now: Da
   });
 }
 
+// heroFallbackTask·nextTaskText·rowDueText는 위젯 modules/dumpit-widget TodayModel.kt·WidgetDates.kt가 옮겨 쓴다 — 바꾸면 함께 고치고 widget-fixtures 기대값을 다시 만든다
 const HERO_KEYS: SectionKey[] = ['overdue', 'today'];
 const NEXT_KEYS: SectionKey[] = [...HERO_KEYS, 'tomorrow', 'next7Days', 'later'];
 

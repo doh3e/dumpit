@@ -2,6 +2,7 @@ package kr.dumpit.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -402,6 +403,34 @@ class PomodoroWidgetLayoutTest {
         labels += pomodoroView(session(), idle, long.last().endsAt).modeLabel
         assertTrue(labels.containsAll(listOf("FOCUS 1", "FOCUS 12/12", "BREAK 11/12", "PAUSE", "DONE")))
         labels.forEach { label -> assertTrue(label, label.all { it in WidgetAssets.DGM_ADVANCE }) }
+    }
+
+    @Test
+    fun `모드 글자는 웹 pomodoroModeLabel로 만든 픽스처와 같다`() {
+        val url = requireNotNull(javaClass.classLoader?.getResource("widget-fixtures/today_model.expected.json"))
+        val cases = JSONObject(url.readText()).getJSONArray("modeLabels")
+        assertTrue(cases.length() > 0)
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val index = c.getInt("index")
+            val sets = c.getInt("setsTarget")
+            val focusTotal = sets.takeIf { it > 0 }
+            val view = when (val phase = c.getString("phase")) {
+                "IDLE" -> pomodoroView(null, PomodoroIdle(25, sets), t0)
+                else -> {
+                    val phases = timeline(index + 1)
+                    val kind = if (phase == "BREAK") "BREAK" else "FOCUS"
+                    val current = phases.first { it.kind == kind && it.index == index }
+                    if (phase == "PAUSED") {
+                        val s = session(phases = phases.dropWhile { it != current }, focusTotal = focusTotal, pausedAt = current.startsAt + min)
+                        pomodoroView(s, idle, current.startsAt + 2 * min)
+                    } else {
+                        pomodoroView(session(phases = phases, focusTotal = focusTotal), idle, current.startsAt + min)
+                    }
+                }
+            }
+            assertEquals(c.toString(), c.getString("label"), view.modeLabel)
+        }
     }
 
     @Test

@@ -38,6 +38,7 @@ export function isSameLocalDate(a: Date, b: Date): boolean {
 
 const WEEKDAYS = '일월화수목금토';
 
+// 위젯 modules/dumpit-widget WidgetDates.kt formatDueLabel이 옮겨 쓴다 — 바꾸면 함께 고치고 widget-fixtures 기대값을 다시 만든다
 /** 웹 utils/dates.js formatDueLabel과 같은 출력이어야 한다 */
 export function formatDueLabel(value: string | number[] | null | undefined, now: Date = new Date()): string {
   const date = parseDate(value);

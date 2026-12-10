@@ -1,4 +1,4 @@
-// 규칙 원본은 mobile/src/tasks/dates.ts formatDueLabel·taskTabs.ts rowDueText — 바꾸면 함께 고친다
+// 규칙 원본은 mobile/src/tasks/dates.ts formatDueLabel·taskTabs.ts rowDueText — 바꾸면 함께 고친다. 기대값 픽스처(widget-fixtures/today_model.expected.json)가 둘을 묶는다
 package kr.dumpit.widget
 
 import java.util.GregorianCalendar

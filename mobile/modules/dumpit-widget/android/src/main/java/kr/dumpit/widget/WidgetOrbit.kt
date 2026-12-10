@@ -1,5 +1,5 @@
 // 규칙 원본은 mobile/src/tasks/orbit.ts(activeHours·orbitPos·orbitLabelGap·layoutOrbitDots·planetCoversLabel)와
-// components/home/OrbitLine.tsx(점 색·hot 판정) — 바꾸면 함께 고친다.
+// components/home/OrbitLine.tsx(점 색·hot 판정) — 바꾸면 함께 고친다. 기대값 픽스처(widget-fixtures/today_model.expected.json)가 둘을 묶는다.
 // clusterOrbitDots는 옮기지 않는다: 위젯 궤도선은 점마다 누르는 영역이 없는 그림 한 장이다.
 package kr.dumpit.widget
 
