@@ -1,13 +1,12 @@
 package kr.dumpit.widget
 
 import java.io.File
-import java.io.DataInputStream
 import javax.xml.parsers.DocumentBuilderFactory
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.SizeMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetHeroWidthLayoutTest {
@@ -28,40 +27,10 @@ class WidgetHeroWidthLayoutTest {
     }
 
     @Test
-    fun `Pomo는 가로가 넓어도 최소 세로 높이를 지킨다`() {
-        listOf(DpSize(110.dp, 110.dp), DpSize(179.dp, 400.dp), DpSize(500.dp, 259.dp)).forEach {
-            assertEquals(PomodoroLayout.ResizeRequired, pomodoroLayoutFor(it))
-        }
-        assertEquals(PomodoroLayout.ExpandedTall, pomodoroLayoutFor(POMODORO_MIN_SIZE))
-        assertEquals(PomodoroLayout.ExpandedTall, pomodoroLayoutFor(DpSize(319.dp, 260.dp)))
-        assertEquals(PomodoroLayout.ExpandedWide, pomodoroLayoutFor(DpSize(320.dp, 260.dp)))
-    }
-
-    @Test
-    fun `Pomo 최소 내부 높이에 헤더 링 태스크 간격 조작이 모두 들어간다`() {
-        assertEquals(220.dp, pomodoroTallContentHeight(true))
-        assertEquals(widgetContentSize(POMODORO_MIN_SIZE.height, WIDGET_CONTENT_INSET), pomodoroTallContentHeight(true))
-        assertEquals(184.dp, pomodoroTallContentHeight(false))
-        assertEquals(128.dp, expandedTallPairedActionWidth())
-        assertTrue(expandedTallPairedActionWidth() <= widgetSafeContentWidth(POMODORO_MIN_SIZE.width))
-        assertEquals(10.dp, POMODORO_HEADER_GAP)
-        assertEquals(8.dp, POMODORO_TASK_GAP)
-        assertEquals(14.dp, POMODORO_BUTTON_GAP)
-    }
-
-    @Test
-    fun `Pomo 헤더 실제 에셋과 모드 배지는 최소 내부 폭과 높이에 들어간다`() {
-        listOf(
-            Triple("w_t_pomodoro", POMODORO_TITLE_HEIGHT, POMODORO_TITLE_WIDTH),
-            Triple("w_t_mode_focus", POMODORO_MODE_HEIGHT, POMODORO_MODE_WIDTH),
-            Triple("w_t_mode_break", POMODORO_MODE_HEIGHT, POMODORO_MODE_WIDTH),
-        ).forEach { (name, height, width) ->
-            val (assetWidth, assetHeight) = pngDimensions(resourceFile("src/main/res/drawable-nodpi/$name.png"))
-            assertEquals(height.value * assetWidth / assetHeight, width.value, 0.001f)
-        }
-        val headerWidth = POMODORO_TITLE_WIDTH + POMODORO_MODE_WIDTH + POMODORO_MODE_PADDING * 2 + 2.dp
-        assertTrue(headerWidth + 3.dp <= widgetSafeContentWidth(POMODORO_MIN_SIZE.width))
-        assertEquals(POMODORO_HEADER_HEIGHT, POMODORO_MODE_HEIGHT + 4.dp + 2.dp)
+    fun `뽀모도로 provider 최소 크기는 시안 3×3 세로 배치이고 넓은 변형 높이까지 줄일 수 있다`() {
+        assertProvider("pomodoro", POMO_MOCK_TALL, 3, 3, minResizeHeight = POMO_MOCK_WIDE.height)
+        assertEquals(PomodoroLayout.Tall, pomodoroLayoutFor(POMO_MOCK_TALL))
+        assertEquals(PomodoroLayout.Wide, pomodoroLayoutFor(POMO_MOCK_WIDE))
     }
 
     @Test
@@ -70,19 +39,14 @@ class WidgetHeroWidthLayoutTest {
         assertEquals(SizeMode.Exact, PomodoroWidget().sizeMode)
     }
 
-    @Test
-    fun `provider 최소 크기와 크기 안내 경계가 일치한다`() {
-        assertProvider("pomodoro", POMODORO_MIN_SIZE, 3, 3)
-    }
-
-    private fun assertProvider(name: String, minSize: DpSize, columns: Int, rows: Int) {
+    private fun assertProvider(name: String, minSize: DpSize, columns: Int, rows: Int, minResizeHeight: Dp = minSize.height) {
         val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
         val provider = factory.newDocumentBuilder().parse(resourceFile("src/main/res/xml/${name}_widget_info.xml")).documentElement
         fun attr(name: String) = provider.getAttributeNS("http://schemas.android.com/apk/res/android", name)
         assertEquals("${minSize.width.value.toInt()}dp", attr("minWidth"))
         assertEquals(attr("minWidth"), attr("minResizeWidth"))
         assertEquals("${minSize.height.value.toInt()}dp", attr("minHeight"))
-        assertEquals(attr("minHeight"), attr("minResizeHeight"))
+        assertEquals("${minResizeHeight.value.toInt()}dp", attr("minResizeHeight"))
         assertEquals(columns.toString(), attr("targetCellWidth"))
         assertEquals(rows.toString(), attr("targetCellHeight"))
     }
@@ -90,13 +54,4 @@ class WidgetHeroWidthLayoutTest {
     private fun resourceFile(relative: String): File =
         sequenceOf("", "../modules/dumpit-widget/android/", "modules/dumpit-widget/android/", "mobile/modules/dumpit-widget/android/")
             .map { File(it + relative) }.first(File::isFile)
-
-    private fun pngDimensions(file: File): Pair<Int, Int> =
-        DataInputStream(file.inputStream()).use { input ->
-            assertEquals(0x89504E47.toInt(), input.readInt())
-            assertEquals(0x0D0A1A0A, input.readInt())
-            assertEquals(13, input.readInt())
-            assertEquals(0x49484452, input.readInt())
-            input.readInt() to input.readInt()
-        }
 }
