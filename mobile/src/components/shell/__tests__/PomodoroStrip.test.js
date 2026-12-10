@@ -328,6 +328,26 @@ describe('하단 뽀모도로 줄', () => {
     expect(stripOf(tree)).toBeNull();
   });
 
+  it('일시정지·다시 시작이 실패하면 오류 토스트만 — 성공 알림은 읽지 않는다', async () => {
+    mockSession = sessionAt(FOCUS_18_12);
+    const tree = render();
+    const toastTexts = () => tree.root.findAll((n) => n.type === Text).map(textOf).filter((t) => t === '타이머를 바꾸지 못했어요');
+
+    mockPause.mockRejectedValueOnce(new Error('저장 실패'));
+    await act(async () => { control(tree, '일시정지').props.onPress(); });
+    expect(mockPause).toHaveBeenCalledTimes(1);
+    expect(toastTexts()).toHaveLength(1);
+    // 오류 토스트 자신이 한 번 읽는다
+    expect(mockAnnounce.mock.calls).toEqual([['타이머를 바꾸지 못했어요']]);
+
+    mockSession = sessionAt(FOCUS_18_12, { pausedAt: T0 });
+    emit();
+    mockResume.mockRejectedValueOnce(new Error('저장 실패'));
+    await act(async () => { control(tree, '다시 시작').props.onPress(); });
+    expect(mockResume).toHaveBeenCalledTimes(1);
+    expect(mockAnnounce.mock.calls).toEqual([['타이머를 바꾸지 못했어요'], ['타이머를 바꾸지 못했어요']]);
+  });
+
   it('▶·■는 44×48, 본문은 높이 48, 전체 높이 51', () => {
     for (const width of [320, 360]) {
       mockWindowWidth = width;
@@ -339,10 +359,10 @@ describe('하단 뽀모도로 줄', () => {
       expect(flat(trackOf(tree).props.style).height + flat(strip.findByProps({ testID: 'pomodoro-strip-row' }).props.style).height)
         .toBe(SHELL.strip);
 
-      // 위 2dp 선은 상자 밖(위)에 그린다 — 시안 box-shadow 0 -2px
+      // 위 2dp 선은 상자 밖(위)에 그린다 — 시안 box-shadow 0 -2px. 시안의 진한 선에 가까운 pxLine
       const line = strip.findByProps({ testID: 'pomodoro-strip-line' });
       expect(flat(line.props.style)).toMatchObject({
-        position: 'absolute', top: -2, height: 2, left: 0, right: 0, backgroundColor: mockTheme.colors.pxDot,
+        position: 'absolute', top: -2, height: 2, left: 0, right: 0, backgroundColor: mockTheme.colors.pxLine,
       });
 
       for (const label of ['일시정지', '그만하기']) {

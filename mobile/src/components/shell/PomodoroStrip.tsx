@@ -27,7 +27,8 @@ const minutesLeft = (sec: number) => (sec < 60 ? '1분 미만' : `${Math.ceil(se
 export function PomodoroStrip() {
   const { colors, pomo, fonts } = useTheme();
   const frame = useContentFrame(0);
-  const confirmReset = useResetConfirm(useToast());
+  const toast = useToast();
+  const confirmReset = useResetConfirm(toast);
   const { session, now } = usePomodoroClock();
 
   if (!session) return null;
@@ -47,10 +48,17 @@ export function PomodoroStrip() {
   const statusInk = rest ? pomo.restText : paused ? colors.sub : colors.accentText;
   // chip 위에서는 accentText·sub·pomo 색이 4.5:1을 못 지키는 테마가 있어 누르는 동안 글자·아이콘을 fg로 바꾼다
   const pressedSurface = (pressed: boolean) => (pressed ? { backgroundColor: colors.chip } : null);
-  // 단계 전환은 화면·알림이 알린다 — 줄은 누른 조작의 결과만 알린다
-  const togglePause = paused
-    ? async () => { await resumeSession(); announce('다시 시작했어요'); }
-    : async () => { await pauseSession(); announce('일시정지했어요'); };
+  // 단계 전환은 화면·알림이 알린다 — 줄은 누른 조작의 결과만 알린다. 실패는 오류 토스트가 읽으므로 따로 알리지 않는다
+  const togglePause = async () => {
+    try {
+      if (paused) await resumeSession();
+      else await pauseSession();
+    } catch {
+      toast.error('타이머를 바꾸지 못했어요');
+      return;
+    }
+    announce(paused ? '다시 시작했어요' : '일시정지했어요');
+  };
 
   return (
     <View testID="pomodoro-strip" style={[styles.strip, { backgroundColor: rest ? pomo.rest : colors.card }]}>
@@ -119,7 +127,7 @@ export function PomodoroStrip() {
         </Pressable>
       </View>
       {/* 시안 box-shadow 0 -2px — 상자 밖 위에 그려 줄 높이(SHELL.strip)에 넣지 않는다 */}
-      <View testID="pomodoro-strip-line" pointerEvents="none" style={[styles.line, { backgroundColor: colors.pxDot }]} />
+      <View testID="pomodoro-strip-line" pointerEvents="none" style={[styles.line, { backgroundColor: colors.pxLine }]} />
     </View>
   );
 }
