@@ -56,6 +56,7 @@ public class Task {
     private String title;
 
     @Setter
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "sticker_code", length = 64)

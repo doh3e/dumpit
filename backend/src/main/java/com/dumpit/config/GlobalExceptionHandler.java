@@ -1,6 +1,7 @@
 package com.dumpit.config;
 
 import com.dumpit.exception.ApiException;
+import com.dumpit.exception.DetailedApiException;
 import com.dumpit.service.AiUsageLimitExceededException;
 import com.dumpit.service.GoogleUserUpserter;
 import com.dumpit.service.MobileGoogleTokenVerifier;
@@ -29,6 +30,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> handleApiException(ApiException ex) {
         return error(ex.getStatus(), ex.getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler(DetailedApiException.class)
+    public ResponseEntity<Map<String, Object>> handleDetailedApiException(DetailedApiException ex) {
+        ResponseEntity<Map<String, Object>> response = error(ex.getStatus(), ex.getCode(), ex.getMessage());
+        response.getBody().putAll(ex.getDetails());
+        return response;
     }
 
     @ExceptionHandler(AccessDeniedException.class)
