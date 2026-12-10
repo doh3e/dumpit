@@ -790,7 +790,28 @@ body {
 
   .px-seg { display: flex; gap: 3px; }
   .px-seg > i { display: block; width: 16px; height: 16px; background: var(--line); }
+  .px-seg > i[data-warn] { background: var(--warn); }
   .px-seg > i[data-on] { background: var(--accent-fill); }
+  .px-seg > i[data-head] { animation: px-seg-blink 1s steps(1) infinite; }
+  @keyframes px-seg-blink { 50% { background: var(--line); } }
+  @media (prefers-reduced-motion: reduce) { .px-seg > i[data-head] { animation: none; } }
+
+  /* 떠다니는 행성 무대 — 장착 행성 ×2(32칸 → 64px). 위아래 4px를 steps(1)로 한 칸씩만 옮겨 반 픽셀 위치가 생기지 않게 한다.
+     행성 크기·위치(left 24 / top 6)와 별 자리는 FloatingPlanet.jsx와 맞춘다 */
+  .dump-pstage { position: relative; width: 112px; height: 72px; flex: none; margin-bottom: -6px; }
+  .dump-pstage .dump-pl { position: absolute; left: 24px; top: 6px; image-rendering: pixelated; }
+  .dump-pstage .dump-st { position: absolute; width: 2px; height: 2px; }
+  .dump-pstage.is-run .dump-pl { animation: dump-bob 2.4s steps(1, end) infinite; }
+  .dump-pstage.is-run .dump-st { animation: dump-twinkle 3.6s steps(1, end) infinite; }
+  .dump-pstage.is-run .dump-st-2 { animation-duration: 4.4s; animation-delay: -1.4s; }
+  .dump-pstage.is-run .dump-st-3 { animation-duration: 3.1s; animation-delay: -2.2s; }
+  @keyframes dump-bob {
+    0% { transform: translateY(0); } 12.5% { transform: translateY(-1px); } 25% { transform: translateY(-2px); }
+    37.5% { transform: translateY(-3px); } 50% { transform: translateY(-4px); } 62.5% { transform: translateY(-3px); }
+    75% { transform: translateY(-2px); } 87.5% { transform: translateY(-1px); }
+  }
+  @keyframes dump-twinkle { 0% { opacity: 1; } 55% { opacity: .15; } 75% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .dump-pstage .dump-pl, .dump-pstage .dump-st { animation: none; } }
   /* 20칸 막대(16px 칸 + 3px 간격 = 377px)가 안 들어가는 좁은 자리에서는 칸을 정수 px로 줄여 가로 넘침을 막는다.
      칸 크기·간격을 바꾸면 아래 경계(한 단계 큰 막대 폭 - 1: 377·278·238px)도 같이 바꾼다 */
   .process-log { container: process-log / inline-size; }

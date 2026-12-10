@@ -44,4 +44,29 @@ describe('ProcessLog', () => {
     render(<ProcessLog steps={steps} filled={1} live={false} />)
     expect(screen.getByRole('list').hasAttribute('aria-live')).toBe(false)
   })
+
+  it('{text, tone} 줄: err는 경고 글자색, run은 보조색, 문자열은 그대로', () => {
+    render(<ProcessLog steps={[{ text: '멈췄어요', tone: 'err' }, { text: '나누는 중', tone: 'run' }, '그냥']} filled={1} />)
+    const [err, run, plain] = screen.getAllByRole('listitem')
+    expect(err.textContent).toBe('멈췄어요')
+    expect(err.className).toContain('log-err')
+    expect(err.className).toContain('before:text-[color:var(--warn-text)]')
+    expect(run.className).toContain('log-run')
+    expect(run.className).toContain('text-sub')
+    expect(plain.className).not.toMatch(/log-(err|run)/)
+    expect(plain.className).toContain('before:text-primary')
+  })
+
+  it('top은 라벨 앞에 그려진다', () => {
+    render(<ProcessLog steps={steps} filled={1} top={<div data-testid="top" />} />)
+    const top = screen.getByTestId('top')
+    const label = screen.getByText('정리하는 중', { selector: 'span' })
+    expect(top.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('warn·blinkHead를 막대로 넘긴다', () => {
+    const { container } = render(<ProcessLog steps={[]} filled={8} warn={[9, 20]} blinkHead />)
+    expect(container.querySelectorAll('i[data-warn]').length).toBe(12)
+    expect(container.querySelectorAll('i[data-head]').length).toBe(1)
+  })
 })

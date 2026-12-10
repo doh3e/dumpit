@@ -32,6 +32,11 @@ describe('PixelMark', () => {
     )
   })
 
+  it('plus는 시안 경로', () => {
+    const { container } = render(<PixelMark name="plus" />)
+    expect(container.querySelector('path').getAttribute('d')).toBe('M5 2h2v3h3v2h-3v3h-2v-3h-3v-2h3z')
+  })
+
   it('size=48은 dpr 1에서 48', () => {
     const { container } = render(<PixelMark name="check" size={48} />)
     expect(container.querySelector('svg').getAttribute('width')).toBe('48')

@@ -15,6 +15,25 @@ describe('SegmentBar', () => {
     expect(bar.getAttribute('aria-valuemax')).toBe('20')
   })
 
+  it('warn 구간은 1부터 양끝 포함으로 data-warn을 단다', () => {
+    const { container } = render(<SegmentBar filled={8} warn={[9, 20]} label="a" />)
+    expect(container.querySelectorAll('i[data-warn]').length).toBe(12)
+    expect(container.querySelectorAll('i[data-on]').length).toBe(8)
+    expect(container.querySelectorAll('i')[8].hasAttribute('data-warn')).toBe(true)
+    expect(container.querySelectorAll('i')[7].hasAttribute('data-warn')).toBe(false)
+  })
+
+  it('blinkHead는 마지막 켠 칸에만 data-head를 단다', () => {
+    const { container, rerender } = render(<SegmentBar filled={8} blinkHead label="a" />)
+    const heads = container.querySelectorAll('i[data-head]')
+    expect(heads.length).toBe(1)
+    expect(heads[0]).toBe(container.querySelectorAll('i')[7])
+    rerender(<SegmentBar filled={8} label="a" />)
+    expect(container.querySelectorAll('i[data-head]').length).toBe(0)
+    rerender(<SegmentBar filled={0} blinkHead label="a" />)
+    expect(container.querySelectorAll('i[data-head]').length).toBe(0)
+  })
+
   it('범위를 넘으면 자른다', () => {
     const { container, rerender } = render(<SegmentBar filled={25} label="a" />)
     expect(container.querySelectorAll('i[data-on]').length).toBe(20)
