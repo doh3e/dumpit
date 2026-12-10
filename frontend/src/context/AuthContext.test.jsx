@@ -5,6 +5,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from './AuthContext'
 import { useAuth } from '../hooks/useAuth'
+import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
 
 const mocks = vi.hoisted(() => ({
   applySkins: vi.fn(),
@@ -180,8 +181,11 @@ describe('AuthProvider 계정 수명', () => {
     mocks.get.mockResolvedValueOnce({ data: { email: 'a@example.com', equipments: {} } })
     mocks.clearDraft.mockImplementationOnce(() => { throw new Error('민감한 저장 오류') })
     await renderProvider()
+    writePendingDump('a@example.com', { requestId: 'r1', textHash: textHash('글') })
 
     await act(async () => { await auth.logout() })
+
+    expect(readPendingDump('a@example.com')).toBeNull()
 
     expect(screen.getByText('anonymous')).toBeInTheDocument()
     expect(window.alert).toHaveBeenCalledWith('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')

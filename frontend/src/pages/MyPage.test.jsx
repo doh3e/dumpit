@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import MyPage from './MyPage'
+import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -205,6 +206,7 @@ describe('MyPage', () => {
 
   it('탈퇴 성공 뒤 해당 계정 초안을 지우고 삭제 실패도 탈퇴 실패로 바꾸지 않는다', async () => {
     mocks.clearDraft.mockImplementationOnce(() => { throw new Error('민감한 삭제 오류') })
+    writePendingDump('tester@example.com', { requestId: 'r1', textHash: textHash('글') })
     renderPage()
     await screen.findByRole('heading', { name: '마이페이지' })
     fireEvent.click(screen.getByRole('button', { name: '회원 탈퇴' }))
@@ -212,6 +214,7 @@ describe('MyPage', () => {
 
     await waitFor(() => expect(mocks.delete).toHaveBeenCalledWith('/me/account'))
     expect(mocks.clearDraft).toHaveBeenCalledWith('tester@example.com')
+    expect(readPendingDump('tester@example.com')).toBeNull()
     expect(window.alert).toHaveBeenCalledWith('탈퇴했지만 이 기기의 원문 초안을 지우지 못했어요.')
     expect(window.alert.mock.calls.flat().join(' ')).not.toContain('민감한 삭제 오류')
   })

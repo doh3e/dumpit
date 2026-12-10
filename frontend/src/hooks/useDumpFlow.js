@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { dispatchAiUsed } from './useAiUsage'
 import useReducedMotion from './useReducedMotion'
 import { clearDraft } from '../services/brainDumpDraft'
+import { clearPendingDump, readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
 import {
   applyResultDraft,
   clearResultDraft,
@@ -74,6 +75,20 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
 
   function discardDraft(accountKey) {
     if (accountKey) clearResultDraft(accountKey)
+  }
+
+  // 메모리의 pending이 없으면(새로고침 뒤) 보내는 중 표식에서 같은 글의 id를 되찾는다.
+  function requestIdFor(accountKey, text) {
+    const marker = readPendingDump(accountKey, clock().getTime())
+    return marker?.textHash === textHash(text) ? marker.requestId : newRequestId()
+  }
+
+  // 같은 id를 다시 보낼 때는 처음 시각을 둔다 — 서버 중복 창은 처음 요청부터 센다.
+  function markSending(accountKey, text, requestId) {
+    const nowMs = clock().getTime()
+    if (readPendingDump(accountKey, nowMs)?.requestId !== requestId) {
+      writePendingDump(accountKey, { requestId, textHash: textHash(text) }, nowMs)
+    }
   }
 
   function keepStartedDraft(accountKey, dumpId) {
@@ -192,12 +207,15 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     const { gen, signal } = begin()
     const accountKey = accountRef.current
     commit(gen, { ...IDLE, phase: 'classifying', requestId })
+    markSending(accountKey, text, requestId)
     let created
     try {
       created = await createDump(text, requestId)
     } catch (requestError) {
       if (!live(gen, signal)) return
       const error = classifyDumpError(requestError)
+      // 시간 초과·연결 끊김은 서버가 덤프를 만들었을 수 있어 표식을 남긴다. 서버가 답한 실패면 지운다.
+      if (error.kind !== 'timeout' && error.kind !== 'network') clearPendingDump(accountKey)
       // 1단계 실패 응답은 차감과 환불 결과를 함께 알린다.
       if (error.refunded !== undefined) dispatchAiUsed()
       // 10분이 지난 id는 서버가 다시 받지 않는다(409 REQUEST_ID_REUSED). 다음 시도는 새 id로 보낸다.
@@ -207,8 +225,10 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     }
     // 200 재사용도 앞서 시간 초과로 포기한 요청이 차감했을 수 있어 사용량을 다시 읽게 한다.
     dispatchAiUsed()
+    // 화면을 떠난 뒤 온 성공은 버리되 표식은 남긴다 — 같은 글을 다시 보내면 이 덤프를 차감 없이 돌려받는다.
     if (!live(gen, signal)) return
     pending = null
+    clearPendingDump(accountKey)
     keepStartedDraft(accountKey, created.view.dumpId)
     await continueFrom(gen, signal, accountKey, created.view, null)
   }
@@ -241,7 +261,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     const trimmed = typeof text === 'string' ? text.trim() : ''
     const canStart = core.phase === 'input' || (core.phase === 'error' && core.failedStage === 'classify')
     if (!canStart || trimmed === '' || !accountRef.current) return undefined
-    if (pending?.text !== trimmed) pending = { text: trimmed, requestId: newRequestId() }
+    if (pending?.text !== trimmed) pending = { text: trimmed, requestId: requestIdFor(accountRef.current, trimmed) }
     return classify(trimmed, pending.requestId)
   }
 

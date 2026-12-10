@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import { applySkins, clearSkins } from '../shop/applySkins.js'
 import { clearDraft, pruneExpiredDrafts } from '../services/brainDumpDraft'
+import { clearPendingDump, pruneExpiredPendingDumps } from '../services/brainDumpPending'
 import { clearResultDraft, pruneExpiredResultDrafts } from '../services/brainDumpResultDraft'
 import { loadUserSettings, resetUserSettings, startUserSettingsSession } from '../services/userSettings'
 import { AuthContext } from './authState'
@@ -52,6 +53,7 @@ export function AuthProvider({ children }) {
     mountedRef.current = true
     try { pruneExpiredDrafts() } catch { /* 정리 실패는 인증 시작을 막지 않는다. */ }
     try { pruneExpiredResultDrafts() } catch { /* 정리 실패는 인증 시작을 막지 않는다. */ }
+    pruneExpiredPendingDumps()
     void fetchUser()
     return () => {
       mountedRef.current = false
@@ -147,6 +149,7 @@ export function AuthProvider({ children }) {
       resetUserSettings()
       if (accountKey) {
         try {
+          clearPendingDump(accountKey)
           clearDraft(accountKey)
           clearResultDraft(accountKey)
         } catch {

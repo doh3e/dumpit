@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
 import { clearDraft } from '../services/brainDumpDraft'
+import { clearPendingDump } from '../services/brainDumpPending'
 import { clearResultDraft } from '../services/brainDumpResultDraft'
 import { saveUserSettings } from '../services/userSettings'
 import { iconProps } from '../assets/icons'
@@ -320,6 +321,7 @@ export default function MyPage() {
       await api.delete('/me/account')
       if (user?.email) {
         try {
+          clearPendingDump(user.email)
           clearDraft(user.email)
           clearResultDraft(user.email)
         } catch {

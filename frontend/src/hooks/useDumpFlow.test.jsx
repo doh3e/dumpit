@@ -20,6 +20,7 @@ vi.mock('../utils/announce', () => ({ announce: mocks.announce }))
 
 import useDumpFlow from './useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
+import { PENDING_TTL_MS, readPendingDump } from '../services/brainDumpPending'
 import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
 import { EXTRACT_POLL } from '../services/brainDumpV2'
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../utils/dumpFlow'
@@ -158,6 +159,7 @@ describe('진행', () => {
 
     expect(createCalls()[0][1].rawText).toBe(TEXT)
     expect(readResultDraft(ACCOUNT)).toMatchObject({ dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 })
+    expect(readPendingDump(ACCOUNT)).toBeNull()
     expect(readDraft(ACCOUNT)).toBeNull()
     expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
   })
@@ -319,6 +321,88 @@ describe('실패와 다시 시도', () => {
     expect(createCalls()[1][1].rawText).toBe(TEXT)
     expect(result.current.state.phase).toBe('extracting')
     expect(readResultDraft(ACCOUNT).dumpId).toBe('d2')
+  })
+})
+
+describe('새로고침 뒤 같은 requestId(보내는 중 표식)', () => {
+  async function sendAndLeave(text = TEXT) {
+    const first = mount()
+    await startFlow(first.result, text)
+    first.unmount()
+  }
+
+  it('10분_안에_같은_글로_다시_보내면_같은_requestId', async () => {
+    await sendAndLeave()
+    expect(readPendingDump(ACCOUNT)).toMatchObject({ requestId: requestIds()[0], startedAt: NOW.getTime() })
+
+    vi.setSystemTime(NOW.getTime() + PENDING_TTL_MS - 1000)
+    respond('create', ok(classified(), 200))
+    const { result } = mount()
+    await startFlow(result, `${TEXT}\n`)
+
+    expect(requestIds()).toHaveLength(2)
+    expect(requestIds()[1]).toBe(requestIds()[0])
+    expect(result.current.state.phase).toBe('extracting')
+    expect(readPendingDump(ACCOUNT)).toBeNull()
+  })
+
+  it('글이_다르면_새_requestId', async () => {
+    await sendAndLeave()
+    const { result } = mount()
+    await startFlow(result, `${TEXT} 하나 더`)
+
+    expect(requestIds()[1]).not.toBe(requestIds()[0])
+    expect(readPendingDump(ACCOUNT).requestId).toBe(requestIds()[1])
+  })
+
+  it('10분이_지난_표식은_쓰지_않는다', async () => {
+    await sendAndLeave()
+    vi.setSystemTime(NOW.getTime() + PENDING_TTL_MS + 1000)
+    const { result } = mount()
+    await startFlow(result)
+
+    expect(requestIds()[1]).not.toBe(requestIds()[0])
+  })
+
+  it('표식이_있어도_REQUEST_ID_REUSED면_새_id로_다시_보낸다', async () => {
+    await sendAndLeave()
+    respond('create', fail(409, { code: 'REQUEST_ID_REUSED' }), ok(classified(), 201))
+    const { result } = mount()
+    await startFlow(result)
+    expect(requestIds()[1]).toBe(requestIds()[0])
+    expect(result.current.state.error.kind).toBe('requestIdReused')
+
+    await act(async () => { result.current.retry() })
+    await flush()
+
+    expect(requestIds()).toHaveLength(3)
+    expect(requestIds()[2]).not.toBe(requestIds()[0])
+    expect(result.current.state.phase).toBe('extracting')
+  })
+
+  it('시간_초과는_표식을_남기고_서버가_답한_실패는_지운다', async () => {
+    respond('create', reject({ code: 'ECONNABORTED' }), fail(504, {}))
+    const { result } = mount()
+    await startFlow(result)
+    expect(readPendingDump(ACCOUNT)?.requestId).toBe(requestIds()[0])
+    await act(async () => { result.current.retry() })
+    await flush()
+    expect(readPendingDump(ACCOUNT)?.requestId).toBe(requestIds()[0])
+
+    respond('create', fail(502, { code: 'AI_CLASSIFY_FAILED', refunded: true }))
+    await act(async () => { result.current.retry() })
+    await flush()
+    expect(readPendingDump(ACCOUNT)).toBeNull()
+  })
+
+  it('다시_보내도_표식의_시작_시각은_처음_보낸_때다', async () => {
+    respond('create', reject({ code: 'ERR_NETWORK' }))
+    const { result } = mount()
+    await startFlow(result)
+    vi.setSystemTime(NOW.getTime() + 60_000)
+    await act(async () => { result.current.retry() })
+    await flush()
+    expect(readPendingDump(ACCOUNT).startedAt).toBe(NOW.getTime())
   })
 })
 
@@ -581,6 +665,8 @@ describe('정리와 버리기', () => {
 
     expect(extractCalls()).toHaveLength(0)
     expect(readResultDraft(ACCOUNT)).toBeNull()
+    // jsdom은 localStorage를 쓸 때마다 storage 이벤트용 0ms 타이머를 건다. 그것만 흘려보내고 막대 타이머가 남았는지 센다.
+    await act(async () => { vi.advanceTimersByTime(1) })
     expect(vi.getTimerCount()).toBe(0)
   })
 
