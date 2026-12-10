@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fitXY라야 드로어블 경계가 뷰 크기가 되어 <bitmap tileMode="repeat"> 타일이 뷰 전체로 반복된다. 다른 scaleType은 타일 한 장 크기로 그린다 -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_pattern"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY" />
