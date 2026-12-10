@@ -29,19 +29,28 @@ class OpenAiServiceImplTest {
     }
 
     @Test
-    void gpt5_계열은_temperature_대신_reasoning_effort_minimal을_쓴다() {
+    void gpt6_계열은_temperature_없이_reasoning_effort_none을_쓴다() {
         Map<String, Object> body = OpenAiServiceImpl.chatRequestBody(
-                "gpt-5-mini", "system prompt", "user prompt", Map.of("type", "json_object"));
+                "gpt-6.1-terra", "none", "system prompt", "user prompt", Map.of("type", "json_object"));
 
         assertThat(body).doesNotContainKey("temperature");
-        assertThat(body.get("reasoning_effort")).isEqualTo("minimal");
-        assertThat(body.get("model")).isEqualTo("gpt-5-mini");
+        assertThat(body.get("reasoning_effort")).isEqualTo("none");
+        assertThat(body.get("model")).isEqualTo("gpt-6.1-terra");
+    }
+
+    @Test
+    void 설정한_reasoning_effort는_그대로_전달된다() {
+        Map<String, Object> body = OpenAiServiceImpl.chatRequestBody(
+                "gpt-6-luna", "low", "system prompt", "user prompt", Map.of("type", "json_object"));
+
+        assertThat(body.get("reasoning_effort")).isEqualTo("low");
+        assertThat(body).doesNotContainKey("temperature");
     }
 
     @Test
     void gpt4_계열은_기존대로_temperature_0_3을_쓴다() {
         Map<String, Object> body = OpenAiServiceImpl.chatRequestBody(
-                "gpt-4o-mini", "system prompt", "user prompt", Map.of("type", "json_object"));
+                "gpt-4o-mini", "none", "system prompt", "user prompt", Map.of("type", "json_object"));
 
         assertThat(body.get("temperature")).isEqualTo(0.3);
         assertThat(body).doesNotContainKey("reasoning_effort");
