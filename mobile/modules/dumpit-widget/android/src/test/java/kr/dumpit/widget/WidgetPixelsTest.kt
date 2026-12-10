@@ -34,6 +34,8 @@ class WidgetPixelsTest {
         assertEquals(48f * 3 / 2.625f, dotPhraseWidthDp("w_p_complete", 12f, 2.625f), 0.001f)
         assertEquals(111f * 4 / 3f, dotPhraseWidthDp("w_p_empty", 15f, 3f), 0.001f)
         assertEquals(0f, dotPhraseWidthDp("w_p_없음", 12f, 3f), 0f)
+        assertEquals(16f, dotPhraseHeightDp("w_p_complete", 12f, 2.625f), 0.001f)
+        assertEquals(14f * 2 / 1.5f, dotPhraseHeightDp("w_p_complete", 12f, 1.5f), 0.001f)
         assertEquals(32f * 5 / 2.625f, dotImageSizeDp(32, 64f, 2.625f), 0.001f)
         assertEquals(64f, dotImageSizeDp(32, 64f, 3f), 0.001f)
     }

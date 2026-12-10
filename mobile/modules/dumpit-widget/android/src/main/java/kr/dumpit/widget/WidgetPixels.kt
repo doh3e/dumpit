@@ -22,6 +22,9 @@ internal fun fitScale(k: Int, gridWidthPx: Int, maxWidthPx: Float): Int =
 internal fun dotPhraseWidthDp(res: String, targetDp: Float, density: Float): Float =
     (WidgetAssets.PHRASES[res]?.first ?: 0) * crispScale(targetDp, WidgetAssets.GALMURI_EM, density) / density
 
+internal fun dotPhraseHeightDp(res: String, targetDp: Float, density: Float): Float =
+    (WidgetAssets.PHRASES[res]?.second ?: 0) * crispScale(targetDp, WidgetAssets.GALMURI_EM, density) / density
+
 /** DotImage가 그리는 한 변 */
 internal fun dotImageSizeDp(gridPx: Int, baseDp: Float, density: Float): Float =
     gridPx * crispScale(baseDp, gridPx, density) / density

@@ -49,6 +49,7 @@ import androidx.glance.unit.ColorProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
+import kotlin.math.max
 
 const val DEEPLINK_HOME = "dumpit:///"
 const val DEEPLINK_POMODORO = "dumpit:///pomodoro"
@@ -82,6 +83,7 @@ private val BIG_CHECK_BOX = 40.dp
 private val BIG_CHECK_DROP_W = 36.dp
 private val BIG_CHECK_DROP_H = 4.dp
 private val BIG_CHECK_LABEL_GAP = 6.dp
+private val BIG_CHECK_LABEL_H = 15.dp
 private val ROW_PAD_H = 2.dp
 private val ROW_GAP = 8.dp
 private val ROW_CHECK_BOX = 20.dp
@@ -152,6 +154,29 @@ internal fun orbitPlanetRes(planet: String): String =
 internal fun bigCheckWidthDp(density: Float): Float =
     maxOf(WIDGET_TOUCH_SIZE.value, dotPhraseWidthDp(COMPLETE_RES, COMPLETE_DP, density))
 
+// 시안 체크 열 65 = 틀 40 + 받침 4 + 사이 6 + 글자 15. 정수배 글자가 15보다 높게 그려지는 밀도(1.5·2.5·2.625 등)에서는
+// 사이를 줄여 열 높이를 지킨다 — 열이 높아지면 TODAY_HERO_H를 넘어 궤도선 아래가 잘린다
+internal fun bigCheckLabelGapDp(density: Float): Float {
+    val overflow = max(0f, dotPhraseHeightDp(COMPLETE_RES, COMPLETE_DP, density) - BIG_CHECK_LABEL_H.value)
+    return max(0f, BIG_CHECK_LABEL_GAP.value - overflow)
+}
+
+internal fun bigCheckColumnHeightDp(density: Float): Float =
+    BIG_CHECK_BOX.value + BIG_CHECK_DROP_H.value + bigCheckLabelGapDp(density) +
+        dotPhraseHeightDp(COMPLETE_RES, COMPLETE_DP, density)
+
+/**
+ * 첫 composition 보완은 themeJsonForRender와 같은 이유다. 오늘 키는 로그아웃해도 지우지 않고 로그아웃 스냅샷으로
+ * 덮으므로(clearWidgetMirrors) 보완값이 옛 로그인 화면을 되살리지 않는다. 뽀모도로 키는 로그아웃에서 지워지므로
+ * 같은 보완을 쓰면 끝난 집중이 히어로로 돌아온다 — 쓰지 않는다.
+ */
+internal fun todaySnapshotForRender(currentStateJson: String?, startupJson: String?): TodaySnapshot? =
+    TodaySnapshot.from(currentStateJson ?: startupJson)
+
+/** 줄이 그리는 시각 글자(hhmm)와 같은 형식으로 읽는다 */
+internal fun rowOpenDescription(task: WidgetTask): String =
+    task.deadline?.let { "${task.title}, ${hhmm(it)} 마감, 열기" } ?: "${task.title} 열기"
+
 /** rightColumnDp가 0이면 오른쪽 열과 사이 간격이 없다(로그인) */
 internal fun heroTextMaxWidthDp(innerWidthDp: Float, rightColumnDp: Float): Float {
     val chrome = HERO_FRAME * 2 + HERO_PAD_START + HERO_PAD_END
@@ -202,7 +227,7 @@ class TodayTasksWidget : GlanceAppWidget() {
             // 생존 중 스테일해질 수 있다(실기기 확정 버그). remember로 감싸지 말 것 — 감싸면 다시
             // 스테일해진다.
             val state = currentState<Preferences>()
-            val snapshot = TodaySnapshot.from(state[WidgetStore.TODAY_STATE_KEY])
+            val snapshot = todaySnapshotForRender(state[WidgetStore.TODAY_STATE_KEY], latest)
             // mode="system"일 때만 쓰이는 기기 다크 여부 — 런처 프로세스가 아니라 이 앱 리소스
             // 설정을 본다(위젯 호스트는 앱 컨텍스트를 상속한다).
             val systemDark = (LocalContext.current.resources.configuration.uiMode and
@@ -251,13 +276,20 @@ private fun TodayContent(
                     is TodayPresentation.Ready -> {
                         val view = presentation.view
                         TodayHero(view, showDoneNextLine(effective), innerWidthDp, p, home)
-                        Spacer(GlanceModifier.defaultWeight())
-                        TodayOrbit(
-                            view,
-                            snapshot?.startHour ?: DEFAULT_START_HOUR,
-                            snapshot?.endHour ?: DEFAULT_END_HOUR,
-                            now, theme, innerWidthDp, compact = short,
-                        )
+                        // 새로고침 칸은 히어로와 줄을 뺀 남는 높이 전부다 — compact 궤도선(42)만으로는 48에 모자란다(삼성 4×2 Short)
+                        Box(
+                            modifier = GlanceModifier.defaultWeight().fillMaxWidth()
+                                .semantics { contentDescription = "오늘 할 일 새로고침" }
+                                .clickable(actionRunCallback<RefreshTodayAction>()),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            TodayOrbit(
+                                view,
+                                snapshot?.startHour ?: DEFAULT_START_HOUR,
+                                snapshot?.endHour ?: DEFAULT_END_HOUR,
+                                now, theme, innerWidthDp, compact = short,
+                            )
+                        }
                         val rows = (layout as? TodayLayout.Regular)?.let { todayRows(view, it.rows, now) }.orEmpty()
                         if (rows.isNotEmpty()) TodayRows(rows, innerWidthDp, p, home)
                     }
@@ -350,7 +382,7 @@ private fun BigCheck(view: TodayView, widthDp: Float, p: WPalette) {
             DotImage("w_m_check", 12, 24f, tone(mixColor(p.accentFill, p.card, CHECK_MARK_OPACITY)))
         }
         Box(modifier = GlanceModifier.size(BIG_CHECK_DROP_W, BIG_CHECK_DROP_H).background(tone(p.accentDrop))) {}
-        Spacer(GlanceModifier.height(BIG_CHECK_LABEL_GAP))
+        Spacer(GlanceModifier.height(bigCheckLabelGapDp(widgetDensity()).dp))
         DotPhrase(COMPLETE_RES, COMPLETE_DP, tone(p.accentText))
     }
 }
@@ -369,10 +401,7 @@ private fun TodayOrbit(
     val density = widgetDensity()
     val layout = layoutOrbit(view.today, view.hotId, now, startHour, endHour, innerWidthDp, density, compact)
     val bitmap = OrbitBitmap.draw(context, layout, OrbitColors.from(theme.palette), orbitPlanetRes(theme.planetSuffix))
-    ExactBitmap(
-        bitmap, density,
-        GlanceModifier.semantics { contentDescription = "오늘 할 일 새로고침" }.clickable(actionRunCallback<RefreshTodayAction>()),
-    )
+    ExactBitmap(bitmap, density, GlanceModifier)
 }
 
 @Composable
@@ -403,7 +432,7 @@ private fun TodayRow(task: WidgetTask, innerWidthDp: Float, p: WPalette, home: A
             Spacer(GlanceModifier.width(ROW_GAP))
             Box(
                 modifier = GlanceModifier.defaultWeight().fillMaxHeight()
-                    .semantics { contentDescription = "${task.title} 열기" }.clickable(home),
+                    .semantics { contentDescription = rowOpenDescription(task) }.clickable(home),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(task.title, maxLines = 1, style = TextStyle(fontSize = 14.sp, color = ColorProvider(p.fg)))

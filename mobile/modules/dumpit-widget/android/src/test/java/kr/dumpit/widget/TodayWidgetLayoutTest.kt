@@ -58,6 +58,41 @@ class TodayWidgetLayoutTest {
     }
 
     @Test
+    fun `Short 새로고침 칸은 남는 높이를 다 써서 삼성 4×2에서도 48 이상이다`() {
+        val samsung = effectiveWidgetSize(size(423, 179), 0.8f)
+        assertEquals(TodayLayout.Short, todayLayoutFor(samsung))
+        assertTrue(ORBIT_H_COMPACT < WIDGET_TOUCH_SIZE)
+        assertTrue(samsung.height - TODAY_PAD_V_SHORT * 2 - TODAY_HERO_H >= WIDGET_TOUCH_SIZE)
+    }
+
+    @Test
+    fun `큰 체크 열은 어느 밀도에서도 시안 65를 넘지 않는다`() {
+        listOf(1f, 1.5f, 2f, 2.25f, 2.5f, 2.625f, 2.75f, 3f, 3.5f, 4f).forEach { d ->
+            assertTrue("d=$d ${bigCheckColumnHeightDp(d)}", bigCheckColumnHeightDp(d) <= 65f + 0.001f)
+        }
+        assertEquals(6f, bigCheckLabelGapDp(3f), 0.001f)
+        assertEquals(5f, bigCheckLabelGapDp(2.625f), 0.001f)
+        assertEquals(6f - (14f * 2 / 1.5f - 15f), bigCheckLabelGapDp(1.5f), 0.001f)
+        assertEquals(65f, bigCheckColumnHeightDp(1.5f), 0.001f)
+    }
+
+    @Test
+    fun `첫 그림은 상태에 오늘 키가 없을 때만 세션 시작 때 읽은 스냅샷을 쓴다`() {
+        val stored = snap(listOf(t(1, "2026-12-09T17:00"))).toJson()
+        val current = snap(listOf(t(2, "2026-12-09T18:00"))).toJson()
+        assertEquals("1", todaySnapshotForRender(null, stored)?.tasks?.single()?.taskId)
+        assertEquals("2", todaySnapshotForRender(current, stored)?.tasks?.single()?.taskId)
+        assertEquals(false, todaySnapshotForRender(loggedOutJson(0L), stored)?.loggedIn)
+        assertNull(todaySnapshotForRender(null, null))
+    }
+
+    @Test
+    fun `줄 읽기 이름은 그리는 시각 글자와 같은 형식의 마감을 넣는다`() {
+        assertEquals("헬스장 가기, 09:05 마감, 열기", rowOpenDescription(t(1, "2026-12-09T09:05", title = "헬스장 가기")))
+        assertEquals("헬스장 가기 열기", rowOpenDescription(t(1, null, title = "헬스장 가기")))
+    }
+
+    @Test
     fun `궤도선 높이 상수는 궤도선 비트맵 높이와 같다`() {
         fun height(compact: Boolean) = layoutOrbit(emptyList(), null, now, 9, 22, 226f, 1f, compact).heightPx
         assertEquals(ORBIT_H.value.toInt(), height(compact = false))
