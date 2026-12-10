@@ -41,15 +41,18 @@ public class OpenAiServiceImpl implements OpenAiService {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final String model;
+    private final String reasoningEffort;
 
     public OpenAiServiceImpl(
             @Value("${openai.api-key:}") String apiKey,
-            @Value("${openai.model:gpt-5-mini}") String model,
+            @Value("${openai.model:gpt-6.1-terra}") String model,
+            @Value("${openai.reasoning-effort:none}") String reasoningEffort,
             ObjectMapper objectMapper) {
 
         log.info("Initializing OpenAI service with model [{}], api key configured: [{}]", model, !apiKey.isBlank());
 
         this.model = model;
+        this.reasoningEffort = reasoningEffort;
         this.objectMapper = objectMapper;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.openai.com/v1")
@@ -425,19 +428,19 @@ public class OpenAiServiceImpl implements OpenAiService {
         );
     }
 
-    static Map<String, Object> chatRequestBody(String model, String systemPrompt, String userPrompt,
-                                               Map<String, Object> responseFormat) {
+    static Map<String, Object> chatRequestBody(String model, String reasoningEffort, String systemPrompt,
+                                               String userPrompt, Map<String, Object> responseFormat) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt),
                 Map.of("role", "user", "content", userPrompt)
         ));
-        if (model.startsWith("gpt-5")) {
-            // gpt-5 계열은 temperature 커스텀 값을 지원하지 않음
-            body.put("reasoning_effort", "minimal");
-        } else {
+        if (model.startsWith("gpt-4")) {
+            // 추론 모델(gpt-5·gpt-6·o*)은 temperature 커스텀 값을 400으로 거부한다
             body.put("temperature", 0.3);
+        } else {
+            body.put("reasoning_effort", reasoningEffort);
         }
         body.put("response_format", responseFormat);
         return body;
@@ -448,7 +451,7 @@ public class OpenAiServiceImpl implements OpenAiService {
     }
 
     private String callChatApi(String userPrompt, String systemPrompt, Map<String, Object> responseFormat) {
-        Map<String, Object> body = chatRequestBody(model, systemPrompt, userPrompt, responseFormat);
+        Map<String, Object> body = chatRequestBody(model, reasoningEffort, systemPrompt, userPrompt, responseFormat);
 
         try {
             String raw = restClient.post()
