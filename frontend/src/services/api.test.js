@@ -49,6 +49,30 @@ describe('API 응답 interceptor', () => {
   })
 })
 
+describe('silent 요청', () => {
+  const originalAdapter = api.defaults.adapter
+  afterEach(() => { api.defaults.adapter = originalAdapter })
+
+  const fail = (config) => {
+    api.defaults.adapter = (cfg) => Promise.reject({ config: cfg, response: { status: 503, data: {} } })
+    return api.get('/tasks', config)
+  }
+
+  it('silent는 5xx여도 토스트를 띄우지 않고, 일반 요청은 띄운다', async () => {
+    const handler = vi.fn()
+    window.addEventListener(TEST_TOAST_EVENT, handler)
+    await expect(fail({ silent: true })).rejects.toMatchObject({ response: { status: 503 } })
+    expect(handler).not.toHaveBeenCalled()
+    await expect(fail()).rejects.toBeTruthy()
+    expect(handler).toHaveBeenCalledTimes(1)
+    window.removeEventListener(TEST_TOAST_EVENT, handler)
+  })
+
+  it('silent 요청의 오류는 isErrorToasted가 거짓이다', () => {
+    expect(isErrorToasted({ response: { status: 503 }, config: { url: '/tasks', silent: true } })).toBe(false)
+  })
+})
+
 describe('isErrorToasted', () => {
   it('인터셉터가 알리는 403·5xx만 참이다 — 응답 없음·다른 4xx·/auth/me·캘린더 권한 안내는 호출부 몫', () => {
     expect(isErrorToasted({ response: { status: 503 }, config: { url: '/tasks/1' } })).toBe(true)

@@ -298,4 +298,43 @@ describe('MyPage', () => {
     await act(async () => { resolveAuto({ data: overdueList }) })
     expect(screen.queryByText('밀린 일')).not.toBeInTheDocument()
   })
+
+  it('완료 PATCH가 끝난 뒤 후속 통계 조회를 기다리는 사이에 도착한 옛 자동 갱신도 버린다', async () => {
+    const overdueTask = { taskId: 5, title: '밀린 일', deadline: '2026-12-01T10:00:00' }
+    const base = mocks.get.getMockImplementation()
+    mocks.get.mockImplementation((url, ...rest) => (url === '/tasks/overdue' ? Promise.resolve({ data: [overdueTask] }) : base(url, ...rest)))
+    renderPage()
+    await screen.findByText('밀린 일')
+    let resolveAuto
+    let resolveStats
+    let statsCalls = 0
+    mocks.get.mockImplementation((url, ...rest) => {
+      if (url === '/tasks/overdue') return new Promise((resolve) => { resolveAuto = resolve })
+      if (url === '/me/stats') {
+        statsCalls += 1
+        if (statsCalls === 2) return new Promise((resolve) => { resolveStats = resolve })
+      }
+      return base(url, ...rest)
+    })
+    let resolvePatch
+    mocks.patch.mockImplementationOnce(() => new Promise((resolve) => { resolvePatch = resolve }))
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    fireEvent.click(screen.getByRole('button', { name: '완료' }))
+    await act(async () => { resolvePatch({ data: {} }) })
+    await waitFor(() => expect(resolveStats).toBeTypeOf('function'))
+
+    await act(async () => { resolveAuto({ data: [overdueTask] }) })
+    expect(screen.queryByText('밀린 일')).not.toBeInTheDocument()
+    await act(async () => { resolveStats({ data: stats }) })
+  })
+
+  it('자동 갱신 요청은 silent로 보낸다', async () => {
+    renderPage()
+    await screen.findByText('루틴 기록')
+    mocks.get.mockClear()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    const calls = mocks.get.mock.calls
+    expect(calls.map(([url]) => url).sort()).toEqual(['/me/routine-stats', '/me/stats', '/tasks/overdue'])
+    expect(calls.every(([, config]) => config?.silent === true)).toBe(true)
+  })
 })

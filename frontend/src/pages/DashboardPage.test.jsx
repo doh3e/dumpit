@@ -385,6 +385,31 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('checkbox', { name: '장보기 완료' })).not.toBeInTheDocument()
   })
 
+  it('수정 모달이 열려 있는 동안 자동 갱신은 반영하지 않고, 닫으면 바로 따라잡는다', async () => {
+    renderPage(planningOf(), planningOf({ today: [REPORT, GROCERY, { ...DENTIST, taskId: 9, title: '새로 생긴 일', deadline: at(0, 21) }] }))
+    await heroRegion()
+    const planningCalls = () => mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning').length
+    const row = screen.getByRole('checkbox', { name: '보고서 마감 완료' }).closest('.task-row')
+    fireEvent.click(within(row).getByRole('button', { name: '수정' }))
+    const dialog = screen.getByRole('dialog', { name: '일정 수정' })
+
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(planningCalls()).toBe(1)
+    expect(screen.queryByRole('checkbox', { name: '새로 생긴 일 완료' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+    expect(await screen.findByRole('checkbox', { name: '새로 생긴 일 완료' })).toBeInTheDocument()
+    expect(planningCalls()).toBe(2)
+  })
+
+  it('자동 갱신 요청은 silent로 보낸다', async () => {
+    renderPage(planningOf(), planningOf())
+    await heroRegion()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    const autoCall = mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning')[1]
+    expect(autoCall[1]).toEqual({ silent: true })
+  })
+
   it('처음 불러오기 실패는 상자 없는 글자로 알린다', async () => {
     planningQueue = []
     mocks.get.mockImplementation((url) => (url === '/dashboard/planning' ? Promise.reject(new Error('down')) : handleGet(url)))

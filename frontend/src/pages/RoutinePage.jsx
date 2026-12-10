@@ -111,7 +111,7 @@ export default function RoutinePage() {
   // 폼(form·editingId)은 목록과 따로라 갱신이 덮지 않는다. 실패하면 있던 목록을 그대로 둔다.
   const refreshQuietly = useCallback(() => {
     const token = guard.begin()
-    return api.get('/routines')
+    return api.get('/routines', { silent: true })
       .then((res) => { if (!guard.isStale(token)) setRoutines(res.data) })
       .catch(() => {})
   }, [guard])

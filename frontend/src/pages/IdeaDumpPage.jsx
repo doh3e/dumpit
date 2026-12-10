@@ -253,11 +253,11 @@ export default function IdeaDumpPage() {
 
   // 선택한 아이디어가 바뀌면 아래 효과가 detailForm을 서버 값으로 덮으므로, 수정 중(isDirty)에는 자동 갱신을 통째로 건너뛴다.
   const isDirtyRef = useRef(false)
-  isDirtyRef.current = isDirty
+  useEffect(() => { isDirtyRef.current = isDirty }, [isDirty])
   const refreshQuietly = useCallback(() => {
     if (isDirtyRef.current) return Promise.resolve()
     const token = guard.begin()
-    return api.get('/ideas')
+    return api.get('/ideas', { silent: true })
       .then((res) => {
         if (guard.isStale(token) || isDirtyRef.current || !Array.isArray(res.data)) return
         setIdeas(res.data)

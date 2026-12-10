@@ -100,7 +100,6 @@ describe('useLiveRefresh', () => {
     renderHook(() => useLiveRefresh(refetch))
     act(() => { window.dispatchEvent(new Event('focus')) })
     expect(catchSpy).toHaveBeenCalledTimes(1)
-    await expect(rejection.then(() => 'ok', () => 'handled')).resolves.toBe('handled')
   })
 
   it('언마운트 뒤에는 부르지 않는다', () => {

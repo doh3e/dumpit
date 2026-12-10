@@ -208,7 +208,7 @@ describe('IdeaDumpPage', () => {
     expect(await screen.findByRole('button', { name: /다른 기기에서 바꾼 제목/ })).toBeInTheDocument()
   })
 
-  it('수정 중인 폼이 있으면 자동 갱신을 건너뛰어 입력을 지키고, 저장하면 다시 받는다', async () => {
+  it('수정 중인 폼이 있으면 자동 갱신을 건너뛰어 입력을 지킨다', async () => {
     renderPage()
     await waitFor(() => expect(screen.getByRole('textbox', { name: '아이디어 제목' })).toHaveValue('첫 번째 아이디어'))
     const title = screen.getByRole('textbox', { name: '아이디어 제목' })

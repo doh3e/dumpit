@@ -23,10 +23,12 @@ export function getApiErrorMessage(error, fallback = '요청을 처리하지 못
   return fallback
 }
 
+// config.silent 요청(자동 갱신)은 인터셉터가 알리지 않으므로 항상 거짓이다.
 // 아래 인터셉터가 이미 알림을 띄우는 오류인지. 호출부는 이 판정으로 같은 오류를 두 번 알리지 않는다.
 export function isErrorToasted(error) {
   const status = error?.response?.status
   const url = error?.config?.url || ''
+  if (error?.config?.silent) return false
   const isCalendarActionRequired = url.includes('/calendar/events')
     && ['CALENDAR_PERMISSION_REQUIRED', 'GOOGLE_CALENDAR_RECONNECT_REQUIRED']
       .includes(error?.response?.data?.code)

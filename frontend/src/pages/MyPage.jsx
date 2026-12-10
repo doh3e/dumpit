@@ -211,7 +211,7 @@ export default function MyPage() {
   const [routineStats, setRoutineStats] = useState(null)
   const [guard] = useState(createMutationGuard)
   const periodRef = useRef(routinePeriod)
-  periodRef.current = routinePeriod
+  useEffect(() => { periodRef.current = routinePeriod }, [routinePeriod])
   const bioRef = useRef(null)
   const aiMemoryRef = useRef(null)
   const sliderDrag = useDragScroll()
@@ -249,9 +249,9 @@ export default function MyPage() {
     const period = periodRef.current
     const live = () => !guard.isStale(token)
     return Promise.all([
-      api.get('/me/stats').then((r) => { if (live()) setStats(r.data) }).catch(() => {}),
-      api.get('/tasks/overdue').then((r) => { if (live()) setOverdue(r.data) }).catch(() => {}),
-      api.get('/me/routine-stats', { params: { period } })
+      api.get('/me/stats', { silent: true }).then((r) => { if (live()) setStats(r.data) }).catch(() => {}),
+      api.get('/tasks/overdue', { silent: true }).then((r) => { if (live()) setOverdue(r.data) }).catch(() => {}),
+      api.get('/me/routine-stats', { params: { period }, silent: true })
         .then((r) => { if (live() && periodRef.current === period) setRoutineStats(r.data) })
         .catch(() => {}),
     ])
@@ -297,7 +297,11 @@ export default function MyPage() {
     setCompletingTask(taskId)
     guard.bump()
     try {
-      await api.patch(`/tasks/${taskId}`, { status: 'DONE' })
+      try {
+        await api.patch(`/tasks/${taskId}`, { status: 'DONE' })
+      } finally {
+        guard.bump()
+      }
       setOverdue((prev) => prev.filter((t) => t.taskId !== taskId))
       const res = await api.get('/me/stats')
       setStats(res.data)
@@ -305,7 +309,6 @@ export default function MyPage() {
     } catch (err) {
       alert(getApiErrorMessage(err, '완료 처리에 실패했어요.'))
     } finally {
-      guard.bump()
       setCompletingTask(null)
     }
   }

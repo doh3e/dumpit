@@ -49,6 +49,18 @@ export default function Layout() {
       })
   }, [user])
 
+  // 자동 갱신은 조용히, 실패하면 있던 목록을 둔다(명시적 조회는 위 fetchTasks가 비운다).
+  const refreshQuietly = useCallback(() => {
+    if (!user) return Promise.resolve()
+    return api.get('/dashboard/planning', { silent: true })
+      .then((res) => {
+        const data = res.data || {}
+        setTasks(Array.isArray(data.tasks) ? data.tasks : [])
+        setFocusRecommendation(data.focusRecommendations?.[0] || null)
+      })
+      .catch(() => {})
+  }, [user])
+
   useEffect(() => {
     if (!user) {
       setTasks([])
@@ -66,7 +78,7 @@ export default function Layout() {
     return () => window.removeEventListener('dumpit:tasks-updated', fetchTasks)
   }, [fetchTasks, user])
 
-  useLiveRefresh(fetchTasks, { enabled: !!user })
+  useLiveRefresh(refreshQuietly, { enabled: !!user })
 
   useEffect(() => {
     if (!localStorage.getItem(HELP_SEEN_KEY)) {

@@ -98,7 +98,7 @@ export default function DashboardPage() {
   const calendarHeadingId = useId()
   const [guard] = useState(createMutationGuard)
   const modalOpenRef = useRef(false)
-  modalOpenRef.current = showAddModal || editingTask != null
+  useEffect(() => { modalOpenRef.current = showAddModal || editingTask != null }, [showAddModal, editingTask])
 
   useEffect(() => subscribeUserSettings(setSettings), [])
 
@@ -133,7 +133,7 @@ export default function DashboardPage() {
   const refreshQuietly = useCallback(() => {
     if (modalOpenRef.current) return Promise.resolve()
     const token = guard.begin()
-    return api.get('/dashboard/planning')
+    return api.get('/dashboard/planning', { silent: true })
       .then((res) => {
         if (guard.isStale(token) || modalOpenRef.current) return
         applyPlanning(res)
@@ -153,10 +153,10 @@ export default function DashboardPage() {
 
   // 타이머(사이드바·모바일 팝업)가 IN_PROGRESS 전환 후 쏘는 이벤트 — 뱃지·섹션 갱신
   useEffect(() => {
-    const handler = () => fetchTasks()
+    const handler = () => { guard.bump(); fetchTasks() }
     window.addEventListener('dumpit:tasks-updated', handler)
     return () => window.removeEventListener('dumpit:tasks-updated', handler)
-  }, [fetchTasks])
+  }, [guard, fetchTasks])
 
   // 집중 타이머가 도는 동안 히어로가 그 태스크를 보여준다
   const [pomodoroFocus, setPomodoroFocusState] = useState(getPomodoroFocus)
@@ -395,7 +395,7 @@ export default function DashboardPage() {
               {/* 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 — TaskListCard의 mt-[6px] + TabStrip 스크롤러 h-11(2.75rem)
                   가운데 36px 띠와 같은 식이다(기본 글자 크기에서 10px). 둘 중 하나를 바꾸면 여기도 바꾼다 */}
               <div className="mt-[calc(6px_+_(2.75rem_-_36px)_/_2)]">
-                <MiniCalendar tasks={taskList} syncKey={syncKey} onTaskAdded={fetchTasks} />
+                <MiniCalendar tasks={taskList} syncKey={syncKey} onTaskAdded={() => { guard.bump(); return fetchTasks() }} />
               </div>
             </section>
           </div>
@@ -404,7 +404,7 @@ export default function DashboardPage() {
 
       {showAddModal && (
         <AddTaskModal
-          onClose={() => setShowAddModal(false)}
+          onClose={() => { setShowAddModal(false); modalOpenRef.current = false; refreshQuietly() }}
           onCreated={() => { guard.bump(); setShowAddModal(false); fetchTasks() }}
         />
       )}
@@ -412,7 +412,7 @@ export default function DashboardPage() {
       {editingTask && (
         <EditTaskModal
           task={editingTask}
-          onClose={() => setEditingTask(null)}
+          onClose={() => { setEditingTask(null); modalOpenRef.current = false; refreshQuietly() }}
           onUpdated={handleTaskUpdated}
           onStickerChange={handleStickerChange}
         />
