@@ -55,6 +55,12 @@ export function retryCopy({ failedStage, error }: { failedStage: FailedStage | n
   return { label: '다시 시도', note };
 }
 
+/** 단계 라벨 낭독에 덧붙일 문장(useDumpFlow announceDetail). 이 블록이 라벨 아래 보이는 안내와 같은 글이다. */
+export function spokenDetail(state: { phase: FlowPhase; failedStage: FailedStage | null; error: FlowError | null }): string | null {
+  if (state.phase === 'refunded' || state.phase === 'expired') return STOPPED_MESSAGE[state.phase];
+  return state.phase === 'error' ? retryCopy(state).note : null;
+}
+
 type Props = {
   phase: FlowPhase;
   filled: number;
@@ -74,8 +80,8 @@ type Props = {
 
 /**
  * 처리·오류·환불·만료 블록(시안 B2·B6·B7). 값은 useDumpFlow의 state에서 온다.
- * 단계 낭독은 useDumpFlow가 라벨로 하므로 로그에는 낭독 영역을 두지 않는다.
- * 라벨에 없는 환불·만료 문구와 다시 시도 안내만 낭독 영역으로 알린다.
+ * 낭독은 useDumpFlow가 라벨에 spokenDetail을 붙여 한 번에 한다. 이 블록에는 낭독 영역을 두지 않는다 —
+ * 막 그려진 낭독 영역은 TalkBack이 읽지 않을 수 있고, 읽으면 같은 말을 두 번 한다.
  */
 export default function DumpProcess({
   phase, filled, warn, lines, label, sprite, reduceMotion, retry, onRetry, onRestart, keptText = '', canAfford = true,
@@ -95,13 +101,7 @@ export default function DumpProcess({
         <View testID="dump-process" style={styles.block}>
           {planet}
           {bar}
-          <Text
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-            style={[styles.stopped, { color: colors.fg, fontFamily: fonts.displayBold }]}
-          >
-            {STOPPED_MESSAGE[phase]}
-          </Text>
+          <Text style={[styles.stopped, { color: colors.fg, fontFamily: fonts.displayBold }]}>{STOPPED_MESSAGE[phase]}</Text>
           <PixelButton label={`처음부터 다시 (${AI_COSTS.BRAIN_DUMP}점)`} onPress={onRestart} disabled={!canAfford} block />
           {!canAfford ? (
             <Text style={[styles.note, { color: colors.warnText, fontFamily: fonts.bodyBold }]}>{NO_USAGE_NOTICE}</Text>
@@ -145,13 +145,7 @@ export default function DumpProcess({
         <View style={styles.retry}>
           <PixelButton label={retry.label} onPress={onRetry} block />
           {retry.note ? (
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={[styles.note, { color: colors.sub, fontFamily: fonts.body }]}
-            >
-              {retry.note}
-            </Text>
+            <Text style={[styles.note, { color: colors.sub, fontFamily: fonts.body }]}>{retry.note}</Text>
           ) : null}
         </View>
       ) : null}

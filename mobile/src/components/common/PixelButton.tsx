@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 import PixelFrame from './PixelFrame';
@@ -11,13 +12,15 @@ type Props = {
   accessibilityLabel?: string;
   /** 칸 너비 전체를 쓴다 */
   block?: boolean;
+  /** 글 뒤에 붙는 도트 아이콘(시안 pxbtn의 ▶) */
+  icon?: ReactNode;
 };
 
 const LINE = 16;
 const PAD_V = 8;
 const BAND_MIN = LINE + PAD_V * 2;
 
-export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block }: Props) {
+export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block, icon }: Props) {
   const { colors, fonts } = useTheme();
   const inactive = disabled || busy;
   return (
@@ -29,11 +32,14 @@ export default function PixelButton({ label, onPress, disabled, busy, accessibil
       style={[styles.target, block && styles.block]}
     >
       <PixelFrame color={colors.accentFill} style={{ opacity: disabled ? 0.5 : 1 }}>
-        <View style={[styles.band, { backgroundColor: colors.accentFill }]}>
+        <View style={[styles.band, icon ? styles.withIcon : null, { backgroundColor: colors.accentFill }]}>
           {busy ? (
             <ActivityIndicator color={colors.onAccent} />
           ) : (
-            <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: colors.onAccent }}>{label}</Text>
+            <>
+              <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: colors.onAccent }}>{label}</Text>
+              {icon}
+            </>
           )}
         </View>
       </PixelFrame>
@@ -46,4 +52,5 @@ const styles = StyleSheet.create({
   target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center' },
   block: { alignSelf: 'stretch' },
   band: { minHeight: BAND_MIN, paddingVertical: PAD_V, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  withIcon: { flexDirection: 'row', gap: 6 },
 });

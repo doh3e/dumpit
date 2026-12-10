@@ -14,6 +14,9 @@ export const HOME = {
 /** stackHeader: 탭바 없는 쌓인 화면(brain-dump)의 ← + 제목 머리줄(시안 dump_v1 .phone .hdr) */
 export const SHELL = { statusBar: 28, tabBar: 56, gestureBar: 16, strip: 51, screenH: 780, stackHeader: 56 } as const;
 
+/** brain-dump 쌓인 화면(시안 dump_v1 .phone .hdr 여백 0 10 0 4, .pc 여백 4 16 0). 첫 화면 계산(테스트)과 스타일이 같은 값을 쓴다. */
+export const DUMP_SCREEN = { headerLeft: 4, headerRight: 10, bodyTop: 4, bodyX: 16 } as const;
+
 /** 히어로가 가장 클 때(제목 2줄·마감·설명 모두 있음)의 높이 */
 export function heroMaxHeight(): number {
   return 2 * HOME.heroPad + HOME.heroLabelLine + HOME.heroGap + 2 * HOME.heroTitleLine

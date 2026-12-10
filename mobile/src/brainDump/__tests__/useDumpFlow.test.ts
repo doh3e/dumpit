@@ -11,7 +11,7 @@ import { invalidateAfterAi } from '../../query/hooks';
 import { readDraft, writeDraft } from '../draft';
 import { BAR_TICK_MS, EXTRACT_WINDOW_MS } from '../flow';
 import { toClientItems } from '../items';
-import { PENDING_TTL_MS, readPendingDump } from '../pending';
+import { PENDING_PREFIX, PENDING_TTL_MS, readPendingDump } from '../pending';
 import { clearResultDraft, readResultDraft, writeResultDraft } from '../resultDraft';
 import { DRAFT_WRITE_DELAY_MS, isFreeResend, useDumpFlow, type DumpFlow, type DumpFlowOptions } from '../useDumpFlow';
 
@@ -1107,6 +1107,60 @@ describe('정리와 버리기', () => {
     await flush();
     expect(aiUsed).toHaveBeenCalledTimes(2);
     expect(result.current.state.phase).toBe('input');
+  });
+
+  describe('v2 성공 뒤 보내는 중 표식을 지우는 사이', () => {
+    // 표식 지우기(AsyncStorage.removeItem)를 붙잡아 그 사이에 로그아웃·떠나기를 끼운다.
+    // 저장소 목은 jest.fn이라 spyOn이 같은 함수를 돌려준다 — 구현만 바꿨다가 되돌린다.
+    const remove = AsyncStorage.removeItem as unknown as jest.Mock;
+    const original = remove.getMockImplementation();
+    let gate: ReturnType<typeof deferred<void>>;
+    beforeEach(() => {
+      gate = deferred<void>();
+      remove.mockImplementation((key: string) => (key.startsWith(PENDING_PREFIX)
+        ? gate.promise.then(() => AsyncStorage.multiRemove([key]))
+        : AsyncStorage.multiRemove([key])));
+    });
+    afterEach(() => {
+      remove.mockImplementation(original);
+    });
+
+    it('로그아웃이_지운_결과_초안을_되살리지_않는다', async () => {
+      respond('create', ok(classified(), 201));
+      const { result, unmount } = await mount();
+      await startFlow(result);
+      // AuthContext.signOut과 같은 순서: 계정이 바뀌어 화면이 내려간 뒤 결과 초안을 지운다
+      unmount();
+      await clearResultDraft(ACCOUNT);
+      await act(async () => { gate.resolve(); });
+      await flush();
+      expect(await storedDraft()).toBeNull();
+      expect(extractCalls()).toHaveLength(0);
+    });
+
+    it('화면만_떠났으면_결과_초안이_남아_다시_열면_이_덤프로_이어진다', async () => {
+      respond('create', ok(classified(), 201));
+      const { result, unmount } = await mount();
+      await startFlow(result);
+      unmount();
+      await act(async () => { gate.resolve(); });
+      await flush();
+      expect(await storedDraft()).toMatchObject({ dumpId: 'd1' });
+      expect(await storedPending()).toBeNull();
+    });
+  });
+
+  it('announceDetail은_단계_라벨과_한_번에_알린다', async () => {
+    respond('create', ok(classified(), 201));
+    respond('extract', fail(502, { code: 'AI_EXTRACT_FAILED', attemptsLeft: 1, refunded: false }));
+    const { result } = await mount({
+      announceDetail: (state) => (state.phase === 'error' ? `덧붙임 ${state.failedStage}` : null),
+    });
+    await startFlow(result);
+    expect(result.current.state.phase).toBe('error');
+    expect(announced).toHaveBeenLastCalledWith('정리하다 멈췄어요. 덧붙임 extract');
+    expect(announced).not.toHaveBeenCalledWith('정리하다 멈췄어요');
+    expect(announced).toHaveBeenCalledWith('정리하는 중');
   });
 
   it('기다리는_중_reset은_대기를_멈추고_타이머를_남기지_않는다', async () => {

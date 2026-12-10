@@ -1,830 +1,549 @@
+/* global __dirname */
 const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const {
-  Alert,
-  BackHandler,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-} = require('react-native');
+const { AccessibilityInfo, BackHandler, PixelRatio, ScrollView, StyleSheet, Text, TextInput } = require('react-native');
+const { readFileSync } = require('fs');
 
 let mockTheme;
-let mockAiUsage;
-let mockHardwareBackHandler;
-let mockUserEmail;
-let mockWindowWidth = 320;
-let mockWindowHeight = 800;
-const mockSubmitBrainDump = jest.fn();
-const mockConfirmBrainDump = jest.fn();
-const mockToastShow = jest.fn();
-const mockToastError = jest.fn();
+let mockUser;
+let mockUsage;
+let mockBackHandler;
 const mockRouterBack = jest.fn();
 const mockAnnounce = jest.fn();
 const mockInvalidateAfterAi = jest.fn();
-const mockInvalidateQueries = jest.fn();
-const mockReadDraft = jest.fn();
-const mockWriteDraft = jest.fn();
-const mockClearDraft = jest.fn();
+const mockAnim = { repeats: 0 };
 
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => ({ width: mockWindowWidth, height: mockWindowHeight, scale: 1, fontScale: 1 }),
-}));
-
-jest.mock('../theme/useTheme', () => ({
-  useTheme: () => mockTheme,
-}));
-jest.mock('@react-native-community/datetimepicker', () => 'DateTimePicker');
-jest.mock('../api/brainDump', () => ({
-  submitBrainDump: (...args) => mockSubmitBrainDump(...args),
-  confirmBrainDump: (...args) => mockConfirmBrainDump(...args),
-}));
-jest.mock('../auth/AuthContext', () => ({
-  useAuth: () => ({ me: mockUserEmail ? { email: mockUserEmail } : null }),
-}));
-jest.mock('../brainDump/draft', () => ({
-  readDraft: (...args) => mockReadDraft(...args),
-  writeDraft: (...args) => mockWriteDraft(...args),
-  clearDraft: (...args) => mockClearDraft(...args),
-}));
-jest.mock('../api/client', () => ({
-  getApiErrorMessage: (error) => error.message,
-}));
-jest.mock('../a11y/announce', () => ({
-  announce: (...args) => mockAnnounce(...args),
-}));
-jest.mock('../components/retro/ToastProvider', () => ({
-  useToast: () => ({ show: mockToastShow, error: mockToastError }),
-}));
+jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
+jest.mock('../api/client', () => ({ api: { post: jest.fn(), get: jest.fn() } }));
+jest.mock('../auth/AuthContext', () => ({ useAuth: () => ({ me: mockUser }) }));
 jest.mock('../query/hooks', () => ({
-  useAiUsage: () => ({ data: mockAiUsage }),
+  useAiUsage: () => ({ data: mockUsage }),
   invalidateAfterAi: (...args) => mockInvalidateAfterAi(...args),
 }));
-jest.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
-}));
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
+jest.mock('../a11y/announce', () => ({ announce: (...args) => mockAnnounce(...args) }));
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
-  router: { back: mockRouterBack },
+  router: { back: (...args) => mockRouterBack(...args) },
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 780, scale: 1, fontScale: 1 }),
+}));
+jest.mock('../components/shop/PixelSprite', () => ({ PixelSprite: 'PixelSprite' }));
 jest.mock('react-native-reanimated', () => {
-  const ReactNative = require('react-native');
+  const ReactActual = jest.requireActual('react');
   return {
     __esModule: true,
-    default: { View: ReactNative.View },
-    Easing: { linear: 'linear' },
-    cancelAnimation: jest.fn(),
+    default: { View: 'AnimatedView' },
+    useSharedValue: (initial) => ReactActual.useRef({ value: initial }).current,
     useAnimatedStyle: (factory) => factory(),
-    useReducedMotion: () => false,
-    useSharedValue: (value) => ({ value }),
-    withDelay: (_delay, value) => value,
-    withRepeat: (value) => value,
-    withTiming: (value) => value,
+    withTiming: (toValue, config) => ({ toValue, config }),
+    withDelay: (delayMs, animation) => ({ delayMs, animation }),
+    withSequence: (...steps) => ({ steps }),
+    withRepeat: (animation, reps) => {
+      mockAnim.repeats += 1;
+      return { animation, reps };
+    },
+    cancelAnimation: () => {},
   };
 });
 
+const asyncStorageModule = require('@react-native-async-storage/async-storage');
+const AsyncStorage = asyncStorageModule.default ?? asyncStorageModule;
+const { api } = require('../api/client');
+const { DUMP_TIMEOUTS } = require('../api/brainDump');
+const { readDraft, writeDraft } = require('../brainDump/draft');
+const { readPendingDump, textHash, writePendingDump } = require('../brainDump/pending');
+const { readResultDraft, writeResultDraft } = require('../brainDump/resultDraft');
 const { composeTheme } = require('../theme/compose');
-const { contrastRatio } = require('../theme/contrast');
-const { BG_SKINS } = require('../theme/skins');
 const { resolveFonts } = require('../theme/typography');
-const { Chip } = require('../components/retro/Chip');
+const { DUMP_SCREEN, SHELL } = require('../layout/homeMetrics');
 const { RetroBadge } = require('../components/retro/RetroBadge');
-const { RetroButton } = require('../components/retro/RetroButton');
-const { RetroCard } = require('../components/retro/RetroCard');
+const { default: SegmentBar } = require('../components/common/SegmentBar');
+const { default: PixelGlyph } = require('../components/common/PixelGlyph');
+const { default: FloatingPlanet, PLANET_STAGE, planetStage } = require('../components/brainDump/FloatingPlanet');
+const { default: DumpProcess, NO_USAGE_NOTICE, PROCESS, STOPPED_MESSAGE } = require('../components/brainDump/DumpProcess');
+const { DUMP_TEXT_LIMIT, INPUT_HINT, OVER_NOTICE } = require('../components/brainDump/DumpInput');
 const BrainDumpScreen = require('../../app/brain-dump').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
-jest.useFakeTimers();
-Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
 
-const RESULT = {
-  dumpId: 'local-dump',
-  tasks: [
-    {
-      taskId: null,
-      title: '발표 준비',
-      description: '슬라이드 초안',
-      aiPriorityScore: 0.8,
-      category: 'WORK',
-      deadline: '2030-09-13T16:00:00',
-      estimatedMinutes: 90,
-    },
-    {
-      taskId: null,
-      title: '장보기',
-      description: null,
-      aiPriorityScore: 0.4,
-      category: 'CHORE',
-      deadline: null,
-      estimatedMinutes: 20,
-    },
-    {
-      taskId: null,
-      title: '빨래',
-      description: null,
-      aiPriorityScore: 0.2,
-      category: 'CHORE',
-      deadline: '2030-09-12T22:00:00',
-      estimatedMinutes: 30,
-    },
-  ],
-};
+const CASES_PATH = `${__dirname}/../../../backend/src/test/resources/dump-v2/dump-item-cases.json`;
+const { mock } = JSON.parse(readFileSync(CASES_PATH, 'utf8'));
+const ACCOUNT = 'me@example.com';
+const TEXT = mock.text;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-function setTheme(scheme = 'light', equipments = null, highContrast = false) {
-  mockTheme = {
-    ...composeTheme(scheme, equipments, { highContrast }),
-    fonts: resolveFonts(false),
-    scheme,
-  };
+const classified = (over = {}) => ({
+  dumpId: 'd1',
+  stage: 'CLASSIFIED',
+  text: TEXT,
+  segments: mock.segments,
+  extractAttempts: 0,
+  createdAt: mock.now,
+  ...over,
+});
+const extracted = { dumpId: 'd1', stage: 'EXTRACTED', items: mock.items, truncated: false };
+const ok = (data, status = 200) => ({ status, data });
+const httpError = (status, data) => ({ isAxiosError: true, response: { status, data } });
+// 거절은 요청 때 만든다 — 미리 만들어 두면 처리기가 붙기 전에 unhandled rejection이 된다.
+const fail = (status, data) => () => Promise.reject(httpError(status, data));
+
+// 경로별로 응답을 줄 세운다. 줄이 비면 끝나지 않는 요청이다.
+let routes;
+function respond(name, ...results) {
+  routes[name].push(...results);
+}
+function next(name, arg) {
+  const result = routes[name].shift();
+  if (result === undefined) return new Promise(() => {});
+  if (typeof result === 'function') return result(arg);
+  return Promise.resolve(result);
+}
+const postCalls = (match) => api.post.mock.calls.filter(([url]) => match(url));
+const createCalls = () => postCalls((url) => url === '/brain-dump/v2');
+const extractCalls = () => postCalls((url) => url.endsWith('/extract'));
+
+function setTheme(scheme = 'light') {
+  mockTheme = { ...composeTheme(scheme, null, { highContrast: false }), fonts: resolveFonts(false), scheme };
 }
 
+// AsyncStorage와 요청 사슬이 모두 끝나도록 마이크로태스크를 넉넉히 돌린다.
+const flush = () => act(async () => {
+  for (let i = 0; i < 100; i += 1) await Promise.resolve();
+});
+
+let trees;
+/** 그린 직후(저장소 읽기 전) 모습을 first로 남기고, 복원이 끝날 때까지 기다린다. */
 async function renderScreen() {
   let tree;
-  await act(async () => {
+  act(() => {
     tree = create(<BrainDumpScreen />);
   });
-  return tree;
+  trees.push(tree);
+  const first = { texts: texts(tree.root), inputs: inputs(tree).length };
+  await flush();
+  return { tree, first };
 }
-
-function input(tree) {
-  return tree.root.find(
-    (node) => node.type === TextInput && node.props.accessibilityLabel === '브레인 덤프 내용',
-  );
-}
-
-function control(tree, label, role = 'button') {
-  return tree.root.find(
-    (node) => node.props.accessibilityRole === role
-      && node.props.accessibilityLabel === label
-      && typeof node.props.style === 'function',
-  );
-}
-
-function controlStyle(node, pressed = false) {
-  return StyleSheet.flatten(node.props.style({ pressed }));
-}
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return { promise, resolve, reject };
-}
-
-async function changeText(tree, value) {
-  await act(async () => input(tree).props.onChangeText(value));
-}
-
-async function analyze(tree) {
-  await act(async () => control(tree, 'AI 분석').props.onPress());
-  await act(async () => jest.runOnlyPendingTimers());
-}
-
 async function unmount(tree) {
-  await act(async () => tree.unmount());
+  trees = trees.filter((t) => t !== tree);
+  act(() => tree.unmount());
+  await flush();
 }
 
-beforeEach(() => {
+const flat = (node) => {
+  const style = typeof node.props.style === 'function' ? node.props.style({ pressed: false }) : node.props.style;
+  return StyleSheet.flatten(style) || {};
+};
+const textOf = (node) => [].concat(node.props.children)
+  .map((c) => (typeof c === 'string' || typeof c === 'number' ? String(c) : (c && c.props ? textOf(c) : '')))
+  .join('');
+const texts = (root) => root.findAllByType(Text).filter((n) => !(n.parent && n.parent.type === Text)).map(textOf);
+const textNode = (root, value) => root.findAllByType(Text).find((n) => textOf(n) === value);
+const inputs = (tree) => tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '쏟아내기');
+const byTestId = (root, id) => root.findAll((n) => typeof n.type === 'string' && n.props.testID === id);
+// Pressable은 memo라 타입으로 못 찾는다 — 같은 role·onPress를 가진 조상-자손 중 가장 바깥만 고른다
+function pressables(root, match) {
+  const hit = (n) => typeof n.type !== 'string' && 'onPress' in n.props && match(n);
+  return root.findAll((n) => hit(n) && !(n.parent && hit(n.parent)));
+}
+const button = (tree, label) => pressables(tree.root, (n) => n.props.accessibilityLabel === label)[0];
+const logLines = (tree) => byTestId(tree.root, 'dump-log-line').map((n) => n.props.accessibilityLabel);
+
+async function type(tree, value) {
+  await act(async () => inputs(tree)[0].props.onChangeText(value));
+  await flush();
+}
+async function press(tree, label) {
+  const target = button(tree, label);
+  expect(target).toBeDefined();
+  expect(target.props.onPress).toBeDefined();
+  await act(async () => target.props.onPress());
+  await flush();
+}
+const disabled = (node) => node.props.accessibilityState?.disabled === true;
+
+beforeEach(async () => {
+  jest.useFakeTimers({ now: new Date(mock.now) });
   setTheme();
-  mockAiUsage = { used: 0, limit: 100, remaining: 100, resetAt: '2026-09-13T00:00:00' };
-  mockSubmitBrainDump.mockReset();
-  mockConfirmBrainDump.mockReset();
-  mockToastShow.mockReset();
-  mockToastError.mockReset();
+  mockUser = { email: ACCOUNT, equipments: {} };
+  mockUsage = { used: 0, limit: 100, remaining: 100, resetAt: '2026-12-11T00:00:00' };
+  mockBackHandler = null;
+  mockAnim.repeats = 0;
   mockRouterBack.mockReset();
   mockAnnounce.mockReset();
   mockInvalidateAfterAi.mockReset();
-  mockInvalidateQueries.mockReset().mockResolvedValue(undefined);
-  mockUserEmail = 'a@example.com';
-  mockWindowWidth = 320;
-  mockWindowHeight = 800;
-  jest.setSystemTime(new Date('2026-09-14T00:00:00.000Z'));
-  mockReadDraft.mockReset().mockResolvedValue(null);
-  mockWriteDraft.mockReset().mockImplementation(async (_account, rawText) => (
-    rawText ? { version: 1, rawText, updatedAt: 1 } : null
-  ));
-  mockClearDraft.mockReset().mockResolvedValue(undefined);
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  trees = [];
+  routes = { create: [], extract: [], get: [] };
+  api.post.mockReset();
+  api.get.mockReset();
+  api.post.mockImplementation((url, body, config) => {
+    if (url === '/brain-dump/v2') return next('create', { body, config });
+    if (url.endsWith('/extract')) return next('extract', { url, config });
+    return Promise.reject(new Error(`예상 밖 요청 ${url}`));
+  });
+  api.get.mockImplementation((url) => next('get', url));
+  await AsyncStorage.clear();
+  jest.spyOn(PixelRatio, 'get').mockReturnValue(2.625);
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-    mockHardwareBackHandler = handler;
+    mockBackHandler = handler;
     return { remove: jest.fn() };
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  for (const tree of trees) act(() => tree.unmount());
+  trees = [];
+  await flush();
+  jest.clearAllTimers();
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
-describe('브레인 덤프 입력·분석', () => {
-  it('창 크기 변경과 화면 재진입에도 비제어 원문과 분석 0회를 유지한다', async () => {
-    let storedDraft = null;
-    mockReadDraft.mockImplementation(async () => storedDraft);
-    mockWriteDraft.mockImplementation(async (_account, rawText) => {
-      storedDraft = rawText ? { version: 1, rawText, updatedAt: 1 } : null;
-      return storedDraft;
-    });
-    const screen = () => <BrainDumpScreen />;
-    const tree = await renderScreen();
-    const mountedInput = input(tree);
+describe('머리줄', () => {
+  it('제목은_브레인덤프_붙여씀_배지_없음', async () => {
+    const { tree } = await renderScreen();
+    const header = byTestId(tree.root, 'dump-header')[0];
+    expect(flat(header).height).toBe(SHELL.stackHeader);
+    expect(texts(header)).toEqual(['←', '브레인덤프']);
+    expect(texts(tree.root).some((value) => value.includes('브레인 덤프'))).toBe(false);
+    expect(tree.root.findAllByType(RetroBadge)).toHaveLength(0);
 
-    await changeText(tree, '  줄바꿈도\n그대로 남길 원문  ');
-    expect(input(tree)).toBe(mountedInput);
-
-    mockWindowWidth = 1200;
-    await act(async () => tree.update(screen()));
-    expect(StyleSheet.flatten(tree.root.findByType(ScrollView).props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
-    expect(input(tree)).toBe(mountedInput);
-
-    mockWindowWidth = 600;
-    await act(async () => tree.update(screen()));
-    expect(StyleSheet.flatten(tree.root.findByType(ScrollView).props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 16, paddingRight: 16 }));
-    expect(input(tree)).toBe(mountedInput);
-    expect(mockSubmitBrainDump).not.toHaveBeenCalled();
-
-    await unmount(tree);
-    const reopened = await renderScreen();
-    expect(input(reopened).props.defaultValue).toBe('  줄바꿈도\n그대로 남길 원문  ');
-    expect(mockSubmitBrainDump).not.toHaveBeenCalled();
-    await unmount(reopened);
-  });
-
-  it('원문 복구가 끝난 뒤 editor를 한 번만 열고 계정별 7일 범위를 안내한다', async () => {
-    mockReadDraft.mockResolvedValueOnce({ version: 1, rawText: '  복구 원문\n ', updatedAt: 1 });
-    const tree = await renderScreen();
-
-    const restored = input(tree);
-    expect(restored.props.value).toBeUndefined();
-    expect(restored.props.defaultValue).toBe('  복구 원문\n ');
-    expect(mockReadDraft).toHaveBeenCalledWith('a@example.com');
-    expect(tree.root.findAll(
-      (node) => node.type === Text && typeof node.props.children === 'string'
-        && node.props.children.includes('같은 기기의 이 앱에서 계정별로 마지막 수정부터 7일간'),
-    )).toHaveLength(1);
-    const more = control(tree, '초안 저장 범위 자세히');
-    expect(more.props.accessibilityState).toEqual({ expanded: false });
-    expect(controlStyle(more).minHeight).toBeGreaterThanOrEqual(48);
-    expect(tree.root.findAll(
-      (node) => node.type === Text && typeof node.props.children === 'string'
-        && node.props.children.includes('화면 이동·앱 재시작·자동 세션 만료에는 남아 있어요'),
-    )).toHaveLength(0);
-    await act(async () => more.props.onPress());
-    expect(control(tree, '초안 저장 범위 접기').props.accessibilityState).toEqual({ expanded: true });
-    expect(tree.root.findAll(
-      (node) => node.type === Text && typeof node.props.children === 'string'
-        && node.props.children.includes('화면 이동·앱 재시작·자동 세션 만료에는 남아 있어요'),
-    )).toHaveLength(1);
-    expect(tree.root.findAll(
-      (node) => node.type === Text && typeof node.props.children === 'string'
-        && node.props.children.includes('지우기·등록 완료·직접 로그아웃·탈퇴 때 이 앱 초안이 삭제돼요'),
-    )).toHaveLength(1);
-    await unmount(tree);
-  });
-
-  it('입력 직후 원문을 저장하고 같은 editor에서 최신 저장 상태만 표시한다', async () => {
-    const firstWrite = deferred();
-    mockWriteDraft.mockReturnValueOnce(firstWrite.promise);
-    const tree = await renderScreen();
-    const mountedInput = input(tree);
-
-    await changeText(tree, '첫 원문');
-    expect(mockWriteDraft).toHaveBeenCalledWith('a@example.com', '첫 원문');
-    expect(input(tree)).toBe(mountedInput);
-    expect(tree.root.findAll((node) => node.type === Text && node.props.children === '저장 중...')).toHaveLength(1);
-
-    await changeText(tree, '최신 원문');
-    expect(input(tree)).toBe(mountedInput);
-    expect(tree.root.findAll((node) => node.type === Text && node.props.children === '원문 초안 저장됨')).toHaveLength(1);
-    await act(async () => firstWrite.resolve());
-    expect(tree.root.findAll((node) => node.type === Text && node.props.children === '원문 초안 저장됨')).toHaveLength(1);
-    await unmount(tree);
-  });
-
-  it('저장 실패 원인을 노출하지 않고 다음 입력으로 다시 저장할 수 있다', async () => {
-    mockWriteDraft.mockRejectedValueOnce(new Error('민감한 원문 저장 실패'));
-    const tree = await renderScreen();
-    await changeText(tree, '실패 원문');
-    await act(async () => { await Promise.resolve(); });
-
-    expect(tree.root.findAll(
-      (node) => node.type === Text && node.props.children === '이 기기에 저장하지 못했어요',
-    )).toHaveLength(1);
-    expect(mockToastError).not.toHaveBeenCalledWith(expect.stringContaining('민감한'));
-
-    await changeText(tree, '복구 원문');
-    expect(tree.root.findAll((node) => node.type === Text && node.props.children === '원문 초안 저장됨')).toHaveLength(1);
-    await unmount(tree);
-  });
-
-  it('A→B→A 전환 중 늦게 끝난 첫 A 저장소 응답을 현재 A editor에 넣지 않는다', async () => {
-    const oldAccountA = deferred();
-    mockReadDraft
-      .mockReturnValueOnce(oldAccountA.promise)
-      .mockResolvedValueOnce({ version: 1, rawText: 'B 원문', updatedAt: 2 })
-      .mockResolvedValueOnce({ version: 1, rawText: '새 A 원문', updatedAt: 3 });
-    const tree = await renderScreen();
-
-    mockUserEmail = 'b@example.com';
-    await act(async () => tree.update(<BrainDumpScreen />));
-    expect(input(tree).props.defaultValue).toBe('B 원문');
-
-    mockUserEmail = 'a@example.com';
-    await act(async () => tree.update(<BrainDumpScreen />));
-    expect(input(tree).props.defaultValue).toBe('새 A 원문');
-
-    await act(async () => oldAccountA.resolve({ version: 1, rawText: '오래된 A 원문', updatedAt: 1 }));
-    expect(input(tree).props.defaultValue).toBe('새 A 원문');
-    await unmount(tree);
-  });
-
-  it('계정 전환 뒤 늦은 AI 응답을 새 계정 화면과 사용량에 반영하지 않는다', async () => {
-    const oldAnalysis = deferred();
-    mockSubmitBrainDump.mockReturnValueOnce(oldAnalysis.promise);
-    const tree = await renderScreen();
-    await changeText(tree, 'A 원문');
-    await act(async () => { void control(tree, 'AI 분석').props.onPress(); await Promise.resolve(); });
-
-    mockUserEmail = 'b@example.com';
-    mockReadDraft.mockResolvedValueOnce({ version: 1, rawText: 'B 원문', updatedAt: 2 });
-    await act(async () => tree.update(<BrainDumpScreen />));
-    expect(input(tree).props.defaultValue).toBe('B 원문');
-
-    await act(async () => oldAnalysis.resolve(RESULT));
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '발표 준비 선택')).toHaveLength(0);
-    expect(mockInvalidateAfterAi).not.toHaveBeenCalled();
-    await unmount(tree);
-  });
-
-  it('IME 비제어 입력과 refined 평면 표현, 작은 폭 스크롤을 유지한다', async () => {
-    const tree = await renderScreen();
-    const dumpInput = input(tree);
-    const back = control(tree, '뒤로');
-    const scroll = tree.root.findByType(ScrollView);
-    const card = tree.root.findByType(RetroCard);
-    const button = tree.root.findAllByType(RetroButton).find((candidate) => candidate.props.label === 'AI 분석');
-    const cost = tree.root.findByType(RetroBadge);
-    const counter = tree.root.find(
-      (node) => node.type === Text
-        && Array.isArray(node.props.children)
-        && node.props.children.includes(3000),
-    );
-
-    expect(dumpInput.props.maxLength).toBe(3000);
-    expect(dumpInput.props.value).toBeUndefined();
-    expect(dumpInput.props.defaultValue).toBe('');
-    expect(button.props.disabled).toBe(true);
-    expect(cost.props.text).toBe('5점');
-    expect(dumpInput.props.placeholderTextColor).toBe(mockTheme.colors.subOnChip);
-    expect(StyleSheet.flatten(counter.props.style).color).toBe(mockTheme.colors.fg);
-    expect(card.props.appearance).toBe('refined');
-    expect(button.props.appearance).toBe('refined');
-    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
-    expect(tree.root.findByType(KeyboardAvoidingView).props.behavior).toBe('height');
-    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).flexGrow).toBe(1);
-    expect(controlStyle(back).minWidth).toBeGreaterThanOrEqual(48);
-    expect(controlStyle(back).minHeight).toBeGreaterThanOrEqual(48);
-    await unmount(tree);
-  });
-
-  it('분석 중에 정적 토큰·진행 표시를 보이고 실패하면 원문을 복원한다', async () => {
-    const pending = deferred();
-    mockSubmitBrainDump.mockReturnValue(pending.promise);
-    const tree = await renderScreen();
-    await changeText(tree, '실패 후에도 남길 원문');
-
-    await act(async () => {
-      void control(tree, 'AI 분석').props.onPress();
-      await Promise.resolve();
-    });
-
-    const progress = tree.root.find((node) => node.props.accessibilityRole === 'progressbar');
-    expect(progress.props.accessibilityLabel).toBe('브레인 덤프 분석 중');
-    expect(progress.props.accessibilityValue).toEqual({ text: '분석 중' });
-    expect(tree.root.findByProps({ testID: 'brain-dump-loading-token' })).toBeTruthy();
-    expect(tree.root.findByProps({ testID: 'brain-dump-progress-indicator' })).toBeTruthy();
-    expect(tree.root.findByType(RetroCard).props.appearance).toBe('refined');
-
-    await act(async () => pending.reject(new Error('분석 실패')));
-    const restored = input(tree);
-    expect(restored.props.value).toBeUndefined();
-    expect(restored.props.defaultValue).toBe('실패 후에도 남길 원문');
-    expect(mockSubmitBrainDump).toHaveBeenCalledWith('실패 후에도 남길 원문');
-    expect(mockToastError).toHaveBeenCalledWith('분석 실패');
-    await unmount(tree);
-  });
-
-  it('빈 입력과 AI 잔여 4점에서 분석을 차단한다', async () => {
-    mockAiUsage = { used: 96, limit: 100, remaining: 4, resetAt: '2026-09-13T00:00:00' };
-    const tree = await renderScreen();
-
-    expect(control(tree, 'AI 분석').props.disabled).toBe(true);
-    await changeText(tree, '분석할 내용');
-    const blocked = control(tree, 'AI 분석');
-    expect(blocked.props.disabled).toBe(true);
-    await act(async () => blocked.props.onPress());
-    expect(mockSubmitBrainDump).not.toHaveBeenCalled();
-    expect(tree.root.findAll(
-      (node) => node.type === Text && node.props.children === '오늘 AI 점수가 부족해요',
-    )).toHaveLength(1);
-    await unmount(tree);
-  });
-});
-
-describe('브레인 덤프 선택·등록', () => {
-  it('편집·선택 중 창 크기를 바꿔도 editor와 확정 payload를 보존한다', async () => {
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    mockConfirmBrainDump.mockResolvedValue([]);
-    const screen = () => <BrainDumpScreen />;
-    const tree = await renderScreen();
-    await changeText(tree, '편집할 원문');
-    await analyze(tree);
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-    await act(async () => control(tree, '장보기 선택', 'checkbox').props.onPress());
-    await act(async () => control(tree, '빨래 선택', 'checkbox').props.onPress());
-
-    await act(async () => control(tree, '발표 준비 수정').props.onPress());
-    const title = tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목');
-    const minutes = tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '예상 시간(분)');
-    expect(tree.root.findByType(FlatList).props.ListFooterComponent).not.toBeNull();
-    await act(async () => title.props.onChangeText('  편집된 발표  '));
-    await act(async () => control(tree, '일시 지우기').props.onPress());
-    await act(async () => minutes.props.onChangeText('45'));
-
-    mockWindowWidth = 1200;
-    mockWindowHeight = 600;
-    await act(async () => tree.update(screen()));
-    expect(tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목')).toBe(title);
-    expect(control(tree, '발표 준비 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(control(tree, '장보기 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-    expect(control(tree, '빨래 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-    expect(StyleSheet.flatten(tree.root.findByType(require('react-native').FlatList).props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-
-    mockWindowWidth = 600;
-    mockWindowHeight = 400;
-    await act(async () => tree.update(screen()));
-    expect(tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목')).toBe(title);
-    expect(control(tree, '발표 준비 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(control(tree, '장보기 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-    expect(control(tree, '빨래 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-    expect(mockConfirmBrainDump).not.toHaveBeenCalled();
-    const resultStage = tree.root.findByType(KeyboardAvoidingView);
-    const resultList = tree.root.findByType(FlatList);
-    expect(resultStage.props.behavior).toBe('height');
-    expect(resultList.props.removeClippedSubviews).toBe(false);
-    expect(typeof resultStage.props.onLayout).toBe('function');
-    await act(async () => tree.root.findByProps({ testID: 'brain-dump-confirm-bar' }).props.onLayout({
-      nativeEvent: { layout: { height: 100 } },
+    const title = textNode(header, '브레인덤프');
+    expect(flat(title)).toEqual(expect.objectContaining({
+      fontFamily: mockTheme.fonts.displayBold, fontSize: 17, lineHeight: 24,
     }));
-    await act(async () => resultStage.props.onLayout({
-      nativeEvent: { layout: { height: 180 } },
-    }));
-    expect(tree.root.findByType(FlatList)).toBe(resultList);
-    expect(tree.root.findByType(FlatList).props.ListFooterComponent).not.toBeNull();
-    expect(tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목')).toBe(title);
-    expect(control(tree, '발표 준비 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(control(tree, '장보기 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-    expect(control(tree, '빨래 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-
-    await act(async () => resultStage.props.onLayout({
-      nativeEvent: { layout: { height: 500 } },
-    }));
-    expect(tree.root.findByType(FlatList)).toBe(resultList);
-    expect(tree.root.findByType(FlatList).props.ListFooterComponent).not.toBeNull();
-    expect(tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목')).toBe(title);
-
-    await act(async () => control(tree, '적용').props.onPress());
-    expect(control(tree, '편집된 발표 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(tree.root.findByType(FlatList).props.ListFooterComponent).toBeNull();
-    await act(async () => control(tree, '선택한 1개 등록').props.onPress());
-
-    expect(mockConfirmBrainDump).toHaveBeenCalledTimes(1);
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-    expect(mockConfirmBrainDump).toHaveBeenCalledWith('local-dump', [{
-      title: '편집된 발표',
-      description: '슬라이드 초안',
-      priorityScore: 0.8,
-      category: 'WORK',
-      deadline: null,
-      estimatedMinutes: 45,
-    }]);
-    await unmount(tree);
+    const back = button(tree, '뒤로');
+    expect(back.props.accessibilityRole).toBe('button');
+    expect(flat(back)).toEqual(expect.objectContaining({ width: 48, height: 48 }));
   });
 
-  it('체크와 수정은 형제 조작이고 편집값만 적용해 일부 선택 payload로 보낸다', async () => {
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    mockConfirmBrainDump.mockResolvedValue([]);
-    const tree = await renderScreen();
-    await changeText(tree, '편집할 원문');
-    await analyze(tree);
-
-    const checkbox = control(tree, '발표 준비 선택', 'checkbox');
-    const edit = control(tree, '발표 준비 수정');
-    expect(edit.parent).toBe(checkbox.parent);
-    expect(StyleSheet.flatten(edit.props.style({ pressed: false })).minHeight).toBeGreaterThanOrEqual(48);
-    await act(async () => edit.props.onPress());
-    expect(control(tree, '다시 분석').props.disabled).toBe(true);
-    expect(control(tree, '선택한 3개 등록').props.disabled).toBe(true);
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-
-    const title = tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목');
-    const minutes = tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '예상 시간(분)');
-    expect(title.props.value).toBeUndefined();
-    await act(async () => title.props.onChangeText('  다듬은 발표  '));
-    await act(async () => control(tree, '일시 지우기').props.onPress());
-    await act(async () => minutes.props.onChangeText('45'));
-    await act(async () => control(tree, '적용').props.onPress());
-
-    const editedCheckbox = control(tree, '다듬은 발표 선택', 'checkbox');
-    expect(editedCheckbox).toBe(checkbox);
-    expect(editedCheckbox.props.accessibilityState.checked).toBe(true);
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-    await act(async () => control(tree, '장보기 선택', 'checkbox').props.onPress());
-    await act(async () => control(tree, '빨래 선택', 'checkbox').props.onPress());
-    await act(async () => control(tree, '선택한 1개 등록').props.onPress());
-
-    expect(mockConfirmBrainDump).toHaveBeenCalledWith('local-dump', [{
-      title: '다듬은 발표',
-      description: '슬라이드 초안',
-      priorityScore: 0.8,
-      category: 'WORK',
-      deadline: null,
-      estimatedMinutes: 45,
-    }]);
-    await unmount(tree);
-  });
-
-  it('결과 편집 취소는 변경과 API 호출을 버리고 선택을 유지한다', async () => {
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    const tree = await renderScreen();
-    await changeText(tree, '취소할 원문');
-    await analyze(tree);
-
-    await act(async () => control(tree, '발표 준비 수정').props.onPress());
-    const title = tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === '할 일 제목');
-    await act(async () => title.props.onChangeText('버릴 제목'));
-    await act(async () => control(tree, '취소').props.onPress());
-
-    expect(control(tree, '발표 준비 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '버릴 제목 선택')).toHaveLength(0);
-    expect(mockSubmitBrainDump).toHaveBeenCalledTimes(1);
-    expect(mockConfirmBrainDump).not.toHaveBeenCalled();
-    await unmount(tree);
-  });
-
-  it('3개 중 2개만 확정 payload로 보내고 저장 실패 후에도 선택을 유지한다', async () => {
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    const save = deferred();
-    mockConfirmBrainDump.mockReturnValue(save.promise);
-    const tree = await renderScreen();
-    await changeText(tree, '발표를 준비하고 장보고 빨래하기');
-    await analyze(tree);
-
-    expect(mockAnnounce).toHaveBeenCalledWith('분석이 끝났어요. 후보 3개');
-    await act(async () => control(tree, '장보기 선택', 'checkbox').props.onPress());
-
-    const unselected = control(tree, '장보기 선택', 'checkbox');
-    const selected = control(tree, '발표 준비 선택', 'checkbox');
-    const pressed = controlStyle(unselected, true);
-    const selectTitle = tree.root.find(
-      (node) => node.type === Text && node.props.children === 'AI 분석 결과',
-    );
-    const selectHeading = selectTitle.parent;
-    const selectHeader = selectHeading.parent;
-    expect(unselected.props.accessibilityState).toEqual({ checked: false });
-    expect(controlStyle(unselected).opacity).toBe(1);
-    expect(pressed.opacity ?? 1).toBe(1);
-    expect(pressed.backgroundColor).toBe(mockTheme.colors.chip);
-    expect(StyleSheet.flatten(unselected.findByType(RetroCard).props.style).borderColor)
-      .toBe(mockTheme.colors.sub);
-    expect(StyleSheet.flatten(selected.findByType(RetroCard).props.style).borderColor)
-      .toBe(mockTheme.colors.fg);
-    expect(tree.root.findAllByType(RetroCard).every((card) => card.props.appearance === 'refined')).toBe(true);
-    expect(tree.root.findByType(Chip).props.appearance).toBe('refined');
-    expect(tree.root.findAllByType(RetroButton).every((button) => button.props.appearance === 'refined')).toBe(true);
-    expect(tree.root.findAll(
-      (node) => node.type === Text && ['01', '02', '03'].includes(node.props.children),
-    )).toHaveLength(0);
-    expect(StyleSheet.flatten(selectHeader.props.style).flexWrap).toBe('wrap');
-    expect(StyleSheet.flatten(selectHeading.props.style).flexWrap).toBe('wrap');
-
-    await act(async () => {
-      void control(tree, '선택한 2개 등록').props.onPress();
-      await Promise.resolve();
-    });
-    expect(mockConfirmBrainDump).toHaveBeenCalledWith(
-      'local-dump', expect.arrayContaining([
-        expect.objectContaining({ title: '발표 준비' }),
-        expect.objectContaining({ title: '빨래' }),
-      ]),
-    );
-    expect(mockConfirmBrainDump.mock.calls[0][1]).toHaveLength(2);
-    const saving = control(tree, '선택한 2개 등록');
-    expect(saving.props.disabled).toBe(true);
-    await act(async () => saving.props.onPress());
-    expect(mockConfirmBrainDump).toHaveBeenCalledTimes(1);
-
-    await act(async () => save.reject(new Error('저장 실패')));
-    expect(mockToastError).toHaveBeenCalledWith('저장 실패');
-    expect(control(tree, '발표 준비 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(control(tree, '장보기 선택', 'checkbox').props.accessibilityState.checked).toBe(false);
-    expect(control(tree, '빨래 선택', 'checkbox').props.accessibilityState.checked).toBe(true);
-    expect(control(tree, '선택한 2개 등록').props.disabled).toBe(false);
-    expect(mockRouterBack).not.toHaveBeenCalled();
-    await unmount(tree);
-  });
-
-  it('실제 조합 테마에서 결과 본문과 선택 경계 대비를 유지한다', () => {
-    for (const scheme of ['light', 'dark']) {
-      for (const skin of [null, ...Object.keys(BG_SKINS)]) {
-        for (const highContrast of [false, true]) {
-          const { colors } = composeTheme(
-            scheme,
-            skin ? { BACKGROUND: `bg.${skin}` } : null,
-            { highContrast },
-          );
-          expect(contrastRatio(colors.fg, colors.card)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(colors.subOnChip, colors.card)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(colors.sub, colors.bg)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(colors.sub, colors.card)).toBeGreaterThanOrEqual(3);
-          expect(contrastRatio(colors.fg, colors.chip)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(colors.sub, colors.chip)).toBeGreaterThanOrEqual(3);
-        }
-      }
-    }
-  });
-
-  it('등록 성공 뒤 초안 삭제 실패는 재등록하지 않고 성공 이동과 오류 안내를 유지한다', async () => {
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    mockConfirmBrainDump.mockResolvedValue([]);
-    mockClearDraft.mockRejectedValueOnce(new Error('민감한 삭제 오류'));
-    const tree = await renderScreen();
-    await changeText(tree, '등록할 원문');
-    await analyze(tree);
-
-    const add = control(tree, '선택한 3개 등록');
-    await act(async () => add.props.onPress());
-
-    expect(mockConfirmBrainDump).toHaveBeenCalledTimes(1);
-    expect(mockClearDraft).toHaveBeenCalledWith('a@example.com');
-    expect(mockToastError).toHaveBeenCalledWith('할 일은 등록했지만 원문 초안을 지우지 못했어요.');
-    expect(mockToastError.mock.calls.flat().join(' ')).not.toContain('민감한 삭제 오류');
-    expect(mockRouterBack).toHaveBeenCalledTimes(1);
-    expect(control(tree, '선택한 3개 등록').props.disabled).toBe(true);
-    await act(async () => add.props.onPress());
-    expect(mockConfirmBrainDump).toHaveBeenCalledTimes(1);
-    await unmount(tree);
-  });
-
-  it('A→B→A 뒤 끝난 예전 등록 응답은 현재 A 초안을 지우거나 이동하지 않는다', async () => {
-    const confirm = deferred();
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    mockConfirmBrainDump.mockReturnValue(confirm.promise);
-    const tree = await renderScreen();
-    await changeText(tree, '첫 A 원문');
-    await analyze(tree);
-    await act(async () => { void control(tree, '선택한 3개 등록').props.onPress(); await Promise.resolve(); });
-
-    mockUserEmail = 'b@example.com';
-    mockReadDraft.mockResolvedValueOnce({ version: 1, rawText: 'B 원문', updatedAt: 2 });
-    await act(async () => tree.update(<BrainDumpScreen />));
-    mockUserEmail = 'a@example.com';
-    mockReadDraft.mockResolvedValueOnce({ version: 1, rawText: '새 A 원문', updatedAt: 3 });
-    await act(async () => tree.update(<BrainDumpScreen />));
-
-    await act(async () => confirm.resolve([]));
-    expect(mockClearDraft).not.toHaveBeenCalled();
-    expect(input(tree).props.defaultValue).toBe('새 A 원문');
-    expect(mockToastShow).not.toHaveBeenCalled();
-    expect(mockRouterBack).not.toHaveBeenCalled();
-    await unmount(tree);
-  });
-
-  it('같은 계정으로 화면을 다시 연 뒤 끝난 예전 등록 응답은 새 초안을 지우지 않는다', async () => {
-    const confirm = deferred();
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    mockConfirmBrainDump.mockReturnValue(confirm.promise);
-    const first = await renderScreen();
-    await changeText(first, '이전 화면 원문');
-    await analyze(first);
-    await act(async () => { void control(first, '선택한 3개 등록').props.onPress(); await Promise.resolve(); });
-    await unmount(first);
-
-    mockReadDraft.mockResolvedValueOnce({ version: 1, rawText: '다시 연 화면 원문', updatedAt: 4 });
-    const current = await renderScreen();
-    await act(async () => confirm.resolve([]));
-    expect(mockClearDraft).not.toHaveBeenCalled();
-    expect(input(current).props.defaultValue).toBe('다시 연 화면 원문');
-    expect(mockToastShow).not.toHaveBeenCalled();
-    expect(mockRouterBack).not.toHaveBeenCalled();
-    await unmount(current);
-  });
-
-  it('등록 후 조회 갱신 중 화면이 바뀌면 예전 성공 안내와 이동을 실행하지 않는다', async () => {
-    const invalidation = deferred();
-    mockSubmitBrainDump.mockResolvedValue(RESULT);
-    mockConfirmBrainDump.mockResolvedValue([]);
-    mockInvalidateQueries.mockReturnValueOnce(invalidation.promise);
-    const tree = await renderScreen();
-    await changeText(tree, '등록할 원문');
-    await analyze(tree);
-    await act(async () => { void control(tree, '선택한 3개 등록').props.onPress(); await Promise.resolve(); });
-    expect(mockClearDraft).toHaveBeenCalledWith('a@example.com');
-
-    mockUserEmail = 'b@example.com';
-    await act(async () => tree.update(<BrainDumpScreen />));
-    await act(async () => invalidation.resolve());
-    expect(mockToastShow).not.toHaveBeenCalled();
-    expect(mockRouterBack).not.toHaveBeenCalled();
-    await unmount(tree);
-  });
-
-  it('재분석 실패 시 기존 결과와 원문을 보존하고 5점 안내를 유지한다', async () => {
-    mockSubmitBrainDump.mockResolvedValueOnce(RESULT).mockRejectedValueOnce(new Error('재분석 실패'));
-    const tree = await renderScreen();
-    await changeText(tree, '보존할 원문');
-    await analyze(tree);
-
-    await act(async () => control(tree, '다시 분석').props.onPress());
-
-    expect(control(tree, '발표 준비 선택', 'checkbox')).toBeTruthy();
-    expect(tree.root.findAllByType(RetroBadge).some((badge) => badge.props.text === '5점')).toBe(true);
-    expect(mockToastError).toHaveBeenCalledWith('재분석 실패');
-    await unmount(tree);
-  });
-});
-
-describe('브레인 덤프 나가기', () => {
-  it('화면과 하드웨어 뒤로가기는 저장한 원문을 지우지 않고 바로 이동한다', async () => {
-    const tree = await renderScreen();
-    await changeText(tree, '남겨둘 원문');
-
-    await act(async () => control(tree, '뒤로').props.onPress());
-    expect(mockRouterBack).toHaveBeenCalledTimes(1);
-    expect(mockClearDraft).not.toHaveBeenCalled();
-    expect(mockHardwareBackHandler()).toBe(true);
+  it('하드웨어_뒤로와_←는_화면을_떠난다', async () => {
+    const { tree } = await renderScreen();
+    expect(mockBackHandler()).toBe(true);
+    await press(tree, '뒤로');
     expect(mockRouterBack).toHaveBeenCalledTimes(2);
-    expect(mockClearDraft).not.toHaveBeenCalled();
-    await unmount(tree);
+  });
+});
+
+describe('입력', () => {
+  it('입력에_maxLength가_없고_1501자면_버튼_막힘과_한도문구', async () => {
+    const { tree } = await renderScreen();
+    const box = inputs(tree)[0];
+    expect(box.props.maxLength).toBeUndefined();
+    expect(box.props.multiline).toBe(true);
+    expect(texts(tree.root)).toEqual(expect.arrayContaining(['쏟아내기', INPUT_HINT, '0/1,500', '5점']));
+    expect(disabled(button(tree, '정리하기'))).toBe(true);
+    // 시안: 번개 아이콘 비용 칩 + "정리하기 ▶"
+    expect(button(tree, '정리하기').findAllByType(PixelGlyph).map((n) => n.props.name)).toEqual(['play']);
+    const cost = tree.root.findAll((n) => n.props.accessibilityLabel === '비용 5점' && typeof n.type === 'string')[0];
+    expect(cost.findAllByType(PixelGlyph).map((n) => n.props.name)).toEqual(['energy']);
+
+    await type(tree, 'a'.repeat(DUMP_TEXT_LIMIT + 1));
+    const go = button(tree, '정리하기');
+    expect(disabled(go)).toBe(true);
+    expect(go.props.onPress).toBeUndefined();
+    expect(texts(tree.root)).toEqual(expect.arrayContaining([OVER_NOTICE, '1,501/1,500']));
+    expect(texts(tree.root)).not.toContain(INPUT_HINT);
+    expect(flat(textNode(tree.root, '1,501/1,500')).color).toBe(mockTheme.colors.warnText);
+    expect(flat(textNode(tree.root, OVER_NOTICE)).color).toBe(mockTheme.colors.warnText);
+    expect(mockAnnounce).toHaveBeenCalledWith(OVER_NOTICE);
+
+    // 앞뒤 공백은 세지 않는다(서버도 JS trim으로 자른 뒤 1,500을 잰다)
+    await type(tree, `  ${'a'.repeat(DUMP_TEXT_LIMIT)}\n `);
+    expect(disabled(button(tree, '정리하기'))).toBe(false);
+    expect(texts(tree.root)).toEqual(expect.arrayContaining([INPUT_HINT, '1,500/1,500']));
   });
 
-  it('로그아웃으로 화면이 내려간 뒤 캡처된 입력 callback은 초안을 되살리지 않는다', async () => {
-    const tree = await renderScreen();
-    const oldInput = input(tree);
-    const lateInput = oldInput.props.onChangeText;
-    await unmount(tree);
+  it('입력_칸은_비제어이고_쓴_글은_v1_초안에_남는다', async () => {
+    await writeDraft(ACCOUNT, '지난번에 쓰던 글');
+    const { tree, first } = await renderScreen();
+    expect(first.inputs).toBe(0);
+    const box = inputs(tree)[0];
+    expect(box.props.value).toBeUndefined();
+    expect(box.props.defaultValue).toBe('지난번에 쓰던 글');
+    expect(texts(tree.root)).toContain('9/1,500');
 
-    lateInput('늦은 로그아웃 입력');
-
-    expect(mockWriteDraft).not.toHaveBeenCalled();
+    await type(tree, '새로 쓴 글');
+    expect(inputs(tree)[0].props.defaultValue).toBe('지난번에 쓰던 글');
+    expect((await readDraft(ACCOUNT)).rawText).toBe('새로 쓴 글');
   });
 
-  it('지우기 확인 뒤 진행 중 입력을 막고 원문·결과·저장 키를 함께 없앤다', async () => {
-    const clearing = deferred();
-    mockClearDraft.mockReturnValueOnce(clearing.promise);
-    const tree = await renderScreen();
-    await changeText(tree, '지울 원문');
-    const oldInput = input(tree);
+  it('점수가_모자라도_보내는_중_표식과_같은_글이면_막지_않는다', async () => {
+    mockUsage = { used: 100, limit: 100, remaining: 0, resetAt: '2026-12-11T00:00:00' };
+    await writeDraft(ACCOUNT, TEXT);
+    await writePendingDump(ACCOUNT, { requestId: 'r-kept', textHash: textHash(TEXT) });
+    const { tree } = await renderScreen();
+    expect(disabled(button(tree, '정리하기'))).toBe(false);
+    expect(texts(tree.root)).not.toContain(NO_USAGE_NOTICE);
 
-    await act(async () => control(tree, '지우기').props.onPress());
-    const destructive = Alert.alert.mock.calls[0][2].find((button) => button.text === '지우기');
-    await act(async () => { void destructive.onPress(); await Promise.resolve(); });
-    await act(async () => oldInput.props.onChangeText('늦은 입력'));
-    expect(mockWriteDraft).toHaveBeenCalledTimes(1);
-
-    await act(async () => clearing.resolve());
-    expect(mockClearDraft).toHaveBeenCalledWith('a@example.com');
-    expect(input(tree).props.defaultValue).toBe('');
-    await unmount(tree);
+    await type(tree, `${TEXT} 더`);
+    expect(disabled(button(tree, '정리하기'))).toBe(true);
+    expect(texts(tree.root)).toContain(NO_USAGE_NOTICE);
   });
 
-  it('화면이 내려간 뒤 남은 지우기 Alert callback은 새로 연 A 초안을 지우지 않는다', async () => {
+  it('한도_초과_429는_입력으로_돌아와_서버_문구를_진단_태그_없이_보인다', async () => {
+    const message = '오늘 쓸 수 있는 AI 점수를 모두 썼어요.';
+    respond('create', fail(429, { code: 'AI_USAGE_LIMIT_EXCEEDED', error: message }));
+    const { tree } = await renderScreen();
+    await type(tree, TEXT);
+    await press(tree, '정리하기');
+
+    expect(inputs(tree)).toHaveLength(1);
+    expect(inputs(tree)[0].props.defaultValue).toBe(TEXT);
+    expect(texts(tree.root)).toContain(message);
+    expect(texts(tree.root).some((value) => value.includes('[HTTP-'))).toBe(false);
+    expect(mockAnnounce).toHaveBeenCalledWith(message);
+    expect(mockInvalidateAfterAi).toHaveBeenCalled();
+
+    // 글을 고치면 서버 문구를 거둔다
+    await type(tree, `${TEXT}.`);
+    expect(texts(tree.root)).not.toContain(message);
+  });
+});
+
+describe('정리하기', () => {
+  it('정리하기는_requestId와_15초를_덮는_timeout', async () => {
+    let atRequest = null;
+    respond('create', async ({ body }) => {
+      atRequest = { draft: (await readDraft(ACCOUNT))?.rawText, marker: await readPendingDump(ACCOUNT) };
+      return new Promise(() => {});
+    });
+    const { tree } = await renderScreen();
+    // 원문 초안(3,000자)에 못 담던 글도 보내기 전에 보낼 글로 남긴다 — 다시 열어 같은 글이면 같은 requestId다.
+    const typed = `${' '.repeat(3000)}${TEXT}\n`;
+    await type(tree, typed);
+    expect(await readDraft(ACCOUNT)).toBeNull();
+    await press(tree, '정리하기');
+
+    expect(createCalls()).toHaveLength(1);
+    const [, body, config] = createCalls()[0];
+    expect(body).toEqual({ rawText: TEXT, requestId: expect.stringMatching(UUID) });
+    expect(config).toEqual({ timeout: DUMP_TIMEOUTS.create });
+    expect(DUMP_TIMEOUTS.create).toBeGreaterThan(15_000);
+    expect(atRequest.draft).toBe(TEXT);
+    expect(atRequest.marker).toEqual(expect.objectContaining({ requestId: body.requestId, textHash: textHash(TEXT) }));
+  });
+
+  it('두_번_눌러도_요청은_한_번', async () => {
+    const { tree } = await renderScreen();
+    await type(tree, TEXT);
+    const go = button(tree, '정리하기');
+    await act(async () => {
+      go.props.onPress();
+      go.props.onPress();
+    });
+    await flush();
+    expect(createCalls()).toHaveLength(1);
+  });
+
+  it('처리_중_행성_막대_로그', async () => {
+    const created = [];
+    respond('create', () => new Promise((resolve) => created.push(resolve)));
+    const { tree } = await renderScreen();
+    await type(tree, TEXT);
+    await press(tree, '정리하기');
+
+    expect(inputs(tree)).toHaveLength(0);
+    expect(tree.root.findByType(FloatingPlanet).props).toEqual(expect.objectContaining({ state: 'run', reduceMotion: false }));
+    expect(tree.root.findByType(SegmentBar).props).toEqual(expect.objectContaining({ filled: 0, blinkHead: true }));
+    expect(texts(tree.root)).toContain('정리하는 중');
+    expect(logLines(tree)).toEqual(['문장을 나누는 중…']);
+    expect(mockAnnounce).toHaveBeenCalledWith('정리하는 중');
+
+    await act(async () => created[0](ok(classified(), 201)));
+    await flush();
+    expect(extractCalls()).toHaveLength(1);
+    expect(tree.root.findByType(SegmentBar).props.filled).toBe(8);
+    expect(logLines(tree)).toEqual([
+      `문장 ${mock.segments.length}개로 나눴어요`,
+      expect.stringMatching(/^할 일 \d+ · 아이디어 \d+ · 둘 다 \d+$/),
+      '할 일과 아이디어를 뽑는 중…',
+    ]);
+    // 201은 차감했다 — 사용량을 다시 읽는다
+    expect(mockInvalidateAfterAi).toHaveBeenCalledTimes(1);
+    // 정리를 시작한 글은 덤프에 있다 — v1 원문 초안을 비운다
+    expect(await readDraft(ACCOUNT)).toBeNull();
+    expect((await readResultDraft(ACCOUNT)).dumpId).toBe('d1');
+  });
+
+  it('움직임_줄이기면_행성_정적', async () => {
+    AccessibilityInfo.isReduceMotionEnabled.mockResolvedValue(true);
+    const { tree } = await renderScreen();
+    await type(tree, TEXT);
+    await press(tree, '정리하기');
+
+    expect(tree.root.findByType(FloatingPlanet).props).toEqual(expect.objectContaining({ state: 'run', reduceMotion: true }));
+    expect(tree.root.findByType(SegmentBar).props.blinkHead).toBe(false);
+    expect(mockAnim.repeats).toBe(0);
+  });
+
+  it('처리_중_화면을_떠나도_다시_열어_같은_글을_보내면_같은_requestId', async () => {
     const first = await renderScreen();
-    await changeText(first, '이전 화면 원문');
-    await act(async () => control(first, '지우기').props.onPress());
-    const destructive = Alert.alert.mock.calls[0][2].find((button) => button.text === '지우기');
-    await unmount(first);
+    await type(first.tree, TEXT);
+    await press(first.tree, '정리하기');
+    const [, { requestId }] = createCalls()[0];
+    expect(mockBackHandler()).toBe(true);
+    await unmount(first.tree);
 
-    mockReadDraft.mockResolvedValueOnce({ version: 1, rawText: '새로 연 A 원문', updatedAt: 5 });
-    const current = await renderScreen();
-    await act(async () => destructive.onPress());
+    const again = await renderScreen();
+    expect(inputs(again.tree)[0].props.defaultValue).toBe(TEXT);
+    await press(again.tree, '정리하기');
+    expect(createCalls()).toHaveLength(2);
+    expect(createCalls()[1][1].requestId).toBe(requestId);
+  });
+});
 
-    expect(mockClearDraft).not.toHaveBeenCalled();
-    expect(input(current).props.defaultValue).toBe('새로 연 A 원문');
-    await unmount(current);
+describe('오류·환불', () => {
+  async function failFirstExtract() {
+    respond('create', ok(classified(), 201));
+    respond('extract', fail(502, {
+      code: 'AI_EXTRACT_FAILED', error: '항목을 뽑다가 멈췄어요.', attemptsLeft: 1, refunded: false,
+    }));
+    const { tree } = await renderScreen();
+    await type(tree, TEXT);
+    await press(tree, '정리하기');
+    return tree;
+  }
+
+  it('뽑기_실패_다시시도_1번_남음', async () => {
+    const tree = await failFirstExtract();
+    expect(texts(tree.root)).toEqual(expect.arrayContaining(['정리하다 멈췄어요', '다시 시도해도 점수는 그대로예요.']));
+    expect(logLines(tree)[logLines(tree).length - 1]).toBe('항목을 뽑다가 멈췄어요');
+    expect(tree.root.findByType(FloatingPlanet).props.state).toBe('rest');
+    expect(tree.root.findByType(SegmentBar).props.warn).toEqual([9, 20]);
+    // 라벨과 안내를 한 번에 알린다 — 둘을 따로 알리면 TalkBack이 앞 말을 끊는다
+    expect(mockAnnounce).toHaveBeenCalledWith('정리하다 멈췄어요. 다시 시도해도 점수는 그대로예요.');
+    expect(mockAnnounce).not.toHaveBeenCalledWith('정리하다 멈췄어요');
+
+    respond('extract', ok(extracted));
+    await press(tree, '다시 시도 (1번 남음)');
+    expect(extractCalls()).toHaveLength(2);
+    expect(createCalls()).toHaveLength(1);
+  });
+
+  it('두번째_실패_처음부터_다시_5점은_새_requestId', async () => {
+    const tree = await failFirstExtract();
+    const before = mockInvalidateAfterAi.mock.calls.length;
+    respond('extract', fail(410, {
+      code: 'EXTRACT_EXHAUSTED', error: '정리하지 못했어요. 점수는 돌려드렸어요.', refunded: true,
+    }));
+    await press(tree, '다시 시도 (1번 남음)');
+
+    expect(texts(tree.root)).toEqual(expect.arrayContaining([STOPPED_MESSAGE.refunded, '적은 글', TEXT]));
+    expect(tree.root.findByType(SegmentBar).props.warn).toEqual([1, 20]);
+    expect(mockAnnounce).toHaveBeenCalledWith(`정리하다 멈췄어요. ${STOPPED_MESSAGE.refunded}`);
+    // 환불 응답 뒤 사용량을 다시 읽는다
+    expect(mockInvalidateAfterAi.mock.calls.length).toBeGreaterThan(before);
+    // 적은 글이 길 수 있어 환불 블록은 스크롤 안에 있다
+    const body = tree.root.findAllByType(ScrollView).find((s) => s.props.testID === 'dump-body');
+    expect(body.findAllByType(DumpProcess)).toHaveLength(1);
+
+    respond('create', () => new Promise(() => {}));
+    await press(tree, '처음부터 다시 (5점)');
+    expect(createCalls()).toHaveLength(2);
+    const [first, second] = createCalls().map(([, body]) => body);
+    expect(second.rawText).toBe(TEXT);
+    expect(second.requestId).toEqual(expect.stringMatching(UUID));
+    expect(second.requestId).not.toBe(first.requestId);
+  });
+
+  it('환불_뒤_점수가_모자라면_처음부터_다시는_막힌다', async () => {
+    const tree = await failFirstExtract();
+    respond('extract', fail(410, { code: 'EXTRACT_EXHAUSTED', error: '정리하지 못했어요. 점수는 돌려드렸어요.', refunded: true }));
+    await press(tree, '다시 시도 (1번 남음)');
+    mockUsage = { used: 100, limit: 100, remaining: 0, resetAt: '2026-12-11T00:00:00' };
+    await act(async () => tree.update(<BrainDumpScreen />));
+    await flush();
+    expect(disabled(button(tree, '처음부터 다시 (5점)'))).toBe(true);
+    expect(texts(tree.root)).toContain(NO_USAGE_NOTICE);
+  });
+});
+
+describe('복원', () => {
+  beforeEach(async () => {
+    await writeResultDraft(ACCOUNT, { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 });
+  });
+
+  it('복원_EXTRACTING이면_뽑기로_이어진다', async () => {
+    const got = [];
+    respond('get', () => new Promise((resolve) => got.push(resolve)));
+    const { tree, first } = await renderScreen();
+    // 입력 칸을 먼저 그렸다가 바꾸지 않는다
+    expect(first.inputs).toBe(0);
+    expect(first.texts).toContain('불러오는 중이에요.');
+    expect(inputs(tree)).toHaveLength(0);
+    expect(texts(tree.root)).toContain('불러오는 중이에요.');
+
+    await act(async () => got[0](ok(classified({ stage: 'EXTRACTING', extractAttempts: 1 }))));
+    await flush();
+    expect(api.get).toHaveBeenCalledWith('/brain-dump/d1', { timeout: DUMP_TIMEOUTS.create });
+    expect(extractCalls()).toHaveLength(1);
+    expect(createCalls()).toHaveLength(0);
+    expect(logLines(tree)[logLines(tree).length - 1]).toBe('할 일과 아이디어를 뽑는 중…');
+    expect(texts(tree.root)).not.toContain('불러오는 중이에요.');
+  });
+
+  it('복원_CONFIRMED면_입력', async () => {
+    await writeDraft(ACCOUNT, '남아 있던 글');
+    respond('get', ok({ ...classified({ stage: 'CONFIRMED' }), items: mock.items }));
+    const { tree, first } = await renderScreen();
+    expect(first.inputs).toBe(0);
+    expect(inputs(tree)).toHaveLength(1);
+    expect(inputs(tree)[0].props.defaultValue).toBe('남아 있던 글');
+    expect(byTestId(tree.root, 'dump-process')).toHaveLength(0);
+    expect(await readResultDraft(ACCOUNT)).toBeNull();
+  });
+
+  it('복원한_첫_뽑기_실패는_다시시도_1번_남음이고_스스로_다시_뽑지_않는다', async () => {
+    respond('get', ok(classified({ stage: 'EXTRACT_FAILED', extractAttempts: 1 })));
+    const { tree } = await renderScreen();
+    expect(button(tree, '다시 시도 (1번 남음)')).toBeDefined();
+    expect(texts(tree.root)).toContain('다시 시도해도 점수는 그대로예요.');
+    expect(mockAnnounce).toHaveBeenCalledWith('정리하다 멈췄어요. 다시 시도해도 점수는 그대로예요.');
+    await act(async () => jest.advanceTimersByTime(60_000));
+    await flush();
+    expect(extractCalls()).toHaveLength(0);
+  });
+
+  it('복원한_24시간_지난_덤프는_만료와_적은_글', async () => {
+    respond('get', ok(classified({ createdAt: '2026-12-09T08:00:00' })));
+    const { tree } = await renderScreen();
+    expect(texts(tree.root)).toEqual(expect.arrayContaining([STOPPED_MESSAGE.expired, '적은 글', TEXT]));
+    expect(mockAnnounce).toHaveBeenCalledWith(`정리하다 멈췄어요. ${STOPPED_MESSAGE.expired}`);
+    expect(extractCalls()).toHaveLength(0);
+  });
+});
+
+describe('첫 화면', () => {
+  it('360x780에서_로그가_첫화면_안', async () => {
+    // 상태바 + 머리줄 + 본문 위 여백 + 처리 블록(행성 → 라벨 → 막대 → 로그)이 제스처 막대 위에서 끝난다
+    const fold = SHELL.screenH - SHELL.gestureBar;
+    for (const r of [1, 1.25, 1.5, 2, 2.625, 3, 3.5]) {
+      const logBottom = SHELL.statusBar + SHELL.stackHeader + DUMP_SCREEN.bodyTop
+        + PROCESS.top + planetStage(r).height + PLANET_STAGE.overlap
+        + PROCESS.gap + PROCESS.labelLine
+        + PROCESS.gap + PROCESS.cell
+        + PROCESS.gap + PROCESS.logMinHeight;
+      expect(logBottom).toBeLessThanOrEqual(fold);
+    }
+
+    // 위 계산이 그린 화면과 같은 값을 쓰는지 — 머리줄 높이, 본문 위 여백, 본문 첫 요소가 처리 블록
+    const { tree } = await renderScreen();
+    await type(tree, TEXT);
+    await press(tree, '정리하기');
+    expect(flat(byTestId(tree.root, 'dump-header')[0]).height).toBe(SHELL.stackHeader);
+    const body = tree.root.findAllByType(ScrollView).find((s) => s.props.testID === 'dump-body');
+    expect(StyleSheet.flatten(body.props.contentContainerStyle).paddingTop).toBe(DUMP_SCREEN.bodyTop);
+    expect(body.findAllByType(DumpProcess)).toHaveLength(1);
+    const block = byTestId(body, 'dump-process')[0];
+    expect(flat(block).marginTop).toBe(PROCESS.top);
   });
 });

@@ -57,7 +57,15 @@ export type FlowCore = {
   elapsed: number;
 };
 export type FlowState = FlowCore & { filled: number; warn: [number, number] | null; log: LogLine[]; label: string };
-export type DumpFlowOptions = { accountKey: string | null; now?: () => Date };
+export type DumpFlowOptions = {
+  accountKey: string | null;
+  now?: () => Date;
+  /**
+   * 단계 라벨 낭독에 덧붙일 한 문장(다시 시도 안내·환불·만료 문구). 라벨과 한 번에 알린다 —
+   * 따로 알리면 TalkBack이 앞 낭독을 끊거나, 막 그려진 낭독 영역은 아예 읽지 않는다.
+   */
+  announceDetail?: (state: FlowCore) => string | null;
+};
 type ItemsUpdate = ClientItem[] | ((items: ClientItem[]) => ClientItem[]);
 export type DumpFlow = {
   state: FlowState;
@@ -395,8 +403,11 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
     // 화면을 떠난 뒤 온 성공은 버리되 표식은 남긴다 — 같은 글을 다시 보내면 이 덤프를 차감 없이 돌려받는다.
     if (!live(gen, signal)) return;
     pending = null;
+    // 결과 초안 쓰기를 살아 있는 지금 표식 지우기보다 먼저 줄 세운다. 그 뒤 로그아웃이 지우는 초안은 이 쓰기 뒤에 서서
+    // 되살아나지 않고, 화면만 떠났으면 초안이 남아 다시 열 때 이 덤프로 이어 간다(표식은 이미 지웠다).
+    const kept = keepStartedDraft(accountKey, created.view.dumpId);
     await clearPendingDump(accountKey);
-    await keepStartedDraft(accountKey, created.view.dumpId);
+    await kept;
     if (!live(gen, signal)) return;
     await continueFrom(gen, signal, accountKey, created.view, null);
   }
@@ -541,7 +552,7 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, now: fir
  * 결과 임시 저장은 비동기로 읽으므로 계정이 있으면 restoring으로 시작해 초안이 없을 때 input이 된다.
  * @param now 항목 모델·만료 판정·임시 저장이 함께 쓰는 시계다.
  */
-export function useDumpFlow({ accountKey, now = currentTime }: DumpFlowOptions): DumpFlow {
+export function useDumpFlow({ accountKey, now = currentTime, announceDetail }: DumpFlowOptions): DumpFlow {
   const reduced = useReduceMotion();
   const queryClient = useQueryClient();
   const [core, setCore] = useState<FlowCore>(() => ({ ...IDLE, phase: accountKey ? 'restoring' : 'input' }));
@@ -582,11 +593,13 @@ export function useDumpFlow({ accountKey, now = currentTime }: DumpFlowOptions):
   }, [engine, running, reduced, tickMs]);
 
   const label = processLabel(core.phase);
+  const detail = label === '' ? null : announceDetail?.(core) ?? null;
+  const spoken = detail ? `${label}. ${detail}` : label;
   const announcedRef = useRef('');
   useEffect(() => {
-    if (label !== '' && label !== announcedRef.current) announce(label);
-    announcedRef.current = label;
-  }, [label]);
+    if (spoken !== '' && spoken !== announcedRef.current) announce(spoken);
+    announcedRef.current = spoken;
+  }, [spoken]);
 
   const state = useMemo<FlowState>(() => ({
     ...core,

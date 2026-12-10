@@ -1,5 +1,6 @@
-import { api, getApiErrorMessage } from './client';
+import { api } from './client';
 import { isAxiosError } from 'axios';
+import { describeError } from './errors';
 import type { DumpItem, DumpItemsResult, DumpResponse, DumpTaskItem, DumpView } from './types';
 
 /** 확정 요청의 우선순위 필드명은 priorityScore (제안 응답의 aiPriorityScore에서 옮겨 담기) */
@@ -175,9 +176,10 @@ export type ClassifiedDumpError = {
   field?: string;
 };
 
+/** message는 브레인덤프 화면에 그대로 보이는 문구라 진단 태그([HTTP-502/…])를 붙이지 않는다 — 웹과 같은 글이다. */
 export function classifyDumpError(error: unknown): ClassifiedDumpError {
   const data = errorData(error);
-  const result: ClassifiedDumpError = { kind: kindOf(error), message: getApiErrorMessage(error) };
+  const result: ClassifiedDumpError = { kind: kindOf(error), message: describeError(error).message };
   if (data?.attemptsLeft !== undefined) result.attemptsLeft = data.attemptsLeft;
   if (data?.refunded !== undefined) result.refunded = data.refunded;
   if (data?.itemKey !== undefined) result.itemKey = data.itemKey;

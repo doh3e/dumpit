@@ -107,6 +107,16 @@ describe('classifyDumpError', () => {
     expect(classifyDumpError(error).kind).toBe(kind);
   });
 
+  it('화면에_보일_문구에는_진단_태그를_붙이지_않는다', () => {
+    const refunded = '문장을 나누다가 멈췄어요. 점수는 돌려드렸어요.';
+    expect(classifyDumpError(httpError(502, { code: 'AI_CLASSIFY_FAILED', error: refunded, refunded: true })).message)
+      .toBe(refunded);
+    expect(classifyDumpError(httpError(500, { code: 'INTERNAL' })).message)
+      .toBe('서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    expect(classifyDumpError(httpError(504)).message).not.toContain('[');
+    expect(classifyDumpError({ code: 'ERR_NETWORK' }).message).not.toContain('[');
+  });
+
   it('덧붙임_칸과_메시지를_보존한다', () => {
     expect(classifyDumpError(httpError(502, { code: 'AI_EXTRACT_FAILED', attemptsLeft: 1, refunded: false, error: '멈췄어요' })))
       .toEqual({ kind: 'extractFailed', message: '멈췄어요', attemptsLeft: 1, refunded: false });
