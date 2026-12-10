@@ -108,7 +108,6 @@ describe('RetroButton appearance', () => {
     ['primary', 'accentFill', 'onAccent', 'accentFill'],
     ['ghost', 'card', 'fg', 'sub'],
     ['danger', 'card', 'dangerText', 'dangerText'],
-    ['focus', 'accentFill', 'onAccent', 'accentFill'],
   ])('refined %s가 역할별 채움·글자·경계를 사용한다', async (variant, bgKey, fgKey, borderKey) => {
     const tree = await render(
       <RetroButton appearance="refined" variant={variant} label={variant} onPress={() => {}} />,
@@ -118,6 +117,19 @@ describe('RetroButton appearance', () => {
     expect(style.backgroundColor).toBe(mockTheme.colors[bgKey]);
     expect(style.borderColor).toBe(mockTheme.colors[borderKey]);
     expect(textStyle(tree, variant).color).toBe(mockTheme.colors[fgKey]);
+    await unmount(tree);
+  });
+
+  it.each(['refined', 'retro'])('%s pomo 변형은 pomo.focus 채움·pomo.onFocus 글자를 쓴다(스킨이 primary와 다른 테마)', async (appearance) => {
+    setTheme('light', { POMODORO: 'pomo.ocean' });
+    expect(mockTheme.pomo.focus).not.toBe(mockTheme.colors.accentFill);
+    const tree = await render(
+      <RetroButton appearance={appearance} variant="pomo" label="pomo" onPress={() => {}} />,
+    );
+    const style = pressableStyle(buttonByLabel(tree, 'pomo'));
+    expect(style.backgroundColor).toBe(mockTheme.pomo.focus);
+    expect(textStyle(tree, 'pomo').color).toBe(mockTheme.pomo.onFocus);
+    if (appearance === 'refined') expect(style.borderColor).toBe(mockTheme.pomo.focus);
     await unmount(tree);
   });
 
@@ -254,14 +266,14 @@ describe('refined 테마 조합', () => {
             <RetroButton appearance="refined" label="primary" onPress={() => {}} />
             <RetroButton appearance="refined" label="ghost" variant="ghost" onPress={() => {}} />
             <RetroButton appearance="refined" label="danger" variant="danger" onPress={() => {}} />
-            <RetroButton appearance="refined" label="focus" variant="focus" onPress={() => {}} />
+            <RetroButton appearance="refined" label="pomo" variant="pomo" onPress={() => {}} />
             <Chip appearance="refined" label="selected" selected onPress={() => {}} />
             <Chip appearance="refined" label="unselected" onPress={() => {}} />
             <RetroCard appearance="refined"><Text>card</Text></RetroCard>
           </View>,
         );
 
-        for (const label of ['primary', 'ghost', 'danger', 'focus', 'selected', 'unselected']) {
+        for (const label of ['primary', 'ghost', 'danger', 'pomo', 'selected', 'unselected']) {
           const control = buttonByLabel(tree, label);
           const controlStyle = pressableStyle(control);
           const pressedStyle = pressableStyle(control, true);

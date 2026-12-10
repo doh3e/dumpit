@@ -378,7 +378,7 @@ export default function ShopScreen() {
                 <RetroButton appearance="refined"
                   label={item.equipped ? '해제' : '장착'}
                   size="sm"
-                  variant={item.equipped ? 'ghost' : 'focus'}
+                  variant={item.equipped ? 'ghost' : 'primary'}
                   onPress={() => toggleEquip(item)}
                   busy={busyCode === item.code}
                   disabled={busyCode !== null}

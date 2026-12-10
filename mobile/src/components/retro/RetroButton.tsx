@@ -7,7 +7,7 @@ type Props = {
   label: string;
   onPress: () => void;
   appearance?: 'retro' | 'refined';
-  variant?: 'primary' | 'ghost' | 'danger' | 'focus';
+  variant?: 'primary' | 'ghost' | 'danger' | 'pomo';
   size?: 'md' | 'sm';
   disabled?: boolean;
   busy?: boolean;
@@ -24,21 +24,21 @@ export function RetroButton({
   label, onPress, appearance = 'retro', variant = 'primary', size = 'md', disabled, busy, style, icon,
   accessibilityLabel, accessibilityHint,
 }: Props) {
-  const { colors, fonts } = useTheme();
+  const { colors, fonts, pomo } = useTheme();
   const refined = appearance === 'refined';
   const palette = refined
     ? {
         primary: { bg: colors.accentFill, fg: colors.onAccent, border: colors.accentFill },
         ghost: { bg: colors.card, fg: colors.fg, border: colors.sub },
         danger: { bg: colors.card, fg: colors.dangerText, border: colors.dangerText },
-        focus: { bg: colors.accentFill, fg: colors.onAccent, border: colors.accentFill },
+        pomo: { bg: pomo.focus, fg: pomo.onFocus, border: pomo.focus },
       }[variant]
     : {
         primary: { bg: colors.accentFill, fg: colors.onAccent, border: colors.edge },
         ghost: { bg: colors.card, fg: colors.fg, border: colors.edge },
         // 앰버 위 크림은 2.6:1 — 앰버 채움은 onWarn 글자 (웹 결정 C)
         danger: { bg: colors.warn, fg: colors.onWarn, border: colors.edge },
-        focus: { bg: colors.accentFill, fg: colors.onAccent, border: colors.edge },
+        pomo: { bg: pomo.focus, fg: pomo.onFocus, border: colors.edge },
       }[variant];
   const blocked = disabled || busy;
   const labelFont = refined ? fonts.chrome : fonts.displayBold;

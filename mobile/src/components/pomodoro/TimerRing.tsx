@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
-import { PixelIcon } from '../common/PixelIcon';
+import PixelGlyph from '../common/PixelGlyph';
 
 const DOTS = 24;
 const RADIUS = 96;
@@ -55,7 +55,7 @@ export function TimerRing({ remainingSec, totalSec, phase, long = false }: Props
         );
       })}
       {phase === 'DONE' ? (
-        <PixelIcon name="party" size={40} />
+        <PixelGlyph name="party" size={48} />
       ) : (
         <Text style={[styles.time, { color: colors.fg, fontFamily: fonts.display }]}>{fmt(remainingSec)}</Text>
       )}
