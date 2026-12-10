@@ -8,10 +8,23 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
+// 1분 틱은 깨우지 않는다 — 화면이 꺼지면 미뤄졌다가 켜질 때 한 번 와서 현재 상태로 다시 그린다.
+// 페이즈 경계는 깨운다(FOCUS→휴식 전환·종료 처리가 늦어지면 안 된다).
+internal data class WidgetTick(val atMs: Long, val wakeup: Boolean)
+
+/** 일시정지·완료·페이즈 없음이면 null. 1분 틱은 현재 페이즈 시작에 맞춘다. */
+internal fun nextWidgetTick(snapshot: PomodoroSnapshot?, nowMs: Long): WidgetTick? {
+    if (snapshot == null || snapshot.pausedAt != null || snapshot.effectivelyDone(nowMs)) return null
+    val boundary = snapshot.phases.map { it.endsAt }.filter { it > nowMs }.minOrNull() ?: return null
+    val phase = snapshot.currentPhase(nowMs) ?: return null
+    val minute = phase.startsAt + ((nowMs - phase.startsAt) / 60_000L + 1) * 60_000L
+    return if (minute < boundary) WidgetTick(minute, false) else WidgetTick(boundary, true)
+}
+
 object PomodoroAlarms {
     private const val REQUEST_CODE = 43_00
 
-    /** 다음 페이즈 경계에 1발 예약 — 울리면 재렌더 후 다시 예약(릴레이) */
+    /** 다음 1분 틱 또는 페이즈 경계에 1발 예약 — 울리면 재렌더 후 다시 예약(릴레이) */
     fun reschedule(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val pi = PendingIntent.getBroadcast(
@@ -31,13 +44,14 @@ object PomodoroAlarms {
         am.cancel(pi)
 
         val snap = PomodoroSnapshot.from(WidgetStore.read(context, WidgetStore.KEY_POMODORO)) ?: return
-        if (snap.pausedAt != null || snap.done) return
         val now = System.currentTimeMillis()
-        val next = snap.phases.map { it.endsAt }.filter { it > now }.minOrNull() ?: return
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
-        } else {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+        val tick = nextWidgetTick(snap, now) ?: return
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        when {
+            tick.wakeup && exact -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tick.atMs, pi)
+            tick.wakeup -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tick.atMs, pi)
+            exact -> am.setExact(AlarmManager.RTC, tick.atMs, pi)
+            else -> am.set(AlarmManager.RTC, tick.atMs, pi)
         }
     }
 }
