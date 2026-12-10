@@ -1,17 +1,36 @@
-import { Stack, router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { Stack, router, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { announce } from '../src/a11y/announce';
+import type { DumpSegment } from '../src/api/types';
 import { useAuth } from '../src/auth/AuthContext';
-import { readDraft, writeDraft } from '../src/brainDump/draft';
-import type { FlowPhase } from '../src/brainDump/flow';
-import { isFreeResend, useDumpFlow, type FlowError } from '../src/brainDump/useDumpFlow';
+import { clearDraft, readDraft, writeDraft } from '../src/brainDump/draft';
+import { doneMessage, type FlowPhase } from '../src/brainDump/flow';
+import { counts, insertRescued, rescueItem, type ClientItem } from '../src/brainDump/items';
+import { isFreeResend, useDumpFlow, type DumpFlow, type FlowCore, type FlowError } from '../src/brainDump/useDumpFlow';
+import DumpDone, { TextButton } from '../src/components/brainDump/DumpDone';
 import DumpInput from '../src/components/brainDump/DumpInput';
+import DumpItemList from '../src/components/brainDump/DumpItemList';
+import DumpMakeBar from '../src/components/brainDump/DumpMakeBar';
+import DumpOriginalPanel from '../src/components/brainDump/DumpOriginalPanel';
 import DumpProcess, { retryCopy, spokenDetail } from '../src/components/brainDump/DumpProcess';
 import { useReduceMotion } from '../src/hooks/useAccessibilityFlag';
 import { DUMP_SCREEN, SHELL } from '../src/layout/homeMetrics';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { useAiUsage } from '../src/query/hooks';
+import { keys } from '../src/query/keys';
 import { PLANET_SPRITES, spriteFor, type SpriteEntry } from '../src/shop/spriteRegistry';
 import { AI_COSTS } from '../src/tasks/constants';
 import { useTheme } from '../src/theme/useTheme';
@@ -20,6 +39,146 @@ import { useTheme } from '../src/theme/useTheme';
 const DRAFT_MAX_LENGTH = 3000;
 
 const PROCESS_PHASES = new Set<FlowPhase>(['classifying', 'extracting', 'error', 'refunded', 'expired']);
+const RESULT_PHASES = new Set<FlowPhase>(['result', 'confirming']);
+
+const restoredNotice = (cleared: number) => `지난 마감 ${cleared}개를 비웠어요.`;
+
+/** 단계 라벨 낭독에 덧붙일 한 문장. 결과·완료 단계도 라벨("정리했어요")과 한 번에 알린다. */
+function announceDetail(state: FlowCore): string | null {
+  if (state.phase === 'done' && state.done) return doneMessage(state.done);
+  // 확정 중에도 같은 문장을 두어 만들기를 누를 때 라벨을 다시 읽지 않는다.
+  if (RESULT_PHASES.has(state.phase) && state.restoredCleared > 0) return restoredNotice(state.restoredCleared);
+  return spokenDetail(state);
+}
+
+const REVEAL_GAP = 4;
+
+type ResultProps = Pick<DumpFlow, 'state' | 'setItems' | 'confirm' | 'clock'> & {
+  frame: { paddingLeft: number; paddingRight: number };
+  bottomInset: number;
+};
+
+/**
+ * 결과(시안 B3·B3-2·B4): 목록 위에 붙는 접히는 원문 판, 항목 목록, 맨 아래 만들기 줄.
+ * 항목을 펼치면 판도 펼쳐 근거를 보이고, 그 항목을 판 바로 아래로 스크롤한다.
+ */
+function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: ResultProps) {
+  const { colors, fonts } = useTheme();
+  const reduceMotion = useReduceMotion();
+  const scrollRef = useRef<ScrollView>(null);
+  const listRef = useRef<View>(null);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [seenError, setSeenError] = useState(state.error);
+  const [dismissedError, setDismissedError] = useState<FlowError | null>(null);
+  const { items, view } = state;
+  const confirming = state.phase === 'confirming';
+  const { error } = state;
+  // 검증 실패가 화면의 항목을 가리키지 못하면(키 없음·모르는 키) 만들기 줄에 알린다.
+  const onItem = error?.kind === 'itemInvalid' && items.some((item) => item.key === error.itemKey);
+  const itemError = onItem && error !== dismissedError ? { itemKey: error.itemKey!, field: error.field, message: error.message } : null;
+  const barError = error && !onItem ? error.message : null;
+
+  // 확정이 항목 검증에서 막히면 그 항목을 펼쳐 칸 아래 문구를 보인다(초점은 편집 칸이 그 칸으로 옮긴다).
+  if (error !== seenError) {
+    setSeenError(error);
+    if (onItem) setExpandedKey(error.itemKey!);
+  }
+
+  useEffect(() => {
+    if (error) announce(error.message);
+  }, [error]);
+
+  // 목록은 판 바로 아래에서 시작하고 판은 스크롤해도 맨 위에 붙어 있다 — 목록 안 y만큼 내리면 그 행이 판 바로 아래에 온다.
+  const reveal = useCallback((row: View | null) => {
+    const scroll = scrollRef.current;
+    const list = listRef.current;
+    if (!row || !scroll || !list) return;
+    row.measureLayout(list, (_x, y) => {
+      scroll.scrollTo({ y: Math.max(0, y - REVEAL_GAP), animated: !reduceMotion });
+    }, () => {});
+  }, [reduceMotion]);
+
+  const expand = (key: string | null) => {
+    setExpandedKey(key);
+    if (key !== null) setPanelOpen(true);
+  };
+
+  const handleChange = (key: string, update: (item: ClientItem) => ClientItem) => {
+    if (itemError?.itemKey === key) setDismissedError(error);
+    setItems((current) => current.map((item) => (item.key === key ? update(item) : item)));
+  };
+
+  const handleRescue = (segment: DumpSegment) => {
+    if (!view) return;
+    const item = rescueItem(segment, view.text, state.nextClientKey);
+    if (!item) return;
+    setItems((current) => insertRescued(current, item));
+    setExpandedKey(item.key);
+    setFocusKey(item.key);
+  };
+
+  const clearFocusKey = useCallback(() => setFocusKey(null), []);
+
+  if (!view) return null;
+  const tally = counts(items);
+  return (
+    <>
+      <ScrollView
+        ref={scrollRef}
+        testID="dump-body"
+        stickyHeaderIndices={[0]}
+        keyboardShouldPersistTaps="handled"
+        style={styles.resultScroll}
+        contentContainerStyle={styles.resultBody}
+      >
+        <DumpOriginalPanel
+          text={view.text}
+          segments={view.segments ?? []}
+          items={items}
+          activeKey={expandedKey}
+          open={panelOpen}
+          onToggle={() => setPanelOpen((open) => !open)}
+          onRescue={handleRescue}
+          disabled={confirming}
+          style={frame}
+        />
+        <View ref={listRef} testID="dump-list-box" style={frame}>
+          {state.phase === 'result' && state.restoredCleared > 0 ? (
+            <Text style={[styles.note, { color: colors.fg, fontFamily: fonts.body }]}>{restoredNotice(state.restoredCleared)}</Text>
+          ) : null}
+          <Text testID="dump-list-head" style={[styles.listHead, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+            {`항목 ${items.length}개`}
+            <Text style={{ color: colors.sub, fontFamily: fonts.body, fontSize: 13 }}> — 만들 것만 골라요</Text>
+          </Text>
+          {state.truncated ? (
+            <Text style={[styles.note, { color: colors.warnText, fontFamily: fonts.bodyBold }]}>할 일이 많아 20개까지만 정리했어요</Text>
+          ) : null}
+          <DumpItemList
+            items={items}
+            expandedKey={expandedKey}
+            onExpand={expand}
+            onChange={handleChange}
+            error={itemError}
+            focusKey={focusKey}
+            onFocused={clearFocusKey}
+            clock={clock}
+            disabled={confirming}
+            onReveal={reveal}
+          />
+        </View>
+      </ScrollView>
+      <DumpMakeBar
+        counts={tally}
+        busy={confirming}
+        error={barError}
+        onMake={() => { void confirm(); }}
+        bottomInset={bottomInset}
+      />
+    </>
+  );
+}
 
 /** 브레인덤프(설계 §4·§5, 시안 dump_v1 B1·B1-2·B2·B6·B7): ＋ 명령에서 아래로부터 올라오는 쌓인 화면, 탭바 없음 */
 export default function BrainDumpScreen() {
@@ -41,7 +200,8 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
   const frame = useContentFrame(DUMP_SCREEN.bodyX);
   const reduceMotion = useReduceMotion();
   const aiUsage = useAiUsage();
-  const { state, start, retry, restartFresh } = useDumpFlow({ accountKey, announceDetail: spokenDetail });
+  const queryClient = useQueryClient();
+  const { state, start, retry, restartFresh, setItems, confirm, reset, clock } = useDumpFlow({ accountKey, announceDetail });
   const { phase } = state;
   const [text, setText] = useState('');
   const [hydrated, setHydrated] = useState(accountKey === null);
@@ -103,6 +263,26 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
     return () => subscription.remove();
   }, []);
 
+  // 확정이 만든 할 일·아이디어를 다음 화면이 다시 읽는다. 이미 확정한 정리(409)도 다른 요청이 만들었다.
+  useEffect(() => {
+    if (phase !== 'done') return;
+    void queryClient.invalidateQueries({ queryKey: keys.planning });
+    void queryClient.invalidateQueries({ queryKey: keys.ideas });
+  }, [phase, queryClient]);
+
+  const startOver = useCallback(() => {
+    setText('');
+    if (accountKey) clearDraft(accountKey).catch(() => undefined);
+    reset();
+  }, [accountKey, reset]);
+
+  const askStartOver = useCallback(() => {
+    Alert.alert('새로 쏟아내기', '정리한 항목은 저장되지 않아요.', [
+      { text: '닫기', style: 'cancel' },
+      { text: '새로 쏟아내기', style: 'destructive', onPress: startOver },
+    ]);
+  }, [startOver]);
+
   const handleTextChange = useCallback((next: string) => {
     setText(next);
     setQuietError(state.error);
@@ -153,6 +333,9 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
           브레인덤프
         </Text>
+        {RESULT_PHASES.has(phase) ? (
+          <TextButton label="새로 쏟아내기" onPress={askStartOver} disabled={phase === 'confirming'} />
+        ) : null}
       </View>
 
       {loading ? (
@@ -195,6 +378,30 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
           />
         </ScrollView>
       ) : null}
+
+      {RESULT_PHASES.has(phase) ? (
+        <KeyboardAvoidingView style={styles.stage} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <DumpResult
+            state={state}
+            setItems={setItems}
+            confirm={confirm}
+            clock={clock}
+            frame={frame}
+            bottomInset={insets.bottom}
+          />
+        </KeyboardAvoidingView>
+      ) : null}
+
+      {phase === 'done' && state.done ? (
+        <ScrollView testID="dump-body" contentContainerStyle={[styles.body, frame, { paddingBottom: insets.bottom + 24 }]}>
+          <DumpDone
+            done={state.done}
+            onTasks={() => router.navigate({ pathname: '/', params: { tab: 'all', at: String(Date.now()) } } as Href)}
+            onIdeas={() => router.navigate('/ideas' as Href)}
+            onReset={startOver}
+          />
+        </ScrollView>
+      ) : null}
     </View>
   );
 }
@@ -207,5 +414,10 @@ const styles = StyleSheet.create({
   backText: { fontSize: 22, lineHeight: 26 },
   title: { flex: 1, fontSize: 17, lineHeight: 24 },
   body: { paddingTop: DUMP_SCREEN.bodyTop },
+  // 판(sticky)은 스크롤 영역 맨 위에 붙는다 — 본문 위 여백 4는 스크롤 영역 밖에 둔다(시안 .pc 4 + .op 2)
+  resultScroll: { marginTop: DUMP_SCREEN.bodyTop },
+  resultBody: { paddingBottom: 16 },
+  listHead: { marginTop: 10, marginBottom: 4, fontSize: 15, lineHeight: 22 },
+  note: { marginTop: 6, fontSize: 12.5, lineHeight: 18 },
   loading: { marginTop: 40, fontSize: 14, lineHeight: 22, textAlign: 'center' },
 });

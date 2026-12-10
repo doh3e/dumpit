@@ -35,6 +35,15 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: 360, height: 780, scale: 1, fontScale: 1 }),
 }));
 jest.mock('../components/shop/PixelSprite', () => ({ PixelSprite: 'PixelSprite' }));
+// 결과 화면의 고르기 시트 — 이 파일은 결과 이전 단계만 본다(결과는 DumpResult.test.js)
+jest.mock('@gorhom/bottom-sheet', () => {
+  const ReactActual = require('react');
+  const Modal = ReactActual.forwardRef(function Modal() {
+    return null;
+  });
+  return { BottomSheetModal: Modal, BottomSheetScrollView: () => null };
+});
+jest.mock('@react-native-community/datetimepicker', () => 'DateTimePicker');
 jest.mock('react-native-reanimated', () => {
   const ReactActual = jest.requireActual('react');
   return {

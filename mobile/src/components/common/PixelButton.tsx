@@ -14,15 +14,19 @@ type Props = {
   block?: boolean;
   /** 글 뒤에 붙는 도트 아이콘(시안 pxbtn의 ▶) */
   icon?: ReactNode;
+  /** 시안 .pxb.sec: 카드 바탕 + 계단 테두리 + 본문색 글자 */
+  secondary?: boolean;
 };
 
 const LINE = 16;
 const PAD_V = 8;
 const BAND_MIN = LINE + PAD_V * 2;
 
-export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block, icon }: Props) {
+export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block, icon, secondary }: Props) {
   const { colors, fonts } = useTheme();
   const inactive = disabled || busy;
+  const fill = secondary ? colors.card : colors.accentFill;
+  const ink = secondary ? colors.fg : colors.onAccent;
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,13 +35,13 @@ export default function PixelButton({ label, onPress, disabled, busy, accessibil
       onPress={inactive ? undefined : onPress}
       style={[styles.target, block && styles.block]}
     >
-      <PixelFrame color={colors.accentFill} style={{ opacity: disabled ? 0.5 : 1 }}>
-        <View style={[styles.band, icon ? styles.withIcon : null, { backgroundColor: colors.accentFill }]}>
+      <PixelFrame color={secondary ? colors.pxLine : colors.accentFill} style={{ opacity: disabled ? 0.5 : 1 }}>
+        <View style={[styles.band, icon ? styles.withIcon : null, { backgroundColor: fill }]}>
           {busy ? (
-            <ActivityIndicator color={colors.onAccent} />
+            <ActivityIndicator color={ink} />
           ) : (
             <>
-              <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: colors.onAccent }}>{label}</Text>
+              <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: ink }}>{label}</Text>
               {icon}
             </>
           )}
