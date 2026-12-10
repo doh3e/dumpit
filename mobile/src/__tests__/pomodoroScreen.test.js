@@ -7,6 +7,9 @@ let mockTheme;
 let mockClock;
 let mockSheetProps;
 let mockStoreSession = null;
+let mockLoaded = true;
+const mockStoreListeners = new Set();
+const mockInitPomodoro = jest.fn();
 let mockParams = {};
 const mockSetParams = jest.fn();
 const mockPresentSettings = jest.fn();
@@ -46,6 +49,12 @@ jest.mock('../pomodoro/persistence', () => ({
 }));
 jest.mock('../pomodoro/store', () => ({
   getSession: () => mockStoreSession, pauseSession: jest.fn(), reconcile: jest.fn(), resumeSession: jest.fn(), startSession: jest.fn(),
+  initPomodoro: (...a) => mockInitPomodoro(...a),
+  isPomodoroLoaded: () => mockLoaded,
+  subscribe: (fn) => {
+    mockStoreListeners.add(fn);
+    return () => mockStoreListeners.delete(fn);
+  },
 }));
 jest.mock('../pomodoro/useResetConfirm', () => ({ resetPomodoro: jest.fn(), useResetConfirm: () => jest.fn() }));
 jest.mock('../components/common/PixelGlyph', () => ({
@@ -87,10 +96,22 @@ const labelColor = (tree, label) => StyleSheet.flatten(
   tree.root.find((n) => n.type === Text && n.props.children === label).props.style,
 ).color;
 
+/** 저장 세션 읽기가 끝난 순간 — 스토어가 알린다 */
+async function finishLoad(storedSession = null) {
+  await act(async () => {
+    mockStoreSession = storedSession;
+    mockClock = { session: storedSession, now: NOW };
+    mockLoaded = true;
+    mockStoreListeners.forEach((fn) => fn());
+  });
+}
+
 beforeEach(() => {
   setTheme();
   mockClock = { session: null, now: NOW };
   mockStoreSession = null;
+  mockLoaded = true;
+  mockStoreListeners.clear();
   mockParams = {};
   jest.clearAllMocks();
 });
@@ -195,10 +216,48 @@ describe('위젯 딥링크 시트 파라미터', () => {
 
   it('세션이 있으면 열지 않고 지운다', async () => {
     mockParams = { sheet: 'task' };
-    mockClock = { session: session(), now: NOW };
+    mockStoreSession = session();
+    mockClock = { session: mockStoreSession, now: NOW };
     await render();
     expect(mockPresentPicker).not.toHaveBeenCalled();
     expect(mockPresentSettings).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
+  });
+
+  it('저장 세션을 이미 읽었으면 다시 읽지 않는다', async () => {
+    await render();
+    expect(mockInitPomodoro).not.toHaveBeenCalled();
+  });
+
+  it('콜드 스타트로 읽기 전이면 읽기를 시작하고, 다 읽을 때까지 시트를 열지도 파라미터를 지우지도 않는다', async () => {
+    mockLoaded = false;
+    mockParams = { sheet: 'task' };
+    await render();
+    expect(mockInitPomodoro).toHaveBeenCalledTimes(1);
+    expect(mockPresentPicker).not.toHaveBeenCalled();
+    expect(mockSetParams).not.toHaveBeenCalled();
+  });
+
+  it('늦게 읽은 저장 세션이 진행 중이면 시트를 열지 않고 파라미터만 지운다', async () => {
+    mockLoaded = false;
+    mockParams = { sheet: 'task' };
+    const tree = await render();
+    await finishLoad(session({ taskTitle: '보고서' }));
+    expect(mockPresentPicker).not.toHaveBeenCalled();
+    expect(mockPresentSettings).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledTimes(1);
+    expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
+    expect(() => button(tree, '집중 시작')).toThrow();
+    await act(async () => tree.unmount());
+  });
+
+  it('늦게 읽었는데 저장 세션이 없으면 그때 시트를 연다', async () => {
+    mockLoaded = false;
+    mockParams = { sheet: 'settings' };
+    await render();
+    expect(mockPresentSettings).not.toHaveBeenCalled();
+    await finishLoad();
+    expect(mockPresentSettings).toHaveBeenCalledTimes(1);
     expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
   });
 

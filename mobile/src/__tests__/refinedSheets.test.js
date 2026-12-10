@@ -109,7 +109,7 @@ jest.mock('../components/pomodoro/TimerRing', () => {
 jest.mock('../pomodoro/notifications', () => ({ requestNotificationPermission: jest.fn(async () => true), checkExactAlarm: jest.fn(async () => true), openAlarmSettings: jest.fn() }));
 jest.mock('../pomodoro/persistence', () => ({ loadSettings: jest.fn(async () => ({ focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, setsTarget: 4 })), saveSettings: jest.fn() }));
 jest.mock('../pomodoro/store', () => ({
-  getSession: () => null,
+  getSession: () => null, initPomodoro: jest.fn(), isPomodoroLoaded: () => true,
   subscribe: () => () => {}, reconcile: jest.fn(), resetSession: jest.fn(async () => true),
   pauseSession: (...args) => mockPauseSession(...args), resumeSession: (...args) => mockResumeSession(...args),
   startSession: (...args) => mockStartSession(...args),

@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../src/api/client';
@@ -20,7 +20,9 @@ import {
   checkExactAlarm, openAlarmSettings, requestNotificationPermission,
 } from '../src/pomodoro/notifications';
 import { loadSettings, saveSettings } from '../src/pomodoro/persistence';
-import { getSession, pauseSession, reconcile, resumeSession, startSession } from '../src/pomodoro/store';
+import {
+  getSession, initPomodoro, isPomodoroLoaded, pauseSession, reconcile, resumeSession, startSession, subscribe,
+} from '../src/pomodoro/store';
 import { resetPomodoro, useResetConfirm } from '../src/pomodoro/useResetConfirm';
 import { usePomodoroClock } from '../src/pomodoro/useSessionClock';
 import { keys } from '../src/query/keys';
@@ -35,6 +37,7 @@ export default function PomodoroScreen() {
   const toast = useToast();
   const qc = useQueryClient();
   const { session, now } = usePomodoroClock();
+  const loaded = useSyncExternalStore(subscribe, isPomodoroLoaded);
 
   const [settings, setSettings] = useState<PomodoroSettings>(DEFAULT_SETTINGS);
   const [picked, setPicked] = useState<PickedTask | null>(null);
@@ -46,15 +49,22 @@ export default function PomodoroScreen() {
     loadSettings().then(setSettings);
   }, []);
 
-  // 위젯 딥링크 — 고정 열거값만 받는다(보안 감사 재감사 트리거 참조). 값에 id·토큰을 싣지 않는다.
+  // 위젯 딥링크 콜드 스타트는 (tabs)를 거치지 않아 저장된 세션을 읽지 않은 채 이 화면이 열린다.
+  // 이미 읽었으면 다시 읽지 않는다 — 다시 읽으면 저장 중인 세션을 옛 값으로 덮을 수 있다.
   useEffect(() => {
-    if (!sheet) return;
-    if (!session) {
+    if (!isPomodoroLoaded()) void initPomodoro();
+  }, []);
+
+  // 위젯 딥링크 — 고정 열거값만 받는다(보안 감사 재감사 트리거 참조). 값에 id·토큰을 싣지 않는다.
+  // 저장된 세션을 읽은 뒤에만 판단한다 — 읽기 전의 null로 시트를 열면 진행 중 세션을 새로 시작해 덮을 수 있다.
+  useEffect(() => {
+    if (!sheet || !loaded) return;
+    if (!getSession()) {
       if (sheet === 'task') pickerSheet.current?.present();
       else if (sheet === 'settings') settingsSheet.current?.present();
     }
     router.setParams({ sheet: undefined });
-  }, [sheet, session]);
+  }, [sheet, loaded]);
 
   const derived = session ? deriveState(session, now) : null;
 

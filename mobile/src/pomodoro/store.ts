@@ -17,6 +17,7 @@ import { mirrorPomodoro } from '../widget/mirror';
 export type SettleResult = { coins: number; settledSessions: number };
 
 let session: Session | null = null;
+let loaded = false;
 const listeners = new Set<() => void>();
 
 // 콜드스타트·백그라운드 복귀 정산 결과는 호출자가 UI 밖일 수 있어 보류해 두고
@@ -37,6 +38,11 @@ export function getSession(): Session | null {
   return session;
 }
 
+/** 저장된 세션을 한 번이라도 읽었는가 — 읽기 전의 null은 "세션 없음"이 아니다 */
+export function isPomodoroLoaded(): boolean {
+  return loaded;
+}
+
 export function subscribe(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -53,6 +59,7 @@ async function setSession(next: Session | null): Promise<void> {
 /** 앱 시작 1회 — 저장된 세션 복원 후 밀린 정산까지 */
 export async function initPomodoro(): Promise<SettleResult | null> {
   session = await persistence.loadSession();
+  loaded = true;
   emit();
   void mirrorPomodoro(session);
   return reconcile();
@@ -173,6 +180,7 @@ async function doReconcile(): Promise<SettleResult | null> {
 
 export function resetStoreForTest(): void {
   session = null;
+  loaded = false;
   pendingSettle = null;
   reconcileInFlight = null;
   listeners.clear();

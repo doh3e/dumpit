@@ -5,8 +5,8 @@ import * as notifications from '../notifications';
 import * as persistence from '../persistence';
 import { mirrorPomodoro } from '../../widget/mirror';
 import {
-  getSession, initPomodoro, pauseSession, reconcile, resetSession,
-  resetStoreForTest, resumeSession, startSession, takePendingSettleResult,
+  getSession, initPomodoro, isPomodoroLoaded, pauseSession, reconcile, resetSession,
+  resetStoreForTest, resumeSession, startSession, subscribe, takePendingSettleResult,
 } from '../store';
 
 jest.mock('../notifications');
@@ -75,6 +75,23 @@ describe('reconcile', () => {
     expect(notifications.cancelAll).toHaveBeenCalled();
     expect(mockClear).toHaveBeenCalled();
     expect(getSession()).toBeNull();
+  });
+
+  it('저장 세션을 읽기 전에는 isPomodoroLoaded가 거짓이고, 읽기를 알린 뒤 참이다', async () => {
+    let resolveLoad: (s: Session | null) => void = () => {};
+    mockLoad.mockReturnValue(new Promise((resolve) => { resolveLoad = resolve; }));
+    const seen: boolean[] = [];
+    subscribe(() => seen.push(isPomodoroLoaded()));
+
+    const init = initPomodoro();
+    expect(isPomodoroLoaded()).toBe(false);
+    resolveLoad(null);
+    await init;
+    expect(isPomodoroLoaded()).toBe(true);
+    expect(seen[0]).toBe(true);
+
+    resetStoreForTest();
+    expect(isPomodoroLoaded()).toBe(false);
   });
 
   it('initPomodoro는 복원한 세션(없으면 null)을 미러한다', async () => {
