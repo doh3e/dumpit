@@ -7,9 +7,9 @@ const TONE_CLASS = {
 }
 
 // steps 원소: 문자열 또는 { text, tone: 'run' | 'err' }
-// top: 라벨 위에 놓을 것(떠다니는 행성 등). warn·blinkHead는 막대로 넘긴다.
+// top: 라벨 위에 놓을 것(떠다니는 행성 등). children: 로그 아래에 놓을 것(다시 시도 등). warn·blinkHead는 막대로 넘긴다.
 // live=false: 호출하는 화면이 announce()로 같은 단계를 이미 알리면 이중 낭독을 막으려고 끈다.
-export default function ProcessLog({ steps, filled, total = 20, label = '정리하는 중', live = true, top, warn, blinkHead }) {
+export default function ProcessLog({ steps, filled, total = 20, label = '정리하는 중', live = true, top, warn, blinkHead, children }) {
   return (
     <div className="process-log mt-10 flex flex-col items-center gap-4">
       {top}
@@ -28,6 +28,7 @@ export default function ProcessLog({ steps, filled, total = 20, label = '정리�
           )
         })}
       </ul>
+      {children}
     </div>
   )
 }

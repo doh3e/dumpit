@@ -64,6 +64,14 @@ describe('ProcessLog', () => {
     expect(top.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('children은 로그 다음에 그려진다', () => {
+    render(<ProcessLog steps={steps} filled={1}><button type="button">다시 시도</button></ProcessLog>)
+    const list = screen.getByRole('list')
+    const button = screen.getByRole('button', { name: '다시 시도' })
+    expect(list.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(button.parentElement).toBe(list.parentElement)
+  })
+
   it('warn·blinkHead를 막대로 넘긴다', () => {
     const { container } = render(<ProcessLog steps={[]} filled={8} warn={[9, 20]} blinkHead />)
     expect(container.querySelectorAll('i[data-warn]').length).toBe(12)

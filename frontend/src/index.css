@@ -252,22 +252,6 @@ body {
     white-space: normal;
   }
 
-  .brain-dump-input-surface { padding: 1rem; }
-  .brain-dump-textarea { resize: vertical; }
-  .brain-dump-input-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem 1rem;
-    margin-top: .75rem;
-  }
-  .brain-dump-input-actions,
-  .brain-dump-selection-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem;
-  }
   .ai-usage-inline {
     margin-top: .75rem;
     padding-top: .75rem;
@@ -295,110 +279,6 @@ body {
     border-left: 3px solid var(--accent-fill);
     font-weight: 700;
   }
-  .brain-dump-error {
-    padding: .875rem 1rem;
-    border: 1px solid var(--danger-text);
-    border-radius: .75rem;
-    background: var(--card);
-    color: var(--danger-text);
-    font-size: .875rem;
-    font-weight: 700;
-  }
-  .brain-dump-results-heading-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: .75rem;
-  }
-  .brain-dump-result-list {
-    margin-top: 1rem;
-    overflow: hidden;
-  }
-  .brain-dump-result-row:last-child { border-bottom: 0; }
-  .brain-dump-result-label {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    align-items: start;
-    gap: .75rem;
-    padding: .875rem 1rem;
-    cursor: pointer;
-  }
-  .brain-dump-checkbox-target {
-    display: flex;
-    width: 44px;
-    height: 44px;
-    align-items: center;
-    justify-content: center;
-  }
-  .brain-dump-checkbox {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--accent-fill);
-  }
-  .brain-dump-result-content {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: .375rem;
-    padding-top: .625rem;
-  }
-  .brain-dump-result-title,
-  .brain-dump-result-description {
-    display: block;
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-  .brain-dump-result-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .375rem;
-  }
-  .brain-dump-meta-badge,
-  .brain-dump-priority {
-    display: inline-flex;
-    align-items: center;
-    width: fit-content;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: .25rem .5rem;
-    font-size: .75rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-  .brain-dump-meta-badge {
-    background: var(--chip);
-    color: var(--fg);
-  }
-  .brain-dump-priority {
-    margin-top: .5rem;
-    white-space: nowrap;
-  }
-  .brain-dump-empty {
-    margin-top: 1rem;
-    padding: 1rem;
-  }
-  .brain-dump-result-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .5rem;
-    margin-top: 1rem;
-  }
-  .brain-dump-primary-action { grid-column: 1 / -1; }
-
-  @media (max-width: 479px) {
-    .brain-dump-input-actions { width: 100%; }
-    .brain-dump-input-actions > * { flex: 1; }
-    .brain-dump-result-label { grid-template-columns: 44px minmax(0, 1fr); }
-    .brain-dump-priority { grid-column: 2; margin-top: 0; }
-  }
-
-  @media (min-width: 640px) {
-    .brain-dump-input-surface { padding: 1.25rem; }
-    .brain-dump-result-actions { grid-template-columns: auto auto minmax(0, 1fr); }
-    .brain-dump-primary-action { grid-column: auto; }
-  }
-
   /* 머리줄: 좁은 폭(360px·글자 125%)에서도 에너지·코인·계정이 남도록 간격만 줄인다 */
   .header-refined-inner {
     position: relative;
@@ -797,10 +677,12 @@ body {
   @media (prefers-reduced-motion: reduce) { .px-seg > i[data-head] { animation: none; } }
 
   /* 떠다니는 행성 무대 — 장착 행성 ×2(32칸 → 64px). 위아래 4px를 steps(1)로 한 칸씩만 옮겨 반 픽셀 위치가 생기지 않게 한다.
-     행성 크기·위치(left 24 / top 6)와 별 자리는 FloatingPlanet.jsx와 맞춘다 */
-  .dump-pstage { position: relative; width: 112px; height: 72px; flex: none; margin-bottom: -6px; }
-  .dump-pstage .dump-pl { position: absolute; left: 24px; top: 6px; image-rendering: pixelated; }
+     무대 크기·행성 위치·별 자리는 행성 크기에서 FloatingPlanet.jsx가 정한다 */
+  .dump-pstage { position: relative; flex: none; margin-bottom: -6px; }
+  .dump-pstage .dump-pl { position: absolute; image-rendering: pixelated; }
   .dump-pstage .dump-st { position: absolute; width: 2px; height: 2px; }
+  /* 프레임이 여럿인 행성(고래 등)도 끝남·오류·환불에서는 첫 프레임에 선다(설계 §5) */
+  .dump-pstage:not(.is-run) .pixel-sprite-anim { animation: none; transform: translateX(0); }
   .dump-pstage.is-run .dump-pl { animation: dump-bob 2.4s steps(1, end) infinite; }
   .dump-pstage.is-run .dump-st { animation: dump-twinkle 3.6s steps(1, end) infinite; }
   .dump-pstage.is-run .dump-st-2 { animation-duration: 4.4s; animation-delay: -1.4s; }
@@ -812,6 +694,57 @@ body {
   }
   @keyframes dump-twinkle { 0% { opacity: 1; } 55% { opacity: .15; } 75% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .dump-pstage .dump-pl, .dump-pstage .dump-st { animation: none; } }
+
+  /* 브레인덤프 입력·처리 — 값 원본: research/2026-12-pixel-redesign/scripts/build_dump_v1.py(A1·A1-2·A2·A6·A7) */
+  .dump-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 16px; }
+  .dump-head h1:focus { outline: none; }
+  .dump-lbl { display: block; margin: 0 0 8px; font-size: .9375rem; line-height: 1.375rem; }
+  .dump-box {
+    --px-c: var(--line);
+    display: block;
+    width: calc(100% - 4px);
+    min-height: 384px;
+    margin: 2px;
+    padding: 14px 16px;
+    border: 0;
+    background: var(--card);
+    color: var(--fg);
+    font-size: .9375rem;
+    line-height: 1.8;
+    resize: vertical;
+  }
+  /* 시안 상자는 글만큼 자란다. field-sizing이 없는 브라우저는 384px 안에서 스크롤한다 */
+  @supports (field-sizing: content) { .dump-box { field-sizing: content; resize: none; } }
+  .dump-box.is-over { height: 384px; field-sizing: fixed; resize: none; }
+  .dump-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 16px; }
+  .dump-note { margin: 0; color: var(--sub); font-size: .8125rem; line-height: 1.5; }
+  .dump-note.is-warn { color: var(--warn-text); font-weight: 600; }
+  .dump-foot > .dump-note { flex: 1 1 16rem; min-width: 0; }
+  .dump-count { margin-left: auto; color: var(--sub); font-size: .8125rem; white-space: nowrap; }
+  .dump-count.is-over { color: var(--warn-text); }
+  .dump-cost { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 32px; padding: 0 9px 0 5px; background: var(--chip); font-size: .875rem; }
+  .dump-go { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; padding: 11px 14px 11px 18px; font-size: .9375rem; white-space: nowrap; }
+  .dump-btn { flex: none; padding: 15px 18px; font-size: .9375rem; white-space: nowrap; }
+  .dump-proc .process-log > ul { line-height: 1.6; }
+  /* 시안 .retry{margin-top:-56px}는 다시 시도를 로그 최소 높이 140 안으로 올린다. 글자를 키우면(125%) 로그 끝 줄을 덮어서
+     같은 자리를 로그 최소 높이 84(=140-56)로 만든다 */
+  .dump-proc .process-log:has(> .dump-retry) > ul { min-height: 84px; }
+  .dump-retry { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .dump-retry .dump-note { text-align: center; }
+  /* 막대 칸 줄이기(@container process-log)가 환불 화면 막대에도 닿게 같은 이름의 틀이 된다 */
+  .dump-refund { container: process-log / inline-size; display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 40px; }
+  .dump-rmsg { margin: 0; font-size: 1rem; line-height: 1.5rem; text-align: center; }
+  .dump-keep-lbl { margin: 36px 0 8px; font-size: .9375rem; line-height: 1.375rem; }
+  .dump-keep {
+    --px-c: var(--line);
+    margin: 2px;
+    padding: 14px 16px;
+    background: var(--card);
+    font-size: .9375rem;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   /* 20칸 막대(16px 칸 + 3px 간격 = 377px)가 안 들어가는 좁은 자리에서는 칸을 정수 px로 줄여 가로 넘침을 막는다.
      칸 크기·간격을 바꾸면 아래 경계(한 단계 큰 막대 폭 - 1: 377·278·238px)도 같이 바꾼다 */
   .process-log { container: process-log / inline-size; }
