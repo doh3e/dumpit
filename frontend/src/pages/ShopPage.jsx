@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import RocketLaunch from '../components/RocketLaunch'
 import PixelSprite from '../components/PixelSprite'
 import Dialog from '../components/Dialog'
+import useDarkTheme from '../hooks/useDarkTheme'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { applySkinsTransient, applyCachedSkins } from '../shop/applySkins'
 import {
@@ -313,17 +314,8 @@ export default function ShopPage() {
   const [previews, setPreviews] = useState({})
   const [spritePreviewItem, setSpritePreviewItem] = useState(null)
   const [activeTab, setActiveTab] = useState(SHOP_TABS[0].id)
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+  const theme = useDarkTheme() ? 'dark' : 'light'
   const reducedMotion = useReducedMotion()
-
-  useEffect(() => {
-    const root = document.documentElement
-    const observer = new MutationObserver(() => {
-      setTheme(root.dataset.theme === 'dark' ? 'dark' : 'light')
-    })
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => observer.disconnect()
-  }, [])
 
   const fetchCatalog = useCallback(() => {
     return api.get('/shop/catalog')

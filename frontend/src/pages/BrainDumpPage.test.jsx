@@ -674,10 +674,51 @@ describe('결과', () => {
     expect(row).toHaveClass('is-sel')
     expect(within(row).getByRole('textbox', { name: '할 일 제목' })).toHaveValue('도서관 책 반납')
     expect(within(row).getByRole('alert')).toHaveTextContent(message)
+    expect(within(row).getByLabelText('마감 시간')).toHaveFocus()
     expect(makeButton()).toBeEnabled()
 
     fireEvent.click(within(row).getByRole('button', { name: '언젠가' }))
     expect(within(row).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('항목_검증_실패가_제목이면_제목_칸에_초점', async () => {
+    await toResult()
+    respond('confirm', fail(400, { code: 'DUMP_ITEM_INVALID', itemKey: 'i7', field: 'idea.title', error: '아이디어 제목을 입력해주세요.' }))
+    fireEvent.click(makeButton())
+    await flush()
+    const row = rowOf('모임 공지 초안 쓰기')
+    expect(within(row).getByRole('textbox', { name: '아이디어 제목' })).toHaveFocus()
+    expect(within(row).getByRole('textbox', { name: '아이디어 제목' })).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('없는_항목의_검증_실패는_만들기_줄에_알린다', async () => {
+    const { container } = await toResult()
+    respond('confirm', fail(400, { code: 'DUMP_ITEM_INVALID', itemKey: 'zz', field: 'key', error: '항목 키가 올바르지 않습니다.' }))
+    fireEvent.click(makeButton())
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('항목 키가 올바르지 않습니다.')
+    expect(container.querySelector('.dump-mkbar [role="alert"]')).toBeInTheDocument()
+    expect(container.querySelector('.dump-it.is-sel')).toBeNull()
+  })
+
+  it('확정_중에는_결과_조작을_막는다', async () => {
+    await toResult()
+    const pending = deferred()
+    respond('confirm', pending.promise)
+    fireEvent.click(makeButton())
+    await flush()
+
+    expect(screen.getByRole('checkbox', { name: '회의 안건 정리하기 고르기' })).toBeDisabled()
+    expect(within(rowOf('회의 안건 정리하기')).getByRole('button', { name: '아이디어' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: "'아 졸려' 항목으로" })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '전체 해제' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '새로 쏟아내기' })).toBeDisabled()
+    expect(makeButton()).toBeDisabled()
+
+    await act(async () => { pending.reject(httpError(500, { error: '요청을 처리하지 못했어요.' })) })
+    await flush()
+    expect(screen.getByRole('checkbox', { name: '회의 안건 정리하기 고르기' })).toBeEnabled()
+    expect(makeButton()).toBeEnabled()
   })
 
   it('항목이_아닌_확정_실패는_만들기_줄에_알린다', async () => {

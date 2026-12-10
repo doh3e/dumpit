@@ -104,6 +104,24 @@ describe('DumpOriginal', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
+  it('항목을_고르면_판_안에서_첫_강조_문장까지_내리고_가리키기만으로는_내리지_않는다', () => {
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      const top = this.classList.contains('dump-hl') ? 800 : 0
+      return { top, bottom: top + 28, left: 0, right: 0, width: 0, height: 28, x: 0, y: top, toJSON() {} }
+    })
+    const { container, rerender } = renderOriginal()
+    const column = container.querySelector('.dump-ocol')
+    Object.defineProperty(column, 'scrollHeight', { configurable: true, value: 1200 })
+    Object.defineProperty(column, 'clientHeight', { configurable: true, value: 300 })
+
+    rerender(<DumpOriginal text={mock.text} segments={mock.segments} items={ITEMS} activeKey="i10" selectedKey={null} dark={false} onRescue={() => {}} />)
+    expect(column.scrollTop).toBe(0)
+
+    rerender(<DumpOriginal text={mock.text} segments={mock.segments} items={ITEMS} activeKey="i1" selectedKey="i1" dark={false} onRescue={() => {}} />)
+    expect(column.scrollTop).toBe(800 - 24)
+    rects.mockRestore()
+  })
+
   it('이모지_뒤_위치도_맞는_글자를_칠한다', () => {
     const text = '😀 커피 마시기\n우유 사기'
     const segments = [

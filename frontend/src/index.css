@@ -739,9 +739,13 @@ body {
   .dump-lsub { font-family: 'Pretendard Variable', Pretendard, sans-serif; font-weight: 400; font-size: .8125rem; color: var(--sub); }
   .dump-restored { margin: 0 0 12px; }
   .dump-result { container-type: inline-size; }
+  .dump-fs { min-width: 0; margin: 0; padding: 0; border: 0; }
   .dump-res { display: grid; grid-template-columns: 392px minmax(0, 1fr); gap: 32px; align-items: start; }
-  /* 머리줄(.app-header, 80px)이 위에 붙어 있어 그 아래에 고정한다 */
-  .dump-ocol { position: sticky; top: 96px; }
+  /* 머리줄(.app-header, 80px)이 위에 붙어 있어 그 아래에 고정한다. 높이는 머리줄 아래·만들기 줄(72) 위 —
+     184 = 96 + 72 + 16. 넘치면 판 안에서 스크롤한다(DumpOriginal이 고른 항목의 첫 근거로 내린다) */
+  .dump-ocol { position: sticky; top: 96px; max-height: calc(100vh - 184px); max-height: calc(100dvh - 184px); overflow-y: auto; }
+  /* 초점이 붙은 머리줄(위 96)·만들기 줄(아래 88) 밑에 숨지 않게 한다 */
+  .dump-result :is(.dump-it, button, input, select, textarea) { scroll-margin: 96px 0 88px; }
   .dump-orig {
     --px-c: var(--line);
     margin: 2px;
@@ -758,8 +762,10 @@ body {
   [data-theme="dark"] .dump-hl { background: color-mix(in srgb, var(--c) 24%, transparent); }
   :root[data-contrast="high"] .dump-hl { background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 -3px 0 var(--c); }
   .dump-nz { color: var(--sub); }
-  /* 글 흐름 안 단추라 .px-hit를 달지 않는다 — 44px 영역이 위아래 줄 글자를 덮는다(앱 결정 7과 같은 예외) */
+  /* U38: 글 흐름 안 단추라 .px-hit(44px)를 달지 않는다 — 위아래 줄 글자를 덮는다(앱 결정 7을 따른 웹 예외).
+     대신 줄 높이만큼(28px) 누르는 자리를 넓힌다 */
   .dump-rescue {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -775,6 +781,7 @@ body {
     line-height: 1.25rem;
     white-space: nowrap;
   }
+  .dump-rescue::before { content: ""; position: absolute; inset: -4px -3px; }
   .dump-lhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .dump-lhead .dump-lbl { margin: 0 0 4px; }
   .dump-trunc { margin: 0 0 6px; }
@@ -954,7 +961,7 @@ body {
   /* 좁은 자리: 원문 판을 목록 위로 올리고(고정 안 함), 편집 칸 이름표를 칸 왼쪽 56px로 줄인다(시안 B 모바일 배치) */
   @container (max-width: 760px) {
     .dump-res { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-    .dump-ocol { position: static; }
+    .dump-ocol { position: static; max-height: none; overflow: visible; }
   }
   @container (max-width: 480px) {
     .dump-it { padding: 10px 4px; }

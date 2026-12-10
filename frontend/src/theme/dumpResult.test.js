@@ -68,6 +68,24 @@ function tintPercent(selector) {
 
 const SEL_TEXT = '.dump-it.is-sel :is(.dump-el, .dump-help, .dump-unit, .dump-moved)'
 
+describe('브레인덤프 결과 조작 자리', () => {
+  it('항목으로는_줄_높이만큼_28px_누르는_자리(U38)', () => {
+    expect(declarationsFor('.dump-rescue')['min-height']).toBe('20px')
+    expect(declarationsFor('.dump-rescue').position).toBe('relative')
+    expect(declarationsFor('.dump-rescue::before')).toMatchObject({ position: 'absolute', inset: '-4px -3px' })
+  })
+
+  it('붙은_원문_판은_머리줄_아래·만들기_줄_위까지만_자라고_안에서_스크롤', () => {
+    expect(declarationsFor('.dump-ocol')).toMatchObject({
+      position: 'sticky', top: '96px', 'max-height': 'calc(100dvh - 184px)', 'overflow-y': 'auto',
+    })
+  })
+
+  it('초점이_머리줄·만들기_줄_밑에_숨지_않는다', () => {
+    expect(declarationsFor('.dump-result :is(.dump-it, button, input, select, textarea)')['scroll-margin']).toBe('96px 0 88px')
+  })
+})
+
 describe('브레인덤프 만들기 줄', () => {
   it('오류 줄이 생기면 띠가 자라고, 좁은 줄에서는 오류가 한 줄을 다 쓴다', () => {
     const bar = declarationsFor('.dump-mkbar')

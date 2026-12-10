@@ -15,9 +15,9 @@ const OWN_CLICK = 'button, input, select, textarea, a, label'
 const itemTitle = (item) => (item.task ?? item.idea).title
 const itemCategory = (item) => (item.task ?? item.idea).category
 
-export function KindToggle({ kind, onKind }) {
+export function KindToggle({ title, kind, onKind }) {
   return (
-    <span role="group" aria-label="종류" className="dump-kt font-galmuri">
+    <span role="group" aria-label={`${title} 종류`} data-field="kind" className="dump-kt font-galmuri">
       {KINDS.map(([value, label]) => (
         <button key={value} type="button" aria-pressed={kind === value} onClick={() => onKind(value)} className="px-hit">
           {label}
@@ -83,9 +83,10 @@ export default function DumpItemRow({
   onFocused, onToggleExpand, onChange, onKind, onHover,
 }) {
   const errorId = useId()
+  const rowRef = useRef(null)
   const titleRef = useRef(null)
   const title = itemTitle(item)
-  const kindToggle = <KindToggle kind={item.kind} onKind={onKind} />
+  const kindToggle = <KindToggle title={title} kind={item.kind} onKind={onKind} />
   const check = (
     <PixelCheckbox
       checked={item.selected}
@@ -100,6 +101,18 @@ export default function DumpItemRow({
     titleRef.current.focus()
     onFocused?.()
   }, [focusTitle, onFocused])
+
+  // 확정 검증이 막은 칸으로 간다. 오류가 새로 올 때만 — 다른 칸을 고치는 동안 초점을 뺏지 않는다.
+  useEffect(() => {
+    const row = rowRef.current
+    if (!error || !row) return
+    const area = row.querySelector(`[data-field="${error.field}"]`)
+    const target = (area?.matches('input, select') ? area : area?.querySelector('input, select'))
+      ?? area?.querySelector('[aria-pressed="true"]')
+      ?? row.querySelector('.dump-catbtn')
+    row.scrollIntoView?.({ block: 'nearest' })
+    target?.focus({ preventScroll: true })
+  }, [error])
 
   let line
   if (!expanded && item.kind === 'BOTH') {
@@ -155,6 +168,7 @@ export default function DumpItemRow({
       <TitleInput
         inputRef={titleRef}
         label={side === 'idea' ? '아이디어 제목' : '할 일 제목'}
+        field={`${side}.title`}
         value={item[side].title}
         onValue={(value) => onChange((current) => ({ ...current, [side]: { ...current[side], title: value } }))}
         invalid={error?.field === `${side}.title`}
@@ -177,6 +191,7 @@ export default function DumpItemRow({
     // 가리키기·초점은 원문 칠하기를 미리 보이기만 한다. 행의 조작은 안쪽 단추·입력 칸이 맡는다.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
+      ref={rowRef}
       className={`dump-it${sep ? ' dump-sep' : ''}${expanded ? ' is-sel' : ''}`}
       style={{ '--c': highlightColor(itemCategory(item), dark) }}
       onMouseEnter={() => onHover(item.key, 'mouse')}

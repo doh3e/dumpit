@@ -8,6 +8,7 @@ import DumpOriginal from '../components/dump/DumpOriginal'
 import DumpProcess from '../components/dump/DumpProcess'
 import useAiUsage from '../hooks/useAiUsage'
 import { useAuth } from '../hooks/useAuth'
+import useDarkTheme from '../hooks/useDarkTheme'
 import useDumpFlow from '../hooks/useDumpFlow'
 import { readDraft, writeDraft } from '../services/brainDumpDraft'
 import { readPendingDump, textHash } from '../services/brainDumpPending'
@@ -57,20 +58,9 @@ function isFreeResend(accountKey, text) {
   return readPendingDump(accountKey)?.textHash === textHash(trimmed)
 }
 
-// 근거 강조색은 다크에서 카테고리 연한 색으로 바뀐다(설계 §6) — 테마를 바꾸면 바로 다시 칠한다.
-function useDarkTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
-  useEffect(() => {
-    const root = document.documentElement
-    const observer = new MutationObserver(() => setDark(root.dataset.theme === 'dark'))
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => observer.disconnect()
-  }, [])
-  return dark
-}
-
 /** 결과(시안 A3·A4): 왼쪽 원문 판, 오른쪽 항목 목록, 아래 만들기 줄. clock은 useDumpFlow의 시계다. */
 function DumpResult({ state, setItems, confirm, clock }) {
+  // 근거 강조색은 다크에서 카테고리 연한 색으로 바뀐다(설계 §6).
   const dark = useDarkTheme()
   const [expandedKey, setExpandedKey] = useState(null)
   const [pointer, setPointer] = useState({ mouse: null, focus: null })
@@ -78,16 +68,19 @@ function DumpResult({ state, setItems, confirm, clock }) {
   const [seenError, setSeenError] = useState(state.error)
   const [dismissedError, setDismissedError] = useState(null)
   const { items, view } = state
+  const confirming = state.phase === 'confirming'
   const tally = counts(items)
   const allSelected = items.length > 0 && items.every((item) => item.selected)
-  const itemError = state.error?.kind === 'itemInvalid' && state.error !== dismissedError ? state.error : null
-  const barError = state.error && state.error.kind !== 'itemInvalid' ? state.error.message : null
+  // 검증 실패가 화면의 항목을 가리키지 못하면(키 없음·모르는 키) 만들기 줄에 알린다.
+  const onItem = state.error?.kind === 'itemInvalid' && items.some((item) => item.key === state.error.itemKey)
+  const itemError = onItem && state.error !== dismissedError ? state.error : null
+  const barError = state.error && !onItem ? state.error.message : null
   const activeKey = pointer.mouse ?? pointer.focus ?? expandedKey
 
-  // 확정이 항목 검증에서 막히면 그 항목을 펼쳐 칸 아래 문구를 보인다.
+  // 확정이 항목 검증에서 막히면 그 항목을 펼쳐 칸 아래 문구를 보인다(초점은 DumpItemRow가 그 칸으로 옮긴다).
   if (state.error !== seenError) {
     setSeenError(state.error)
-    if (state.error?.kind === 'itemInvalid' && state.error.itemKey) setExpandedKey(state.error.itemKey)
+    if (onItem) setExpandedKey(state.error.itemKey)
   }
 
   const handleHover = (key, via) => setPointer((current) => (current[via] === key ? current : { ...current, [via]: key }))
@@ -110,12 +103,14 @@ function DumpResult({ state, setItems, confirm, clock }) {
   return (
     <>
       <div className="dump-result">
-        <div className="dump-res">
+        {/* 확정 중에는 편집을 막는다 — 흐름은 결과 단계가 아니면 편집을 버린다 */}
+        <fieldset disabled={confirming} className="dump-res dump-fs">
           <DumpOriginal
             text={view.text}
             segments={view.segments ?? []}
             items={items}
             activeKey={activeKey}
+            selectedKey={expandedKey}
             dark={dark}
             onRescue={handleRescue}
           />
@@ -142,9 +137,9 @@ function DumpResult({ state, setItems, confirm, clock }) {
               clock={clock}
             />
           </section>
-        </div>
+        </fieldset>
       </div>
-      <DumpMakeBar counts={tally} busy={state.phase === 'confirming'} error={barError} onMake={confirm} />
+      <DumpMakeBar counts={tally} busy={confirming} error={barError} onMake={confirm} />
     </>
   )
 }

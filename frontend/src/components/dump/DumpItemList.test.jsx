@@ -58,7 +58,7 @@ describe('묶음 (나)', () => {
     const header = rowOf('여행 앱 아이디어')
     expect(header).toHaveClass('dump-gh')
     expect(within(header).getByText('아이디어 · 3개')).toHaveClass('dump-tag')
-    expect(within(header).queryByRole('group', { name: '종류' })).not.toBeInTheDocument()
+    expect(within(header).queryByRole('group', { name: '여행 앱 아이디어 종류' })).not.toBeInTheDocument()
     expect(within(header).getByRole('button', { name: '여행 앱 아이디어 묶음' })).toHaveAttribute('aria-expanded', 'true')
     expect(document.querySelectorAll('.dump-gh')).toHaveLength(1)
   })
@@ -217,7 +217,35 @@ describe('편집', () => {
     expect(within(row).getByText('없는 쪽 칸을 채웠어요.')).toBeInTheDocument()
     expect(within(row).getByRole('textbox', { name: '할 일 제목' })).toHaveValue('엄마 생신 선물 사기')
     expect(within(row).getByRole('textbox', { name: '아이디어 제목' })).toHaveValue('엄마 생신 선물 사기')
-    expect(within(row).getAllByRole('group', { name: '카테고리' })).toHaveLength(2)
+    expect(within(row).getByRole('group', { name: '할 일 카테고리' })).toBeInTheDocument()
+    expect(within(row).getByRole('group', { name: '아이디어 카테고리' })).toBeInTheDocument()
+    expect(within(row).queryByRole('group', { name: '카테고리' })).not.toBeInTheDocument()
+  })
+
+  it('종류_토글_이름에_항목_제목이_붙는다', () => {
+    render(<Harness />)
+    expect(screen.getByRole('group', { name: '회의 안건 정리하기 종류' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '모임 공지 초안 쓰기 종류' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '종류' })).not.toBeInTheDocument()
+  })
+
+  it('오류_칸에_초점을_옮기고_다른_칸을_고쳐도_다시_옮기지_않는다', () => {
+    const error = { itemKey: 'i1', field: 'task.estimatedMinutes', message: '예상 시간은 1분부터 1,440분까지 입력할 수 있습니다.' }
+    render(<Harness expanded="i1" error={error} />)
+    const minutes = screen.getByRole('textbox', { name: '예상 시간' })
+    expect(minutes).toHaveFocus()
+    expect(minutes).toHaveAttribute('aria-invalid', 'true')
+
+    const description = screen.getByRole('textbox', { name: '설명' })
+    description.focus()
+    fireEvent.change(description, { target: { value: '고침' } })
+    expect(description).toHaveFocus()
+  })
+
+  it('카테고리_오류는_고른_칸에_초점', () => {
+    const error = { itemKey: 'i1', field: 'task.category', message: '카테고리 값이 올바르지 않습니다.' }
+    render(<Harness expanded="i1" error={error} />)
+    expect(screen.getByRole('button', { name: '업무' })).toHaveFocus()
   })
 
   it('카테고리는_7칸_루틴_없음', () => {

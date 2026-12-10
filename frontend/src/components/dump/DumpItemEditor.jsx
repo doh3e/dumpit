@@ -28,11 +28,14 @@ function placedFields(kind) {
   return [...TASK_FIELDS, ...IDEA_FIELDS]
 }
 
-/** 7칸 카테고리(루틴 제외, 결정 7). 고른 칸은 카드 바탕 + 계단 테두리, 옆에 이름. */
-function CategoryField({ labelId, value, onPick }) {
+/**
+ * 7칸 카테고리(루틴 제외, 결정 7). 고른 칸은 카드 바탕 + 계단 테두리, 옆에 이름.
+ * 둘 다는 카테고리 칸이 둘이라 "할 일 카테고리"·"아이디어 카테고리"로 이름을 가른다(name).
+ */
+function CategoryField({ labelId, name, value, onPick }) {
   return (
     <>
-      <span role="group" aria-labelledby={labelId} className="dump-cats">
+      <span role="group" aria-labelledby={name ? undefined : labelId} aria-label={name} className="dump-cats">
         {TASK_CATEGORIES.map((category) => (
           <button
             key={category.value}
@@ -58,12 +61,13 @@ function FieldError({ id, message, wide = false }) {
 }
 
 /** 펼친 묶음의 제목 칸. 홑 종류는 행 머리줄이, 둘 다의 아이디어 묶음은 편집 칸이 그린다. */
-export function TitleInput({ label, value, onValue, invalid, errorId, inputRef }) {
+export function TitleInput({ label, field, value, onValue, invalid, errorId, inputRef }) {
   return (
     <input
       ref={inputRef}
       type="text"
       aria-label={label}
+      data-field={field}
       value={value}
       maxLength={MAX_TITLE_LENGTH}
       onChange={(event) => onValue(event.target.value)}
@@ -74,7 +78,7 @@ export function TitleInput({ label, value, onValue, invalid, errorId, inputRef }
   )
 }
 
-function TaskFields({ task, setTask, changeMode, now, errorOf, ids }) {
+function TaskFields({ task, setTask, changeMode, now, errorOf, ids, categoryName }) {
   const changeMinutes = (raw) => {
     const digits = raw.replace(/\D/g, '').slice(0, 4)
     setTask({ estimatedMinutes: digits === '' ? null : Number(digits) })
@@ -82,7 +86,7 @@ function TaskFields({ task, setTask, changeMode, now, errorOf, ids }) {
   return (
     <>
       <span className="dump-el">마감</span>
-      <div className="dump-ev">
+      <div className="dump-ev" data-field="task.deadline">
         <DeadlineModeField
           variant="strip"
           modes={DEADLINE_MODES}
@@ -96,7 +100,7 @@ function TaskFields({ task, setTask, changeMode, now, errorOf, ids }) {
       <FieldError id={ids.error} message={errorOf('task.deadline')} />
 
       <label htmlFor={ids.minutes} className="dump-el">예상 시간</label>
-      <div className="dump-ev">
+      <div className="dump-ev" data-field="task.estimatedMinutes">
         <input
           id={ids.minutes}
           type="text"
@@ -112,7 +116,7 @@ function TaskFields({ task, setTask, changeMode, now, errorOf, ids }) {
       <FieldError id={ids.error} message={errorOf('task.estimatedMinutes')} />
 
       <label htmlFor={ids.description} className="dump-el">설명</label>
-      <div className="dump-ev">
+      <div className="dump-ev" data-field="task.description">
         <input
           id={ids.description}
           type="text"
@@ -127,19 +131,24 @@ function TaskFields({ task, setTask, changeMode, now, errorOf, ids }) {
       <FieldError id={ids.error} message={errorOf('task.description')} />
 
       <span id={ids.taskCategory} className="dump-el">카테고리</span>
-      <div className="dump-ev">
-        <CategoryField labelId={ids.taskCategory} value={task.category} onPick={(category) => setTask({ category })} />
+      <div className="dump-ev" data-field="task.category">
+        <CategoryField
+          labelId={ids.taskCategory}
+          name={categoryName}
+          value={task.category}
+          onPick={(category) => setTask({ category })}
+        />
       </div>
       <FieldError id={ids.error} message={errorOf('task.category')} />
     </>
   )
 }
 
-function IdeaFields({ idea, setIdea, parentOptions, errorOf, ids }) {
+function IdeaFields({ idea, setIdea, parentOptions, errorOf, ids, categoryName }) {
   return (
     <>
       <label htmlFor={ids.content} className="dump-el">내용</label>
-      <div className="dump-ev">
+      <div className="dump-ev" data-field="idea.content">
         <input
           id={ids.content}
           type="text"
@@ -154,13 +163,18 @@ function IdeaFields({ idea, setIdea, parentOptions, errorOf, ids }) {
       <FieldError id={ids.error} message={errorOf('idea.content')} />
 
       <span id={ids.ideaCategory} className="dump-el">카테고리</span>
-      <div className="dump-ev">
-        <CategoryField labelId={ids.ideaCategory} value={idea.category} onPick={(category) => setIdea({ category })} />
+      <div className="dump-ev" data-field="idea.category">
+        <CategoryField
+          labelId={ids.ideaCategory}
+          name={categoryName}
+          value={idea.category}
+          onPick={(category) => setIdea({ category })}
+        />
       </div>
       <FieldError id={ids.error} message={errorOf('idea.category')} />
 
       <label htmlFor={ids.parent} className="dump-el">머리글</label>
-      <div className="dump-ev">
+      <div className="dump-ev" data-field="idea.parentKey">
         <span className="dump-selwrap">
           <select
             id={ids.parent}
@@ -225,7 +239,15 @@ export default function DumpItemEditor({ item, onChange, moved, error, parentOpt
       <div className="dump-ed">
         {notice}
         <FieldError id={ids.error} message={topError ?? headTitleError} wide />
-        <TaskFields task={item.task} setTask={setTask} changeMode={changeMode} now={now} errorOf={errorOf} ids={ids} />
+        <TaskFields
+          task={item.task}
+          setTask={setTask}
+          changeMode={changeMode}
+          now={now}
+          errorOf={errorOf}
+          ids={ids}
+          categoryName="할 일 카테고리"
+        />
       </div>
       <div className="dump-ih dump-ih-sub">
         <span />
@@ -234,6 +256,7 @@ export default function DumpItemEditor({ item, onChange, moved, error, parentOpt
           <span className="dump-tag font-dungeon">아이디어</span>
           <TitleInput
             label="아이디어 제목"
+            field="idea.title"
             value={item.idea.title}
             onValue={(title) => setIdea({ title })}
             invalid={Boolean(ideaTitleError)}
@@ -243,7 +266,14 @@ export default function DumpItemEditor({ item, onChange, moved, error, parentOpt
       </div>
       <div className="dump-ed">
         <FieldError id={ids.error} message={ideaTitleError} wide />
-        <IdeaFields idea={item.idea} setIdea={setIdea} parentOptions={parentOptions} errorOf={errorOf} ids={ids} />
+        <IdeaFields
+          idea={item.idea}
+          setIdea={setIdea}
+          parentOptions={parentOptions}
+          errorOf={errorOf}
+          ids={ids}
+          categoryName="아이디어 카테고리"
+        />
       </div>
     </>
   )
