@@ -108,7 +108,7 @@ export const AddTaskSheet = forwardRef<BottomSheetModal>(function AddTaskSheet(_
       });
       qc.invalidateQueries({ queryKey: keys.planning });
       invalidateAfterAi(qc);
-      toast.show('덤프 완료! 할 일에 추가했어요.');
+      toast.show('할 일에 추가했어요');
       reset();
       sheetRef.current?.dismiss();
     } catch (e) {

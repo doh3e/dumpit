@@ -456,7 +456,7 @@ describe('MiniCalendar(시트 안) — 조회·가져오기', () => {
     expect(mockCreateTask).not.toHaveBeenCalled();
   });
 
-  it('성공 직후 다시 불러오기 전에도 done, 토스트는 느낌표 없이·발화는 제목과 함께', async () => {
+  it('성공 직후 다시 불러오기 전에도 done, 토스트는 제목과 함께 느낌표 없이 한 번만 읽힌다', async () => {
     mockCreateTask.mockResolvedValue({ taskId: 'new' });
     const onTaskAdded = jest.fn(() => new Promise(() => {}));
     const { tree } = await renderMini({ onTaskAdded });
@@ -465,9 +465,10 @@ describe('MiniCalendar(시트 안) — 조회·가져오기', () => {
     await flush();
     expect(texts(importButton(tree))).toEqual(['태스크로 가져왔어요']);
     expect(importButton(tree).props.onPress).toBeUndefined();
-    expect(mockToastShow).toHaveBeenCalledWith('태스크로 가져왔어요');
+    // toast.show가 스스로 알린다 — 따로 announce하면 두 번 읽힌다
+    expect(mockToastShow.mock.calls).toEqual([['"팀 회의" 태스크로 가져왔어요']]);
     for (const [message] of mockToastShow.mock.calls) expect(message).not.toContain('!');
-    expect(mockAnnounce).toHaveBeenCalledWith('"팀 회의" 태스크로 가져왔어요');
+    expect(mockAnnounce).not.toHaveBeenCalled();
     expect(mockToastError).not.toHaveBeenCalled();
     expect(onTaskAdded).toHaveBeenCalledTimes(1);
   });

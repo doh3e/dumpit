@@ -15,6 +15,7 @@ const mockDeleteTask = jest.fn();
 const mockSetSticker = jest.fn();
 const mockPatchTask = jest.fn();
 const mockToastError = jest.fn();
+const mockToastShow = jest.fn();
 const mockSaveSettings = jest.fn();
 const mockStartSession = jest.fn();
 const mockPauseSession = jest.fn();
@@ -89,7 +90,7 @@ jest.mock('../query/routineHooks', () => ({
   useUserSettings: () => ({ data: { routineStartHour: 9, routineEndHour: 22, notificationsEnabled: true, notificationThresholds: [60], briefingEnabled: true } }),
   useSaveSettings: () => ({ mutate: (...args) => mockSaveSettings(...args), isPending: false }),
 }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: mockToastError }) }));
+jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow, error: mockToastError }) }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn() },
   useFocusEffect: (effect) => effect(),
@@ -177,6 +178,7 @@ beforeEach(() => {
   mockSetSticker.mockReset();
   mockPatchTask.mockReset();
   mockToastError.mockReset();
+  mockToastShow.mockReset();
   mockSaveSettings.mockReset();
   mockStartSession.mockReset();
   mockPauseSession.mockReset();
@@ -299,6 +301,8 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     await act(async () => control(tree, '추가').props.onPress());
     expect(mockCreateTask).toHaveBeenCalledTimes(1);
     expect(mockCreateTask).toHaveBeenCalledWith(expect.objectContaining({ title: '회전해도 남을 제목' }));
+    // ＋ → 태스크 추가는 브레인덤프가 아니다 — "덤프"·느낌표 없이
+    expect(mockToastShow.mock.calls).toEqual([['할 일에 추가했어요']]);
     await act(async () => tree.unmount());
   });
 
@@ -678,6 +682,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
       title: '첫 단계 한글', description: '설명', estimatedMinutes: 10,
     }]);
     expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(mockToastShow.mock.calls).toEqual([['하위 할 일 1개를 추가했어요']]);
     await act(async () => tree.unmount());
   });
 

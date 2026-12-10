@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { announce } from '../a11y/announce';
 import type { CalendarEvent } from '../api/calendar';
 import { getApiErrorMessage } from '../api/client';
 import { createTask } from '../api/tasks';
@@ -87,9 +86,8 @@ export function useCalendarImport({ tasks, onTaskAdded, syncKey }: Options) {
       });
       imported = true;
       setImportedIds((prev) => withId(prev, event.id));
-      // toast.show도 발화한다 — 제목이 담긴 발화를 뒤에 둬서 끊기더라도 이것이 남게 한다
-      toast.show('태스크로 가져왔어요');
-      announce(`"${importTitle(event)}" 태스크로 가져왔어요`);
+      // toast.show가 스스로 알린다 — announce를 더하면 두 번 읽힌다
+      toast.show(`"${importTitle(event)}" 태스크로 가져왔어요`);
       void refreshTasks();
     } catch (error) {
       // 모바일은 API 계층이 토스트를 띄우지 않는다(웹 isErrorToasted에 해당하는 경로 없음) — 여기 한 번만

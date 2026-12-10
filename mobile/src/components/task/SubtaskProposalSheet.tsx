@@ -88,7 +88,7 @@ export const SubtaskProposalSheet = forwardRef<SubtaskProposalSheetHandle, Props
           estimatedMinutes: s.estimate ? parseInt(s.estimate, 10) : null,
         })));
         qc.invalidateQueries({ queryKey: keys.planning });
-        toast.show(`${selected.length}개 서브태스크를 만들었어요!`);
+        toast.show(`하위 할 일 ${selected.length}개를 추가했어요`);
         sheetRef.current?.dismiss();
         onCreated();
       } catch (e) {
