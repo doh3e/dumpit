@@ -322,6 +322,51 @@ describe('실패와 다시 시도', () => {
     expect(result.current.state.phase).toBe('extracting')
     expect(readResultDraft(ACCOUNT).dumpId).toBe('d2')
   })
+
+  it('처음부터_다시_중_새로고침해도_같은_글은_같은_requestId', async () => {
+    respond('create', ok(classified(), 201))
+    respond('extract', fail(410, { code: 'EXTRACT_EXHAUSTED', refunded: true }))
+    const first = mount()
+    await startFlow(first.result)
+    expect(first.result.current.state.phase).toBe('refunded')
+    await act(async () => { first.result.current.restartFresh(TEXT) })
+    await flush()
+    first.unmount()
+
+    respond('get', ok(classified({ stage: 'EXTRACT_FAILED', extractAttempts: 2, refunded: true })))
+    const second = mount()
+    await flush()
+    expect(second.result.current.state.phase).toBe('refunded')
+    await act(async () => { second.result.current.restartFresh(TEXT) })
+    await flush()
+
+    expect(requestIds()).toHaveLength(3)
+    expect(requestIds()[1]).not.toBe(requestIds()[0])
+    expect(requestIds()[2]).toBe(requestIds()[1])
+  })
+
+  it('다시_시도를_연달아_눌러도_요청은_한번', async () => {
+    respond('create', ok(classified(), 201))
+    respond('extract', fail(502, { code: 'AI_EXTRACT_FAILED', attemptsLeft: 1, refunded: false }))
+    const { result } = mount()
+    await startFlow(result)
+    await act(async () => {
+      result.current.retry()
+      result.current.retry()
+    })
+    expect(extractCalls()).toHaveLength(2)
+  })
+
+  it('분류_실패_뒤_다시_시도를_연달아_눌러도_v2는_한번', async () => {
+    respond('create', reject({ code: 'ECONNABORTED' }))
+    const { result } = mount()
+    await startFlow(result)
+    await act(async () => {
+      result.current.retry()
+      result.current.retry()
+    })
+    expect(createCalls()).toHaveLength(2)
+  })
 })
 
 describe('새로고침 뒤 같은 requestId(보내는 중 표식)', () => {
@@ -477,12 +522,64 @@ describe('복원', () => {
     const { state } = result.current
     expect(state.phase).toBe('result')
     expect(state.restoredCleared).toBe(2)
+    expect(state.nextClientKey).toBe(2)
     expect(state.items.map((item) => item.key)).toEqual(['i1', 'c1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8', 'i9', 'i10'])
     expect(state.items.find((item) => item.key === 'i10').selected).toBe(false)
     expect(state.items.find((item) => item.key === 'i8').task).toMatchObject({ deadlineMode: 'NONE', deadline: null })
     expect(state.items.find((item) => item.key === 'i1').task.deadline).toBe('2026-12-11T10:00:00')
     expect(extractCalls()).toHaveLength(0)
     expect(mocks.get.mock.calls[0][0]).toBe('/brain-dump/d1')
+  })
+
+  it('nextClientKey는_복원된_c_키를_다시_쓰지_않는다', async () => {
+    const rescued = {
+      key: 'c3', kind: 'IDEA', sourceSegments: [12], selected: true, task: null,
+      idea: { title: '요즘 왜 이렇게 피곤하지', content: '', category: 'OTHER', parentKey: null },
+    }
+    writeResultDraft(ACCOUNT, draftOf({ added: [rescued], nextClientKey: 1 }))
+    respond('get', ok({ ...classified(), ...extracted }))
+    const { result } = mount()
+    await flush()
+    expect(result.current.state).toMatchObject({ phase: 'result', nextClientKey: 4 })
+  })
+
+  it('새로_뽑은_결과의_nextClientKey는_1', async () => {
+    respond('create', ok(classified(), 201))
+    respond('extract', ok(extracted))
+    const { result } = mount()
+    await startFlow(result)
+    expect(result.current.state).toMatchObject({ phase: 'result', nextClientKey: 1, restoredCleared: 0 })
+  })
+
+  describe('복원해_이어_뽑은_오래된_덤프도_지난_마감을_비운다', () => {
+    const restoredAt = new Date(2026, 11, 11, 9, 0, 0)
+    const expectCleared = (state) => {
+      expect(state).toMatchObject({ phase: 'result', restoredCleared: 2 })
+      expect(state.items.find((item) => item.key === 'i8').task).toMatchObject({ deadlineMode: 'NONE', deadline: null })
+      expect(state.items.find((item) => item.key === 'i1').task.deadline).toBe('2026-12-11T10:00:00')
+    }
+
+    it('EXTRACTING을_이어_뽑을_때', async () => {
+      vi.setSystemTime(restoredAt)
+      writeResultDraft(ACCOUNT, draftOf())
+      respond('get', ok(classified({ stage: 'EXTRACTING', extractAttempts: 1 })))
+      respond('extract', ok(extracted))
+      const { result } = mount()
+      await flush()
+      expectCleared(result.current.state)
+    })
+
+    it('EXTRACT_FAILED를_다시_시도할_때', async () => {
+      vi.setSystemTime(restoredAt)
+      writeResultDraft(ACCOUNT, draftOf())
+      respond('get', ok(classified({ stage: 'EXTRACT_FAILED', extractAttempts: 1 })))
+      const { result } = mount()
+      await flush()
+      respond('extract', ok(extracted))
+      await act(async () => { result.current.retry() })
+      await flush()
+      expectCleared(result.current.state)
+    })
   })
 
   it('복원_CONFIRMED는_초안을_지우고_input', async () => {
@@ -668,6 +765,46 @@ describe('정리와 버리기', () => {
     // jsdom은 localStorage를 쓸 때마다 storage 이벤트용 0ms 타이머를 건다. 그것만 흘려보내고 막대 타이머가 남았는지 센다.
     await act(async () => { vi.advanceTimersByTime(1) })
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('언마운트_뒤_늦은_성공은_보내는_중_표식을_남긴다', async () => {
+    const create = deferred()
+    respond('create', create.promise)
+    const { result, unmount } = mount()
+    await startFlow(result)
+    unmount()
+
+    await act(async () => { create.resolve(ok(classified(), 201)) })
+    await flush()
+
+    expect(readPendingDump(ACCOUNT)).toMatchObject({ requestId: requestIds()[0] })
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
+  })
+
+  it('언마운트_뒤_온_뽑기_환불도_사용량을_새로_읽는다', async () => {
+    respond('create', ok(classified(), 201))
+    const extract = deferred()
+    respond('extract', extract.promise)
+    const { result, unmount } = mount()
+    await startFlow(result)
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledTimes(1)
+    unmount()
+
+    await act(async () => { extract.reject(httpError(410, { code: 'EXTRACT_EXHAUSTED', refunded: true })) })
+    await flush()
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledTimes(2)
+  })
+
+  it('언마운트_뒤_온_분류_환불도_사용량을_새로_읽는다', async () => {
+    const create = deferred()
+    respond('create', create.promise)
+    const { result, unmount } = mount()
+    await startFlow(result)
+    unmount()
+
+    await act(async () => { create.reject(httpError(502, { code: 'AI_CLASSIFY_FAILED', refunded: true })) })
+    await flush()
+    expect(mocks.dispatchAiUsed).toHaveBeenCalledOnce()
   })
 
   it('기다리는_중_reset은_대기를_멈추고_타이머를_남기지_않는다', async () => {

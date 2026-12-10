@@ -32,6 +32,7 @@ const IDLE = {
   requestId: null,
   done: null,
   restoredCleared: 0,
+  nextClientKey: 1,
   elapsed: 0,
 }
 
@@ -45,6 +46,19 @@ function readStoredDraft(accountKey, nowMs) {
   return accountKey ? readResultDraft(accountKey, nowMs) : null
 }
 
+// "항목으로"가 c1을 다시 쓰면 앞서 구제한 항목의 편집을 덮는다. 저장된 값과 복원된 c 키 중 큰 쪽의 다음 번호다.
+function nextClientKeyOf(items, stored = 1) {
+  return items.reduce((next, { key }) => {
+    const match = /^c(\d+)$/.exec(key)
+    return match ? Math.max(next, Number(match[1]) + 1) : next
+  }, Math.max(1, stored))
+}
+
+// 환불은 화면을 떠났어도 이미 일어났다. 사용량 새로 읽기는 응답이 아직 쓸모 있는지 보기 전에 한다.
+function noteRefund(refunded) {
+  if (refunded === true) dispatchAiUsed()
+}
+
 /**
  * 상태 기계는 렌더와 떨어진 한 객체가 갖는다. 두 번 누르기 막기·늦은 응답 버리기가 렌더 시점의 값이 아니라
  * 지금 값을 봐야 하기 때문이다. 세대 번호가 바뀐 뒤 도착한 응답은 상태를 바꾸지 않는다.
@@ -55,6 +69,8 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   let controller = new AbortController()
   // 1단계가 성공하기 전까지 같은 글은 같은 requestId로 보낸다 — 시간 초과 뒤 다시 보내도 서버가 같은 덤프를 돌려준다.
   let pending = null
+  // 서버는 덤프를 만든 때를 "지금"으로 보고 뽑는다. 복원해 이어 뽑는 덤프는 오래됐을 수 있어 지난 마감이 온다.
+  let resumed = false
 
   const clock = () => nowRef.current()
 
@@ -102,17 +118,20 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   }
 
   function finishExtract(gen, view, { items = [], truncated }) {
+    const now = clock()
+    const fresh = toClientItems(items, now)
+    const cleaned = resumed ? clearPastDeadlines(fresh, now) : { items: fresh, cleared: 0 }
     commit(gen, {
       phase: 'result',
       view: { ...view, stage: 'EXTRACTED', items, truncated },
-      items: toClientItems(items, clock()),
+      items: cleaned.items,
       truncated: truncated === true,
       error: null,
+      restoredCleared: cleaned.cleared,
     })
   }
 
   function failExtract(gen, view, error) {
-    if (error.refunded === true) dispatchAiUsed()
     if (error.kind === 'expired') commit(gen, { phase: 'expired', view, error })
     else if (error.refunded === true || error.kind === 'exhausted') commit(gen, { phase: 'refunded', view, error })
     else commit(gen, { phase: 'error', failedStage: 'extract', view, error })
@@ -123,10 +142,13 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     try {
       outcome = await waitForExtract(view.dumpId, { signal })
     } catch (requestError) {
+      const error = classifyDumpError(requestError)
+      noteRefund(error.refunded)
       if (!live(gen, signal)) return
-      failExtract(gen, view, classifyDumpError(requestError))
+      failExtract(gen, view, error)
       return
     }
+    if (outcome.failed) noteRefund(outcome.refunded)
     if (outcome.aborted || !live(gen, signal)) return
     if (outcome.items) {
       finishExtract(gen, view, outcome)
@@ -149,8 +171,9 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     try {
       result = await extractDump(view.dumpId)
     } catch (requestError) {
-      if (!live(gen, signal)) return
       const error = classifyDumpError(requestError)
+      noteRefund(error.refunded)
+      if (!live(gen, signal)) return
       if (error.kind === 'inProgress') await waitForOther(gen, signal, accountKey, view)
       else failExtract(gen, view, error)
       return
@@ -168,8 +191,6 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
       return
     }
     if (view.refunded === true) {
-      // GET이 멈춘 두 번째 시도를 닫으며 환불했을 수 있다.
-      dispatchAiUsed()
       commit(gen, { phase: 'refunded', view })
       return
     }
@@ -182,6 +203,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
         items: restored.items,
         truncated: view.truncated === true,
         restoredCleared: restored.cleared,
+        nextClientKey: nextClientKeyOf(restored.items, draft?.nextClientKey),
       })
       return
     }
@@ -205,6 +227,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
 
   async function classify(text, requestId) {
     const { gen, signal } = begin()
+    resumed = false
     const accountKey = accountRef.current
     commit(gen, { ...IDLE, phase: 'classifying', requestId })
     markSending(accountKey, text, requestId)
@@ -212,12 +235,12 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     try {
       created = await createDump(text, requestId)
     } catch (requestError) {
-      if (!live(gen, signal)) return
       const error = classifyDumpError(requestError)
+      // 1단계 실패 응답은 차감과 환불 결과를 함께 알린다. 화면을 떠났어도 사용량은 바뀌었다.
+      if (error.refunded !== undefined) dispatchAiUsed()
+      if (!live(gen, signal)) return
       // 시간 초과·연결 끊김은 서버가 덤프를 만들었을 수 있어 표식을 남긴다. 서버가 답한 실패면 지운다.
       if (error.kind !== 'timeout' && error.kind !== 'network') clearPendingDump(accountKey)
-      // 1단계 실패 응답은 차감과 환불 결과를 함께 알린다.
-      if (error.refunded !== undefined) dispatchAiUsed()
       // 10분이 지난 id는 서버가 다시 받지 않는다(409 REQUEST_ID_REUSED). 다음 시도는 새 id로 보낸다.
       if (error.kind === 'requestIdReused') pending = { text, requestId: newRequestId() }
       commit(gen, { phase: 'error', failedStage: 'classify', error })
@@ -236,6 +259,7 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
   async function restore() {
     const { gen, signal } = begin()
     pending = null
+    resumed = true
     const accountKey = accountRef.current
     const draft = readStoredDraft(accountKey, clock().getTime())
     if (!draft) {
@@ -253,6 +277,8 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
       commit(gen, IDLE)
       return
     }
+    // GET이 멈춘 두 번째 시도를 닫으며 환불했을 수 있다.
+    noteRefund(view.refunded)
     if (!live(gen, signal)) return
     await continueFrom(gen, signal, accountKey, view, draft)
   }
@@ -272,13 +298,17 @@ function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
     return extract(gen, signal, accountRef.current, core.view)
   }
 
-  /** 환불·만료 뒤 [처음부터 다시 (5점)]. 같은 id면 10분 중복 막기가 죽은 덤프를 돌려주므로 새 requestId로 보낸다. */
+  /**
+   * 환불·만료 뒤 [처음부터 다시 (5점)]. 죽은 덤프의 id를 쓰면 10분 중복 막기가 그 덤프를 돌려준다.
+   * 그 id의 표식은 /v2 응답을 받을 때 지워졌으므로, 남은 표식은 이 글을 다시 보내고 응답을 못 받은 요청뿐이다 —
+   * 그 id를 이어 써야 새로고침 뒤 다시 눌러도 두 번 차감되지 않는다.
+   */
   function restartFresh(text) {
     const trimmed = typeof text === 'string' ? text.trim() : ''
     if ((core.phase !== 'refunded' && core.phase !== 'expired') || trimmed === '' || !accountRef.current) {
       return undefined
     }
-    pending = { text: trimmed, requestId: newRequestId() }
+    pending = { text: trimmed, requestId: requestIdFor(accountRef.current, trimmed) }
     return classify(trimmed, pending.requestId)
   }
 
