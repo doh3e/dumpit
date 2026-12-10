@@ -383,6 +383,26 @@ describe('NowHeroCard', () => {
     await act(async () => tree.unmount());
   });
 
+  it('onUndo가 있는 동안(되돌리기 알림이 떠 있음) 글자 묶음에 "되돌리기" 접근성 동작, 없으면 동작도 없다', async () => {
+    const onUndo = jest.fn();
+    const tree = await render(<NowHeroCard {...heroProps({ onUndo })} />);
+    expect(group(tree).props.accessibilityActions).toEqual([{ name: 'undo', label: '되돌리기' }]);
+    act(() => group(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
+    expect(onUndo).not.toHaveBeenCalled();
+    act(() => group(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'undo' } }));
+    expect(onUndo).toHaveBeenCalledTimes(1);
+
+    // 완주 그림으로 바뀌어도(초점이 글자 묶음으로 온다) 같은 동작
+    const done = heroProps({ state: 'done', task: null, dueText: null, description: null, onUndo });
+    await act(async () => { tree.update(<NowHeroCard {...done} />); });
+    expect(group(tree).props.accessibilityActions).toEqual([{ name: 'undo', label: '되돌리기' }]);
+
+    await act(async () => { tree.update(<NowHeroCard {...heroProps()} />); });
+    expect(group(tree).props.accessibilityActions).toBeUndefined();
+    expect(group(tree).props.onAccessibilityAction).toBeUndefined();
+    await act(async () => tree.unmount());
+  });
+
   it('설명이 없으면 설명 줄이 없다', async () => {
     const tree = await render(<NowHeroCard {...heroProps({ description: null, dueText: null })} />);
     expect(textsOf(tree)).toEqual(['지금 할 일', '발표 자료 최종 검토', '완료하기']);

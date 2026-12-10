@@ -216,6 +216,12 @@ export default function HomeScreen() {
   }, [refetchPlanning, refetchAiUsage, toast]);
 
   const hero = planning.data ? heroModel(planning.data, focusTaskId, now) : null;
+  const undoFromHero = undo
+    ? () => {
+      undoComplete(undo.task, null);
+      setUndo(null);
+    }
+    : undefined;
 
   return (
     <View style={styles.root}>
@@ -243,7 +249,13 @@ export default function HomeScreen() {
                 color={colors.fg}
               />
             </View>
-            <NowHeroCard {...hero} onComplete={completeFromHero} onReleased={onHeroReleased} focusRequest={heroFocus} />
+            <NowHeroCard
+              {...hero}
+              onComplete={completeFromHero}
+              onReleased={onHeroReleased}
+              focusRequest={heroFocus}
+              onUndo={undoFromHero}
+            />
             {/* 콘텐츠의 직접 자식이어야 한다 — 말풍선이 열리면 zIndex로 뒤 형제(목록)를 덮는데 zIndex는 형제 사이에서만 먹는다 */}
             <OrbitLine
               key={orbitKey}

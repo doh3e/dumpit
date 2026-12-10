@@ -496,6 +496,46 @@ describe('홈 — 완료·되돌리기·코인', () => {
     expect(send.mock.calls[0][0].props.accessibilityLabel).toBe('완료하기 발표 자료 초안 정리하기');
   });
 
+  it('되돌리기 알림이 떠 있는 동안 히어로 글자 묶음의 "되돌리기" 동작이 같은 되돌리기를 한다', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const tree = await renderHome();
+    expect(heroText(tree).props.accessibilityActions).toBeUndefined();
+
+    await act(async () => { heroCheck(tree).props.onPress(heroPress); });
+    await flush();
+    await act(async () => { jest.advanceTimersByTime(550); });
+    expect(hosts(tree, 'undo-toast')).toHaveLength(1);
+    expect(heroText(tree).props.accessibilityActions).toEqual([{ name: 'undo', label: '되돌리기' }]);
+    // 화면 읽기 프로그램이 켜져 있으면 알림은 10초 동안 남는다
+    await act(async () => { jest.advanceTimersByTime(9000); });
+    expect(hosts(tree, 'undo-toast')).toHaveLength(1);
+    send.mockClear();
+
+    await act(async () => { heroText(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'undo' } }); });
+    await flush();
+    expect(mockMutateAsync).toHaveBeenCalledTimes(2);
+    expect(mockMutateAsync).toHaveBeenLastCalledWith({ taskId: 't1', status: 'TODO' });
+    expect(hosts(tree, 'undo-toast')).toHaveLength(0);
+    expect(heroText(tree).props.accessibilityActions).toBeUndefined();
+    // 누른 자리가 없으니 음수 코인은 띄우지 않는다
+    expect(coinPops(tree).filter((p) => p.amount < 0)).toHaveLength(0);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].props.accessibilityLabel).toBe('완료하기 발표 자료 초안 정리하기');
+  });
+
+  it('되돌리기 알림이 저절로 닫히면 히어로의 되돌리기 동작도 사라진다', async () => {
+    jest.useFakeTimers();
+    const tree = await renderHome();
+    await act(async () => { heroCheck(tree).props.onPress(heroPress); });
+    await flush();
+    await act(async () => { jest.advanceTimersByTime(550); });
+    expect(heroText(tree).props.accessibilityActions).toHaveLength(1);
+    await act(async () => { jest.advanceTimersByTime(4000); });
+    expect(hosts(tree, 'undo-toast')).toHaveLength(0);
+    expect(heroText(tree).props.accessibilityActions).toBeUndefined();
+  });
+
   it('히어로 완료는 다시 불러오기가 끝난 뒤에 풀린다 — 그 전엔 되돌리기 없음·체크 유지', async () => {
     jest.useFakeTimers();
     const tree = await renderHome();

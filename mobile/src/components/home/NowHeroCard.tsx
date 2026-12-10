@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  Text,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+  type GestureResponderEvent,
+} from 'react-native';
 import type { TaskResponse } from '../../api/types';
 import { useReduceMotion } from '../../hooks/useAccessibilityFlag';
 import { HOME } from '../../layout/homeMetrics';
@@ -11,6 +19,7 @@ import { BigCheckButton } from '../common/PixelCheckbox';
 import PixelFrame from '../common/PixelFrame';
 
 const CHECK_HOLD_MS = 550;
+const UNDO_ACTIONS: AccessibilityActionInfo[] = [{ name: 'undo', label: '되돌리기' }];
 
 type Props = HeroModel & {
   onComplete: (task: TaskResponse, origin: PressOrigin | null) => Promise<unknown>;
@@ -18,12 +27,17 @@ type Props = HeroModel & {
   onReleased?: () => void;
   /** 값이 바뀔 때마다 체크 버튼(없거나 비활성이면 글자 묶음)으로 TalkBack 초점을 옮긴다 — 되돌리기 뒤 */
   focusRequest?: number;
+  /**
+   * 되돌리기 알림이 떠 있는 동안만 준다. 글자 묶음의 접근성 동작 "되돌리기"가 부른다 —
+   * TalkBack으로는 알림까지 가려면 목록 행을 모두 지나야 한다.
+   */
+  onUndo?: () => void;
 };
 type Held = { task: TaskResponse; dueText: string | null; overdue: boolean; description: string | null };
 
 /** "지금 할 일" 히어로 — 홈에서 테두리를 두른 유일한 상자. 웹 NowHeroCard.jsx와 같은 흐름이다. */
 export function NowHeroCard({
-  state, task, dueText, overdue, description, nextText, onComplete, onReleased, focusRequest,
+  state, task, dueText, overdue, description, nextText, onComplete, onReleased, focusRequest, onUndo,
 }: Props) {
   const { colors, fonts } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -101,10 +115,20 @@ export function NowHeroCard({
   const dueLine = shown && view.dueText ? (view.overdue ? `${view.dueText} 마감 지남` : `${view.dueText} 마감`) : null;
   const subLine = shown ? view.description : nextText || null;
   const groupLabel = ['지금 할 일', title, dueLine, subLine].filter(Boolean).join(', ');
+  const onAction = onUndo
+    ? (event: AccessibilityActionEvent) => { if (event.nativeEvent.actionName === 'undo') onUndo(); }
+    : undefined;
 
   return (
     <PixelFrame testID="home-hero" color={colors.pxLine} style={[styles.box, { backgroundColor: colors.card }]}>
-      <View ref={textRef} accessible accessibilityLabel={groupLabel} style={styles.text}>
+      <View
+        ref={textRef}
+        accessible
+        accessibilityLabel={groupLabel}
+        accessibilityActions={onUndo ? UNDO_ACTIONS : undefined}
+        onAccessibilityAction={onAction}
+        style={styles.text}
+      >
         <Text style={[styles.label, { fontFamily: fonts.displayBold, color: colors.accentText }]}>지금 할 일</Text>
         <Text
           numberOfLines={2}
