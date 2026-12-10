@@ -26,6 +26,10 @@ jest.mock('../pomodoro/store', () => ({
   pauseSession: jest.fn(), reconcile: jest.fn(), resumeSession: jest.fn(), startSession: jest.fn(),
 }));
 jest.mock('../pomodoro/useResetConfirm', () => ({ resetPomodoro: jest.fn(), useResetConfirm: () => jest.fn() }));
+jest.mock('../components/common/PixelGlyph', () => ({
+  __esModule: true,
+  default: (props) => require('react').createElement('Glyph', props),
+}));
 jest.mock('../pomodoro/useSessionClock', () => ({ usePomodoroClock: () => mockClock }));
 
 const { composeTheme } = require('../theme/compose');
@@ -55,6 +59,7 @@ function button(tree, label) {
   return tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label && typeof n.props.style === 'function');
 }
 const styleOf = (n) => StyleSheet.flatten(n.props.style({ pressed: false }));
+const glyphNames = (tree) => tree.root.findAll((n) => n.type === 'Glyph').map((n) => n.props.name);
 const labelColor = (tree, label) => StyleSheet.flatten(
   tree.root.find((n) => n.type === Text && n.props.children === label).props.style,
 ).color;
@@ -85,6 +90,8 @@ describe('뽀모도로 화면 색·아이콘', () => {
     setTheme({ POMODORO: 'pomo.ocean' });
     mockClock = { session: session({ pausedAt: NOW - 1000 }), now: NOW };
     const tree = await render();
+    expect(button(tree, '재개').props.accessibilityLabel).toBe('재개');
+    expect(glyphNames(tree)).toEqual(['tomato', 'play']);
     expect(styleOf(button(tree, '재개')).backgroundColor).toBe('#2E7D8A');
     expect(labelColor(tree, '재개')).toBe('#F4FBF9');
     expect(tree.root.findAll((n) => n.type === Text && String(n.props.children).includes('▶'))).toHaveLength(0);
@@ -94,8 +101,7 @@ describe('뽀모도로 화면 색·아이콘', () => {
   it('화면에 옛 PNG Image가 없고 PixelGlyph tomato·target이 있다', async () => {
     const tree = await render();
     expect(tree.root.findAllByType(Image)).toHaveLength(0);
-    const svgs = tree.root.findAll((n) => n.type === 'Svg');
-    expect(svgs.length).toBeGreaterThanOrEqual(2);
+    expect(glyphNames(tree)).toEqual(['tomato', 'target']);
     await act(async () => tree.unmount());
   });
 
@@ -106,6 +112,21 @@ describe('뽀모도로 화면 색·아이콘', () => {
     const texts = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
     expect(texts.some((t) => t.includes('모든 세트를 마쳤어요'))).toBe(true);
     expect(texts.some((t) => t.includes('!'))).toBe(false);
+    await act(async () => tree.unmount());
+  });
+
+  it('진행 중이면 일시정지 버튼이 pause 아이콘과 접근성 이름을 갖는다', async () => {
+    mockClock = { session: session({ taskTitle: '보고서' }), now: NOW };
+    const tree = await render();
+    expect(button(tree, '일시정지').props.accessibilityLabel).toBe('일시정지');
+    expect(glyphNames(tree)).toEqual(['tomato', 'target', 'pause']);
+    await act(async () => tree.unmount());
+  });
+
+  it('모든 세트를 마친 DONE 상태에는 party가 링과 문구에 보인다', async () => {
+    mockClock = { session: session({ settings: { ...DEFAULT_SETTINGS, setsTarget: 2 }, anchor: NOW - 10 * 60 * 60_000 }), now: NOW };
+    const tree = await render();
+    expect(glyphNames(tree)).toEqual(['tomato', 'party', 'party']);
     await act(async () => tree.unmount());
   });
 });

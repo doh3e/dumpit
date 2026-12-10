@@ -156,7 +156,14 @@ export default function PomodoroScreen() {
                     style={styles.controlBtn}
                   />
                 ) : (
-                  <RetroButton appearance="refined" label="일시정지" variant="ghost" onPress={() => pauseSession()} style={styles.controlBtn} />
+                  <RetroButton
+                    appearance="refined"
+                    label="일시정지"
+                    variant="ghost"
+                    icon={<PixelGlyph name="pause" size={24} tone="mono" color={colors.fg} />}
+                    onPress={() => pauseSession()}
+                    style={styles.controlBtn}
+                  />
                 )}
                 <RetroButton appearance="refined" label="리셋" variant="danger" size="sm" onPress={onReset} />
               </View>
