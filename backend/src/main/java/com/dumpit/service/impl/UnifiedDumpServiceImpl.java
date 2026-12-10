@@ -206,14 +206,15 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         try {
             return createCharged(user, text, segments, userMemory, requestId, charge);
         } catch (ClassifyFailed e) {
+            log.warn("Dump classify failed: cause={}", e.causeType());
             boolean refunded = refundQuietly(charge, "REFUND_CLASSIFY_FAILED");
             throw refunded
                     ? new DetailedApiException(HttpStatus.BAD_GATEWAY, "AI_CLASSIFY_FAILED",
                             "문장을 나누다가 멈췄어요. 점수는 돌려드렸어요.", Map.of("refunded", true))
                     : new DetailedApiException(HttpStatus.BAD_GATEWAY, "AI_CLASSIFY_FAILED",
                             "문장을 나누다가 멈췄어요.", Map.of("refunded", false));
-        } catch (RuntimeException e) {
-            // 차감 뒤의 어떤 실패든(직렬화·저장 포함) 5점은 한 번만 돌려준다. 중복 요청 진 쪽은 이미 돌려줘서 아무것도 하지 않는다.
+        } catch (Throwable e) {
+            // 차감 뒤의 어떤 실패든(직렬화·저장·Error 포함) 5점은 한 번만 돌려준다. 중복 요청 진 쪽은 이미 돌려줘서 아무것도 하지 않는다.
             refundQuietly(charge, "REFUND_CREATE_FAILED");
             throw e;
         }
@@ -226,10 +227,10 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             labels = openAiService.classifySegments(
                     segments.stream().map(segment -> segment.textOf(text)).toList(), userMemory);
         } catch (RuntimeException e) {
-            throw new ClassifyFailed();
+            throw new ClassifyFailed(e.getClass().getSimpleName());
         }
         if (labels == null || labels.size() != segments.size()) {
-            throw new ClassifyFailed();
+            throw new ClassifyFailed(labels == null ? "NullLabels" : "LabelCountMismatch");
         }
 
         List<DumpSegmentJson> segmentJson = new ArrayList<>(segments.size());
@@ -254,9 +255,17 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         return new Created(view(dump, segmentJson), false);
     }
 
+    /** 원인은 종류 이름만 싣는다. 예외 메시지에는 글 조각이나 응답 조각이 들어 있을 수 있다. */
     private static final class ClassifyFailed extends RuntimeException {
-        ClassifyFailed() {
+        private final String causeType;
+
+        ClassifyFailed(String causeType) {
             super(null, null, false, false);
+            this.causeType = causeType;
+        }
+
+        String causeType() {
+            return causeType;
         }
     }
 

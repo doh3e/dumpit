@@ -311,12 +311,47 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
         labelEverySegmentAs(TASK);
         doThrow(new org.springframework.dao.DataAccessResourceFailureException("db down")).when(brainDumpRepository).saveAndFlush(any(BrainDump.class));
 
-        submit(USER_A, SAMPLE, UUID.randomUUID()).andExpect(status().is5xxServerError());
+        submit(USER_A, SAMPLE, UUID.randomUUID())
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"));
 
         assertThat(rows("brain_dumps")).isZero();
         assertThat(refundRows()).hasSize(1);
         assertThat(refundRows().get(0).get("note")).isEqualTo("REFUND_CREATE_FAILED");
         assertThat(costSum()).isZero();
+        verify(aiUsageService, times(1)).refund(anyString(), any(), any(), anyString());
+    }
+
+    @Test
+    void 분류_실패에_환불까지_실패하면_502_refunded_false() throws Exception {
+        given(openAiService.classifySegments(anyList(), any()))
+                .willThrow(new RuntimeException("AI segment classification failed."));
+        doThrow(new RuntimeException("redis down")).when(aiUsageService)
+                .refund(anyString(), any(), any(), anyString());
+
+        submit(USER_A, SAMPLE, UUID.randomUUID())
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("AI_CLASSIFY_FAILED"))
+                .andExpect(jsonPath("$.refunded").value(false));
+
+        assertThat(rows("brain_dumps")).isZero();
+        assertThat(refundRows()).isEmpty();
+        verify(aiUsageService, times(1)).refund(anyString(), any(), any(), anyString());
+    }
+
+    @Test
+    void 일반_실패에_환불까지_실패해도_원래_예외_종류가_그대로_난다() throws Exception {
+        labelEverySegmentAs(TASK);
+        // 되돌림 실패(RuntimeException)가 원래 실패를 덮으면 500이 되고, 원래 예외가 살아 있으면 400이 된다
+        doThrow(new IllegalStateException("original")).when(brainDumpRepository).saveAndFlush(any(BrainDump.class));
+        doThrow(new RuntimeException("redis down")).when(aiUsageService)
+                .refund(anyString(), any(), any(), anyString());
+
+        submit(USER_A, SAMPLE, UUID.randomUUID())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        assertThat(refundRows()).isEmpty();
         verify(aiUsageService, times(1)).refund(anyString(), any(), any(), anyString());
     }
 
