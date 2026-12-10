@@ -3,7 +3,6 @@ package kr.dumpit.widget
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDateTime
 
 private const val TODAY_SNAPSHOT_VERSION = 2
 
@@ -11,7 +10,7 @@ private const val TODAY_SNAPSHOT_VERSION = 2
 data class WidgetTask(
     val taskId: String,
     val title: String,
-    val deadline: LocalDateTime?,
+    val deadline: WidgetDateTime?,
     val done: Boolean,
     val category: String,
     val hero: Boolean,

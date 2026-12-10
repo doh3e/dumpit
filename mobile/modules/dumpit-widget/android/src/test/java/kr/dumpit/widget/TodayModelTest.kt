@@ -5,10 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDateTime
 
 class TodayModelTest {
-    private val now = LocalDateTime.of(2026, 12, 9, 14, 0)
+    private val now = WidgetDateTime(2026, 12, 9, 14, 0)
 
     private fun t(
         id: Int, deadline: String? = null, done: Boolean = false, title: String = "일$id",
@@ -144,7 +143,7 @@ class TodayModelTest {
 
     @Test
     fun `자정을 넘겨 그리면 오늘 묶음이 바뀐다`() {
-        val afterMidnight = LocalDateTime.of(2026, 12, 11, 0, 5)
+        val afterMidnight = WidgetDateTime(2026, 12, 11, 0, 5)
         val v = resolveToday(goldenSnapshot(), null, afterMidnight)
         assertEquals(listOf("t-tmr"), ids(v.today))
         assertEquals(listOf("t-tmr"), ids(todayRows(v, 2, afterMidnight)))
@@ -221,7 +220,7 @@ class TodayModelTest {
         assertEquals(TodaySnapshot(0L, true, 9, 22, "t-slide", golden.tasks), golden)
         assertEquals(9, golden.tasks.size)
         assertEquals(
-            WidgetTask("t-lunch", "점심 약속 장소 예약", LocalDateTime.of(2026, 12, 10, 12, 30), true, "appointment", false, false),
+            WidgetTask("t-lunch", "점심 약속 장소 예약", WidgetDateTime(2026, 12, 10, 12, 30), true, "appointment", false, false),
             golden.tasks.first { it.taskId == "t-lunch" },
         )
         assertNull(golden.tasks.first { it.taskId == "t-bad" }.deadline)
@@ -238,7 +237,7 @@ class TodayModelTest {
         assertNull(TodaySnapshot.from(null))
     }
 
-    private val fixtureNow = LocalDateTime.of(2026, 12, 10, 14, 20)
+    private val fixtureNow = WidgetDateTime(2026, 12, 10, 14, 20)
 
     private fun goldenSnapshot(): TodaySnapshot {
         val url = requireNotNull(javaClass.classLoader?.getResource("widget-fixtures/today_snapshot_v2.golden.json"))
