@@ -97,8 +97,10 @@ describe('OrbitLine', () => {
     const frame = host(tree, 'home-orbit');
     // zIndex는 말풍선 여닫이와 상관없이 늘 1 — 열 때마다 쌓임 맥락을 바꾸지 않는다
     expect(flat(frame)).toEqual(expect.objectContaining({
-      height: HOME.orbitHeight, marginTop: HOME.orbitTop, marginBottom: HOME.orbitBottom, marginHorizontal: 2, zIndex: 1,
+      height: HOME.orbitHeight, marginTop: HOME.orbitTop, marginHorizontal: 2, zIndex: 1,
     }));
+    // 아래 여백은 머리줄 위 여백(HOME.listHeadTop)에 겹쳐 있다
+    expect(flat(frame).marginBottom ?? 0).toBe(0);
 
     const startLabel = textOf(tree, '9시');
     const endLabel = textOf(tree, '22시');

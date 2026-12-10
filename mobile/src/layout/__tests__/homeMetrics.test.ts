@@ -9,9 +9,10 @@ describe('homeMetrics', () => {
     );
   });
 
-  it('본문 위부터 셋째 행 아래까지 563, 행이 늘면 행 높이 62 + 점선 2씩', () => {
-    expect(foldBottom(3)).toBe(563);
-    expect(foldBottom()).toBe(563);
+  it('본문 위부터 셋째 행 아래까지 557, 행이 늘면 행 높이 62 + 점선 2씩', () => {
+    // 궤도선 아래는 시안처럼 여백 6과 10이 겹쳐 10 하나다
+    expect(foldBottom(3)).toBe(557);
+    expect(foldBottom()).toBe(557);
     expect(foldBottom(4) - foldBottom(3)).toBe(2 * HOME.rowPadV + HOME.rowTitleLine + HOME.rowMetaLine + HOME.rowDivider);
   });
 

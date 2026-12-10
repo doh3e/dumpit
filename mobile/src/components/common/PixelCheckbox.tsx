@@ -94,6 +94,7 @@ export function BigCheckButton({ visibleLabel = '완료하기', label, done = fa
 const styles = StyleSheet.create({
   target: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   big: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
-  // 테두리·받침이 상자 밖으로 2·6dp 나오므로 안쪽 여백을 둔다.
-  bigInner: { alignItems: 'center', gap: 8, paddingTop: 2, paddingHorizontal: 2, paddingBottom: 6 },
+  // 테두리가 상자 밖으로 2 나오므로 위·옆에 2를 둔다. 받침 6은 글자 사이 13(시안) 안에 든다.
+  // 아래 1은 열 높이를 시안 78(테두리 3 + 상자 44 + 13 + 글자 18)에 맞춘다 — 테두리가 2라 1 모자란다.
+  bigInner: { alignItems: 'center', gap: 13, paddingTop: 2, paddingHorizontal: 2, paddingBottom: 1 },
 });

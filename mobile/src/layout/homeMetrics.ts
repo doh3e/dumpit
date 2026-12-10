@@ -1,8 +1,12 @@
-/** 시안 phone24(360×780)에서 계산한 홈 치수. 한 화면 규칙 계산과 스타일이 같은 값을 쓴다. */
+/**
+ * 시안 phone24(360×780)에서 계산한 홈 치수. 한 화면 규칙 계산과 스타일이 같은 값을 쓴다.
+ * 시안은 블록 배치라 궤도선 아래 6과 머리줄 위 10이 겹쳐 10이 된다. RN은 여백을 겹치지 않으므로
+ * 궤도선에는 아래 여백을 두지 않고 listHeadTop 하나로 쓴다.
+ */
 export const HOME = {
   appBar: 50, contentPadTop: 10, dayTitleLine: 24, dayTitleGap: 14,
   heroPad: 12, heroLabelLine: 19, heroTitleLine: 25, heroGap: 4, heroDueLine: 21, heroDescLine: 19,
-  orbitHeight: 74, orbitTop: 20, orbitBottom: 6,
+  orbitHeight: 74, orbitTop: 20,
   listHeadHeight: 30, listHeadTop: 10, tabBand: 32, tabTop: 6, tabBottom: 2,
   rowPadV: 9, rowTitleLine: 23, rowMetaLine: 21, rowDivider: 2,
 } as const;
@@ -20,7 +24,7 @@ export function foldBottom(rows = 3): number {
   const row = 2 * HOME.rowPadV + HOME.rowTitleLine + HOME.rowMetaLine;
   return HOME.contentPadTop + HOME.dayTitleLine + HOME.dayTitleGap
     + heroMaxHeight()
-    + HOME.orbitTop + HOME.orbitHeight + HOME.orbitBottom
+    + HOME.orbitTop + HOME.orbitHeight
     + HOME.listHeadTop + HOME.listHeadHeight
     + HOME.tabTop + HOME.tabBand + HOME.tabBottom
     + rows * row + Math.max(0, rows - 1) * HOME.rowDivider;

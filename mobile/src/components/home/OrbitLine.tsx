@@ -277,7 +277,6 @@ const styles = StyleSheet.create({
   frame: {
     height: HOME.orbitHeight,
     marginTop: HOME.orbitTop,
-    marginBottom: HOME.orbitBottom,
     marginHorizontal: SIDE,
     zIndex: 1,
   },

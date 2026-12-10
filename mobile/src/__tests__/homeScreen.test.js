@@ -112,7 +112,8 @@ jest.mock('../components/task/TaskDetailSheet', () => {
 const { getApiErrorMessage } = require('../api/client');
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
-const { HOME } = require('../layout/homeMetrics');
+const { HOME, foldBottom, foldLimit, heroMaxHeight } = require('../layout/homeMetrics');
+const { MIN_TOUCH } = require('../components/common/hit');
 const { default: PixelButton } = require('../components/common/PixelButton');
 const { default: PixelDots } = require('../components/common/PixelDots');
 const { default: PixelFrame } = require('../components/common/PixelFrame');
@@ -335,19 +336,26 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
     expect(heroLines[2]).toEqual(expect.objectContaining({ lineHeight: HOME.heroDueLine, marginTop: HOME.heroGap }));
     expect(heroLines[3]).toEqual(expect.objectContaining({ lineHeight: HOME.heroDescLine, marginTop: HOME.heroGap }));
 
-    expect(flat(host(tree, 'home-orbit'))).toEqual(expect.objectContaining({
-      height: HOME.orbitHeight, marginTop: HOME.orbitTop, marginBottom: HOME.orbitBottom,
-    }));
+    // 히어로 높이는 왼쪽 글자 열이 정한다 — 오른쪽 큰 체크 열(시안 78)이 최대 높이를 넘지 않는다
+    const wrap = flat(host(tree, 'big-check-wrap'));
+    expect(wrap.paddingTop + 44 + wrap.gap + 18 + wrap.paddingBottom + 2 * HOME.heroPad).toBeLessThanOrEqual(heroMaxHeight());
 
+    const orbit = flat(host(tree, 'home-orbit'));
+    expect(orbit).toEqual(expect.objectContaining({ height: HOME.orbitHeight, marginTop: HOME.orbitTop }));
+
+    // 궤도선 아래 ~ 머리줄 글자 위는 시안 10(궤도선 6과 머리줄 10이 겹친다). 48dp 머리줄의 글자는 9 아래에서 시작한다
     const head = flat(host(tree, 'home-tasks-head'));
-    expect(head.height + head.marginTop + head.marginBottom).toBe(HOME.listHeadTop + HOME.listHeadHeight);
-    expect(head.height - (HOME.listHeadTop - head.marginTop) + head.marginBottom).toBe(30);
+    const headInset = (MIN_TOUCH - HOME.listHeadHeight) / 2;
+    expect((orbit.marginBottom ?? 0) + head.marginTop + headInset).toBe(10);
+    expect((orbit.marginBottom ?? 0) + head.marginTop + head.height + head.marginBottom).toBe(HOME.listHeadTop + HOME.listHeadHeight);
+    expect(head.height - headInset + head.marginBottom).toBe(30);
 
     const tabs = flat(host(tree, 'home-tabs'));
     const scroller = flat(host(tree, 'tab-scroller'));
     expect(scroller.height + (tabs.marginTop - HOME.tabTop) + (tabs.marginBottom - HOME.tabBottom)).toBe(32);
     expect(scroller.height + tabs.marginTop + tabs.marginBottom).toBe(HOME.tabTop + HOME.tabBand + HOME.tabBottom);
 
+    let rowsHeight = 0;
     for (const id of ['t1', 't2', 't3']) {
       const row = host(tree, `task-row-${id}`);
       expect(flat(row).paddingVertical).toBe(HOME.rowPadV);
@@ -355,6 +363,7 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
       expect(flat(title).lineHeight).toBe(HOME.rowTitleLine);
       const metaLine = row.find((n) => typeof n.type === 'string' && n.props.testID === 'task-meta');
       expect(flat(metaLine).height).toBe(HOME.rowMetaLine);
+      rowsHeight += 2 * flat(row).paddingVertical + flat(title).lineHeight + flat(metaLine).height;
     }
 
     // 행 사이 점선 높이도 HOME에서 온다(PixelDots 기본값에 기대지 않는다)
@@ -363,7 +372,19 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
     for (const divider of dividers) {
       expect(divider.props.dot).toBe(HOME.rowDivider);
       expect(flat(divider.find((n) => typeof n.type === 'string')).height).toBe(HOME.rowDivider);
+      rowsHeight += flat(divider.find((n) => typeof n.type === 'string')).height;
     }
+
+    // 그린 치수를 더한 셋째 행 아래가 foldBottom과 같고 접힘선(줄 있음·없음) 위다
+    const rendered = HOME.contentPadTop + HOME.dayTitleLine + flat(dayRow).marginBottom
+      + heroMaxHeight()
+      + orbit.marginTop + orbit.height + (orbit.marginBottom ?? 0)
+      + head.marginTop + head.height + head.marginBottom
+      + tabs.marginTop + scroller.height + tabs.marginBottom
+      + rowsHeight;
+    expect(rendered).toBe(foldBottom(3));
+    expect(rendered).toBeLessThanOrEqual(foldLimit(true));
+    expect(rendered).toBeLessThanOrEqual(foldLimit(false));
   });
 
   it('궤도선은 ScrollView 콘텐츠의 직접 자식이다(zIndex는 형제 사이에서만 먹는다)', async () => {
