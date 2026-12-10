@@ -57,6 +57,13 @@ describe('buildPomodoroMirror', () => {
     expect(json.taskId).toBe('t1');
   });
 
+  it('세션 집중 시간을 싣는다 — 완료 화면이 페이즈 없이도 집중 길이를 보인다', () => {
+    const running = JSON.parse(buildPomodoroMirror({ ...session, settings: { ...session.settings, focusMin: 50 } }, NOW)!);
+    expect(running.focusMin).toBe(50);
+    const finished = JSON.parse(buildPomodoroMirror(session, NOW + 60 * 60_000)!);
+    expect(finished).toMatchObject({ done: true, phases: [], focusMin: 25 });
+  });
+
   it('세션이 없고 설정을 주면 대기 JSON', () => {
     const idle = { ...session.settings, focusMin: 50, setsTarget: 4 };
     expect(JSON.parse(buildPomodoroMirror(null, NOW, idle)!)).toEqual({ idle: true, focusMin: 50, setsTarget: 4 });

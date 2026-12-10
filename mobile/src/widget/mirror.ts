@@ -47,6 +47,8 @@ export function buildPomodoroMirror(
     phaseTotal: progress.total,
     focusDone: progress.focusDone,
     focusTotal: progress.focusTotal,
+    // 완료 미러는 phases가 비어 있다 — 위젯 완료 화면이 집중 길이를 보이려면 따로 실어야 한다
+    focusMin: session.settings.focusMin,
   });
 }
 

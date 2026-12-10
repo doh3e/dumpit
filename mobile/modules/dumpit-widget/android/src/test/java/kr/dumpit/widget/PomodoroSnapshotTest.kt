@@ -40,6 +40,12 @@ class PomodoroSnapshotTest {
         assertNull(PomodoroSnapshot.from(json(taskId = null))!!.taskId)
     }
 
+    @Test fun 세션_JSON의_집중_시간을_읽고_옛_JSON은_null() {
+        val withFocusMin = json().replace("\"done\":false,", "\"done\":false,\"focusMin\":50,")
+        assertEquals(50, PomodoroSnapshot.from(withFocusMin)!!.focusMin)
+        assertNull(PomodoroSnapshot.from(json())!!.focusMin)
+    }
+
     @Test fun 집중_진행_중이면_taskId() {
         assertEquals("t1", focusTaskIdOf(PomodoroSnapshot.from(json()), t0 + 5 * min))
     }

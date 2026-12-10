@@ -35,10 +35,17 @@ class PomodoroWidgetLayoutTest {
         remainingSecAtPause: Long? = null,
         done: Boolean = false,
         taskTitle: String? = "발표 자료 만들기",
+        focusMin: Int? = null,
     ) = PomodoroSnapshot(
         taskId = "t1", taskTitle = taskTitle, pausedAt = pausedAt, remainingSecAtPause = remainingSecAtPause,
         done = done, phases = phases, phaseDone = 0, phaseTotal = focusTotal?.let { it * 2 - 1 },
-        focusDone = 0, focusTotal = focusTotal,
+        focusDone = 0, focusTotal = focusTotal, focusMin = focusMin,
+    )
+
+    /** 테스트는 글자 확대를 선형으로 둔다 — 실제 위젯은 TypedValue(안드로이드 14 비선형 확대 포함)로 잰다 */
+    private fun plan(width: Float, height: Float, fontScale: Float) = pomodoroPlanFor(
+        size(width, height), fontScale,
+        pomoLineDp(POMO_PICK_LABEL_SP * fontScale), pomoLineDp(POMO_PICK_TITLE_SP * fontScale),
     )
 
     private val idle = PomodoroIdle(25, 1)
@@ -83,6 +90,46 @@ class PomodoroWidgetLayoutTest {
 
         val compact = tall - POMO_TIME_TOP - POMO_TIME_H
         assertEquals(compact, pomodoroContentHeight(PomodoroLayout.Compact))
+    }
+
+    @Test
+    fun `글자를 키우지 않으면 시안 줄 수 그대로다`() {
+        assertEquals(PomodoroPlan(PomodoroLayout.Tall, 2, true), plan(180f, 260f, 1.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 2, true), plan(200f, 224f, 1.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, true), plan(250f, 170f, 1.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.ResizeRequired, 2, true), plan(180f, 170f, 1.3f))
+    }
+
+    @Test
+    fun `글자를 키우면 남는 높이가 두 줄을 덮을 때만 제목 두 줄이다`() {
+        assertEquals(PomodoroPlan(PomodoroLayout.Tall, 1, true), plan(180f, 260f, 1.3f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Tall, 2, true), plan(180f, 320f, 1.3f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, true), plan(200f, 224f, 1.3f))
+        val label = pomoLineDp(POMO_PICK_LABEL_SP * 1.3f)
+        val title = pomoLineDp(POMO_PICK_TITLE_SP * 1.3f)
+        assertEquals(1, pomoTitleLines(PomodoroLayout.Tall, 260.dp, label, title))
+        assertEquals(2, pomoTitleLines(PomodoroLayout.Tall, 320.dp, label, title))
+    }
+
+    @Test
+    fun `한 줄도 세로 배치에 들지 않으면 큰 시간을 빼고 작은 변형이다`() {
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, true), plan(180f, 260f, 2.0f))
+    }
+
+    @Test
+    fun `넓은 변형은 글자를 키워 한 줄 칸이 넘치면 집중할 일 이름 줄을 뺀다`() {
+        assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, false), plan(250f, 170f, 1.3f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Wide, 1, true), plan(250f, 220f, 1.3f))
+    }
+
+    @Test
+    fun `이름 줄을 뺀 넓은 변형 칸은 48 이상이고 시안 넓은 높이에 든다`() {
+        listOf(1.3f, 2.0f).forEach { scale ->
+            val box = pomoPickBoxNoLabelDp(pomoLineDp(POMO_PICK_TITLE_SP * scale))
+            assertTrue("$scale", box >= WIDGET_TOUCH_SIZE.value)
+            val total = POMO_TOP_H + POMO_PICK_TOP + box.dp + POMO_WIDE_ROW_TOP + POMO_BTN_H + POMO_PAD_BOTTOM
+            assertTrue("$scale $total", total <= POMO_MOCK_WIDE.height)
+        }
     }
 
     @Test
@@ -235,7 +282,7 @@ class PomodoroWidgetLayoutTest {
     }
 
     @Test
-    fun `완료 표시로 온 세션은 남은 페이즈가 없어도 완료다`() {
+    fun `옛 미러의 완료 표시 세션은 남은 페이즈가 없으면 전체 0이다`() {
         val v = pomodoroView(session(phases = emptyList(), done = true), idle, t0)
         assertEquals(PomoKind.Done, v.kind)
         assertEquals(1f, v.fraction, 0f)
@@ -244,11 +291,29 @@ class PomodoroWidgetLayoutTest {
     }
 
     @Test
-    fun `지금 페이즈가 없는 무한 세션은 대기로 그린다`() {
+    fun `집중 시간이 실린 세션은 시간이 지나 끝나도 완료 표시로 와도 같은 완료 화면이다`() {
+        val byTime = pomodoroView(session(focusMin = 50), idle, timeline(4).last().endsAt + 1 * min)
+        val byFlag = pomodoroView(session(phases = emptyList(), done = true, focusMin = 50), idle, t0)
+        assertEquals(PomoKind.Done, byTime.kind)
+        assertEquals(3000L, byTime.totalSec)
+        assertEquals(byTime, byFlag)
+    }
+
+    @Test
+    fun `지금 페이즈가 없는 무한 세션은 세션 값으로 분모 없이 대기처럼 그린다`() {
         val phases = timeline(2)
-        val v = pomodoroView(session(phases = phases, focusTotal = null), idle, phases.last().endsAt + 1 * min)
+        val after = phases.last().endsAt + 1 * min
+        val v = pomodoroView(session(phases = phases, focusTotal = null, focusMin = 50), idle, after)
         assertEquals(PomoKind.Idle, v.kind)
-        assertEquals("FOCUS 1/1", v.modeLabel)
+        assertEquals("FOCUS 1", v.modeLabel)
+        assertEquals(3000L, v.totalSec)
+        // 옛 미러는 집중 시간이 없다 — 대기 기본값
+        assertEquals(idle.focusMin * 60L, pomodoroView(session(phases = phases, focusTotal = null), idle, after).totalSec)
+    }
+
+    @Test
+    fun `지금 페이즈가 없는 유한 세션은 세션 세트 수를 분모로 쓴다`() {
+        assertEquals("FOCUS 1/4", pomodoroView(session(), idle, t0 - 1 * min).modeLabel)
     }
 
     @Test
@@ -290,12 +355,26 @@ class PomodoroWidgetLayoutTest {
     }
 
     @Test
-    fun `시간 글자는 웹 mmss처럼 분을 두 자리 이상으로 쓴다`() {
-        assertEquals("00:00", mmss(0))
-        assertEquals("12:13", mmss(733))
-        assertEquals("25:00", mmss(1500))
-        assertEquals("120:00", mmss(7200))
-        assertEquals("00:00", mmss(-3))
+    fun `시간 글자는 Chronometer처럼 한 시간부터 H·MM·SS다`() {
+        assertEquals("00:00", timerText(0))
+        assertEquals("12:13", timerText(733))
+        assertEquals("25:00", timerText(1500))
+        assertEquals("59:59", timerText(3599))
+        assertEquals("1:00:00", timerText(3600))
+        assertEquals("2:02:02", timerText(7322))
+        assertEquals("00:00", timerText(-3))
+    }
+
+    @Test
+    fun `윗줄 읽기 이름은 단계와 회차다`() {
+        assertEquals("집중 1/4", pomoModeDescription(pomodoroView(null, PomodoroIdle(50, 4), t0)))
+        assertEquals("집중 2/4", pomoModeDescription(pomodoroView(session(), idle, focus2.startsAt + 1 * min)))
+        assertEquals("휴식 2/4", pomoModeDescription(pomodoroView(session(), idle, break2.startsAt + 1 * min)))
+        val endless = timeline(6)
+        assertEquals("집중 3", pomoModeDescription(pomodoroView(session(phases = endless, focusTotal = null), idle, endless[4].startsAt)))
+        assertEquals("휴식 2", pomoModeDescription(pomodoroView(session(phases = endless, focusTotal = null), idle, endless[3].startsAt)))
+        assertEquals("일시정지", pomoModeDescription(pomodoroView(session(pausedAt = t0 + 1 * min), idle, t0)))
+        assertEquals("완료", pomoModeDescription(pomodoroView(session(), idle, timeline(4).last().endsAt)))
     }
 
     @Test

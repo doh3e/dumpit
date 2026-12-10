@@ -21,6 +21,8 @@ data class PomodoroSnapshot(
     val phaseTotal: Int?,
     val focusDone: Int,
     val focusTotal: Int?,
+    // 옛 미러에는 없다(null) — 위젯 완료 화면은 그때 마지막 페이즈 길이로 잰다
+    val focusMin: Int? = null,
 ) {
     fun currentPhase(now: Long): PomodoroPhase? = phases.firstOrNull { now >= it.startsAt && now < it.endsAt }
 
@@ -54,6 +56,7 @@ data class PomodoroSnapshot(
                 phaseTotal = if (o.isNull("phaseTotal")) null else o.optInt("phaseTotal"),
                 focusDone = o.optInt("focusDone", 0),
                 focusTotal = if (o.isNull("focusTotal")) null else o.optInt("focusTotal"),
+                focusMin = if (o.isNull("focusMin")) null else o.optInt("focusMin"),
             )
         }.getOrNull()
     }

@@ -5,6 +5,7 @@ package kr.dumpit.widget
 import android.content.Context
 import android.content.res.Configuration
 import android.os.SystemClock
+import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -144,6 +145,54 @@ internal fun pomoSideButtonWidth(layout: PomodoroLayout): Dp =
 internal fun pomoWideBarWidthDp(innerWidthDp: Float): Float =
     innerWidthDp - (POMO_SIDE_BTN_W_NARROW * 2 + POMO_PLAY + POMO_WIDE_BTN_GAP * 2 + POMO_WIDE_BAR_GAP).value
 
+internal const val POMO_PICK_LABEL_SP = 10.5f
+internal const val POMO_PICK_TITLE_SP = 13f
+
+// 한글이 섞인 시스템 글꼴 한 줄을 넉넉히 어림한 높이(em) — 시안 CSS 줄 높이(14·17.5)는 Glance에 없다
+private const val LINE_EM = 1.45f
+
+/** textDp는 글자 확대를 반영한 글자 크기(dp)다 */
+internal fun pomoLineDp(textDp: Float): Float = textDp * LINE_EM
+
+internal data class PomodoroPlan(val layout: PomodoroLayout, val titleLines: Int, val pickLabel: Boolean)
+
+private fun mockTitleLines(layout: PomodoroLayout): Int = if (layout == PomodoroLayout.Wide) 1 else 2
+
+/** 집중할 일 칸의 시안 줄 높이를 실제 줄 높이로 바꾼 단계 높이 */
+private fun pomoNeededHeight(
+    layout: PomodoroLayout, labelLineDp: Float, titleLineDp: Float, titleLines: Int, pickLabel: Boolean,
+): Dp {
+    val mockText = POMO_PICK_LABEL_H + POMO_PICK_LINE_GAP + POMO_PICK_VALUE_LINE_H * mockTitleLines(layout)
+    val label = if (pickLabel) labelLineDp + POMO_PICK_LINE_GAP.value else 0f
+    return pomodoroContentHeight(layout) - mockText + (label + titleLineDp * titleLines).dp
+}
+
+/** 이름 줄을 뺀 넓은 변형 칸 높이 — 칸 전체가 누르는 곳이라 48 아래로 줄이지 않는다 */
+internal fun pomoPickBoxNoLabelDp(titleLineDp: Float): Float =
+    max(WIDGET_TOUCH_SIZE.value, titleLineDp + (POMO_PICK_FRAME * 2 + POMO_PICK_PAD_TOP + POMO_PICK_PAD_BOTTOM).value)
+
+internal fun pomoTitleLines(layout: PomodoroLayout, effectiveHeight: Dp, labelLineDp: Float, titleLineDp: Float): Int =
+    if (layout != PomodoroLayout.Wide && pomoNeededHeight(layout, labelLineDp, titleLineDp, 2, true) <= effectiveHeight) 2 else 1
+
+/**
+ * 글자를 키운 기기에서만 칸을 줄인다 — 100%는 시안 그대로다. 줄 높이는 그리는 쪽이 TypedValue(안드로이드 14 비선형 확대 포함)로 잰다.
+ * 세로 배치에 제목 한 줄도 들지 않으면 큰 시간을 뺀 작은 변형, 넓은 변형은 이름 줄("집중할 일")을 뺀다.
+ */
+internal fun pomodoroPlanFor(effective: DpSize, fontScale: Float, labelLineDp: Float, titleLineDp: Float): PomodoroPlan {
+    val layout = pomodoroLayoutFor(effective)
+    if (fontScale <= 1f || layout == PomodoroLayout.ResizeRequired) return PomodoroPlan(layout, mockTitleLines(layout), true)
+    val height = effective.height
+    if (layout == PomodoroLayout.Wide) {
+        return PomodoroPlan(layout, 1, pomoNeededHeight(layout, labelLineDp, titleLineDp, 1, true) <= height)
+    }
+    val fitted = if (layout == PomodoroLayout.Tall && pomoNeededHeight(layout, labelLineDp, titleLineDp, 1, true) > height) {
+        PomodoroLayout.Compact
+    } else {
+        layout
+    }
+    return PomodoroPlan(fitted, pomoTitleLines(fitted, height, labelLineDp, titleLineDp), true)
+}
+
 internal enum class PomoKind { Idle, Focus, Break, Paused, Done }
 
 internal data class PomodoroView(
@@ -181,22 +230,28 @@ private fun timedView(kind: PomoKind, label: String, phase: PomodoroPhase, remai
     return PomodoroView(kind, phase.kind != "FOCUS", label, elapsed, total, remaining, fraction, phase, taskTitle)
 }
 
+/** focusTotal이 없으면 무한 세트(setsTarget 0)다 */
+private fun sessionIdle(s: PomodoroSnapshot, idle: PomodoroIdle): PomodoroIdle =
+    PomodoroIdle(s.focusMin ?: idle.focusMin, s.focusTotal ?: 0)
+
 /**
  * 그리는 시각(nowMs) 기준 — 다시 그리면 재생바가 움직인다. 일시정지는 pausedAt에 멈춘 값이다.
- * 지금 페이즈가 없는 세션(무한 세션의 미러 범위가 다 지난 경우)은 대기로 그린다 — 시작은 세션이 있으면 무시된다(headless.ts).
+ * 지금 페이즈가 없는 세션(무한 세션의 미러 범위가 다 지난 경우)은 세션 값으로 대기처럼 그린다 — ▶를 누르면
+ * headless가 initPomodoro로 세션을 다시 미러해 바로잡는다(세션이 있으면 시작 자체는 무시된다).
  */
 internal fun pomodoroView(snapshot: PomodoroSnapshot?, idle: PomodoroIdle, nowMs: Long): PomodoroView {
     val s = snapshot ?: return idleView(idle)
     if (s.effectivelyDone(nowMs)) {
-        val total = s.phases.lastOrNull()?.let(::phaseSec) ?: 0L
+        // 시간이 지나 끝난 세션과 완료 표시로 온 세션(페이즈 없음)이 같은 전체 시간을 보이게 집중 길이를 먼저 쓴다
+        val total = s.focusMin?.let { max(0, it) * 60L } ?: s.phases.lastOrNull()?.let(::phaseSec) ?: 0L
         return PomodoroView(PomoKind.Done, false, "DONE", total, total, 0L, 1f, null, s.taskTitle)
     }
     val pausedAt = s.pausedAt
     if (pausedAt != null) {
-        val phase = s.phases.firstOrNull() ?: return idleView(idle)
+        val phase = s.phases.firstOrNull() ?: return idleView(sessionIdle(s, idle))
         return timedView(PomoKind.Paused, "PAUSE", phase, s.remainingSecAtPause ?: ceilSec(phase.endsAt - pausedAt), s.taskTitle)
     }
-    val phase = s.currentPhase(nowMs) ?: return idleView(idle)
+    val phase = s.currentPhase(nowMs) ?: return idleView(sessionIdle(s, idle))
     val kind = if (phase.kind == "FOCUS") PomoKind.Focus else PomoKind.Break
     val label = cycleLabel(if (kind == PomoKind.Focus) "FOCUS" else "BREAK", phase.index, s.focusTotal)
     return timedView(kind, label, phase, ceilSec(phase.endsAt - nowMs), s.taskTitle)
@@ -219,10 +274,21 @@ internal fun pomodoroButtons(view: PomodoroView): PomodoroButtons = when (view.k
 
 internal fun pickerDescription(view: PomodoroView): String = "$PICK_LABEL ${view.taskTitle ?: NO_TASK}, 앱에서 고르기"
 
-/** 웹 PomodoroTimer mmss와 같다 — 분은 60을 넘어도 그대로 쓴다 */
-internal fun mmss(sec: Long): String {
+/** 윗줄은 도트 그림이라 읽을 글자가 없다 */
+internal fun pomoModeDescription(view: PomodoroView): String = when (view.kind) {
+    PomoKind.Paused -> "일시정지"
+    PomoKind.Done -> "완료"
+    else -> view.modeLabel.replaceFirst("FOCUS", "집중").replaceFirst("BREAK", "휴식")
+}
+
+private fun pad2(n: Long): String = n.toString().padStart(2, '0')
+
+/** 같은 화면의 Chronometer(DateUtils.formatElapsedTime)와 같은 형식 — 한 시간부터 H:MM:SS */
+internal fun timerText(sec: Long): String {
     val s = max(0L, sec)
-    return "${(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}"
+    val hours = s / 3600
+    val rest = "${pad2(s % 3600 / 60)}:${pad2(s % 60)}"
+    return if (hours > 0) "$hours:$rest" else rest
 }
 
 /** Chronometer base는 0:00을 읽는 시각이다(elapsedRealtime 시간대) — 카운트다운은 페이즈 끝, 카운트업은 페이즈 시작 */
@@ -268,7 +334,12 @@ class PomodoroWidget : GlanceAppWidget() {
 
 @Composable
 private fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, effective: DpSize) {
-    val layout = pomodoroLayoutFor(effective)
+    val resources = LocalContext.current.resources
+    val metrics = resources.displayMetrics
+    fun lineDp(sp: Float) = pomoLineDp(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density)
+    val titleLineDp = lineDp(POMO_PICK_TITLE_SP)
+    val plan = pomodoroPlanFor(effective, resources.configuration.fontScale, lineDp(POMO_PICK_LABEL_SP), titleLineDp)
+    val layout = plan.layout
     if (layout == PomodoroLayout.ResizeRequired) {
         WidgetResizeNotice(theme, actionStartActivity(deepLinkIntent(DEEPLINK_POMODORO)))
         return
@@ -280,7 +351,7 @@ private fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, effe
         Column(modifier = GlanceModifier.fillMaxSize().padding(bottom = POMO_PAD_BOTTOM)) {
             PomoTopBar(view, theme, innerWidthDp)
             Spacer(GlanceModifier.defaultWeight())
-            PomoPicker(view, p, lines = if (layout == PomodoroLayout.Wide) 1 else 2)
+            PomoPicker(view, p, plan.titleLines, plan.pickLabel, if (plan.pickLabel) null else pomoPickBoxNoLabelDp(titleLineDp))
             Spacer(GlanceModifier.defaultWeight())
             if (layout == PomodoroLayout.Wide) {
                 PomoWideRow(view, theme, nowMs, innerWidthDp)
@@ -308,7 +379,8 @@ private fun PomoTopBar(view: PomodoroView, theme: WTheme, innerWidthDp: Float) {
     val titleColor = if (view.breakBand) theme.pomo.restText else p.fg
     val modeColor = if (view.breakBand) theme.pomo.restText else p.accentText
     val modeMaxWidthDp = innerWidthDp - dotPhraseWidthDp(POMODORO_PHRASE, TITLE_DP, widgetDensity()) - TOP_GAP.value
-    Box(modifier = GlanceModifier.fillMaxWidth().height(POMO_TOP_H)) {
+    val description = pomoModeDescription(view)
+    Box(modifier = GlanceModifier.fillMaxWidth().height(POMO_TOP_H).semantics { contentDescription = description }) {
         if (view.breakBand) TopBand(theme.pomo.rest)
         Row(
             modifier = GlanceModifier.fillMaxSize().padding(horizontal = POMO_PAD_H),
@@ -333,14 +405,15 @@ private fun TopBand(color: Color) {
 
 /** 위젯은 목록을 펼칠 수 없어 칸 전체가 앱의 할 일 고르기 시트를 연다 */
 @Composable
-private fun PomoPicker(view: PomodoroView, p: WPalette, lines: Int) {
+private fun PomoPicker(view: PomodoroView, p: WPalette, lines: Int, showLabel: Boolean, boxHeightDp: Float?) {
     val description = pickerDescription(view)
+    val box = GlanceModifier.fillMaxWidth()
     Box(modifier = GlanceModifier.fillMaxWidth().padding(start = POMO_PAD_H, top = POMO_PICK_TOP, end = POMO_PAD_H)) {
         SteppedBox(
             frame = p.line,
             fill = p.card,
             thickness = POMO_PICK_FRAME,
-            modifier = GlanceModifier.fillMaxWidth()
+            modifier = (if (boxHeightDp == null) box else box.height(boxHeightDp.dp))
                 .semantics { contentDescription = description }
                 .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_POMODORO_TASK))),
         ) {
@@ -351,13 +424,15 @@ private fun PomoPicker(view: PomodoroView, p: WPalette, lines: Int) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = GlanceModifier.defaultWeight()) {
-                    Text(PICK_LABEL, maxLines = 1, style = TextStyle(fontSize = 10.5.sp, color = ColorProvider(p.sub)))
-                    Spacer(GlanceModifier.height(POMO_PICK_LINE_GAP))
+                    if (showLabel) {
+                        Text(PICK_LABEL, maxLines = 1, style = TextStyle(fontSize = POMO_PICK_LABEL_SP.sp, color = ColorProvider(p.sub)))
+                        Spacer(GlanceModifier.height(POMO_PICK_LINE_GAP))
+                    }
                     Text(
                         view.taskTitle ?: NO_TASK,
                         maxLines = lines,
                         style = TextStyle(
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            fontSize = POMO_PICK_TITLE_SP.sp, fontWeight = FontWeight.Bold,
                             color = ColorProvider(if (view.taskTitle != null) p.fg else p.sub),
                         ),
                     )
@@ -382,7 +457,7 @@ private fun PomoTime(view: PomodoroView, p: WPalette, nowMs: Long) {
             PhaseChronometer(R.layout.widget_chronometer_big, R.id.widget_chronometer_big, phase.endsAt, nowMs, countDown = true, p.fg)
         } else {
             Text(
-                mmss(view.remainingSec),
+                timerText(view.remainingSec),
                 maxLines = 1,
                 style = TextStyle(
                     fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
@@ -404,10 +479,10 @@ private fun PomoBar(view: PomodoroView, theme: WTheme, nowMs: Long, widthDp: Flo
             if (view.running && phase != null) {
                 PhaseChronometer(R.layout.widget_chronometer_small, R.id.widget_chronometer_small, phase.startsAt, nowMs, countDown = false, p.sub)
             } else {
-                BarLabel(mmss(view.elapsedSec), p.sub)
+                BarLabel(timerText(view.elapsedSec), p.sub)
             }
             Spacer(GlanceModifier.defaultWeight())
-            BarLabel(mmss(view.totalSec), p.sub)
+            BarLabel(timerText(view.totalSec), p.sub)
         }
     }
 }
