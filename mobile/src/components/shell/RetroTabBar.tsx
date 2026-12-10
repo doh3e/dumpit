@@ -20,7 +20,8 @@ const TAB_META: Record<string, { icon: PixelIconName; tone?: 'mono'; label: stri
 // 위 선까지 합친 줄 높이가 SHELL.tabBar여야 한 화면 규칙 계산과 맞는다
 const LINE = 2;
 const ROW = SHELL.tabBar - LINE;
-// 글자를 키워도 아이콘(1.5배 기기에서 32) + 2 + 13 × 1.4 = 52.2가 칸(54) 안에 든다
+// 글자를 키워도 아이콘(1.5배 기기에서 32) + 2 + 13 × 1.4 = 52.2가 칸(54) 안에 든다.
+// 시안 줄 높이 15는 32 + 2 + 15 × 1.4 = 55라 칸을 넘는다 — 글자 줄 높이는 13으로 둔다
 const LABEL_MAX_SCALE = 1.4;
 
 /** @react-navigation/bottom-tabs BottomTabBarProps 중 사용하는 최소 형태 (타입 미호이스팅 대응) */
