@@ -866,6 +866,8 @@ body {
   .dump-moved.is-row { margin: 4px 0 0 64px; }
   .dump-err { grid-column: 2; margin: 0; color: var(--warn-text); font-size: .78125rem; font-weight: 600; line-height: 1.5; }
   .dump-err.is-wide { grid-column: 1 / -1; }
+  /* U37: 펼친 행 카테고리색 바탕 위에서 --sub·--accent-text는 4.5:1에 못 미친다(4.1–4.4) — 본문색으로 쓴다 */
+  .dump-it.is-sel :is(.dump-el, .dump-help, .dump-unit, .dump-moved) { color: var(--fg); }
   .dump-fld {
     --px-c: var(--line);
     min-width: 0;
@@ -899,17 +901,30 @@ body {
 
   /* 만들기 줄: 상자 대신 점선 위 띠. 좌우 -24·-16px은 Layout <main> 여백(p-4 sm:p-6)과 같아야 한다 */
   .dump-mkbar {
+    container-type: inline-size;
     position: sticky;
     bottom: 0;
     z-index: 5;
-    height: 72px;
+    min-height: 72px;
     margin: 24px -16px 0;
     background: var(--bg);
     border-top: 2px dotted var(--px-dot);
   }
   @media (min-width: 640px) { .dump-mkbar { margin-inline: -24px; } }
-  .dump-mkbar-in { display: flex; align-items: center; justify-content: flex-end; gap: 16px; max-width: 1072px; height: 100%; margin: 0 auto; padding: 0 24px; }
-  .dump-mkerr { flex: 1 1 auto; min-width: 0; }
+  .dump-mkbar-in {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 16px;
+    max-width: 1072px;
+    min-height: 72px;
+    margin: 0 auto;
+    padding: 10px 24px;
+  }
+  .dump-mkerr { flex: 1 1 12rem; min-width: 0; }
+  /* 좁은 줄에서는 오류를 한 줄 위에 따로 둔다 — 요약·단추 옆에 끼면 몇 글자 폭으로 접힌다 */
+  @container (max-width: 460px) { .dump-mkerr { flex-basis: 100%; } }
   .dump-sum { font-size: .875rem; white-space: nowrap; }
 
   /* 완료 */
