@@ -1,4 +1,4 @@
-// 웹 skins.ts·tokens.ts 전사본 — 원본 변경 시 함께 갱신할 것 (PriorityCalculator와 같은 동기화 부채)
+// 값 원본은 mobile/src/theme/tokens.ts·skins.ts·compose.ts — widgetThemeSync.test.ts가 검사
 
 package kr.dumpit.widget
 
@@ -6,19 +6,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.json.JSONObject
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 data class WPalette(
     val bg: Color, val card: Color, val fg: Color, val sub: Color,
     val line: Color, val edge: Color, val chip: Color,
-    val accent: Color, val onAccent: Color,
-    // RN Palette 대표색 단계 전사(채움·진한 글자·옅은 바탕·그 위 글자) — 앱 뽀모도로·라벨 색과 같아야 한다
-    val accentFill: Color, val accentText: Color, val accentSoft: Color, val onAccentSoft: Color,
-    val shadowHero: Color, val shadowSm: Color, val warn: Color, val starlight: Color,
+    val onAccent: Color, val accentFill: Color, val accentText: Color, val accentSoft: Color, val onAccentSoft: Color,
+    val warn: Color, val warnText: Color, val dangerText: Color,
+    val pxLine: Color, val pxDot: Color, val accentDrop: Color,
 )
-/** restLine = 휴식 진행 링(RN pomo.restLine). 스킨 미장착이면 accentText, 스킨이면 restText */
-data class WPomo(val focus: Color, val rest: Color, val restText: Color, val restLine: Color, val ring: Color, val soft: Color)
-data class WTheme(val palette: WPalette, val pomo: WPomo, val dark: Boolean,
-                  val patternRes: String?, val planetSuffix: String)
+
+/** restLine = 휴식 진행 선. 스킨이 없으면 accentText, 스킨이면 restText(앱 composeTheme과 같다) */
+data class WPomo(val focus: Color, val onFocus: Color, val rest: Color, val restText: Color, val restLine: Color)
+
+data class WTheme(
+    val palette: WPalette, val pomo: WPomo, val dark: Boolean, val highContrast: Boolean,
+    val patternRes: String?, val planetSuffix: String,
+)
 
 /** Android 색상 API 없이 단위 검사 가능한 sRGB 대비 계산. */
 object WidgetContrast {
@@ -76,6 +80,17 @@ fun readableWidgetBorder(border: Color, background: Color): Color = Color(
     ).toInt(),
 )
 
+/** mobile/src/theme/mix.ts mixHex와 같은 식 — 채널마다 round(a×t + b×(1−t)), 0.5는 올림 */
+internal fun mixColor(a: Color, b: Color, t: Float): Color {
+    // JS는 소수 그대로의 double로 계산한다. Float를 넓히면(0.62f → 0.6200000047…) 정확히 .5인 채널의 반올림이 앱과 갈린다
+    val weight = t.toString().toDouble()
+    val x = a.toArgb()
+    val y = b.toArgb()
+    fun channel(shift: Int): Int =
+        (((x shr shift) and 0xFF) * weight + ((y shr shift) and 0xFF) * (1 - weight)).roundToInt() shl shift
+    return Color(0xFF shl 24 or channel(16) or channel(8) or channel(0))
+}
+
 /**
  * Glance 1.1.1은 세션을 만들 때 DataStore 상태를 먼저 캡처한다. 따라서 provideGlance 안에서
  * 저장소를 동기화해도 첫 composition의 currentState에는 그 값이 아직 없을 수 있다. 첫 렌더만
@@ -88,61 +103,245 @@ object WidgetTheme {
     // android.graphics.Color.parseColor는 JVM 단위 테스트에서 mock이 없어 실패한다 — #RRGGBB만 직접 파싱
     private fun c(hex: String) = Color(0xFF000000 or hex.removePrefix("#").toLong(16))
 
-    private val LIGHT = WPalette(
-        bg = c("#F7EFDF"), card = c("#FFFDF6"), fg = c("#33271E"), sub = c("#8C7C66"),
-        line = c("#E0D2B6"), edge = c("#3A2C21"), chip = c("#F0DFBB"),
-        accent = c("#D95F52"), onAccent = c("#FFFBF0"),
-        accentFill = c("#D13F30"), accentText = c("#B53528"), accentSoft = c("#F8DFD6"), onAccentSoft = c("#B53528"),
-        shadowHero = c("#EBC0AC"), shadowSm = c("#DCC5A0"), warn = c("#D98E2B"), starlight = c("#E9B44C"),
+    private class Schemed<T>(val light: T, val dark: T) {
+        fun of(dark: Boolean): T = if (dark) this.dark else light
+    }
+
+    /** null = 덮지 않음 */
+    private data class Tokens(
+        val bg: String? = null, val card: String? = null, val fg: String? = null, val sub: String? = null,
+        val line: String? = null, val edge: String? = null, val chip: String? = null,
+        val onAccent: String? = null, val accentFill: String? = null, val accentText: String? = null,
+        val accentSoft: String? = null, val onAccentSoft: String? = null,
+        val warn: String? = null, val warnText: String? = null, val dangerText: String? = null,
+    ) {
+        fun over(top: Tokens?): Tokens = if (top == null) this else Tokens(
+            bg = top.bg ?: bg, card = top.card ?: card, fg = top.fg ?: fg, sub = top.sub ?: sub,
+            line = top.line ?: line, edge = top.edge ?: edge, chip = top.chip ?: chip,
+            onAccent = top.onAccent ?: onAccent, accentFill = top.accentFill ?: accentFill,
+            accentText = top.accentText ?: accentText, accentSoft = top.accentSoft ?: accentSoft,
+            onAccentSoft = top.onAccentSoft ?: onAccentSoft,
+            warn = top.warn ?: warn, warnText = top.warnText ?: warnText, dangerText = top.dangerText ?: dangerText,
+        )
+    }
+
+    private data class PomoTokens(val focus: String, val onFocus: String, val rest: String, val restText: String)
+
+    // 표는 `// sync:<표>:<키>:<light|dark>` 표지 바로 아래에 이름 붙인 hex 인자로 적고 첫 `)` 줄에서 끝낸다 —
+    // widgetThemeSync.test.ts가 이 형식을 읽어 앱 원본과 비교한다
+    private val BASE = Schemed(
+        // sync:palette:base:light
+        light = Tokens(
+            bg = "#F7EFDF", card = "#FFFDF6", fg = "#33271E", sub = "#726553",
+            line = "#E0D2B6", edge = "#3A2C21", chip = "#F0DFBB",
+            onAccent = "#FFFBF0", accentFill = "#D13F30", accentText = "#B53528", accentSoft = "#F8DFD6", onAccentSoft = "#B53528",
+            warn = "#D98E2B", warnText = "#8C5A19", dangerText = "#9E3E32",
+        ),
+        // sync:palette:base:dark
+        dark = Tokens(
+            bg = "#1F1B2E", card = "#2B2442", fg = "#F2E9D8", sub = "#9E94A9",
+            line = "#413966", edge = "#141021", chip = "#3A3156",
+            onAccent = "#241E14", accentFill = "#F09355", accentText = "#F29F68", accentSoft = "#563C46", onAccentSoft = "#F29F68",
+            warn = "#E9B44C", warnText = "#E9B44C", dangerText = "#EA9585",
+        ),
     )
-    private val DARK = WPalette(
-        bg = c("#1F1B2E"), card = c("#2B2442"), fg = c("#F2E9D8"), sub = c("#9D93A8"),
-        line = c("#413966"), edge = c("#141021"), chip = c("#3A3156"),
-        accent = c("#F09355"), onAccent = c("#241E14"),
-        accentFill = c("#F09355"), accentText = c("#F29F68"), accentSoft = c("#563C46"), onAccentSoft = c("#F29F68"),
-        shadowHero = c("#141021"), shadowSm = c("#141021"), warn = c("#E9B44C"), starlight = c("#E9B44C"),
+
+    private val HIGH_CONTRAST = Schemed(
+        // sync:hc:base:light
+        light = Tokens(
+            fg = "#1A120C", sub = "#53493C", line = "#987B40", edge = "#1A120C",
+            accentText = "#932B20", accentFill = "#932B20", warnText = "#684313", dangerText = "#803229",
+        ),
+        // sync:hc:base:dark
+        dark = Tokens(
+            fg = "#FFFFFF", sub = "#C9C2D2", line = "#8479B4", edge = "#000000",
+            accentText = "#F2A16B", accentFill = "#F2A16B",
+        ),
     )
-    // BG_SKINS 전사: 스킨이 덮는 필드만 override (fg·sub·warn·starlight는 기본 유지 — skins.ts 상단 주석과 동일 규칙)
-    private data class BgOverride(
-        val bg: String, val card: String, val chip: String, val line: String, val edge: String,
-        val accent: String, val onAccent: String,
-        val accentFill: String, val accentText: String, val accentSoft: String, val onAccentSoft: String,
-        val shadowHero: String, val shadowSm: String, val hasPattern: Boolean,
+
+    private val SKIN_HIGH_CONTRAST: Map<String, Schemed<Tokens>> = mapOf(
+        "ocean" to Schemed(
+            // sync:skinhc:ocean:light
+            light = Tokens(accentText = "#1F555E", accentFill = "#1F555E", line = "#538B7D"),
+            // sync:skinhc:ocean:dark
+            dark = Tokens(accentText = "#85C9D6", accentFill = "#85C9D6", line = "#638EAB"),
+        ),
+        "lavender" to Schemed(
+            // sync:skinhc:lavender:light
+            light = Tokens(accentText = "#5F3998", accentFill = "#5F3998", line = "#8B6FB1"),
+            // sync:skinhc:lavender:dark
+            dark = Tokens(accentText = "#C9B5EE", accentFill = "#C9B5EE", line = "#8B7DB3"),
+        ),
+        "rose" to Schemed(
+            // sync:skinhc:rose:light
+            light = Tokens(accentText = "#853241", accentFill = "#853241", line = "#B26875"),
+            // sync:skinhc:rose:dark
+            dark = Tokens(accentText = "#EEA7B4", accentFill = "#EEA7B4", line = "#A07A86"),
+        ),
+        "sprout" to Schemed(
+            // sync:skinhc:sprout:light
+            light = Tokens(accentText = "#3B5826", accentFill = "#3B5826", line = "#638D3C"),
+            // sync:skinhc:sprout:dark
+            dark = Tokens(accentText = "#A2CA88", accentFill = "#A2CA88", line = "#6D9462"),
+        ),
+        "galaxy" to Schemed(
+            // sync:skinhc:galaxy:light
+            light = Tokens(accentText = "#3B43A1", accentFill = "#3B43A1", line = "#7078C0"),
+            // sync:skinhc:galaxy:dark
+            dark = Tokens(accentText = "#A0A7EB", accentFill = "#A0A7EB", line = "#746EAF"),
+        ),
+        "wood" to Schemed(
+            // sync:skinhc:wood:light
+            light = Tokens(accentText = "#634524", accentFill = "#634524", line = "#94723A"),
+            // sync:skinhc:wood:dark
+            dark = Tokens(accentText = "#D2AB77", accentFill = "#D2AB77", line = "#93774F"),
+        ),
+        "candy" to Schemed(
+            // sync:skinhc:candy:light
+            light = Tokens(accentText = "#941C46", accentFill = "#941C46", line = "#C05C88"),
+            // sync:skinhc:candy:dark
+            dark = Tokens(accentText = "#F29EBB", accentFill = "#F29EBB", line = "#A36D8D"),
+        ),
     )
-    private val BG_SKINS: Map<String, Pair<BgOverride, BgOverride>> = mapOf( // (light, dark)
-        "ocean" to Pair(
-            BgOverride("#E4EFEC", "#FCFEFD", "#D3E6E1", "#B7D4CD", "#28423C", "#2E7D8A", "#F4FBF9", "#2E7D8A", "#286E79", "#DBE9EB", "#286E79", "#A9CEC5", "#C6DDD7", false),
-            BgOverride("#152430", "#1E3240", "#28414F", "#375366", "#0B141C", "#5FB8C9", "#0F1D26", "#5FB8C9", "#81C7D5", "#2C4F5E", "#81C7D5", "#0B141C", "#0B141C", false)),
-        "lavender" to Pair(
-            BgOverride("#EEEAF4", "#FDFCFF", "#E2DAEC", "#CBBEDC", "#372C48", "#8A63C4", "#FBF9FF", "#875FC3", "#794DBB", "#EAE3F5", "#794DBB", "#CDBEE2", "#D8CCE8", false),
-            BgOverride("#251D3A", "#32294E", "#40355F", "#4F4373", "#151022", "#B79CE8", "#1D1630", "#B79CE8", "#C6B1ED", "#4F4270", "#C6B1ED", "#151022", "#151022", false)),
-        "rose" to Pair(
-            BgOverride("#F5E9EA", "#FEFCFC", "#EDD8DB", "#DDBCC2", "#43282E", "#C25B6E", "#FFF7F8", "#BD4D62", "#AA3F53", "#F4E0E3", "#AA3F53", "#E3C2C8", "#E9CFD4", false),
-            BgOverride("#2A1B20", "#3A282E", "#48333A", "#5C424B", "#170D10", "#E8899B", "#251318", "#E8899B", "#EDA3B1", "#603D46", "#EDA3B1", "#170D10", "#170D10", false)),
-        "sprout" to Pair(
-            BgOverride("#EAF2E3", "#FBFEF7", "#DCEBCE", "#C2DBAA", "#2F4224", "#5C8A3C", "#F7FCF0", "#547F37", "#4A7031", "#E0EAD8", "#4A7031", "#BFD8A6", "#CFE2BA", true),
-            BgOverride("#1B2617", "#26351F", "#31452A", "#40573A", "#0E150B", "#8FBF6F", "#131C0E", "#8FBF6F", "#A5CC8B", "#3D5331", "#A5CC8B", "#0E150B", "#0E150B", true)),
-        "galaxy" to Pair(
-            BgOverride("#E9EAF6", "#FDFDFF", "#DBDDF0", "#C2C5E4", "#2E3050", "#6D74C9", "#F8F9FF", "#636BC5", "#545CC0", "#E4E6F6", "#545CC0", "#C6C9E8", "#D2D5EC", true),
-            BgOverride("#151329", "#201D3D", "#2B2750", "#3D3866", "#0A0918", "#8F97E8", "#12102A", "#8F97E8", "#9CA3EB", "#383863", "#9CA3EB", "#0A0918", "#0A0918", true)),
-        "wood" to Pair(
-            BgOverride("#F1E5D2", "#FDF8EE", "#E7D5B8", "#D6BE97", "#3E2E1C", "#A8763E", "#FFF9EC", "#976A38", "#815A2F", "#EDE1D1", "#815A2F", "#D9C29B", "#E3D2B2", true),
-            BgOverride("#241B10", "#2F2517", "#3B2F1E", "#4E3F2A", "#120C06", "#C99B5C", "#1D150A", "#C99B5C", "#D1A973", "#513F26", "#D1A973", "#120C06", "#120C06", true)),
-        "candy" to Pair(
-            BgOverride("#F7E7EE", "#FEFAFC", "#F2D7E2", "#E5BCCE", "#46243A", "#E05C8A", "#FFF6FA", "#D62A66", "#B72357", "#F8D9E4", "#B72357", "#EBC4D4", "#F0D2DE", true),
-            BgOverride("#2A1722", "#3A2230", "#482C3D", "#5E3B50", "#160A11", "#F08CAE", "#2A1220", "#F08CAE", "#F29EBB", "#62394C", "#F29EBB", "#160A11", "#160A11", true)),
+
+    // 배경 스킨은 fg·sub·warn·warnText·dangerText를 덮지 않는다(skins.ts 상단 주석과 같은 규칙)
+    private val BG_SKINS: Map<String, Schemed<Tokens>> = mapOf(
+        "ocean" to Schemed(
+            // sync:bg:ocean:light
+            light = Tokens(
+                bg = "#E4EFEC", card = "#FCFEFD", chip = "#D3E6E1", line = "#B7D4CD", edge = "#28423C",
+                onAccent = "#F4FBF9", accentFill = "#2E7D8A", accentText = "#286E79", accentSoft = "#DBE9EB", onAccentSoft = "#286E79",
+            ),
+            // sync:bg:ocean:dark
+            dark = Tokens(
+                bg = "#152430", card = "#1E3240", chip = "#28414F", line = "#375366", edge = "#0B141C",
+                onAccent = "#0F1D26", accentFill = "#5FB8C9", accentText = "#81C7D5", accentSoft = "#2C4F5E", onAccentSoft = "#81C7D5",
+            ),
+        ),
+        "lavender" to Schemed(
+            // sync:bg:lavender:light
+            light = Tokens(
+                bg = "#EEEAF4", card = "#FDFCFF", chip = "#E2DAEC", line = "#CBBEDC", edge = "#372C48",
+                onAccent = "#FBF9FF", accentFill = "#875FC3", accentText = "#794DBB", accentSoft = "#EAE3F5", onAccentSoft = "#794DBB",
+            ),
+            // sync:bg:lavender:dark
+            dark = Tokens(
+                bg = "#251D3A", card = "#32294E", chip = "#40355F", line = "#4F4373", edge = "#151022",
+                onAccent = "#1D1630", accentFill = "#B79CE8", accentText = "#C6B1ED", accentSoft = "#4F4270", onAccentSoft = "#C6B1ED",
+            ),
+        ),
+        "rose" to Schemed(
+            // sync:bg:rose:light
+            light = Tokens(
+                bg = "#F5E9EA", card = "#FEFCFC", chip = "#EDD8DB", line = "#DDBCC2", edge = "#43282E",
+                onAccent = "#FFF7F8", accentFill = "#BD4D62", accentText = "#AA3F53", accentSoft = "#F4E0E3", onAccentSoft = "#AA3F53",
+            ),
+            // sync:bg:rose:dark
+            dark = Tokens(
+                bg = "#2A1B20", card = "#3A282E", chip = "#48333A", line = "#5C424B", edge = "#170D10",
+                onAccent = "#251318", accentFill = "#E8899B", accentText = "#EDA3B1", accentSoft = "#603D46", onAccentSoft = "#EDA3B1",
+            ),
+        ),
+        "sprout" to Schemed(
+            // sync:bg:sprout:light
+            light = Tokens(
+                bg = "#EAF2E3", card = "#FBFEF7", chip = "#DCEBCE", line = "#C2DBAA", edge = "#2F4224",
+                onAccent = "#F7FCF0", accentFill = "#547F37", accentText = "#4A7031", accentSoft = "#E0EAD8", onAccentSoft = "#4A7031",
+            ),
+            // sync:bg:sprout:dark
+            dark = Tokens(
+                bg = "#1B2617", card = "#26351F", chip = "#31452A", line = "#40573A", edge = "#0E150B",
+                onAccent = "#131C0E", accentFill = "#8FBF6F", accentText = "#A5CC8B", accentSoft = "#3D5331", onAccentSoft = "#A5CC8B",
+            ),
+        ),
+        "galaxy" to Schemed(
+            // sync:bg:galaxy:light
+            light = Tokens(
+                bg = "#E9EAF6", card = "#FDFDFF", chip = "#DBDDF0", line = "#C2C5E4", edge = "#2E3050",
+                onAccent = "#F8F9FF", accentFill = "#636BC5", accentText = "#545CC0", accentSoft = "#E4E6F6", onAccentSoft = "#545CC0",
+            ),
+            // sync:bg:galaxy:dark
+            dark = Tokens(
+                bg = "#151329", card = "#201D3D", chip = "#2B2750", line = "#3D3866", edge = "#0A0918",
+                onAccent = "#12102A", accentFill = "#8F97E8", accentText = "#9CA3EB", accentSoft = "#383863", onAccentSoft = "#9CA3EB",
+            ),
+        ),
+        "wood" to Schemed(
+            // sync:bg:wood:light
+            light = Tokens(
+                bg = "#F1E5D2", card = "#FDF8EE", chip = "#E7D5B8", line = "#D6BE97", edge = "#3E2E1C",
+                onAccent = "#FFF9EC", accentFill = "#976A38", accentText = "#815A2F", accentSoft = "#EDE1D1", onAccentSoft = "#815A2F",
+            ),
+            // sync:bg:wood:dark
+            dark = Tokens(
+                bg = "#241B10", card = "#2F2517", chip = "#3B2F1E", line = "#4E3F2A", edge = "#120C06",
+                onAccent = "#1D150A", accentFill = "#C99B5C", accentText = "#D1A973", accentSoft = "#513F26", onAccentSoft = "#D1A973",
+            ),
+        ),
+        "candy" to Schemed(
+            // sync:bg:candy:light
+            light = Tokens(
+                bg = "#F7E7EE", card = "#FEFAFC", chip = "#F2D7E2", line = "#E5BCCE", edge = "#46243A",
+                onAccent = "#FFF6FA", accentFill = "#D62A66", accentText = "#B72357", accentSoft = "#F8D9E4", onAccentSoft = "#B72357",
+            ),
+            // sync:bg:candy:dark
+            dark = Tokens(
+                bg = "#2A1722", card = "#3A2230", chip = "#482C3D", line = "#5E3B50", edge = "#160A11",
+                onAccent = "#2A1220", accentFill = "#F08CAE", accentText = "#F29EBB", accentSoft = "#62394C", onAccentSoft = "#F29EBB",
+            ),
+        ),
     )
-    // POMO_SKINS 전사 (focus, rest, restText, soft, ring?) — ring 생략 시 해당 scheme 기본 line
-    private data class PomoOverride(val focus: String, val rest: String, val restText: String, val soft: String, val ring: String?)
-    private val POMO_SKINS: Map<String, Pair<PomoOverride, PomoOverride>> = mapOf(
-        "ocean" to Pair(PomoOverride("#2E7D8A", "#DBE9EB", "#286E79", "#E4EFEC", null), PomoOverride("#5FB8C9", "#2C4F5E", "#81C7D5", "#1E3240", null)),
-        "lavender" to Pair(PomoOverride("#875FC3", "#EAE3F5", "#794DBB", "#EEEAF4", null), PomoOverride("#B79CE8", "#4F4270", "#C6B1ED", "#32294E", null)),
-        "rose" to Pair(PomoOverride("#BD4D62", "#F4E0E3", "#AA3F53", "#F5E9EA", null), PomoOverride("#E8899B", "#603D46", "#EDA3B1", "#3A282E", null)),
-        "sprout" to Pair(PomoOverride("#547F37", "#E0EAD8", "#4A7031", "#EAF2E3", null), PomoOverride("#8FBF6F", "#3D5331", "#A5CC8B", "#1B2617", null)),
-        "galaxy" to Pair(PomoOverride("#636BC5", "#E4E6F6", "#545CC0", "#E9EAF6", null), PomoOverride("#8F97E8", "#383863", "#9CA3EB", "#151329", null)),
-        "wood" to Pair(PomoOverride("#976A38", "#EDE1D1", "#815A2F", "#F1E5D2", null), PomoOverride("#C99B5C", "#513F26", "#D1A973", "#241B10", null)),
-        "candy" to Pair(PomoOverride("#D62A66", "#F8D9E4", "#B72357", "#FBE4EE", "#F0C4D8"), PomoOverride("#F08CAE", "#62394C", "#F29EBB", "#402832", "#5A3A48")),
+
+    // skins.ts BG_SKINS 중 pattern이 있는 스킨
+    private val PATTERN_SKINS = setOf("sprout", "galaxy", "wood", "candy")
+
+    private val POMO_SKINS: Map<String, Schemed<PomoTokens>> = mapOf(
+        "ocean" to Schemed(
+            // sync:pomo:ocean:light
+            light = PomoTokens(focus = "#2E7D8A", onFocus = "#F4FBF9", rest = "#DBE9EB", restText = "#286E79"),
+            // sync:pomo:ocean:dark
+            dark = PomoTokens(focus = "#5FB8C9", onFocus = "#0F1D26", rest = "#2C4F5E", restText = "#81C7D5"),
+        ),
+        "lavender" to Schemed(
+            // sync:pomo:lavender:light
+            light = PomoTokens(focus = "#875FC3", onFocus = "#FBF9FF", rest = "#EAE3F5", restText = "#794DBB"),
+            // sync:pomo:lavender:dark
+            dark = PomoTokens(focus = "#B79CE8", onFocus = "#1D1630", rest = "#4F4270", restText = "#C6B1ED"),
+        ),
+        "rose" to Schemed(
+            // sync:pomo:rose:light
+            light = PomoTokens(focus = "#BD4D62", onFocus = "#FFF7F8", rest = "#F4E0E3", restText = "#AA3F53"),
+            // sync:pomo:rose:dark
+            dark = PomoTokens(focus = "#E8899B", onFocus = "#251318", rest = "#603D46", restText = "#EDA3B1"),
+        ),
+        "sprout" to Schemed(
+            // sync:pomo:sprout:light
+            light = PomoTokens(focus = "#547F37", onFocus = "#F7FCF0", rest = "#E0EAD8", restText = "#4A7031"),
+            // sync:pomo:sprout:dark
+            dark = PomoTokens(focus = "#8FBF6F", onFocus = "#131C0E", rest = "#3D5331", restText = "#A5CC8B"),
+        ),
+        "galaxy" to Schemed(
+            // sync:pomo:galaxy:light
+            light = PomoTokens(focus = "#636BC5", onFocus = "#F8F9FF", rest = "#E4E6F6", restText = "#545CC0"),
+            // sync:pomo:galaxy:dark
+            dark = PomoTokens(focus = "#8F97E8", onFocus = "#12102A", rest = "#383863", restText = "#9CA3EB"),
+        ),
+        "wood" to Schemed(
+            // sync:pomo:wood:light
+            light = PomoTokens(focus = "#976A38", onFocus = "#FFF9EC", rest = "#EDE1D1", restText = "#815A2F"),
+            // sync:pomo:wood:dark
+            dark = PomoTokens(focus = "#C99B5C", onFocus = "#1D150A", rest = "#513F26", restText = "#D1A973"),
+        ),
+        "candy" to Schemed(
+            // sync:pomo:candy:light
+            light = PomoTokens(focus = "#D62A66", onFocus = "#FFF6FA", rest = "#F8D9E4", restText = "#B72357"),
+            // sync:pomo:candy:dark
+            dark = PomoTokens(focus = "#F08CAE", onFocus = "#2A1220", rest = "#62394C", restText = "#F29EBB"),
+        ),
     )
+
+    // compose.ts PX_LINE_CREAM — 다크 고대비 fg(#FFFFFF)가 아니라 기본 다크 fg 크림이다
+    private val PX_LINE_CREAM = c("#F2E9D8")
 
     fun resolve(json: String?, systemDark: Boolean): WTheme {
         val o = runCatching { JSONObject(json ?: "{}") }.getOrDefault(JSONObject())
@@ -151,32 +350,53 @@ object WidgetTheme {
         val bgSkin = o.optString("bgSkin").takeIf { it.isNotEmpty() && it != "null" }
         val pomoSkin = o.optString("pomoSkin").takeIf { it.isNotEmpty() && it != "null" }
         val planet = o.optString("planet").takeIf { it.isNotEmpty() && it != "null" } ?: "default"
-        return resolve(dark, bgSkin, pomoSkin, planet)
+        return resolve(dark, bgSkin, pomoSkin, planet, o.optBoolean("highContrast", false))
     }
 
-    // org.json은 JVM 단위 테스트에서 mock이 없어 테스트는 JSON 파싱을 건너뛴 이 경로로 들어온다
-    internal fun resolve(dark: Boolean, bgSkin: String?, pomoSkin: String?, planet: String = "default"): WTheme {
-        val base = if (dark) DARK else LIGHT
-        val ov = bgSkin?.let { BG_SKINS[it] }?.let { if (dark) it.second else it.first }
-        val rawPalette = if (ov == null) base else base.copy(
-            bg = c(ov.bg), card = c(ov.card), chip = c(ov.chip), line = c(ov.line), edge = c(ov.edge),
-            accent = c(ov.accent), onAccent = c(ov.onAccent),
-            accentFill = c(ov.accentFill), accentText = c(ov.accentText),
-            accentSoft = c(ov.accentSoft), onAccentSoft = c(ov.onAccentSoft),
-            shadowHero = c(ov.shadowHero), shadowSm = c(ov.shadowSm),
-        )
-        val palette = rawPalette.copy(
-            sub = readableWidgetText(readableWidgetText(rawPalette.sub, rawPalette.bg), rawPalette.chip),
-            warn = readableWidgetText(rawPalette.warn, rawPalette.bg),
-        )
-        val po = pomoSkin?.let { POMO_SKINS[it] }?.let { if (dark) it.second else it.first }
-        // 스킨이 없으면 현재 테마 색을 따른다(RN composeTheme과 같은 규칙, ring·soft만 고정 기본값)
-        val pomo = if (po == null)
-            WPomo(palette.accentFill, palette.accentSoft, palette.onAccentSoft, palette.accentText,
-                ring = c(if (dark) "#413966" else "#E0D2B6"), soft = c(if (dark) "#1F1B2E" else "#F7EFDF"))
-        else WPomo(c(po.focus), c(po.rest), c(po.restText), c(po.restText), po.ring?.let(::c) ?: palette.line, c(po.soft))
+    /** 합성 순서는 composeTheme과 같다: 기본 → 배경 스킨 → (고대비 → 스킨 고대비) → 파생 토큰 */
+    internal fun resolve(
+        dark: Boolean, bgSkin: String?, pomoSkin: String?,
+        planet: String = "default", highContrast: Boolean = false,
+    ): WTheme {
+        val skin = bgSkin?.takeIf { it in BG_SKINS }
+        val withBg = BASE.of(dark).over(skin?.let { BG_SKINS.getValue(it).of(dark) })
+        val tokens = if (!highContrast) withBg else {
+            val hc = withBg.over(HIGH_CONTRAST.of(dark)).over(skin?.let { SKIN_HIGH_CONTRAST.getValue(it).of(dark) })
+            // 고대비에서는 옅은 바탕을 쓰지 않는다(웹 --accent-soft:var(--accent-fill))
+            hc.copy(accentSoft = hc.accentFill, onAccentSoft = hc.onAccent)
+        }
+        val palette = paletteOf(tokens, dark, highContrast)
 
-        val patternRes = if (ov?.hasPattern == true) "w_pattern_${bgSkin}_${if (dark) "dark" else "light"}" else null
-        return WTheme(palette, pomo, dark, patternRes, planet)
+        val po = pomoSkin?.let { POMO_SKINS[it] }?.of(dark)
+        val pomo = if (po == null) {
+            WPomo(
+                focus = palette.accentFill, onFocus = palette.onAccent, rest = palette.accentSoft,
+                restText = palette.onAccentSoft, restLine = palette.accentText,
+            )
+        } else {
+            WPomo(focus = c(po.focus), onFocus = c(po.onFocus), rest = c(po.rest), restText = c(po.restText), restLine = c(po.restText))
+        }
+
+        val patternRes = if (skin in PATTERN_SKINS) "w_pattern_${skin}_${if (dark) "dark" else "light"}_tile" else null
+        return WTheme(palette, pomo, dark, highContrast, patternRes, planet)
+    }
+
+    private fun paletteOf(t: Tokens, dark: Boolean, highContrast: Boolean): WPalette {
+        fun col(hex: String?) = c(checkNotNull(hex))
+        val card = col(t.card)
+        val line = col(t.line)
+        val edge = col(t.edge)
+        val accentFill = col(t.accentFill)
+        val pxLine = if (!dark) edge else mixColor(PX_LINE_CREAM, card, if (highContrast) 0.78f else 0.5f)
+        return WPalette(
+            bg = col(t.bg), card = card, fg = col(t.fg), sub = col(t.sub),
+            line = line, edge = edge, chip = col(t.chip),
+            onAccent = col(t.onAccent), accentFill = accentFill, accentText = col(t.accentText),
+            accentSoft = col(t.accentSoft), onAccentSoft = col(t.onAccentSoft),
+            warn = col(t.warn), warnText = col(t.warnText), dangerText = col(t.dangerText),
+            pxLine = pxLine,
+            pxDot = mixColor(line, pxLine, 0.8f),
+            accentDrop = mixColor(accentFill, edge, 0.62f),
+        )
     }
 }

@@ -190,7 +190,7 @@ fun PixelButton(
     accentOverride: Color? = null,
     modifier: GlanceModifier = GlanceModifier,
 ) {
-    val bg = if (primary) (accentOverride ?: theme.palette.accent) else theme.palette.card
+    val bg = if (primary) (accentOverride ?: theme.palette.accentFill) else theme.palette.card
     val fg = if (primary) readableWidgetText(theme.palette.onAccent, bg) else theme.palette.fg
     val border = if (primary) bg else readableWidgetBorder(theme.palette.line, bg)
     val layout = pixelButtonLayoutModifiers(
@@ -220,7 +220,7 @@ fun PixelIconButton(
     accentOverride: Color? = null,
     modifier: GlanceModifier = GlanceModifier,
 ) {
-    val bg = if (primary) (accentOverride ?: theme.palette.accent) else theme.palette.card
+    val bg = if (primary) (accentOverride ?: theme.palette.accentFill) else theme.palette.card
     val fg = if (primary) readableWidgetText(theme.palette.onAccent, bg) else theme.palette.fg
     val border = if (primary) bg else readableWidgetBorder(theme.palette.line, bg)
     val layout = pixelButtonLayoutModifiers(modifier.width(WIDGET_TOUCH_SIZE), primary, border, bg, 34.dp)

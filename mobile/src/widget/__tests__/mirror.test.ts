@@ -15,13 +15,18 @@ jest.mock('../native', () => ({
 test('buildThemeMirror가 장착 코드를 접미사로 변환한다', () => {
   const json = JSON.parse(buildThemeMirror('dark', {
     BACKGROUND: 'bg.galaxy', POMODORO: 'pomo.candy', PLANET: 'planet.earth',
-  }));
-  expect(json).toEqual({ mode: 'dark', bgSkin: 'galaxy', pomoSkin: 'candy', planet: 'earth' });
+  }, false));
+  expect(json).toEqual({ mode: 'dark', bgSkin: 'galaxy', pomoSkin: 'candy', planet: 'earth', highContrast: false });
 });
 
 test('buildThemeMirror가 미장착을 null로 둔다', () => {
-  const json = JSON.parse(buildThemeMirror('system', null));
-  expect(json).toEqual({ mode: 'system', bgSkin: null, pomoSkin: null, planet: null });
+  const json = JSON.parse(buildThemeMirror('system', null, false));
+  expect(json).toEqual({ mode: 'system', bgSkin: null, pomoSkin: null, planet: null, highContrast: false });
+});
+
+test('buildThemeMirror가 고대비를 넘긴다', () => {
+  const json = JSON.parse(buildThemeMirror('dark', { BACKGROUND: 'bg.ocean' }, true));
+  expect(json.highContrast).toBe(true);
 });
 
 const NOW = 1_753_776_000_000;
@@ -147,10 +152,10 @@ describe('clearWidgetMirrors', () => {
     expect(widgetNative!.mirrorPomodoro).toHaveBeenCalledWith(null);
   });
 
-  it('장착 스킨 유출 방지를 위해 테마도 비운다 (mode는 system 고정 — 기기 설정이라 초기화 무관)', async () => {
+  it('장착 스킨 유출 방지를 위해 테마도 비운다 (mode는 system 고정 — 기기 설정이라 초기화 무관, 고대비는 끔)', async () => {
     await clearWidgetMirrors();
     expect(widgetNative!.mirrorTheme).toHaveBeenCalledWith(
-      JSON.stringify({ mode: 'system', bgSkin: null, pomoSkin: null, planet: null }),
+      JSON.stringify({ mode: 'system', bgSkin: null, pomoSkin: null, planet: null, highContrast: false }),
     );
   });
 });

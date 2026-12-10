@@ -50,6 +50,7 @@ const { keys } = require('../query/keys');
 const { ThemeProvider, useA11yPrefs, useThemeMode } = require('../theme/ThemeProvider');
 const { useTheme } = require('../theme/useTheme');
 const { palettes } = require('../theme/tokens');
+const { mirrorTheme } = require('../widget/mirror');
 const SettingsScreen = require('../../app/settings').default;
 const { ActiveHoursCard } = require('../components/routine/ActiveHoursCard');
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
@@ -405,6 +406,22 @@ describe('기기 설정 persistence acknowledgement', () => {
       await equipmentRead.promise;
     });
     expect(probe.current.colors.bg).toBe(palettes.light.bg);
+    await act(async () => tree.unmount());
+  });
+
+  it('고대비를 high로 바꾸면 위젯 테마 미러에도 고대비를 넘긴다', async () => {
+    const probe = React.createRef();
+    let tree;
+    await act(async () => {
+      tree = create(<ThemeProvider><ThemePreferenceProbe ref={probe} /></ThemeProvider>);
+    });
+    expect(mirrorTheme.mock.calls.at(-1)[2]).toBe(false);
+
+    await act(async () => {
+      await probe.current.setContrastMode('high');
+    });
+
+    expect(mirrorTheme.mock.calls.at(-1)[2]).toBe(true);
     await act(async () => tree.unmount());
   });
 

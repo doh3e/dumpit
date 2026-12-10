@@ -79,17 +79,18 @@ function codeSuffix(code: string | null | undefined): string | null {
   return code ? code.split('.').pop() ?? null : null;
 }
 
-export function buildThemeMirror(mode: ThemeMode, equipments: Equipments): string {
+export function buildThemeMirror(mode: ThemeMode, equipments: Equipments, highContrast: boolean): string {
   return JSON.stringify({
     mode,
     bgSkin: skinKey(equipments?.BACKGROUND),
     pomoSkin: skinKey(equipments?.POMODORO),
     planet: codeSuffix(equipments?.PLANET),
+    highContrast,
   });
 }
 
-export async function mirrorTheme(mode: ThemeMode, equipments: Equipments): Promise<void> {
-  await widgetNative?.mirrorTheme(buildThemeMirror(mode, equipments));
+export async function mirrorTheme(mode: ThemeMode, equipments: Equipments, highContrast: boolean): Promise<void> {
+  await widgetNative?.mirrorTheme(buildThemeMirror(mode, equipments, highContrast));
 }
 
 /**
@@ -104,5 +105,5 @@ export async function clearWidgetMirrors(): Promise<void> {
   }));
   await widgetNative?.mirrorPomodoro(null);
   // 장착 스킨 유출 방지(다음 계정에 이전 테마가 보이면 안 됨) — mode는 기기 설정값이라 초기화와 무관하므로 system 고정
-  await widgetNative?.mirrorTheme(JSON.stringify({ mode: 'system', bgSkin: null, pomoSkin: null, planet: null }));
+  await widgetNative?.mirrorTheme(JSON.stringify({ mode: 'system', bgSkin: null, pomoSkin: null, planet: null, highContrast: false }));
 }

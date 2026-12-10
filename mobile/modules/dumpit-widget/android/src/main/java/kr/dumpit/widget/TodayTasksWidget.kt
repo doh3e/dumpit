@@ -288,7 +288,7 @@ private fun QueueInfo(item: QueueItem, theme: WTheme, showNext: Boolean, modifie
 @Composable
 private fun QueueToggle(item: QueueItem, theme: WTheme) {
     Box(modifier = GlanceModifier.size(48.dp), contentAlignment = Alignment.Center) {
-        PixelIcon(if (item.done) "w_i_check_on" else "w_i_check_off", theme.palette.accent, 18.dp,
+        PixelIcon(if (item.done) "w_i_check_on" else "w_i_check_off", theme.palette.accentFill, 18.dp,
             actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to item.taskId)),
             if (item.done) "${item.title} 완료 취소" else "${item.title} 완료")
     }

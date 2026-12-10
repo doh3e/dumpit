@@ -31,7 +31,7 @@ function withPixelTokens(scheme: Scheme, c: BasePalette, highContrastOn: boolean
 }
 
 /** 스킨 대표색 기준 7:1 글자·채움, 같은 색상(hue) 3:1 테두리. 웹 [data-skin-bg][data-contrast="high"] 블록과 동일 값 */
-const SKIN_HIGH_CONTRAST: Record<SkinKey, Record<Scheme, Pick<BasePalette, 'accentText' | 'accentFill' | 'line'>>> = {
+export const SKIN_HIGH_CONTRAST: Record<SkinKey, Record<Scheme, Pick<BasePalette, 'accentText' | 'accentFill' | 'line'>>> = {
   ocean: {
     light: { accentText: '#1F555E', accentFill: '#1F555E', line: '#538B7D' },
     dark:  { accentText: '#85C9D6', accentFill: '#85C9D6', line: '#638EAB' },

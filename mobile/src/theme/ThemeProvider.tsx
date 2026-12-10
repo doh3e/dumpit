@@ -212,8 +212,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // 위젯도 같은 테마를 보도록 미러 (프리뷰는 제외 — 위젯은 실장착만 따른다)
   useEffect(() => {
-    void mirrorTheme(mode, me?.equipments ?? startupCachedEquip);
-  }, [mode, me, startupCachedEquip]);
+    void mirrorTheme(mode, me?.equipments ?? startupCachedEquip, highContrastOn);
+  }, [mode, me, startupCachedEquip, highContrastOn]);
 
   const value = useMemo(
     () => ({

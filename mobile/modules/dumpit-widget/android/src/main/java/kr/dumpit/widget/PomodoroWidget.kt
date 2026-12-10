@@ -112,12 +112,12 @@ class PomodoroWidget : GlanceAppWidget() {
 
 @Composable
 private fun PomodoroContent(snapshot: PomodoroSnapshot?, theme: WTheme, now: Long) {
-    // 뽀모도로 위젯은 pomo.soft 솔리드 배경 전용 — RetroFrame에 bgOverride를 넘기면 BG_SKINS 패턴
+    // 뽀모도로 위젯은 card 솔리드 배경 전용 — RetroFrame에 bgOverride를 넘기면 BG_SKINS 패턴
     // (히어로 전용 장식)이 자동으로 생략된다.
     val layout = pomodoroLayoutFor(LocalSize.current)
     RetroFrame(
         theme,
-        bgOverride = theme.pomo.soft,
+        bgOverride = theme.palette.card,
     ) {
         when (layout) {
             PomodoroLayout.ExpandedTall -> PomodoroExpanded(snapshot, theme, now)
@@ -157,7 +157,7 @@ internal fun pomodoroPhaseLabel(phase: PomodoroPhase): PomodoroPhaseLabel =
 private fun PhaseLabel(phase: PomodoroPhase, theme: WTheme, indexSp: TextUnit = 14.sp, textDp: Dp = 13.dp) {
     val label = pomodoroPhaseLabel(phase)
     if (label.index != null) {
-        val focusText = readableWidgetText(theme.pomo.focus, theme.pomo.soft)
+        val focusText = readableWidgetText(theme.pomo.focus, theme.palette.card)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${label.index}", style = TextStyle(
                 fontWeight = FontWeight.Bold, fontSize = indexSp, color = ColorProvider(focusText)))
@@ -253,7 +253,7 @@ fun PomodoroExpanded(snapshot: PomodoroSnapshot?, theme: WTheme, now: Long) {
 @Composable
 private fun PomodoroHeader(s: ExpandedState, theme: WTheme) {
     Row(modifier = GlanceModifier.fillMaxWidth().height(POMODORO_HEADER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-        PixelText("w_t_pomodoro", readableWidgetText(theme.palette.sub, theme.pomo.soft),
+        PixelText("w_t_pomodoro", readableWidgetText(theme.palette.sub, theme.palette.card),
             POMODORO_TITLE_HEIGHT, width = POMODORO_TITLE_WIDTH)
         Spacer(GlanceModifier.defaultWeight())
         ModePill(s.resting, s.isIdle, theme)
@@ -320,7 +320,7 @@ private fun SessionRing(
     val context = LocalContext.current
     val progressColor = (if (resting) theme.pomo.restLine else theme.pomo.focus).toArgb()
     val bmp = WidgetRing.bitmap(
-        px(context, ringSize), theme.pomo.ring.toArgb(), progressColor, fraction, px(context, 10.dp))
+        px(context, ringSize), theme.palette.line.toArgb(), progressColor, fraction, px(context, 10.dp))
     Box(modifier = GlanceModifier.size(ringSize), contentAlignment = Alignment.Center) {
         Image(provider = ImageProvider(bmp), contentDescription = null, modifier = GlanceModifier.size(ringSize))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
