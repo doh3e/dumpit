@@ -49,8 +49,6 @@ const TIP_BOTTOM = 60;
 const HIT_TOP = DOT_TOP + DOT / 2 - MIN_TOUCH / 2;
 // 홈 ScrollView 좌우 여백(contentFrame 기본 16) + 틀 좌우 여백(SIDE)과 같아야 한다 — 줄 끝 영역·글자를 화면 안에 둔다
 const EDGE_ROOM = 18;
-// 점 가운데가 이만큼 안으로 이어지면 48dp 영역 하나로 묶는다(컨트롤러 결정: 작은 영역을 만들지 않는다)
-const CLUSTER_JOIN = 44;
 
 function dotName({ item, time }: OrbitDot): string {
   const minutes = minutesText(item.minutes);
@@ -97,7 +95,7 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   const hideEnd = width > 0 && planetCoversLabel(nowPos, planetDp, width, { left: width + SIDE - endWidth, width: endWidth });
 
   // 틀을 재기 전에는 묶음이 없다(점 영역은 첫 onLayout 뒤에 생긴다)
-  const clusters = clusterOrbitDots(dots, width, { target: MIN_TOUCH, join: CLUSTER_JOIN, edgeRoom: EDGE_ROOM });
+  const clusters = clusterOrbitDots(dots, width, { target: MIN_TOUCH, edgeRoom: EDGE_ROOM });
   const open = openId == null ? null : clusters.find((cluster) => clusterKey(cluster) === openId) ?? null;
   const openIds = new Set(open ? open.dots.map((dot) => dot.item.id) : []);
   const tipWidth = open && tipSize?.id === openId ? tipSize.width : 0;

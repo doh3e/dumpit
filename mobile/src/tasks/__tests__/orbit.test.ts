@@ -65,26 +65,24 @@ describe('layoutOrbitDots', () => {
 
 describe('clusterOrbitDots', () => {
   const W = 1000;
-  const opts = { target: 48, join: 44, edgeRoom: 18 };
+  const opts = { target: 48, edgeRoom: 18 };
   // pos(%)는 폭 1000에서 x = pos × 10 dp
   const dot = (id: string, x: number): OrbitDot => ({ item: item(id, at(12)), pos: x / 10, time: '12:00', labelHidden: false });
   const ids = (clusters: OrbitCluster[]) => clusters.map((c) => c.dots.map((d) => d.item.id));
+  const xOf = (d: OrbitDot, width: number) => (d.pos / 100) * width;
 
-  it('점 가운데가 44dp 안으로 이어지면 왼쪽부터 사슬로 묶는다', () => {
+  it('영역은 첫 점 − 24 ~ 끝 점 + 24이고, 영역이 겹칠 때만 묶는다', () => {
     const clusters = clusterOrbitDots([dot('a', 100), dot('b', 140), dot('c', 184), dot('d', 300), dot('e', 600)], W, opts);
-    // a·c는 84dp 떨어져 있어도 b를 거쳐 한 묶음
+    // a·c는 84dp 떨어져 있어도 b의 영역을 거쳐 겹치므로 한 묶음
     expect(ids(clusters)).toEqual([['a', 'b', 'c'], ['d'], ['e']]);
-    expect(clusters[0]).toMatchObject({ center: 142, left: 118, width: 48 });
+    expect(clusters[0]).toMatchObject({ center: 142, left: 76, width: 132 });
     expect(clusters[1]).toMatchObject({ center: 300, left: 276, width: 48 });
   });
 
-  it('44dp는 묶고 50dp는 따로 둔다', () => {
-    expect(ids(clusterOrbitDots([dot('a', 300), dot('b', 344)], W, opts))).toEqual([['a', 'b']]);
+  it('영역이 닿기만 하면(48dp) 따로, 겹치면 묶는다', () => {
+    expect(ids(clusterOrbitDots([dot('a', 300), dot('b', 348)], W, opts))).toEqual([['a'], ['b']]);
+    expect(ids(clusterOrbitDots([dot('a', 300), dot('b', 347)], W, opts))).toEqual([['a', 'b']]);
     expect(ids(clusterOrbitDots([dot('a', 300), dot('b', 350)], W, opts))).toEqual([['a'], ['b']]);
-  });
-
-  it('사슬로는 따로여도 48dp 영역이 겹치면 다시 묶는다', () => {
-    expect(ids(clusterOrbitDots([dot('a', 300), dot('b', 346)], W, opts))).toEqual([['a', 'b']]);
   });
 
   it('같은 시각 점들은 한 묶음, 가운데는 그 점', () => {
@@ -94,31 +92,51 @@ describe('clusterOrbitDots', () => {
     expect(cluster.dots.map((d) => d.item.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('줄 끝 영역은 edgeRoom 안으로 민다', () => {
+  it('줄 끝 영역은 폭을 지킨 채 edgeRoom 안으로 민다', () => {
     const clusters = clusterOrbitDots([dot('start', 0), dot('end', W)], W, opts);
     expect(clusters[0]).toMatchObject({ center: 0, left: -18, width: 48 });
     expect(clusters[1]).toMatchObject({ center: W, left: W + 18 - 48, width: 48 });
   });
 
   it('끝에서 밀린 영역이 이웃과 겹치면 다시 묶는다', () => {
-    // 47dp 떨어짐 — 사슬로는 따로지만 끝 점 영역(W−30~W+18)이 앞 점 영역(W−71~W−23)과 겹친다
-    const clusters = clusterOrbitDots([dot('a', W - 47), dot('end', W)], W, opts);
+    // 50dp 떨어짐 — 제자리 영역은 겹치지 않지만 끝 점 영역을 W−30~W+18로 밀면 앞 점 영역(W−74~W−26)과 겹친다
+    const clusters = clusterOrbitDots([dot('a', W - 50), dot('end', W)], W, opts);
     expect(ids(clusters)).toEqual([['a', 'end']]);
-    expect(clusters[0].center).toBeCloseTo(W - 23.5);
+    expect(clusters[0]).toMatchObject({ center: W - 25, left: W - 80, width: 98 });
   });
 
-  it('영역은 늘 48dp이고 서로 겹치지 않으며 점은 순서대로 한 번씩 들어간다', () => {
-    const xs = [0, 5, 30, 75, 120, 121, 180, 260, 300, 349, 420, 470, 900, 950, 980, 1000];
-    const dots = xs.map((x, i) => dot(`d${i}`, x));
-    const clusters = clusterOrbitDots(dots, W, opts);
-    expect(clusters.flatMap((c) => c.dots)).toEqual(dots);
-    for (const c of clusters) {
-      expect(c.width).toBe(48);
-      expect(c.left).toBeGreaterThanOrEqual(-18);
-      expect(c.left + c.width).toBeLessThanOrEqual(W + 18);
+  it('10:00·11:30·13:00(324dp)은 한 묶음이고 세 점 가운데가 모두 영역 안에 있다', () => {
+    const dots = layoutOrbitDots([item('a', at(10)), item('b', at(11, 30)), item('c', at(13))], 9, 22, orbitLabelGap(324));
+    const clusters = clusterOrbitDots(dots, 324, opts);
+    expect(ids(clusters)).toEqual([['a', 'b', 'c']]);
+    for (const d of clusters[0].dots) {
+      expect(xOf(d, 324)).toBeGreaterThanOrEqual(clusters[0].left);
+      expect(xOf(d, 324)).toBeLessThanOrEqual(clusters[0].left + clusters[0].width);
     }
-    for (let i = 1; i < clusters.length; i++) {
-      expect(clusters[i].left).toBeGreaterThanOrEqual(clusters[i - 1].left + 48);
+  });
+
+  it('점마다 제 묶음 영역 안에 있고, 영역은 48dp 이상·줄 ±18 안·서로 겹치지 않으며 점은 순서대로 한 번씩 들어간다', () => {
+    const cases = [
+      [0, 5, 30, 75, 120, 121, 180, 260, 300, 349, 420, 470, 900, 950, 980, 1000],
+      // 줄 전체를 잇는 묶음은 양 끝 ±18에서 자른다
+      Array.from({ length: 26 }, (_, i) => i * 40),
+    ];
+    for (const xs of cases) {
+      const dots = xs.map((x, i) => dot(`d${i}`, x));
+      const clusters = clusterOrbitDots(dots, W, opts);
+      expect(clusters.flatMap((c) => c.dots)).toEqual(dots);
+      for (const c of clusters) {
+        expect(c.width).toBeGreaterThanOrEqual(48);
+        expect(c.left).toBeGreaterThanOrEqual(-18);
+        expect(c.left + c.width).toBeLessThanOrEqual(W + 18);
+        for (const d of c.dots) {
+          expect(xOf(d, W)).toBeGreaterThanOrEqual(c.left);
+          expect(xOf(d, W)).toBeLessThanOrEqual(c.left + c.width);
+        }
+      }
+      for (let i = 1; i < clusters.length; i++) {
+        expect(clusters[i].left).toBeGreaterThanOrEqual(clusters[i - 1].left + clusters[i - 1].width);
+      }
     }
   });
 

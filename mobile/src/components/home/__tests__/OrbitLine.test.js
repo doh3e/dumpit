@@ -342,7 +342,10 @@ describe('OrbitLine', () => {
       '할 일 d, 20:00 마감 / 할 일 last, 23:00 마감',
     ]);
     const spans = dots.map(span);
-    for (const dot of dots) expect(touchExtent(dot)).toEqual({ width: MIN_TOUCH, height: MIN_TOUCH });
+    for (const dot of dots) {
+      expect(touchExtent(dot).width).toBeGreaterThanOrEqual(MIN_TOUCH);
+      expect(touchExtent(dot).height).toBe(MIN_TOUCH);
+    }
     for (let i = 1; i < spans.length; i++) expect(spans[i].left).toBeGreaterThanOrEqual(spans[i - 1].right - 1e-6);
     // 줄 끝: 홈 좌우 여백(16)+틀 여백(2) 안으로 민다
     expect(spans[0].left).toBeCloseTo(-18);
@@ -355,6 +358,22 @@ describe('OrbitLine', () => {
     expect(flat(host(tree, 'orbit-dot-b')).left).toBe('65.4%');
     expect(flat(host(tree, 'orbit-dot-c')).left).toBe('65.4%');
     expect(flat(host(tree, 'orbit-dot-last')).left).toBe('100%');
+    act(() => tree.unmount());
+  });
+
+  it('10:00·11:30·13:00(324dp) — 묶인 점마다 가운데가 그 묶음 누르는 영역 안에 있다', async () => {
+    const tree = await render({ items: [item('a', 10), item('b', 11, 30), item('c', 13)] });
+    const [cluster, ...rest] = dotsOf(tree);
+    expect(rest).toHaveLength(0);
+    expect(cluster.props.accessibilityLabel).toBe('할 일 a, 10:00 마감 / 할 일 b, 11:30 마감 / 할 일 c, 13:00 마감');
+    const { left, right } = span(cluster);
+    for (const id of ['a', 'b', 'c']) {
+      const dot = span(host(tree, `orbit-dot-${id}`));
+      const x = (dot.left + dot.right) / 2;
+      expect(x).toBeGreaterThanOrEqual(left);
+      expect(x).toBeLessThanOrEqual(right);
+    }
+    expect(touchExtent(cluster).height).toBe(MIN_TOUCH);
     act(() => tree.unmount());
   });
 

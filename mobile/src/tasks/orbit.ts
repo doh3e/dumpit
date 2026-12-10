@@ -75,40 +75,38 @@ export function layoutOrbitDots(items: OrbitItem[], start: number, end: number, 
 export type OrbitCluster = { dots: OrbitDot[]; center: number; left: number; width: number };
 
 /**
- * 누르는 영역을 점마다 쪼개지 않고 가까운 점끼리 묶는다(작은 영역 금지).
- * - dots는 layoutOrbitDots 순서(위치순)다. 점 가운데가 join dp 안으로 이어지면 왼쪽부터 사슬로 한 묶음이 된다.
- * - 묶음마다 target 폭 영역 하나를 묶음 가운데에 두고 줄 밖 edgeRoom 안으로 민다.
- * - 그래도 이웃 영역과 겹치면(join~target 사이 간격, 끝에서 민 영역) 다시 묶는다 — 영역은 늘 target 폭이고 겹치지 않는다.
+ * 누르는 영역을 점마다 쪼개지 않고, 영역이 겹치는 점끼리 묶는다(작은 영역 금지).
+ * - dots는 layoutOrbitDots 순서(위치순)다. 묶음 영역은 첫 점 − target/2 ~ 끝 점 + target/2라 폭은 늘 target 이상이고
+ *   묶인 점 가운데는 모두 영역 안에 있다(가운데 한 칸만 두면 사슬 끝 점이 영역 밖으로 나간다).
+ * - 영역은 폭을 지킨 채 줄 밖 edgeRoom 안으로 민다. 줄 전체보다 넓으면 양 끝(±edgeRoom)에서 자른다.
+ * - 밀린 영역이 이웃과 겹치면 다시 묶는다 — 영역끼리는 겹치지 않는다.
  * 아직 재지 못했으면(폭 0) 빈 배열.
  */
 export function clusterOrbitDots(
   dots: OrbitDot[],
   widthDp: number,
-  { target, join, edgeRoom }: { target: number; join: number; edgeRoom: number },
+  { target, edgeRoom }: { target: number; edgeRoom: number },
 ): OrbitCluster[] {
   if (!(widthDp > 0)) return [];
   const xs = dots.map((dot) => (dot.pos / 100) * widthDp);
-  const chains: number[][] = [];
-  xs.forEach((x, i) => {
-    const chain = chains[chains.length - 1];
-    if (chain && x - xs[chain[chain.length - 1]] <= join) chain.push(i);
-    else chains.push([i]);
-  });
   const place = (members: number[]) => {
-    const center = (xs[members[0]] + xs[members[members.length - 1]]) / 2;
-    const left = Math.min(Math.max(center - target / 2, -edgeRoom), widthDp + edgeRoom - target);
-    return { members, center, left };
+    const first = xs[members[0]];
+    const last = xs[members[members.length - 1]];
+    const width = Math.min(last - first + target, widthDp + 2 * edgeRoom);
+    const left = Math.max(Math.min(first - target / 2, widthDp + edgeRoom - width), -edgeRoom);
+    return { members, center: (first + last) / 2, left, width };
   };
-  const placed = chains.map(place);
+  const placed = xs.map((_, i) => place([i]));
   for (let i = 1; i < placed.length;) {
-    if (placed[i].left < placed[i - 1].left + target) {
-      placed.splice(i - 1, 2, place([...placed[i - 1].members, ...placed[i].members]));
+    const prev = placed[i - 1];
+    if (placed[i].left < prev.left + prev.width) {
+      placed.splice(i - 1, 2, place([...prev.members, ...placed[i].members]));
       i = Math.max(1, i - 1);
     } else {
       i += 1;
     }
   }
-  return placed.map(({ members, center, left }) => ({ dots: members.map((i) => dots[i]), center, left, width: target }));
+  return placed.map(({ members, center, left, width }) => ({ dots: members.map((i) => dots[i]), center, left, width }));
 }
 
 /** 행성 상자(지금 위치 가운데 ± 반폭)가 끝 글자와 가로로 겹치는지. label은 궤도선 왼쪽 끝 기준 dp. 아직 재지 못했으면(폭 0) 거짓 */
