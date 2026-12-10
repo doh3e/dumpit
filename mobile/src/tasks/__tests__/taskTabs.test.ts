@@ -1,6 +1,6 @@
 import type { PlanningSections, TaskResponse } from '../../api/types';
 import {
-  TASK_TABS, countOpen, doneToday, firstLine, heroFallbackTask, minutesText, nextTaskText, rowDueText, tabRows,
+  TASK_TABS, countOpen, doneToday, firstLine, heroFallbackTask, isOpen, minutesText, nextTaskText, rowDueText, tabRows,
 } from '../taskTabs';
 import { groupByParent, sortByDeadline } from '../grouping';
 
@@ -157,6 +157,17 @@ describe('rowDueText', () => {
     expect(rowDueText(t(1, { deadline: '2026-09-14T09:30:00' }), now)).toBe('내일 09:30');
     expect(rowDueText(t(1, { deadline: '2026-09-16T12:00:00' }), now)).toBe('9/16(수) 12:00');
     expect(rowDueText(t(1, { deadline: null }), now)).toBe('언젠가');
+  });
+});
+
+describe('isOpen', () => {
+  it('끝내거나 취소하지 않은 일만 참, 없으면 거짓', () => {
+    expect(isOpen(t(1))).toBe(true);
+    expect(isOpen(t(1, { status: 'IN_PROGRESS' }))).toBe(true);
+    expect(isOpen(t(1, { status: 'DONE' }))).toBe(false);
+    expect(isOpen(t(1, { status: 'CANCELLED' }))).toBe(false);
+    expect(isOpen(null)).toBe(false);
+    expect(isOpen(undefined)).toBe(false);
   });
 });
 

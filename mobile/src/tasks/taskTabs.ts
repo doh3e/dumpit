@@ -62,7 +62,9 @@ export function doneToday(sections: PlanningSections | null | undefined, now: Da
 
 const HERO_KEYS: SectionKey[] = ['overdue', 'today'];
 const NEXT_KEYS: SectionKey[] = [...HERO_KEYS, 'tomorrow', 'next7Days', 'later'];
-const isOpen = (task: TaskResponse | null | undefined): task is TaskResponse =>
+
+/** 끝내지도 취소하지도 않은 일 */
+export const isOpen = (task: TaskResponse | null | undefined): task is TaskResponse =>
   task != null && task.status !== 'DONE' && task.status !== 'CANCELLED';
 
 /**

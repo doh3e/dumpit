@@ -1,6 +1,6 @@
 import type { PlanningResponse, TaskResponse } from '../api/types';
-import { formatDueLabel, hhmm, isSameLocalDate, parseDate } from './dates';
-import { firstLine, heroFallbackTask, nextTaskText } from './taskTabs';
+import { isSameLocalDate, parseDate } from './dates';
+import { firstLine, heroFallbackTask, isOpen, nextTaskText, rowDueText } from './taskTabs';
 
 export type HeroState = 'task' | 'done' | 'empty';
 export type HeroModel = {
@@ -11,9 +11,6 @@ export type HeroModel = {
   description: string | null;
   nextText: string;
 };
-
-const isOpen = (task: TaskResponse | null | undefined): task is TaskResponse =>
-  task != null && task.status !== 'DONE' && task.status !== 'CANCELLED';
 
 /**
  * 오늘 묶음 = 취소가 아니고 마감이 now와 같은 날인 태스크. 하루 완주 판정의 기준이라 한 곳에서만 계산한다.
@@ -47,14 +44,11 @@ export function heroModel(planning: PlanningResponse, focusTaskId: string | null
 
   const state: HeroState = allDoneToday && !focus ? 'done' : task ? 'task' : 'empty';
   const deadline = parseDate(task?.deadline);
-  const dueText = deadline
-    ? (isSameLocalDate(deadline, now) ? hhmm(deadline) : formatDueLabel(task?.deadline, now))
-    : null;
 
   return {
     state,
     task,
-    dueText,
+    dueText: task?.deadline ? rowDueText(task, now) : null,
     overdue: deadline != null && deadline < now,
     description: firstLine(task?.description),
     nextText: nextTaskText(planning.sections, now, state === 'task' ? task : null),

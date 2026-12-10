@@ -1,5 +1,6 @@
 import type { PlanningResponse, PlanningSections, TaskResponse } from '../../api/types';
 import { completesToday, heroModel, todayGroup } from '../heroModel';
+import { rowDueText } from '../taskTabs';
 
 const NOW = new Date(2026, 11, 9, 14, 0);
 type Extra = Record<string, unknown>;
@@ -68,6 +69,17 @@ describe('heroModel', () => {
     expect(heroModel(planning({ tasks: [past], suggestion: past }), null, NOW)).toMatchObject({ overdue: true, dueText: '09:00' });
     const tomorrow = t(2, { deadline: '2026-12-10T09:00:00' });
     expect(heroModel(planning({ tasks: [tomorrow], suggestion: tomorrow }), null, NOW)).toMatchObject({ overdue: false, dueText: '내일 09:00' });
+  });
+
+  it('마감 글자는 목록 행과 같은 rowDueText — 오늘은 HH:MM, 파싱 못 한 마감도 행과 같이 언젠가', () => {
+    const deadlines = ['2026-12-09T18:30:00', '2026-12-09T09:00:00', '2026-12-08T09:00:00', '2026-12-10T09:00:00',
+      '2026-12-15T12:00:00', 'not-a-date'];
+    for (const deadline of deadlines) {
+      const s = t(1, { deadline });
+      const { dueText } = heroModel(planning({ tasks: [s], suggestion: s }), null, NOW);
+      expect([deadline, dueText]).toEqual([deadline, rowDueText(s, NOW)]);
+    }
+    expect(rowDueText(t(1, { deadline: '2026-12-09T18:30:00' }), NOW)).toBe('18:30');
   });
 
   it('낙관 갱신으로 제안이 DONE이 되면 planning.tasks의 최신본을 따른다(완주)', () => {
