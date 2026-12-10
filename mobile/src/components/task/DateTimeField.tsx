@@ -10,10 +10,11 @@ type Props = {
   onChange: (v: string | null) => void;
   minimumDate?: Date;
   placeholder?: string;
+  disabled?: boolean;
 };
 
 /** 날짜→시간 2단계 안드로이드 픽커. 표시 "M/D HH:mm" (둥근모) */
-export function DateTimeField({ value, onChange, minimumDate, placeholder = '선택 안 함' }: Props) {
+export function DateTimeField({ value, onChange, minimumDate, placeholder = '선택 안 함', disabled = false }: Props) {
   const { colors, fonts } = useTheme();
   const [stage, setStage] = useState<'none' | 'date' | 'time'>('none');
   const [draft, setDraft] = useState<Date>(new Date());
@@ -44,12 +45,13 @@ export function DateTimeField({ value, onChange, minimumDate, placeholder = '선
     <>
       <View style={[styles.field, { borderColor: colors.line, backgroundColor: colors.card }]}>
         <Pressable
-          onPress={() => {
+          onPress={disabled ? undefined : () => {
             setDraft(current ?? new Date());
             setStage('date');
           }}
           accessibilityRole="button"
           accessibilityLabel={`일시 선택, 현재 ${label}`}
+          accessibilityState={{ disabled }}
           style={({ pressed }) => [styles.choose, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
         >
         <Text style={[styles.text, { color: colors.fg, fontFamily: fonts.chrome }]}>
@@ -58,19 +60,20 @@ export function DateTimeField({ value, onChange, minimumDate, placeholder = '선
         </Pressable>
         {current && (
           <Pressable
-            onPress={() => onChange(null)}
+            onPress={disabled ? undefined : () => onChange(null)}
             accessibilityRole="button"
             accessibilityLabel="일시 지우기"
+            accessibilityState={{ disabled }}
             style={({ pressed }) => [styles.clearButton, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
           >
             <Text style={[styles.clear, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>✕</Text>
           </Pressable>
         )}
       </View>
-      {stage === 'date' && (
+      {stage === 'date' && !disabled && (
         <DateTimePicker value={draft} mode="date" minimumDate={minimumDate} onChange={onPickDate} />
       )}
-      {stage === 'time' && (
+      {stage === 'time' && !disabled && (
         <DateTimePicker value={draft} mode="time" is24Hour onChange={onPickTime} />
       )}
     </>

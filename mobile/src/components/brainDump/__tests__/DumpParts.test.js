@@ -580,4 +580,21 @@ describe('DeadlineModeRow', () => {
     act(() => byLabel(tree.root, '일시 지우기').props.onPress());
     expect(onDeadlineChange).toHaveBeenLastCalledWith(null);
   });
+
+  it('disabled면 세 칸과 일시 선택·지우기를 막는다(확정 중)', () => {
+    const tree = render(
+      <DeadlineModeRow mode="CUSTOM" onModeChange={jest.fn()} deadline="2026-12-12T18:00:00" onDeadlineChange={jest.fn()} disabled />,
+    );
+    expect(chips(tree)).toHaveLength(3);
+    for (const chip of chips(tree)) {
+      expect(chip.props.onPress).toBeUndefined();
+      expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    }
+    for (const label of ['일시 선택, 현재 12/12 18:00', '일시 지우기']) {
+      const control = byLabel(tree.root, label);
+      expect(control.props.onPress).toBeUndefined();
+      expect(control.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    }
+    expect(tree.root.findAllByType('DateTimePicker')).toHaveLength(0);
+  });
 });

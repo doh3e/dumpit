@@ -21,13 +21,17 @@ type Props = {
   deadline: string | null;
   onDeadlineChange: (deadline: string | null) => void;
   minimumDate?: Date;
+  /** 확정 중 — 흐름이 결과 단계가 아니면 편집을 버리므로 칸과 일시 선택을 막는다 */
+  disabled?: boolean;
 };
 
 /**
  * 결과 편집의 마감 칸(시안 dump_v1 B3-2·B4). 칸 이름 "마감"은 부르는 쪽 격자가 그린다.
  * 펼친 항목은 카테고리 색 바탕이라 도움말을 sub 대신 fg로 쓴다(U37).
  */
-export default function DeadlineModeRow({ mode, onModeChange, deadline, onDeadlineChange, minimumDate }: Props) {
+export default function DeadlineModeRow({
+  mode, onModeChange, deadline, onDeadlineChange, minimumDate, disabled = false,
+}: Props) {
   const { colors, fonts } = useTheme();
   const help = MODES.find((m) => m.value === mode)?.help ?? null;
   return (
@@ -41,8 +45,8 @@ export default function DeadlineModeRow({ mode, onModeChange, deadline, onDeadli
               key={m.value}
               accessibilityRole="radio"
               accessibilityLabel={m.label}
-              accessibilityState={{ selected }}
-              onPress={() => onModeChange(m.value)}
+              accessibilityState={{ selected, disabled }}
+              onPress={disabled ? undefined : () => onModeChange(m.value)}
               style={styles.chip}
             >
               <View
@@ -72,6 +76,7 @@ export default function DeadlineModeRow({ mode, onModeChange, deadline, onDeadli
             onChange={(value) => onDeadlineChange(value ? `${value}:00` : null)}
             minimumDate={minimumDate}
             placeholder="마감 일시 선택"
+            disabled={disabled}
           />
         </View>
       ) : help ? (

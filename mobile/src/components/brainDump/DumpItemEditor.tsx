@@ -295,6 +295,7 @@ export default function DumpItemEditor({
             deadline={task.deadline}
             onDeadlineChange={(deadline) => setTask({ deadline })}
             minimumDate={now}
+            disabled={disabled}
           />
         </View>
       </FieldRow>

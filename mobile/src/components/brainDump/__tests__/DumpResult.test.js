@@ -2,7 +2,9 @@
 const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { AccessibilityInfo, Alert, BackHandler, PixelRatio, ScrollView, StyleSheet, Text, TextInput, View } = require('react-native');
+const {
+  AccessibilityInfo, Alert, BackHandler, Keyboard, PixelRatio, ScrollView, StyleSheet, Text, TextInput, View,
+} = require('react-native');
 const { readFileSync } = require('fs');
 
 let mockTheme;
@@ -33,8 +35,9 @@ jest.mock('expo-router', () => ({
     dismissTo: (...args) => mockDismissTo(...args),
   },
 }));
+let mockInsets;
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  useSafeAreaInsets: () => mockInsets,
 }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -220,9 +223,25 @@ const sheetRows = (tree) => tree.root.findAll((n) => typeof n.type !== 'string' 
     return false;
   });
 
+// 키보드 이벤트는 구독한 처리기를 모아 두었다가 테스트가 직접 낸다(KeyboardAvoidingView도 같은 길로 구독한다).
+let keyboardHandlers;
+const KEYBOARD_EVENT = {
+  duration: 0,
+  easing: 'keyboard',
+  endCoordinates: { height: 300, screenX: 0, screenY: 480, width: 360 },
+};
+async function keyboard(name) {
+  await act(async () => {
+    for (const handler of [...(keyboardHandlers[name] ?? [])]) handler(KEYBOARD_EVENT);
+  });
+  await flush();
+}
+
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(mock.now) });
   setTheme();
+  mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  keyboardHandlers = {};
   mockUser = { email: ACCOUNT, equipments: {} };
   mockRouterBack.mockReset();
   mockNavigate.mockReset();
@@ -246,6 +265,14 @@ beforeEach(async () => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
+  jest.spyOn(Keyboard, 'addListener').mockImplementation((name, handler) => {
+    (keyboardHandlers[name] ??= []).push(handler);
+    return {
+      remove: () => {
+        keyboardHandlers[name] = keyboardHandlers[name].filter((h) => h !== handler);
+      },
+    };
+  });
 });
 
 afterEach(async () => {
@@ -549,6 +576,46 @@ describe('목록', () => {
     }
   });
 
+  it('키보드가_뜨면_원문_판을_접고_내리면_되돌린다', async () => {
+    // 360×780에서 판(272)+만들기 줄+키보드면 목록이 한 칸도 안 남는다(시안도 편집은 판을 접은 상태로 본다)
+    mockInsets = { top: 0, right: 0, bottom: 24, left: 0 };
+    const tree = await renderResult();
+    await expand(tree, 'i1');
+    expect(has(tree.root, 'dump-panel-body')).toBe(true);
+    expect(flat(one(tree.root, 'dump-make-bar')).paddingBottom).toBe(24);
+
+    await keyboard('keyboardDidShow');
+    expect(has(tree.root, 'dump-panel-body')).toBe(false);
+    expect(panelHeadTexts(tree)).toEqual(['적은 글', '강조 2문장', '펼치기']);
+    // 키보드가 제스처 영역을 덮는 동안은 아래 여백을 두지 않는다
+    expect(flat(one(tree.root, 'dump-make-bar')).paddingBottom).toBe(0);
+
+    // 떠 있는 동안 다른 항목을 펼쳐도 판은 접힌 채다. 높이만 바뀐 두 번째 show도 되돌릴 상태를 덮지 않는다.
+    await expand(tree, 'i2');
+    await keyboard('keyboardDidShow');
+    expect(has(tree.root, 'dump-panel-body')).toBe(false);
+
+    await keyboard('keyboardDidHide');
+    expect(has(tree.root, 'dump-panel-body')).toBe(true);
+    expect(panelHeadTexts(tree)).toEqual(['적은 글', '강조 1문장', '접기']);
+    expect(flat(one(tree.root, 'dump-make-bar')).paddingBottom).toBe(24);
+
+    // 키보드가 없으면 항목을 펼칠 때 판이 다시 펼쳐진다
+    await press(panelHead(tree));
+    await expand(tree, 'i8');
+    expect(has(tree.root, 'dump-panel-body')).toBe(true);
+  });
+
+  it('판을_접어_둔_채_키보드를_올렸다_내리면_접힌_채다', async () => {
+    const tree = await renderResult();
+    await expand(tree, 'i1');
+    await press(panelHead(tree));
+    expect(has(tree.root, 'dump-panel-body')).toBe(false);
+    await keyboard('keyboardDidShow');
+    await keyboard('keyboardDidHide');
+    expect(has(tree.root, 'dump-panel-body')).toBe(false);
+  });
+
   it('잘림이면_한_줄_안내', async () => {
     const tree = await renderResult({ truncated: true });
     const note = textNode(tree.root, '할 일이 많아 20개까지만 정리했어요');
@@ -590,6 +657,11 @@ describe('편집', () => {
     expect(disabled(button(row, '할 일'))).toBe(true);
     expect(input(row, '할 일 제목').props.editable).toBe(false);
     expect(disabled(button(row, '카테고리'))).toBe(true);
+    // 마감 세 칸과 일시 선택도 막는다 — 확정 중 편집은 흐름이 버린다
+    for (const label of ['오늘까지', '언젠가', '직접 입력', '일시 선택, 현재 12/11 10:00']) {
+      expect(disabled(button(row, label))).toBe(true);
+      expect(button(row, label).props.onPress).toBeUndefined();
+    }
     expect(disabled(button(tree.root, '새로 쏟아내기'))).toBe(true);
     expect(disabled(button(tree.root, '만들기 (10)'))).toBe(true);
   });
@@ -607,6 +679,15 @@ describe('편집', () => {
     expect(TextInput.prototype.focus.mock.contexts).toContain(title.instance);
     expect(mockAnnounce).toHaveBeenCalledWith(message);
     expect(texts(one(tree.root, 'dump-make-bar'))).not.toContain(message);
+
+    // 오류가 새로 올 때만 초점을 옮긴다 — 판 머리·다른 행 체크로 다시 그려도 키보드·TalkBack 초점이 돌아오지 않는다
+    const focusCount = () => TextInput.prototype.focus.mock.contexts.filter((c) => c === title.instance).length;
+    expect(focusCount()).toBe(1);
+    await press(panelHead(tree));
+    await press(checkbox(tree.root, titleOf('i1')));
+    await press(panelHead(tree));
+    expect(focusCount()).toBe(1);
+    expect(texts(one(tree.root, 'dump-item-i2'))).toContain(message);
 
     // 그 항목을 고치면 문구를 거둔다
     await act(async () => input(one(tree.root, 'dump-item-i2'), '할 일 제목').props.onChangeText('엄마 선물'));

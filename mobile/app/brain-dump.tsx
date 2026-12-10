@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, router, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -68,7 +69,8 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
   const scrollRef = useRef<ScrollView>(null);
   const listRef = useRef<View>(null);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  // reopen: 키보드가 내려가면 판을 다시 펼칠지. 키보드가 떠 있는 동안 펼친 항목도 펼침으로 센다.
+  const [panel, setPanel] = useState({ open: false, keyboard: false, reopen: false });
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [seenError, setSeenError] = useState(state.error);
   const [dismissedError, setDismissedError] = useState<FlowError | null>(null);
@@ -77,7 +79,13 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
   const { error } = state;
   // 검증 실패가 화면의 항목을 가리키지 못하면(키 없음·모르는 키) 만들기 줄에 알린다.
   const onItem = error?.kind === 'itemInvalid' && items.some((item) => item.key === error.itemKey);
-  const itemError = onItem && error !== dismissedError ? { itemKey: error.itemKey!, field: error.field, message: error.message } : null;
+  // 편집 칸은 이 값이 바뀔 때 초점을 옮긴다 — 다시 그릴 때마다 새 값이면 키보드·TalkBack 초점이 되돌아간다.
+  const itemError = useMemo(
+    () => (onItem && error && error !== dismissedError
+      ? { itemKey: error.itemKey!, field: error.field, message: error.message }
+      : null),
+    [onItem, error, dismissedError],
+  );
   const barError = error && !onItem ? error.message : null;
 
   // 확정이 항목 검증에서 막히면 그 항목을 펼쳐 칸 아래 문구를 보인다(초점은 편집 칸이 그 칸으로 옮긴다).
@@ -89,6 +97,21 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
   useEffect(() => {
     if (error) announce(error.message);
   }, [error]);
+
+  // 360×780에서 판(272)·만들기 줄·키보드를 함께 두면 목록이 한 칸도 남지 않는다 — 키보드가 뜬 동안 판을 접는다.
+  // 높이만 바뀐 show가 다시 와도 처음 접기 전 상태를 덮지 않는다.
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      setPanel((current) => (current.keyboard ? current : { open: false, keyboard: true, reopen: current.open }));
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      setPanel((current) => (current.keyboard ? { open: current.reopen, keyboard: false, reopen: false } : current));
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
 
   // 목록은 판 바로 아래에서 시작하고 판은 스크롤해도 맨 위에 붙어 있다 — 목록 안 y만큼 내리면 그 행이 판 바로 아래에 온다.
   const reveal = useCallback((row: View | null) => {
@@ -102,7 +125,7 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
 
   const expand = (key: string | null) => {
     setExpandedKey(key);
-    if (key !== null) setPanelOpen(true);
+    if (key !== null) setPanel((current) => (current.keyboard ? { ...current, reopen: true } : { ...current, open: true }));
   };
 
   const handleChange = (key: string, update: (item: ClientItem) => ClientItem) => {
@@ -138,8 +161,8 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
           segments={view.segments ?? []}
           items={items}
           activeKey={expandedKey}
-          open={panelOpen}
-          onToggle={() => setPanelOpen((open) => !open)}
+          open={panel.open}
+          onToggle={() => setPanel((current) => ({ ...current, open: !current.open, reopen: !current.open }))}
           onRescue={handleRescue}
           disabled={confirming}
           style={frame}
@@ -174,7 +197,7 @@ function DumpResult({ state, setItems, confirm, clock, frame, bottomInset }: Res
         busy={confirming}
         error={barError}
         onMake={() => { void confirm(); }}
-        bottomInset={bottomInset}
+        bottomInset={panel.keyboard ? 0 : bottomInset}
       />
     </>
   );
