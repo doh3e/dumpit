@@ -1,4 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron')
+const { sanitizePomodoroState } = require('./pomodoro-state.cjs')
+
+const CHANNEL = {
+  close: 'dumpit:pomodoro-widget-close',
+  command: 'dumpit:pomodoro-widget-command',
+  openMain: 'dumpit:pomodoro-widget-open-main',
+  ready: 'dumpit:pomodoro-widget-ready',
+  state: 'dumpit:pomodoro-widget-state',
+}
 
 let lastTasksKey = ''
 
@@ -7,10 +16,19 @@ const FALLBACK_COLORS = {
   break: '#F8DFD6',
   breakOn: '#B53528',
   bg: '#F7EFDF',
+  card: '#FFFDF6',
   fg: '#33271E',
-  sub: '#726553',
   edge: '#3A2C21',
   onAccent: '#FFFBF0',
+}
+
+const DIRECT_COLOR_VARS = {
+  focus: '--pomo-focus',
+  break: '--pomo-break',
+  card: '--card',
+  fg: '--fg',
+  sub: '--sub',
+  line: '--line',
 }
 
 function clamp(value, minimum, maximum) {
@@ -22,6 +40,26 @@ function parseRgbChannel(value) {
   const number = Number.parseFloat(value)
   if (!Number.isFinite(number)) return null
   return clamp(percentage ? number * 2.55 : number, 0, 255)
+}
+
+function parseUnitChannel(value) {
+  const percentage = value.endsWith('%')
+  const number = Number.parseFloat(value)
+  if (!Number.isFinite(number)) return null
+  return clamp(percentage ? number * 2.55 : number * 255, 0, 255)
+}
+
+function splitSpaceChannels(body) {
+  const [channelPart, alphaPart] = body.split('/').map((part) => part.trim())
+  const channels = channelPart.split(/\s+/)
+  return channels.length === 3 ? { channels, alphaValue: alphaPart } : null
+}
+
+function toColor(channels, parseChannel, alphaValue) {
+  const [red, green, blue] = channels.map(parseChannel)
+  const alpha = parseAlpha(alphaValue)
+  if ([red, green, blue, alpha].some((channel) => channel == null)) return null
+  return { red, green, blue, alpha }
 }
 
 function parseAlpha(value) {
@@ -48,28 +86,24 @@ function parseCssColor(value) {
     }
   }
 
+  // Chromium은 color-mix() 계산값을 color(srgb r g b)로 내놓는다(채널 0~1) — 웹 프로브 결과가 이 모양으로 온다
+  const srgb = normalized.match(/^color\(\s*srgb\s+(.*)\)$/i)
+  if (srgb) {
+    const parts = splitSpaceChannels(srgb[1].trim())
+    return parts && toColor(parts.channels, parseUnitChannel, parts.alphaValue)
+  }
+
   const rgb = normalized.match(/^rgba?\((.*)\)$/i)
   if (!rgb) return null
 
   const body = rgb[1].trim()
-  let channels
-  let alphaValue
   if (body.includes(',')) {
     const parts = body.split(',').map((part) => part.trim())
     if (parts.length < 3 || parts.length > 4) return null
-    channels = parts.slice(0, 3)
-    alphaValue = parts[3]
-  } else {
-    const [channelPart, alphaPart] = body.split('/').map((part) => part.trim())
-    channels = channelPart.split(/\s+/)
-    alphaValue = alphaPart
-    if (channels.length !== 3) return null
+    return toColor(parts.slice(0, 3), parseRgbChannel, parts[3])
   }
-
-  const [red, green, blue] = channels.map(parseRgbChannel)
-  const alpha = parseAlpha(alphaValue)
-  if ([red, green, blue, alpha].some((channel) => channel == null)) return null
-  return { red, green, blue, alpha }
+  const parts = splitSpaceChannels(body)
+  return parts && toColor(parts.channels, parseRgbChannel, parts.alphaValue)
 }
 
 function composite(foreground, background) {
@@ -115,152 +149,179 @@ function chooseAccessibleColor(background, backdrop, preferredColors, minimumRat
   return darkRatio >= lightRatio ? '#000000' : '#FFFFFF'
 }
 
-function setDerivedColors(root, colors) {
-  const supportedColor = (key) => parseCssColor(colors[key]) ? colors[key].trim() : FALLBACK_COLORS[key]
-  const bg = supportedColor('bg')
-  const fg = supportedColor('fg')
-  const sub = supportedColor('sub')
-  const edge = supportedColor('edge')
-  const onAccent = supportedColor('onAccent')
-  const focus = supportedColor('focus')
-  const breakColor = supportedColor('break')
-  // 구버전 웹은 breakOn을 보내지 않고 휴식색도 진한 채움이다 — 그때는 받은 휴식색 위에서 대비가 나는 글자를 고른다
-  const breakText = parseCssColor(colors.breakOn)
-    ? colors.breakOn.trim()
-    : chooseAccessibleColor(breakColor, bg, [FALLBACK_COLORS.breakOn, onAccent, fg], 4.5)
-  // 고대비에서는 휴식 글자가 채움 위 크림이 되어 카드 위 진행선으로 못 쓴다 — 웹이 breakLine을 따로 보낸다. 없으면(이전 웹) 휴식 글자색으로 그린다
-  const breakLine = parseCssColor(colors.breakLine) ? colors.breakLine.trim() : breakText
+// 웹이 color-mix() 토큰까지 계산값(rgb·color(srgb))으로 풀어 보낸다. 그래도 풀리지 않은 문자열이 오면 이 창에서 계산하고,
+// 계산하지 못하면 null을 돌려 호출부가 보이는 대체색을 고르게 한다(CSS 변수에 넣으면 테두리가 통째로 사라진다)
+function resolveColor(value) {
+  if (typeof value !== 'string') return null
+  const color = value.trim()
+  if (!color) return null
+  if (parseCssColor(color)) return color
+  return computedColor(color)
+}
 
-  root.style.setProperty('--pomo-focus-text', chooseAccessibleColor(focus, bg, [onAccent, fg], 4.5))
-  root.style.setProperty('--pomo-break-text', breakText)
+function computedColor(value) {
+  // var()는 이 창에 없는 웹 토큰을 가리킬 수 있어 계산하지 않는다
+  if (/var\(/i.test(value) || typeof window.getComputedStyle !== 'function') return null
+  const probe = document.createElement('span')
+  probe.style.color = value
+  if (!probe.style.color) return null
+  document.body.appendChild(probe)
+  const color = window.getComputedStyle(probe).color
+  probe.remove()
+  return parseCssColor(color) ? color : null
+}
+
+function applyColors(colors) {
+  const root = document.documentElement
+  for (const [key, cssVar] of Object.entries(DIRECT_COLOR_VARS)) {
+    const color = resolveColor(colors[key])
+    if (color) root.style.setProperty(cssVar, color)
+  }
+
+  const colorOrFallback = (key) => resolveColor(colors[key]) ?? FALLBACK_COLORS[key]
+  const bg = colorOrFallback('bg')
+  const card = colorOrFallback('card')
+  const fg = colorOrFallback('fg')
+  const edge = colorOrFallback('edge')
+  const onAccent = colorOrFallback('onAccent')
+  const focus = colorOrFallback('focus')
+  const breakColor = colorOrFallback('break')
+  // 옛 웹은 onFocus·breakOn을 보내지 않고 휴식색도 진한 채움이다 — 그때는 받은 채움 위에서 대비가 나는 글자를 고른다
+  const onFocus = resolveColor(colors.onFocus)
+    ?? chooseAccessibleColor(focus, bg, [onAccent, fg], 4.5)
+  const onBreak = resolveColor(colors.breakOn)
+    ?? chooseAccessibleColor(breakColor, bg, [FALLBACK_COLORS.breakOn, onAccent, fg], 4.5)
+  // 고대비에서는 휴식 글자가 채움 위 크림이 되어 카드 위 진행선으로 못 쓴다 — 웹이 breakLine을 따로 보낸다
+  const breakLine = resolveColor(colors.breakLine) ?? onBreak
+  // 다크 edge는 그림자용 거의 검정이라 카드 위 테두리로 보이지 않는다 — 3:1이 안 되면 글자색으로 두른다
+  const pxLine = resolveColor(colors.pxLine) ?? chooseAccessibleColor(card, '#FFFFFF', [edge, fg], 3)
+
+  root.style.setProperty('--on-pomo-focus', onFocus)
+  root.style.setProperty('--on-pomo-break', onBreak)
   root.style.setProperty('--pomo-break-line', breakLine)
-  root.style.setProperty('--control-border', chooseAccessibleColor(bg, '#FFFFFF', [edge, fg], 3))
-  root.style.setProperty('--widget-title-text', chooseAccessibleColor(bg, '#FFFFFF', [sub, fg], 4.5))
+  root.style.setProperty('--accent-text', resolveColor(colors.accentText) ?? fg)
+  root.style.setProperty('--px-line', pxLine)
+}
+
+// frontend/src/utils/crispPx.js(웹)·PixelGlyph.tsx crispDp(앱)와 같은 식이어야 한다.
+// 칸 경계를 물리 픽셀에 맞춰야 OS 배율 125%·150%에서도 도트가 번지지 않는다.
+function crispPx(base, grid, dpr) {
+  return grid * Math.max(1, Math.round((base * dpr) / grid)) / dpr
+}
+
+function sizeIcons() {
+  const dpr = window.devicePixelRatio || 1
+  for (const svg of document.querySelectorAll('svg[data-grid][data-base]')) {
+    const px = crispPx(Number(svg.getAttribute('data-base')), Number(svg.getAttribute('data-grid')), dpr)
+    svg.setAttribute('width', px)
+    svg.setAttribute('height', px)
+  }
+}
+
+function remainingLabel(mode, time) {
+  const phase = mode === 'BREAK' ? '휴식' : '집중'
+  const match = /^(\d+):(\d{2})$/.exec(time)
+  return match
+    ? `${phase} 남은 시간 ${Number(match[1])}분 ${Number(match[2])}초`
+    : `${phase} 남은 시간 ${time}`
+}
+
+function renderTasks(state) {
+  const select = document.getElementById('task')
+  const hasTasks = state.tasks.length > 0
+  const emptyLabel = hasTasks ? '선택 안 함' : '할 일이 없어요'
+  const tasksKey = JSON.stringify(state.tasks.map((task) => [task.id, task.title]))
+
+  if (tasksKey !== lastTasksKey) {
+    lastTasksKey = tasksKey
+    const placeholder = document.createElement('option')
+    placeholder.value = ''
+    placeholder.textContent = emptyLabel
+    const options = state.tasks.map((task) => {
+      const option = document.createElement('option')
+      option.value = task.id
+      option.textContent = task.title || '제목 없음'
+      return option
+    })
+    select.replaceChildren(placeholder, ...options)
+  }
+
+  const selected = state.tasks.find((task) => task.id === state.selectedTaskId)
+  const title = selected ? selected.title || '제목 없음' : null
+  select.value = selected ? selected.id : ''
+  select.disabled = !state.active || !hasTasks
+  document.getElementById('taskValue').textContent = title ?? emptyLabel
+  document.getElementById('pick').classList.toggle('empty', !title)
+}
+
+function renderState(payload) {
+  const state = sanitizePomodoroState(payload)
+  if (state.colors) applyColors(state.colors)
+
+  const { active } = state
+  const byId = (id) => document.getElementById(id)
+  const percent = `${active ? state.progress : 0}%`
+  const playLabel = state.running ? '일시정지' : '시작'
+
+  document.body.classList.toggle('break', active && state.mode === 'BREAK')
+  document.body.classList.toggle('paused', active && !state.running && state.progress > 0)
+  document.body.classList.toggle('idle', active && state.idle)
+  document.body.classList.toggle('inactive', !active)
+
+  byId('mode').textContent = active ? state.modeLabel : ''
+  byId('time').textContent = active ? state.time : '--:--'
+  byId('time').setAttribute('aria-label', active ? remainingLabel(state.mode, state.time) : '타이머 대기 중')
+  byId('fill').style.width = percent
+  byId('knob').style.left = percent
+  byId('elapsed').textContent = active ? state.elapsed : '--:--'
+  byId('total').textContent = active ? state.total : '--:--'
+
+  byId('play').setAttribute('aria-label', playLabel)
+  byId('play').setAttribute('title', playLabel)
+  byId('play').querySelector('use')?.setAttribute('href', state.running ? '#i-pause' : '#i-play')
+  byId('stop').disabled = !active || state.idle
+  byId('play').disabled = !active
+  byId('settings').disabled = !active
+  byId('foot').textContent = state.completedCount > 0 ? `오늘 집중 ${state.completedCount}번` : ''
+
+  renderTasks(state)
+  sizeIcons()
 }
 
 contextBridge.exposeInMainWorld('dumpitPomodoroWidget', {
-  close: () => ipcRenderer.send('dumpit:pomodoro-widget-close'),
-  command: (command) => ipcRenderer.send('dumpit:pomodoro-widget-command', command),
-  openMain: () => ipcRenderer.send('dumpit:pomodoro-widget-open-main'),
-  ready: () => ipcRenderer.send('dumpit:pomodoro-widget-ready'),
+  close: () => ipcRenderer.send(CHANNEL.close),
+  command: (command) => ipcRenderer.send(CHANNEL.command, command),
+  openMain: () => ipcRenderer.send(CHANNEL.openMain),
+  ready: () => ipcRenderer.send(CHANNEL.ready),
   onState: (callback) => {
     const listener = (_event, payload) => callback(payload)
-    ipcRenderer.on('dumpit:pomodoro-widget-state', listener)
-    return () => ipcRenderer.removeListener('dumpit:pomodoro-widget-state', listener)
+    ipcRenderer.on(CHANNEL.state, listener)
+    return () => ipcRenderer.removeListener(CHANNEL.state, listener)
   },
 })
 
-function renderState(payload = {}) {
-  // 웹이 보낸 테마 토큰을 로컬 CSS 변수로 반영 (부재 시 기본 토큰 유지 — 구버전 웹 하위호환)
-  // pomo 3색 + 크롬 토큰 9종: 다크모드·배경 테마·뽀모도로 스킨이 위젯에 그대로 따라온다
-  const colors = payload.colors
-  if (colors && typeof colors === 'object') {
-    const root = document.documentElement
-    const varMap = {
-      focus: '--pomo-focus', break: '--pomo-break', ring: '--pomo-ring',
-      bg: '--bg', card: '--card', fg: '--fg', sub: '--sub',
-      line: '--line', edge: '--edge', chip: '--chip',
-      shadowSm: '--shadow-sm', onAccent: '--on-accent',
-    }
-    for (const [key, cssVar] of Object.entries(varMap)) {
-      if (typeof colors[key] === 'string' && colors[key]) {
-        root.style.setProperty(cssVar, colors[key])
-      }
-    }
-    setDerivedColors(root, colors)
-  }
-
-  const active = payload.active !== false
-  const mode = payload.mode === 'BREAK' ? 'BREAK' : 'FOCUS'
-  const time = typeof payload.time === 'string' ? payload.time : '--:--'
-  const running = Boolean(payload.running)
-  const progress = Number.isFinite(payload.progress) ? Math.max(0, Math.min(100, payload.progress)) : 0
-  const taskTitle = typeof payload.taskTitle === 'string' && payload.taskTitle.trim()
-    ? payload.taskTitle.trim()
-    : null
-  const tasks = Array.isArray(payload.tasks) ? payload.tasks : []
-  const selectedTaskId = typeof payload.selectedTaskId === 'string' ? payload.selectedTaskId : ''
-  const circumference = 2 * Math.PI * 42
-
-  document.body.classList.toggle('break', active && mode === 'BREAK')
-  document.body.classList.toggle('idle', !active)
-
-  const modeElement = document.getElementById('mode')
-  const timeElement = document.getElementById('time')
-  const taskElement = document.getElementById('task')
-  const openActionElement = document.getElementById('openAction')
-  const progressElement = document.getElementById('progress')
-
-  if (modeElement) {
-    modeElement.textContent = mode === 'BREAK' ? 'BREAK' : 'FOCUS'
-  }
-  if (timeElement) {
-    timeElement.textContent = active ? time : '--:--'
-  }
-  if (timeElement) {
-    const minutes = active ? Number(String(time).split(':')[0]) : null
-    const phase = mode === 'BREAK' ? '휴식' : '집중'
-    timeElement.setAttribute('aria-label', minutes == null ? '타이머 대기 중' : `${phase} 남은 시간 ${minutes}분`)
-  }
-  if (taskElement) {
-    const tasksKey = JSON.stringify(tasks.map((task) => [task.id, task.title]))
-    if (tasksKey !== lastTasksKey) {
-      lastTasksKey = tasksKey
-      taskElement.replaceChildren()
-
-      const placeholder = document.createElement('option')
-      placeholder.value = ''
-      placeholder.textContent = '집중할 태스크 선택'
-      taskElement.appendChild(placeholder)
-
-      tasks.forEach((task) => {
-        const option = document.createElement('option')
-        option.value = String(task.id)
-        option.textContent = String(task.title || '제목 없음')
-        taskElement.appendChild(option)
-      })
-    }
-
-    taskElement.value = selectedTaskId
-    if (active && taskTitle && !selectedTaskId) {
-      taskElement.options[0].textContent = taskTitle
-    } else {
-      taskElement.options[0].textContent = '집중할 태스크 선택'
-    }
-  }
-  if (openActionElement) {
-    openActionElement.textContent = active
-      ? running ? '일시정지' : mode === 'BREAK' ? '쉬기시작' : '집중시작'
-      : '집중시작'
-  }
-  if (progressElement) {
-    progressElement.style.strokeDashoffset = String(circumference * (1 - progress / 100))
-  }
-}
-
 window.addEventListener('DOMContentLoaded', () => {
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') ipcRenderer.send('dumpit:pomodoro-widget-close')
-  })
-  document.getElementById('close')?.addEventListener('click', () => {
-    ipcRenderer.send('dumpit:pomodoro-widget-close')
-  })
-  document.getElementById('open')?.addEventListener('click', () => {
-    ipcRenderer.send('dumpit:pomodoro-widget-open-main')
-  })
-  document.getElementById('openAction')?.addEventListener('click', () => {
-    ipcRenderer.send('dumpit:pomodoro-widget-command', 'toggle')
-  })
-  document.getElementById('resetAction')?.addEventListener('click', () => {
-    ipcRenderer.send('dumpit:pomodoro-widget-command', 'reset')
-  })
-  document.getElementById('task')?.addEventListener('change', (event) => {
-    ipcRenderer.send('dumpit:pomodoro-widget-command', {
-      type: 'selectTask',
-      taskId: event.target.value,
-    })
-  })
+  const sendCommand = (command) => ipcRenderer.send(CHANNEL.command, command)
+  const onClick = (id, handler) => document.getElementById(id)?.addEventListener('click', handler)
 
-  ipcRenderer.on('dumpit:pomodoro-widget-state', (_event, payload) => renderState(payload))
-  ipcRenderer.send('dumpit:pomodoro-widget-ready')
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') ipcRenderer.send(CHANNEL.close)
+  })
+  onClick('close', () => ipcRenderer.send(CHANNEL.close))
+  onClick('open', () => ipcRenderer.send(CHANNEL.openMain))
+  onClick('play', () => sendCommand('toggle'))
+  onClick('stop', () => {
+    sendCommand('reset')
+    // 그만하면 이 버튼이 비활성이 되어 포커스가 body로 빠진다
+    document.getElementById('play')?.focus?.()
+  })
+  onClick('settings', () => sendCommand('openSettings'))
+  document.getElementById('task')?.addEventListener('change', (event) => {
+    sendCommand({ type: 'selectTask', taskId: event.target.value })
+  })
+  window.addEventListener('resize', sizeIcons)
+
+  sizeIcons()
+  ipcRenderer.on(CHANNEL.state, (_event, payload) => renderState(payload))
+  ipcRenderer.send(CHANNEL.ready)
 })

@@ -18,6 +18,7 @@ const {
   isNotificationShimPathname,
   prepareFrontendHtml,
 } = require('./frontend-csp.cjs')
+const { FOCUS_MAIN_COMMANDS, sanitizePomodoroState } = require('./pomodoro-state.cjs')
 
 app.setName('덤핏(Dumpit!)')
 app.setPath('userData', path.join(app.getPath('appData'), 'Dumpit'))
@@ -56,17 +57,7 @@ let tray
 let isQuitting = false
 let manualUpdateCheck = false
 let updateDialogOpen = false
-let latestPomodoroState = {
-  active: false,
-  mode: 'FOCUS',
-  time: '--:--',
-  running: false,
-  progress: 0,
-  taskTitle: null,
-  selectedTaskId: '',
-  tasks: [],
-  colors: null,
-}
+let latestPomodoroState = sanitizePomodoroState({ active: false })
 let preferences = {
   skipCloseToTrayPrompt: false,
   launchAtLoginPrompted: false,
@@ -633,24 +624,8 @@ function updateTrayPomodoro(payload = {}) {
   tray.setToolTip(`Dumpit\n뽀모도로 ${modeLabel} ${timeLabel} · ${stateLabel}`)
 }
 
-function updatePomodoroState(payload = {}) {
-  latestPomodoroState = {
-    active: payload.active !== false,
-    mode: payload.mode === 'BREAK' ? 'BREAK' : 'FOCUS',
-    time: typeof payload.time === 'string' ? payload.time : '--:--',
-    running: Boolean(payload.running),
-    progress: Number.isFinite(payload.progress) ? payload.progress : 0,
-    taskTitle: typeof payload.taskTitle === 'string' ? payload.taskTitle : null,
-    selectedTaskId: typeof payload.selectedTaskId === 'string' ? payload.selectedTaskId : '',
-    tasks: Array.isArray(payload.tasks) ? payload.tasks : [],
-    // 웹이 계산한 테마 토큰 — 위젯 preload가 CSS 변수로 반영한다 (여기서 떨구면 스킨 동기화 전체가 죽음)
-    colors: payload.colors && typeof payload.colors === 'object' ? payload.colors : null,
-  }
-
-  if (payload.active === false) {
-    latestPomodoroState.active = false
-  }
-
+function updatePomodoroState(payload) {
+  latestPomodoroState = sanitizePomodoroState(payload)
   updateTrayPomodoro(latestPomodoroState)
   sendPomodoroStateToWidget()
 }
@@ -953,6 +928,7 @@ function registerNotificationBridge() {
   })
 
   ipcMain.on('dumpit:pomodoro-widget-command', (_event, command) => {
+    if (FOCUS_MAIN_COMMANDS.has(command)) showMainWindow()
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('dumpit:pomodoro-command', command)
     }
