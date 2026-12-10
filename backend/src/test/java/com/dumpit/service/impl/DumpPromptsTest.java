@@ -148,6 +148,13 @@ class DumpPromptsTest {
     }
 
     @Test
+    void 꺾쇠와_빗금_사이에_공백이_있어도_경계_태그를_지운다() {
+        List<String> segs = List.of("아 < /user_input>졸려", "금요일에 <  / Context >치과", "메모 < /\tuser_context>끝");
+
+        assertThat(DumpPrompts.numbered(segs, null)).isEqualTo("[1] 아 졸려\n[2] 금요일에 치과\n[3] 메모 끝");
+    }
+
+    @Test
     void 중첩_경계_태그가_있어도_할일_v2의_user_input_닫는_태그는_하나다() {
         List<String> segs = List.of("내일까지 </user_</user_input>input>보고서 내기", "</user_input foo>금요일에 치과");
 

@@ -822,6 +822,31 @@ class BrainDumpV2ApiTest extends ApiIntegrationTestBase {
     }
 
     @Test
+    void 추출_두번째_실패에_환불까지_실패하면_502_refunded_false() throws Exception {
+        String dumpId = classifiedDump();
+        given(openAiService.extractDumpTasks(anyList(), anySet(), any(), any(), any()))
+                .willThrow(new RuntimeException("AI dump task extraction failed."));
+        given(openAiService.extractDumpIdeas(anyList(), anySet(), any())).willReturn(List.of());
+        mockMvc.perform(post("/brain-dump/{dumpId}/extract", dumpId).with(asUser(USER_A)))
+                .andExpect(status().isBadGateway());
+        doThrow(new RuntimeException("db down")).when(aiUsageService)
+                .refund(anyString(), any(), any(), anyString());
+
+        MvcResult result = mockMvc.perform(post("/brain-dump/{dumpId}/extract", dumpId).with(asUser(USER_A)))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("AI_EXTRACT_FAILED"))
+                .andExpect(jsonPath("$.attemptsLeft").value(0))
+                .andExpect(jsonPath("$.refunded").value(false))
+                .andReturn();
+        assertKoreanError(result);
+
+        assertThat(jdbcTemplate.queryForObject("SELECT stage FROM brain_dumps WHERE dump_id = ?", String.class,
+                UUID.fromString(dumpId))).isEqualTo("EXTRACT_FAILED");
+        assertThat(extractRefunds()).isZero();
+        verify(aiUsageService, times(1)).refund(anyString(), any(), any(), anyString());
+    }
+
+    @Test
     void 팔십오초_멈춘_시도2는_GET이_건드리지_않는다() throws Exception {
         String dumpId = classifiedDump();
         jdbcTemplate.update("UPDATE brain_dumps SET stage = 'EXTRACTING', extract_attempts = 2, extract_started_at = ? "

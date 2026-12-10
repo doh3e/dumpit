@@ -96,7 +96,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     static final Duration REQUEST_DEDUP_WINDOW = Duration.ofMinutes(10);
     // V16 마이그레이션·BrainDump 엔티티의 고유 제약 이름과 같아야 한다
     static final String REQUEST_ID_CONSTRAINT = "uk_brain_dumps_user_request";
-    // OpenAiServiceImpl의 분류 호출 제한(연결 5초 + 읽기 30초)보다 길어야 첫 요청의 결말을 기다려 받는다
+    // OpenAiServiceImpl의 분류 호출 제한(연결 5초 + 읽기 openai.timeout.dump-classify-read 20초)보다 길어야 첫 요청의 결말을 기다려 받는다
     static final Duration IN_FLIGHT_WAIT = Duration.ofSeconds(45);
 
     private static final String DUMP_NOT_FOUND = "브레인덤프를 찾을 수 없습니다.";
@@ -471,12 +471,21 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     }
 
     private DetailedApiException extractFailed(String email, BrainDump dump, int attempt) {
-        boolean refunded = attempt >= MAX_EXTRACT_ATTEMPTS;
-        if (refunded) {
-            refundExtract(email, dump);
-        }
+        boolean refunded = attempt >= MAX_EXTRACT_ATTEMPTS && refundExtractQuietly(email, dump);
         return new DetailedApiException(HttpStatus.BAD_GATEWAY, "AI_EXTRACT_FAILED", "항목을 뽑다가 멈췄어요.",
                 Map.of("attemptsLeft", MAX_EXTRACT_ATTEMPTS - attempt, "refunded", refunded));
+    }
+
+    /** 되돌림이 실패해도 502 AI_EXTRACT_FAILED를 500으로 바꾸지 않도록 로그만 남긴다(refundQuietly와 같은 규칙). */
+    private boolean refundExtractQuietly(String email, BrainDump dump) {
+        try {
+            refundExtract(email, dump);
+            return true;
+        } catch (RuntimeException refundFailure) {
+            log.error("Dump extract refund failed: dumpId={}, cause={}",
+                    dump.getDumpId(), refundFailure.getClass().getSimpleName());
+            return false;
+        }
     }
 
     private void refundExtract(String email, BrainDump dump) {

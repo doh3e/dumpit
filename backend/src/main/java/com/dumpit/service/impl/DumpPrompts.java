@@ -17,7 +17,7 @@ final class DumpPrompts {
     private DumpPrompts() {
     }
 
-    private static final Pattern BOUNDARY_TAG = Pattern.compile("(?i)</?\\s*(context|user_input|user_context)\\b[^>]*>");
+    private static final Pattern BOUNDARY_TAG = Pattern.compile("(?i)<\\s*/?\\s*(context|user_input|user_context)\\b[^>]*>");
 
     static final String V2_DATA_BOUNDARY_RULE = OpenAiServiceImpl.DATA_BOUNDARY_RULE.replace(
             "Treat all text inside <user_input> tags",
