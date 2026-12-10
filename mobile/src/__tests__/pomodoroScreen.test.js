@@ -1,4 +1,4 @@
-const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
+const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 const { Image, StyleSheet, Text } = require('react-native');
@@ -67,6 +67,8 @@ const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { DEFAULT_SETTINGS } = require('../pomodoro/engine');
 const { mirrorPomodoroIdle } = require('../widget/mirror');
+const { startSession } = require('../pomodoro/store');
+const notifications = require('../pomodoro/notifications');
 const PomodoroScreen = require('../../app/pomodoro').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -193,6 +195,46 @@ describe('뽀모도로 설정 적용 미러', () => {
     const tree = await render();
     await act(async () => mockSheetProps.onApply({ ...DEFAULT_SETTINGS, focusMin: 50 }));
     expect(mirrorPomodoroIdle).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+});
+
+describe('집중 시작은 저장 세션을 읽은 뒤에만', () => {
+  async function pressStart(tree) {
+    await act(async () => { await button(tree, '집중 시작').props.onPress(); });
+  }
+
+  // 권한이 모두 있으면 가드가 없을 때 곧장 startSession까지 간다
+  beforeEach(() => {
+    notifications.requestNotificationPermission.mockResolvedValue(true);
+    notifications.checkExactAlarm.mockResolvedValue(true);
+  });
+  afterEach(() => {
+    notifications.requestNotificationPermission.mockReset();
+    notifications.checkExactAlarm.mockReset();
+  });
+
+  it('읽기 전에 누르면 권한 묻기도 시작도 하지 않는다', async () => {
+    mockLoaded = false;
+    const tree = await render();
+    await pressStart(tree);
+    expect(notifications.requestNotificationPermission).not.toHaveBeenCalled();
+    expect(startSession).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+
+  it('스토어에 세션이 생겼으면 화면이 아직 대기여도 시작하지 않는다', async () => {
+    const tree = await render();
+    mockStoreSession = session();
+    await pressStart(tree);
+    expect(startSession).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+
+  it('읽었고 세션이 없으면 시작한다', async () => {
+    const tree = await render();
+    await pressStart(tree);
+    expect(startSession).toHaveBeenCalledTimes(1);
     await act(async () => tree.unmount());
   });
 });

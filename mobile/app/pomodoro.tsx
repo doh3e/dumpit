@@ -29,6 +29,11 @@ import { keys } from '../src/query/keys';
 import { mirrorPomodoroIdle } from '../src/widget/mirror';
 import { useTheme } from '../src/theme/useTheme';
 
+// 저장된 세션을 읽기 전(위젯 딥링크 콜드 스타트)이거나 그 사이 세션이 생겼으면 시작하지 않는다 — 시작은 진행 중 세션을 덮어쓴다
+function canStartNewSession(): boolean {
+  return isPomodoroLoaded() && !getSession();
+}
+
 export default function PomodoroScreen() {
   const { sheet } = useLocalSearchParams<{ sheet?: string }>();
   const { colors, fonts, pomo } = useTheme();
@@ -89,6 +94,7 @@ export default function PomodoroScreen() {
   );
 
   const doStart = useCallback(async () => {
+    if (!canStartNewSession()) return;
     setStarting(true);
     try {
       await startSession(settings, picked);
@@ -101,6 +107,7 @@ export default function PomodoroScreen() {
   }, [settings, picked, qc, toast]);
 
   const onStart = useCallback(async () => {
+    if (!canStartNewSession()) return;
     const notifOk = await requestNotificationPermission();
     // 시작 자체는 성공한 흐름이라 안내 토스트 — error()는 sticky라 성공 경로를 막는다
     if (!notifOk) toast.show('알림 권한이 없어 타이머 알림이 오지 않아요.');
