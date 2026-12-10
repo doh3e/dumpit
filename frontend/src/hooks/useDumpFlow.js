@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { dispatchAiUsed } from './useAiUsage'
+import useReducedMotion from './useReducedMotion'
+import { clearDraft } from '../services/brainDumpDraft'
+import {
+  applyResultDraft,
+  clearResultDraft,
+  readResultDraft,
+  writeResultDraft,
+} from '../services/brainDumpResultDraft'
+import {
+  classifyDumpError,
+  confirmDump,
+  createDump,
+  extractDump,
+  getDump,
+  newRequestId,
+  waitForExtract,
+} from '../services/brainDumpV2'
+import { announce } from '../utils/announce'
+import { BAR_TICK_MS, barFilled, barWarn, isExpired, logLines, processLabel } from '../utils/dumpFlow'
+import { clearPastDeadlines, counts, toClientItems, toConfirmItems } from '../utils/dumpItems'
+
+const IDLE = {
+  phase: 'input',
+  view: null,
+  items: [],
+  truncated: false,
+  error: null,
+  failedStage: null,
+  requestId: null,
+  done: null,
+  restoredCleared: 0,
+  elapsed: 0,
+}
+
+// 서버 오류 문구와 같다. GET·대기로 알게 된 실패에는 오류 응답이 없어 여기서 채운다.
+const EXTRACT_FAILED_MESSAGE = '항목을 뽑다가 멈췄어요.'
+const EXHAUSTED_MESSAGE = '정리하지 못했어요. 점수는 돌려드렸어요.'
+
+const currentTime = () => new Date()
+
+function readStoredDraft(accountKey, nowMs) {
+  return accountKey ? readResultDraft(accountKey, nowMs) : null
+}
+
+/**
+ * 상태 기계는 렌더와 떨어진 한 객체가 갖는다. 두 번 누르기 막기·늦은 응답 버리기가 렌더 시점의 값이 아니라
+ * 지금 값을 봐야 하기 때문이다. 세대 번호가 바뀐 뒤 도착한 응답은 상태를 바꾸지 않는다.
+ */
+function createFlowEngine({ initial, setCore, accountRef, nowRef }) {
+  let core = initial
+  let generation = 0
+  let controller = new AbortController()
+  // 1단계가 성공하기 전까지 같은 글은 같은 requestId로 보낸다 — 시간 초과 뒤 다시 보내도 서버가 같은 덤프를 돌려준다.
+  let pending = null
+
+  const clock = () => nowRef.current()
+
+  function commit(gen, patch) {
+    if (gen !== generation) return
+    core = { ...core, ...(typeof patch === 'function' ? patch(core) : patch) }
+    setCore(core)
+  }
+
+  function begin() {
+    generation += 1
+    controller.abort()
+    controller = new AbortController()
+    return { gen: generation, signal: controller.signal }
+  }
+
+  const live = (gen, signal) => gen === generation && !signal.aborted
+
+  function discardDraft(accountKey) {
+    if (accountKey) clearResultDraft(accountKey)
+  }
+
+  function keepStartedDraft(accountKey, dumpId) {
+    const nowMs = clock().getTime()
+    if (readResultDraft(accountKey, nowMs)?.dumpId !== dumpId) {
+      writeResultDraft(accountKey, { dumpId, edits: {}, added: [], nextClientKey: 1 }, nowMs)
+    }
+    try {
+      clearDraft(accountKey)
+    } catch { /* 원문은 덤프에 저장됐다. 못 지운 v1 초안은 7일 뒤 정리된다. */ }
+  }
+
+  function finishExtract(gen, view, { items = [], truncated }) {
+    commit(gen, {
+      phase: 'result',
+      view: { ...view, stage: 'EXTRACTED', items, truncated },
+      items: toClientItems(items, clock()),
+      truncated: truncated === true,
+      error: null,
+    })
+  }
+
+  function failExtract(gen, view, error) {
+    if (error.refunded === true) dispatchAiUsed()
+    if (error.kind === 'expired') commit(gen, { phase: 'expired', view, error })
+    else if (error.refunded === true || error.kind === 'exhausted') commit(gen, { phase: 'refunded', view, error })
+    else commit(gen, { phase: 'error', failedStage: 'extract', view, error })
+  }
+
+  async function waitForOther(gen, signal, accountKey, view) {
+    let outcome
+    try {
+      outcome = await waitForExtract(view.dumpId, { signal })
+    } catch (requestError) {
+      if (!live(gen, signal)) return
+      failExtract(gen, view, classifyDumpError(requestError))
+      return
+    }
+    if (outcome.aborted || !live(gen, signal)) return
+    if (outcome.items) {
+      finishExtract(gen, view, outcome)
+    } else if (outcome.alreadyConfirmed) {
+      discardDraft(accountKey)
+      commit(gen, IDLE)
+    } else if (outcome.failed) {
+      failExtract(gen, view, outcome.refunded
+        ? { kind: 'exhausted', message: EXHAUSTED_MESSAGE, refunded: true }
+        : { kind: 'extractFailed', message: EXTRACT_FAILED_MESSAGE, attemptsLeft: outcome.attemptsLeft })
+    } else {
+      // 기다려도 끝나지 않았다. 다시 시도하면 서버가 멈춘 시도를 넘겨받거나 다시 409로 기다리게 한다.
+      failExtract(gen, view, classifyDumpError({ code: 'ECONNABORTED' }))
+    }
+  }
+
+  async function extract(gen, signal, accountKey, view) {
+    commit(gen, { phase: 'extracting', view, elapsed: 0, error: null, failedStage: null })
+    let result
+    try {
+      result = await extractDump(view.dumpId)
+    } catch (requestError) {
+      if (!live(gen, signal)) return
+      const error = classifyDumpError(requestError)
+      if (error.kind === 'inProgress') await waitForOther(gen, signal, accountKey, view)
+      else failExtract(gen, view, error)
+      return
+    }
+    if (!live(gen, signal)) return
+    finishExtract(gen, view, result)
+  }
+
+  /** /v2·GET 뷰의 단계에서 이어 간다. draft는 복원할 때만 있다. */
+  async function continueFrom(gen, signal, accountKey, view, draft) {
+    const now = clock()
+    if (view.stage === 'CONFIRMED') {
+      discardDraft(accountKey)
+      commit(gen, IDLE)
+      return
+    }
+    if (view.refunded === true) {
+      // GET이 멈춘 두 번째 시도를 닫으며 환불했을 수 있다.
+      dispatchAiUsed()
+      commit(gen, { phase: 'refunded', view })
+      return
+    }
+    if (view.stage === 'EXTRACTED') {
+      const serverItems = toClientItems(view.items ?? [], now)
+      const restored = clearPastDeadlines(draft ? applyResultDraft(serverItems, draft) : serverItems, now)
+      commit(gen, {
+        phase: 'result',
+        view,
+        items: restored.items,
+        truncated: view.truncated === true,
+        restoredCleared: restored.cleared,
+      })
+      return
+    }
+    if (isExpired(view, now)) {
+      commit(gen, { phase: 'expired', view })
+      return
+    }
+    if (view.stage === 'EXTRACT_FAILED') {
+      // 첫 실패를 복원하면 다시 시도 화면만 보인다. 스스로 다시 뽑지 않는다 — 마지막 시도는 사용자가 고른다.
+      const attemptsLeft = Math.max(0, 2 - view.extractAttempts)
+      commit(gen, {
+        phase: 'error',
+        failedStage: 'extract',
+        view,
+        error: { kind: 'extractFailed', message: EXTRACT_FAILED_MESSAGE, attemptsLeft },
+      })
+      return
+    }
+    await extract(gen, signal, accountKey, view)
+  }
+
+  async function classify(text, requestId) {
+    const { gen, signal } = begin()
+    const accountKey = accountRef.current
+    commit(gen, { ...IDLE, phase: 'classifying', requestId })
+    let created
+    try {
+      created = await createDump(text, requestId)
+    } catch (requestError) {
+      if (!live(gen, signal)) return
+      const error = classifyDumpError(requestError)
+      // 1단계 실패 응답은 차감과 환불 결과를 함께 알린다.
+      if (error.refunded !== undefined) dispatchAiUsed()
+      // 10분이 지난 id는 서버가 다시 받지 않는다(409 REQUEST_ID_REUSED). 다음 시도는 새 id로 보낸다.
+      if (error.kind === 'requestIdReused') pending = { text, requestId: newRequestId() }
+      commit(gen, { phase: 'error', failedStage: 'classify', error })
+      return
+    }
+    // 200 재사용도 앞서 시간 초과로 포기한 요청이 차감했을 수 있어 사용량을 다시 읽게 한다.
+    dispatchAiUsed()
+    if (!live(gen, signal)) return
+    pending = null
+    keepStartedDraft(accountKey, created.view.dumpId)
+    await continueFrom(gen, signal, accountKey, created.view, null)
+  }
+
+  async function restore() {
+    const { gen, signal } = begin()
+    pending = null
+    const accountKey = accountRef.current
+    const draft = readStoredDraft(accountKey, clock().getTime())
+    if (!draft) {
+      commit(gen, IDLE)
+      return
+    }
+    commit(gen, { ...IDLE, phase: 'restoring' })
+    let view
+    try {
+      view = await getDump(draft.dumpId)
+    } catch (requestError) {
+      if (!live(gen, signal)) return
+      // 없거나 남의 덤프면 초안을 버린다. 연결 오류 등은 초안을 남겨 다음에 다시 이어 본다.
+      if (classifyDumpError(requestError).kind === 'notFound') discardDraft(accountKey)
+      commit(gen, IDLE)
+      return
+    }
+    if (!live(gen, signal)) return
+    await continueFrom(gen, signal, accountKey, view, draft)
+  }
+
+  function start(text) {
+    const trimmed = typeof text === 'string' ? text.trim() : ''
+    const canStart = core.phase === 'input' || (core.phase === 'error' && core.failedStage === 'classify')
+    if (!canStart || trimmed === '' || !accountRef.current) return undefined
+    if (pending?.text !== trimmed) pending = { text: trimmed, requestId: newRequestId() }
+    return classify(trimmed, pending.requestId)
+  }
+
+  function retry() {
+    if (core.phase !== 'error') return undefined
+    if (core.failedStage === 'classify') return pending ? classify(pending.text, pending.requestId) : undefined
+    const { gen, signal } = begin()
+    return extract(gen, signal, accountRef.current, core.view)
+  }
+
+  /** 환불·만료 뒤 [처음부터 다시 (5점)]. 같은 id면 10분 중복 막기가 죽은 덤프를 돌려주므로 새 requestId로 보낸다. */
+  function restartFresh(text) {
+    const trimmed = typeof text === 'string' ? text.trim() : ''
+    if ((core.phase !== 'refunded' && core.phase !== 'expired') || trimmed === '' || !accountRef.current) {
+      return undefined
+    }
+    pending = { text: trimmed, requestId: newRequestId() }
+    return classify(trimmed, pending.requestId)
+  }
+
+  function setItems(updater) {
+    if (core.phase !== 'result') return
+    commit(generation, (state) => ({ items: typeof updater === 'function' ? updater(state.items) : updater }))
+  }
+
+  async function confirm() {
+    if (core.phase !== 'result' || !core.view) return
+    const body = toConfirmItems(core.items, clock())
+    if (body.length === 0) return
+    const gen = generation
+    const { signal } = controller
+    const accountKey = accountRef.current
+    const { dumpId } = core.view
+    const chosen = counts(core.items)
+    commit(gen, { phase: 'confirming', error: null })
+
+    const finish = (done) => {
+      discardDraft(accountKey)
+      commit(gen, { phase: 'done', done })
+    }
+    let created
+    try {
+      created = await confirmDump(dumpId, body)
+    } catch (requestError) {
+      if (!live(gen, signal)) return
+      const error = classifyDumpError(requestError)
+      // 앞선 확정(시간 초과로 포기한 요청·다른 탭)이 이미 만들었다. 지금 고른 수로 완료를 보인다.
+      if (error.kind === 'alreadyConfirmed') finish({ tasks: chosen.tasks, ideas: chosen.ideas })
+      else commit(gen, { phase: 'result', error })
+      return
+    }
+    if (!live(gen, signal)) return
+    finish({ tasks: created.tasks?.length ?? 0, ideas: created.ideas?.length ?? 0 })
+  }
+
+  function reset() {
+    // 1단계 요청이나 확정 중에 버리면 차감·생성된 결과를 놓친다.
+    if (core.phase === 'classifying' || core.phase === 'confirming') return
+    const { gen } = begin()
+    pending = null
+    discardDraft(accountRef.current)
+    commit(gen, IDLE)
+  }
+
+  /** 막대 타이머 한 번. 칸이 바뀔 때만 다시 그린다. */
+  function tick(ms) {
+    const { phase, elapsed } = core
+    if (phase !== 'classifying' && phase !== 'extracting') return
+    if (barFilled(phase, elapsed + ms, false) === barFilled(phase, elapsed, false)) return
+    commit(generation, { elapsed: elapsed + ms })
+  }
+
+  function dispose() {
+    generation += 1
+    controller.abort()
+  }
+
+  return { start, retry, restartFresh, setItems, confirm, reset, restore, tick, dispose }
+}
+
+/**
+ * 브레인덤프 v2 진행 흐름(설계 §4·§5): /v2 → extract → 결과 → confirm-v2, 실패·환불·만료·복원.
+ * @param {{ accountKey: string|null, now?: () => Date }} options now는 항목 모델·만료 판정·임시 저장이 함께 쓰는 시계다.
+ */
+export default function useDumpFlow({ accountKey, now = currentTime } = {}) {
+  const reduced = useReducedMotion()
+  const accountRef = useRef(accountKey)
+  const nowRef = useRef(now)
+  const [core, setCore] = useState(() => ({
+    ...IDLE,
+    phase: readStoredDraft(accountKey, now().getTime()) ? 'restoring' : 'input',
+  }))
+  const [engine] = useState(() => createFlowEngine({ initial: core, setCore, accountRef, nowRef }))
+
+  useEffect(() => {
+    nowRef.current = now
+  }, [now])
+
+  // 계정이 바뀌면 진행 중인 요청을 버리고 그 계정의 초안으로 다시 시작한다.
+  useEffect(() => {
+    accountRef.current = accountKey
+    engine.restore()
+    return () => engine.dispose()
+  }, [engine, accountKey])
+
+  const running = core.phase === 'classifying' || core.phase === 'extracting'
+  const tickMs = core.phase === 'classifying' ? BAR_TICK_MS.classify : BAR_TICK_MS.extract
+  useEffect(() => {
+    if (!running || reduced) return undefined
+    const timer = setInterval(() => engine.tick(tickMs), tickMs)
+    return () => clearInterval(timer)
+  }, [engine, running, reduced, tickMs])
+
+  const label = processLabel(core.phase)
+  const announcedRef = useRef('')
+  useEffect(() => {
+    if (label !== '' && label !== announcedRef.current) announce(label)
+    announcedRef.current = label
+  }, [label])
+
+  const state = useMemo(() => ({
+    ...core,
+    filled: barFilled(core.phase, core.elapsed, reduced, core.failedStage),
+    warn: barWarn(core.phase, core.failedStage),
+    log: logLines(core),
+    label,
+  }), [core, reduced, label])
+
+  return useMemo(() => ({
+    state,
+    start: engine.start,
+    retry: engine.retry,
+    restartFresh: engine.restartFresh,
+    setItems: engine.setItems,
+    confirm: engine.confirm,
+    reset: engine.reset,
+  }), [state, engine])
+}

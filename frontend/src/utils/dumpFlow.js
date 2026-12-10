@@ -1,0 +1,143 @@
+import { parseDate } from './dates'
+
+// mobile/src/brainDump/flow.ts와 같은 규칙 — 칸 수·칸 간격·로그 문구·라벨이 같아야 한다.
+
+/**
+ * @typedef {'input'|'restoring'|'classifying'|'extracting'|'result'|'confirming'|'done'|'error'|'refunded'|'expired'} DumpPhase
+ * @typedef {'classify'|'extract'} DumpStage 실패한 단계
+ * @typedef {{ text: string, tone: 'run'|'err'|null }} LogLine
+ */
+
+/** 1–8칸은 나누기·분류(/v2), 9–20칸은 뽑기(extract)다(설계 §5). */
+export const BAR = { total: 20, classifyEnd: 8 }
+
+// 계획 2026-12-10 Task 1 실측(terra, 1,500자): round50(1단계 중앙값 6.5초 / 7), round50(2단계 벽시계 중앙값 18.7초 / 11).
+export const BAR_TICK_MS = { classify: 950, extract: 1700 }
+
+/** 서버 extract 유효 기간(UnifiedDumpServiceImpl.EXTRACT_WINDOW)과 같다. */
+export const EXTRACT_WINDOW_MS = 24 * 60 * 60 * 1000
+
+const CLASSIFY_WAIT_CAP = BAR.classifyEnd - 1
+const EXTRACT_WAIT_CAP = BAR.total - BAR.classifyEnd - 1
+
+const LOG = {
+  classifying: '문장을 나누는 중…',
+  extracting: '할 일과 아이디어를 뽑는 중…',
+  classifyFailed: '문장을 나누다가 멈췄어요',
+  extractFailed: '항목을 뽑다가 멈췄어요',
+}
+
+/**
+ * 켠 칸 수. 단계 안에서는 시간에 따라 채우되 그 단계 마지막 칸 하나 앞에서 멈추고,
+ * 응답이 와야 단계를 다 채운다 — 막대가 실제 결과보다 먼저 끝나지 않는다.
+ * @param {DumpPhase} phase
+ * @param {number} elapsedMs 지금 단계가 시작된 뒤 흐른 시간
+ * @param {boolean} reduced 움직임 줄이기면 시간과 상관없이 단계 끝 앞까지 켠다
+ * @param {DumpStage|null} [failedStage]
+ */
+export function barFilled(phase, elapsedMs, reduced, failedStage = null) {
+  switch (phase) {
+    case 'classifying':
+      return reduced ? CLASSIFY_WAIT_CAP : Math.min(CLASSIFY_WAIT_CAP, Math.floor(elapsedMs / BAR_TICK_MS.classify))
+    case 'extracting':
+      return BAR.classifyEnd
+        + (reduced ? EXTRACT_WAIT_CAP : Math.min(EXTRACT_WAIT_CAP, Math.floor(elapsedMs / BAR_TICK_MS.extract)))
+    case 'result':
+    case 'confirming':
+    case 'done':
+      return BAR.total
+    case 'error':
+      return failedStage === 'extract' ? BAR.classifyEnd : 0
+    default:
+      return 0
+  }
+}
+
+/**
+ * 경고색 칸 [from, to](1부터, 양끝 포함). 실패한 단계의 칸, 환불·만료면 막대 전체다.
+ * @returns {[number, number]|null}
+ */
+export function barWarn(phase, failedStage) {
+  if (phase === 'error') return failedStage === 'extract' ? [BAR.classifyEnd + 1, BAR.total] : [1, BAR.classifyEnd]
+  if (phase === 'refunded' || phase === 'expired') return [1, BAR.total]
+  return null
+}
+
+/** @returns {{ n: number, task: number, idea: number, both: number }} */
+export function labelCounts(segments) {
+  const count = (label) => segments.filter((segment) => segment.label === label).length
+  return { n: segments.length, task: count('TASK'), idea: count('IDEA'), both: count('BOTH') }
+}
+
+const line = (text, tone = null) => ({ text, tone })
+
+function classifiedLines(segments) {
+  const { n, task, idea, both } = labelCounts(segments)
+  return [line(`문장 ${n}개로 나눴어요`), line(`할 일 ${task} · 아이디어 ${idea} · 둘 다 ${both}`)]
+}
+
+// 서버가 뽑은 항목 기준이다. 결과 화면에서 종류를 바꿔도 로그는 그대로다.
+function extractedLines(items) {
+  const tasks = items.filter((item) => item.kind !== 'IDEA').length
+  const ideas = items.filter((item) => item.kind !== 'TASK').length
+  return [
+    line(tasks === 0 ? '할 일 없음' : `할 일 ${tasks}개를 뽑았어요`),
+    line(ideas === 0 ? '아이디어 없음' : `아이디어 ${ideas}개를 정리했어요`),
+  ]
+}
+
+/**
+ * 단계 로그(최대 4줄). 환불·만료 화면은 로그 대신 안내 문구를 쓴다.
+ * @param {{ phase: DumpPhase, failedStage?: DumpStage|null, view: object|null }} state
+ * @returns {LogLine[]}
+ */
+export function logLines({ phase, failedStage = null, view }) {
+  const segments = view?.segments ?? []
+  switch (phase) {
+    case 'classifying':
+      return [line(LOG.classifying, 'run')]
+    case 'extracting':
+      return [...classifiedLines(segments), line(LOG.extracting, 'run')]
+    case 'result':
+    case 'confirming':
+    case 'done':
+      return [...classifiedLines(segments), ...extractedLines(view?.items ?? [])]
+    case 'error':
+      return failedStage === 'extract'
+        ? [...classifiedLines(segments), line(LOG.extractFailed, 'err')]
+        : [line(LOG.classifyFailed, 'err')]
+    default:
+      return []
+  }
+}
+
+/** 처리 라벨. 입력·복원 중에는 처리 블록이 없어 빈 문자열이다. */
+export function processLabel(phase) {
+  switch (phase) {
+    case 'classifying':
+    case 'extracting':
+      return '정리하는 중'
+    case 'result':
+    case 'confirming':
+    case 'done':
+      return '정리했어요'
+    case 'error':
+    case 'refunded':
+    case 'expired':
+      return '정리하다 멈췄어요'
+    default:
+      return ''
+  }
+}
+
+/**
+ * 뽑기 유효 기간이 지났는지. 뽑기가 끝난 덤프는 확정할 수 있어 만료가 없다.
+ * createdAt은 서버(KST) 시각이고 브라우저 시각으로 읽는다. 어긋나 놓친 만료는 extract의 410이 잡는다.
+ * @param {{ stage: string, createdAt: string }} view
+ * @param {Date} now
+ */
+export function isExpired(view, now) {
+  if (view.stage === 'EXTRACTED' || view.stage === 'CONFIRMED') return false
+  const created = parseDate(view.createdAt)
+  return created !== null && now.getTime() - created.getTime() > EXTRACT_WINDOW_MS
+}
