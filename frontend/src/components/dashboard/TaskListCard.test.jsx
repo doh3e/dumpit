@@ -62,6 +62,22 @@ describe('TaskListCard', () => {
     expect(tab('내일')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('initialTab이 "all"이면 "전부" 탭이 눌린 채로 열리고 모든 행을 보인다', () => {
+    renderCard({ sections: filterSections, initialTab: 'all' })
+    expect(tab('전부')).toHaveAttribute('aria-pressed', 'true')
+    expect(tab('오늘')).toHaveAttribute('aria-pressed', 'false')
+    expect(rowTitles()).toEqual(ALL_TITLES)
+  })
+
+  it.each([['엉뚱한 값', 'nonsense'], ['빈 값', ''], ['null', null], ['객체 프로토타입 이름', 'constructor']])(
+    'initialTab이 %s이면 "오늘" 탭으로 열린다',
+    (_, initialTab) => {
+      renderCard({ initialTab })
+      expect(tab('오늘')).toHaveAttribute('aria-pressed', 'true')
+      expect(tab('전부')).toHaveAttribute('aria-pressed', 'false')
+    },
+  )
+
   it('다섯 탭이 기존 구간 합산을 지키고 기한 초과는 모든 탭 맨 위에 마감 지남으로 온다', () => {
     renderCard({ sections: filterSections })
     const expectRows = (titles) => {

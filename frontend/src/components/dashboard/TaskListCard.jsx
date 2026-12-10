@@ -12,9 +12,10 @@ function doneDueText(task) {
 // 목록을 상자나 max-h 스크롤로 감싸지 않는다(설계 §2-2) — 행 구분은 점선뿐이다.
 // now는 "오늘" 마감 글자·오늘 끝낸 일의 기준 시계다 — 부모 화면과 같은 시계를 넘긴다(대시보드는 분 시계, 체험판은 가짜 날짜).
 // rowProps는 랜딩 체험판용이다: 행마다 더 넘길 TaskRow props(coins·sourceLabel).
-export default function TaskListCard({ sections, onToggle, onEdit, actions, now: nowProp, rowProps }) {
+// initialTab은 처음 열 때만 읽는다(대시보드 ?tab=). TASK_TABS에 없는 값은 "오늘"이다.
+export default function TaskListCard({ sections, onToggle, onEdit, actions, now: nowProp, rowProps, initialTab }) {
   const headingId = useId()
-  const [tab, setTab] = useState('today')
+  const [tab, setTab] = useState(() => (TASK_TABS.some(({ id }) => id === initialTab) ? initialTab : 'today'))
   const [doneOpen, setDoneOpen] = useState(false)
   const rows = useMemo(() => tabRows(sections, tab), [sections, tab])
   const doneRows = useMemo(() => doneToday(sections, nowProp), [sections, nowProp])

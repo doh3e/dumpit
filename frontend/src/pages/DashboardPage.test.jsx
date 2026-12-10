@@ -89,6 +89,15 @@ function handleGet(url) {
   return Promise.reject(new Error(`unexpected GET ${url}`))
 }
 
+function renderPageAt(entry, ...planning) {
+  planningQueue = planning.map((data) => (data instanceof Promise ? data : { data }))
+  lastPlanning = planning.find((data) => !(data instanceof Promise)) ?? null
+  const announcer = document.createElement('div')
+  announcer.id = 'a11y-announcer'
+  document.body.appendChild(announcer)
+  return render(<MemoryRouter initialEntries={[entry]}><DashboardPage /></MemoryRouter>)
+}
+
 function renderPage(...planning) {
   planningQueue = planning.map((data) => (data instanceof Promise ? data : { data }))
   lastPlanning = planning.find((data) => !(data instanceof Promise)) ?? null
@@ -141,6 +150,21 @@ function expectInOrder(...elements) {
 }
 
 describe('DashboardPage', () => {
+  it('?tab=all로 열면 "전부" 탭이 눌려 있고, 파라미터가 없거나 모르는 값이면 "오늘" 탭이다', async () => {
+    const tabsOf = () => screen.getByRole('group', { name: '할 일 날짜 필터' })
+    const pressed = () => within(tabsOf()).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)
+
+    const first = renderPageAt('/dashboard?tab=all', planningOf())
+    await heroRegion()
+    expect(pressed()).toEqual(['전부'])
+    first.unmount()
+    cleanup()
+
+    renderPageAt('/dashboard?tab=bogus', planningOf())
+    await heroRegion()
+    expect(pressed()).toEqual(['오늘'])
+  })
+
   it('§4.1 순서: 하루 제목 → 히어로 → 궤도선 → 해야 할 일 → 탭 → 목록 → 오늘 끝낸 일 → 달력', async () => {
     const { container } = renderPage(planningOf())
     const hero = await heroRegion()

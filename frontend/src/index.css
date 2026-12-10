@@ -252,33 +252,6 @@ body {
     white-space: normal;
   }
 
-  .ai-usage-inline {
-    margin-top: .75rem;
-    padding-top: .75rem;
-    border-top: 1px solid var(--line);
-    color: var(--fg);
-  }
-  .ai-usage-inline-summary {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: .25rem 1rem;
-    font-size: .75rem;
-    font-weight: 800;
-  }
-  .ai-usage-inline-help,
-  .ai-usage-inline-warning {
-    margin-top: .25rem;
-    color: var(--fg);
-    font-size: .75rem;
-    font-weight: 600;
-    line-height: 1.5;
-  }
-  .ai-usage-inline-warning {
-    padding-left: .5rem;
-    border-left: 3px solid var(--accent-fill);
-    font-weight: 700;
-  }
   /* 머리줄: 좁은 폭(360px·글자 125%)에서도 에너지·코인·계정이 남도록 간격만 줄인다 */
   .header-refined-inner {
     position: relative;

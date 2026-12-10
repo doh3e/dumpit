@@ -1,25 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { test as base, expect } from '@playwright/test'
 
 const APP_ORIGIN = 'http://127.0.0.1:5184'
 
-const DEFAULT_TASKS = [
-  {
-    title: '발표 자료 정리',
-    description: '핵심 지표와 다음 단계를 정리한다.',
-    aiPriorityScore: 0.82,
-    category: 'WORK',
-    deadline: '2099-09-20T18:00',
-    estimatedMinutes: 45,
-  },
-  {
-    title: '이메일 답장',
-    description: '밀린 답장을 확인한다.',
-    aiPriorityScore: 0.43,
-    category: 'OTHER',
-    deadline: null,
-    estimatedMinutes: 15,
-  },
-]
+// 시안 예시 글(14문장, 항목 10개). 웹·앱·서버 테스트가 같은 파일을 읽는다.
+export const DUMP_SAMPLE = JSON.parse(
+  readFileSync(new URL('../../backend/src/test/resources/dump-v2/dump-item-cases.json', import.meta.url), 'utf8'),
+).mock
+
+const DUMP_ID_PREFIX = '33333333-3333-3333-3333-'
 
 function userFor(email) {
   return {
@@ -42,11 +31,11 @@ function createState() {
       notificationThresholds: [60],
       aiMemory: null,
     },
-    analysisResult: { dumpId: '11111111-1111-1111-1111-111111111111', tasks: DEFAULT_TASKS },
     planning: { tasks: [], focusRecommendations: [] },
     calendarEvents: [],
+    ideas: [],
     dumps: new Map(),
-    nextTaskSequence: 1,
+    dumpByRequestId: new Map(),
     requests: [],
     externalRequests: [],
     failures: new Map(),
@@ -81,6 +70,95 @@ function fulfillJson(route, status, body) {
   })
 }
 
+// 서버 BrainDumpV2 응답 모양(View: dumpId·stage·text·segments·items·extractAttempts·createdAt).
+function dumpView(dump, { withItems }) {
+  const view = {
+    dumpId: dump.dumpId,
+    stage: dump.stage,
+    text: dump.text,
+    segments: DUMP_SAMPLE.segments,
+    extractAttempts: dump.extractAttempts,
+    createdAt: DUMP_SAMPLE.now,
+  }
+  if (withItems && dump.stage === 'EXTRACTED') {
+    view.items = DUMP_SAMPLE.items
+    view.truncated = false
+  }
+  return view
+}
+
+function ownedDump(state, dumpId) {
+  const dump = state.dumps.get(dumpId)
+  if (!dump) return { error: [404, { code: 'DUMP_NOT_FOUND', error: '정리 기록을 찾을 수 없습니다.' }] }
+  if (dump.owner !== state.user?.email) return { error: [403, { error: '해당 정리 기록에 접근할 수 없습니다.' }] }
+  return { dump }
+}
+
+// 라우트를 처리했으면 true. fulfill은 값을 돌려주지 않아 "처리 안 함"(false)과 구별하려고 감싼다.
+async function handled(route, status, body) {
+  await fulfillJson(route, status, body)
+  return true
+}
+
+async function handleDumpApi(route, state, request, url, body) {
+  const method = request.method()
+  if (url.pathname === '/api/brain-dump/v2' && method === 'POST') {
+    const text = String(body?.rawText ?? '').trim()
+    if (text.length > 1500) return handled(route, 400, { code: 'DUMP_TOO_LONG', error: '1,500자까지 쓸 수 있어요.' })
+    const reused = state.dumpByRequestId.get(body?.requestId)
+    if (reused) return handled(route, 200, dumpView(state.dumps.get(reused), { withItems: true }))
+    const failure = takeNext(state.failures, 'classify')
+    if (failure) return handled(route, failure.status, failure.body)
+    const dump = {
+      dumpId: `${DUMP_ID_PREFIX}${String(state.dumps.size + 1).padStart(12, '0')}`,
+      owner: state.user?.email ?? null,
+      text,
+      stage: 'CLASSIFIED',
+      extractAttempts: 0,
+    }
+    state.dumps.set(dump.dumpId, dump)
+    state.dumpByRequestId.set(body?.requestId, dump.dumpId)
+    return handled(route, 201, dumpView(dump, { withItems: false }))
+  }
+
+  const match = /^\/api\/brain-dump\/([^/]+)(?:\/(extract|confirm-v2))?$/.exec(url.pathname)
+  if (!match) return false
+  const [, dumpId, action] = match
+  const { dump, error } = ownedDump(state, dumpId)
+  if (error) return handled(route, ...error)
+
+  if (!action && method === 'GET') return handled(route, 200, dumpView(dump, { withItems: true }))
+
+  if (action === 'extract' && method === 'POST') {
+    const deferred = takeNext(state.deferred, 'extract')
+    if (deferred) await deferred.promise
+    const failure = takeNext(state.failures, 'extract')
+    if (failure) {
+      dump.stage = 'EXTRACT_FAILED'
+      dump.extractAttempts += 1
+      return handled(route, failure.status, failure.body)
+    }
+    dump.stage = 'EXTRACTED'
+    dump.extractAttempts += 1
+    return handled(route, 200, { stage: 'EXTRACTED', items: DUMP_SAMPLE.items, truncated: false })
+  }
+
+  if (action === 'confirm-v2' && method === 'POST') {
+    if (dump.stage === 'CONFIRMED') {
+      return handled(route, 409, { code: 'DUMP_ALREADY_CONFIRMED', error: '이미 만든 정리예요.' })
+    }
+    const failure = takeNext(state.failures, 'confirm')
+    if (failure) return handled(route, failure.status, failure.body)
+    dump.stage = 'CONFIRMED'
+    const items = body?.items ?? []
+    return handled(route, 201, {
+      tasks: items.filter((item) => item.kind !== 'IDEA').map((item) => ({ title: item.task.title })),
+      ideas: items.filter((item) => item.kind !== 'TASK').map((item) => ({ title: item.idea.title })),
+    })
+  }
+  return false
+}
+
 async function handleApi(route, state) {
   const request = route.request()
   const url = new URL(request.url())
@@ -108,6 +186,9 @@ async function handleApi(route, state) {
   if (url.pathname === '/api/calendar/events' && request.method() === 'GET') {
     return fulfillJson(route, 200, state.calendarEvents)
   }
+  if (url.pathname === '/api/ideas' && request.method() === 'GET') {
+    return fulfillJson(route, 200, state.ideas)
+  }
   if (url.pathname === '/api/ai-usage' && request.method() === 'GET') {
     return fulfillJson(route, 200, { used: 0, remaining: 100, limit: 100 })
   }
@@ -122,36 +203,7 @@ async function handleApi(route, state) {
     state.settings = { ...state.settings, ...body }
     return fulfillJson(route, 200, state.settings)
   }
-  if (url.pathname === '/api/brain-dump' && request.method() === 'POST') {
-    const failure = takeNext(state.failures, 'analysis')
-    if (failure) return fulfillJson(route, failure.status, failure.body)
-    state.dumps.set(state.analysisResult.dumpId, state.user?.email ?? null)
-    return fulfillJson(route, 201, state.analysisResult)
-  }
-  if (/^\/api\/brain-dump\/[^/]+\/confirm$/.test(url.pathname) && request.method() === 'POST') {
-    const dumpId = url.pathname.split('/')[3]
-    if (!state.dumps.has(dumpId)) {
-      return fulfillJson(route, 404, { error: '분석 결과를 찾을 수 없습니다.' })
-    }
-    if (state.dumps.get(dumpId) !== state.user?.email) {
-      return fulfillJson(route, 403, { error: '해당 분석 결과에 접근할 수 없습니다.' })
-    }
-    const failure = takeNext(state.failures, 'confirm')
-    if (failure) return fulfillJson(route, failure.status, failure.body)
-    return fulfillJson(route, 201, (body.tasks ?? []).map((task) => {
-      const taskSequence = state.nextTaskSequence
-      state.nextTaskSequence += 1
-      return {
-        taskId: `22222222-2222-2222-2222-${String(taskSequence).padStart(12, '0')}`,
-        title: task.title,
-        description: task.description ?? null,
-        aiPriorityScore: task.priorityScore ?? 0.5,
-        category: task.category ?? 'OTHER',
-        deadline: task.deadline ?? null,
-        estimatedMinutes: task.estimatedMinutes ?? null,
-      }
-    }))
-  }
+  if (await handleDumpApi(route, state, request, url, body)) return undefined
 
   return fulfillJson(route, 404, { error: `테스트 fixture에 없는 API: ${request.method()} ${url.pathname}` })
 }
@@ -206,6 +258,9 @@ export const test = base.extend({
       },
       setPlanning(planning) {
         state.planning = planning
+      },
+      setIdeas(ideas) {
+        state.ideas = ideas
       },
       setCalendarEvents(events) {
         state.calendarEvents = events

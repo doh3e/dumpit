@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useId, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import api, { getApiErrorMessage, isErrorToasted } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
@@ -77,6 +78,7 @@ function useMinuteClock() {
 
 export default function DashboardPage() {
   const { user, refreshCoins } = useAuth()
+  const [searchParams] = useSearchParams()
   const [tasks, setTasks] = useState([])
   const [planning, setPlanning] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -372,6 +374,7 @@ export default function DashboardPage() {
           <div className="mt-[34px] grid grid-cols-1 gap-[32px] lg:grid-cols-[minmax(0,1fr)_196px]">
             <div data-testid="dashboard-tasks" className="min-w-0">
               <TaskListCard
+                initialTab={searchParams.get('tab')}
                 sections={sections}
                 now={now}
                 onToggle={handleListToggle}

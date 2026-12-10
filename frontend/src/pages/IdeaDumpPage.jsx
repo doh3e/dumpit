@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useBlocker } from 'react-router-dom'
+import { Link, useBlocker } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
 import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
-import AiUsageBadge from '../components/AiUsageBadge'
 import MarkdownEditor from '../components/MarkdownEditor'
 import StickerPicker from '../components/StickerPicker'
-import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
+import { dispatchAiUsed } from '../hooks/useAiUsage'
 import { parseDate } from '../utils/dates'
 import { STICKER_SPRITES } from '../shop/registry'
 import { iconProps } from '../assets/icons'
+import PixelIcon from '../components/common/PixelIcon'
+import PixelMark from '../components/common/PixelMark'
 
 const EMPTY_DETAIL = { title: '', content: '', category: 'OTHER', pinned: false, parentIdeaId: '' }
-const SCRATCH_KEY = 'dumpit:idea-scratch'
-const MAX_SCRATCH = 2000
+// 예전 덤프 입력칸이 원문을 남겨 둔 키. 칸이 없어졌으니 한 번 비운다.
+const LEGACY_SCRATCH_KEY = 'dumpit:idea-scratch'
 
 function formatDate(value) {
   const date = parseDate(value)
@@ -75,28 +76,6 @@ function sortParentCandidates(candidates, all) {
   )
 }
 
-function ExtractPreviewNode({ node }) {
-  const category = getCategory(node.category)
-  return (
-    <li className="result-row-refined px-3 py-2">
-      <div>
-        <span className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${category.color}`}>
-          {category.label}
-        </span>
-        <p className="mt-1 font-galmuri galmuri-semibold text-sm text-dark">{node.title}</p>
-        {node.content && <p className="mt-0.5 text-xs font-semibold text-sub">{node.content}</p>}
-      </div>
-      {node.children?.length > 0 && (
-        <ul className="ml-4 mt-2 border-l border-line pl-2">
-          {node.children.map((child, i) => (
-            <ExtractPreviewNode key={i} node={child} />
-          ))}
-        </ul>
-      )}
-    </li>
-  )
-}
-
 function StickerBadge({ stickerCode }) {
   const sprite = stickerCode ? STICKER_SPRITES[stickerCode] : null
   if (!sprite) return null
@@ -149,7 +128,6 @@ function CategoryPills({ value, onChange, compact = false, iconOnly = false }) {
 
 export default function IdeaDumpPage() {
   const detailParentId = useId()
-  const newTitleRef = useRef(null)
   const [ideas, setIdeas] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [expandedIds, setExpandedIds] = useState(() => new Set())
@@ -158,16 +136,11 @@ export default function IdeaDumpPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-  const [scratchText, setScratchText] = useState(() => localStorage.getItem(SCRATCH_KEY) || '')
-  const [extracting, setExtracting] = useState(false)
-  const [extractResult, setExtractResult] = useState(null)
-  const [inputMode, setInputMode] = useState('dump')
   const [newTitle, setNewTitle] = useState('')
   const [newContent, setNewContent] = useState('')
   const [newCategory, setNewCategory] = useState('OTHER')
   const [newParentId, setNewParentId] = useState('')
   const [guard] = useState(createMutationGuard)
-  const aiUsage = useAiUsage()
 
   const selectedIdea = useMemo(
     () => ideas.find((idea) => idea.ideaId === selectedId) || null,
@@ -271,8 +244,10 @@ export default function IdeaDumpPage() {
   useLiveRefresh(refreshQuietly)
 
   useEffect(() => {
-    if (inputMode !== 'dump') newTitleRef.current?.focus()
-  }, [inputMode])
+    try {
+      localStorage.removeItem(LEGACY_SCRATCH_KEY)
+    } catch { /* 저장소를 못 쓰는 환경에서는 비우기도 건너뛴다 */ }
+  }, [])
 
   useEffect(() => {
     if (!selectedIdea) {
@@ -308,49 +283,6 @@ export default function IdeaDumpPage() {
       fetchIdeas()
     } catch (err) {
       setError(getApiErrorMessage(err, '아이디어를 저장하지 못했어요.'))
-    } finally {
-      guard.bump()
-      setSaving(false)
-    }
-  }
-
-  const handleScratchChange = (value) => {
-    if (value.length > MAX_SCRATCH) return
-    setScratchText(value)
-    localStorage.setItem(SCRATCH_KEY, value)
-  }
-
-  const scratchTokenCost = 5 // 고정 5점 (브레인덤프와 동일, 백엔드 IDEA_EXTRACT와 일치)
-
-  const handleExtract = async () => {
-    if (!scratchText.trim() || extracting) return
-    setExtracting(true)
-    setError(null)
-    setExtractResult(null)
-    try {
-      const res = await api.post('/ideas/ai-extract', { rawText: scratchText })
-      setExtractResult(res.data.ideas || [])
-      dispatchAiUsed()
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'AI 분석에 실패했어요.'))
-    } finally {
-      setExtracting(false)
-    }
-  }
-
-  const handleConfirmExtract = async () => {
-    if (!extractResult || saving) return
-    setSaving(true)
-    setError(null)
-    guard.bump()
-    try {
-      await api.post('/ideas/ai-extract/confirm', { ideas: extractResult })
-      setScratchText('')
-      localStorage.removeItem(SCRATCH_KEY)
-      setExtractResult(null)
-      fetchIdeas()
-    } catch (err) {
-      setError(getApiErrorMessage(err, '아이디어 저장에 실패했어요.'))
     } finally {
       guard.bump()
       setSaving(false)
@@ -456,7 +388,7 @@ export default function IdeaDumpPage() {
         <div>
           <h1 className="page-refined-heading">아이디어</h1>
           <p className="mt-2 text-sm font-semibold text-sub">
-            생각을 자유롭게 쏟아내고, AI가 맥락을 잡아 정리해줘요.
+            떠오른 생각을 아이디어로 남기고 트리로 이어 붙여요.
           </p>
         </div>
         <div className="surface-refined px-5 py-3">
@@ -465,122 +397,60 @@ export default function IdeaDumpPage() {
         </div>
       </div>
 
-      <div className="surface-refined space-y-4 p-4">
-        <div className="flex gap-2">
-          {[{ key: 'dump', label: '덤프' }, { key: 'new', label: '새 아이디어' }].map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setInputMode(key)}
-              aria-pressed={inputMode === key}
-              className={`btn-refined !rounded-full ${inputMode === key ? 'btn-refined-selected' : 'btn-refined-text'}`}
-            >
-              {label}
-            </button>
-          ))}
+      <div className="surface-refined space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b-2 border-dashed border-line pb-3">
+          <h2 className="font-galmuri text-[15px] font-bold text-dark">새 아이디어</h2>
+          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-sub">
+            여러 생각을 한꺼번에 적으려면
+            <Link to="/brain-dump" className="inline-flex min-h-[max(44px,2.75rem)] items-center gap-1 font-galmuri text-[14px] font-bold text-primary">
+              <PixelIcon name="dump" size={24} />
+              브레인덤프에서 쏟아내기
+              <PixelMark name="chevron" size={24} className="-rotate-90" />
+            </Link>
+          </p>
         </div>
-
-        {inputMode === 'dump' ? (
-          <>
-            <textarea
-              aria-label="아이디어 입력"
-              value={scratchText}
-              onChange={(e) => handleScratchChange(e.target.value)}
-              maxLength={MAX_SCRATCH}
-              rows={7}
-              placeholder={'생각나는 대로 자유롭게 적어보세요.\nAI가 맥락을 파악해 아이디어로 정리해줄 거예요.\n\n※ 분석 후 원본 텍스트는 보존되지 않아요.'}
-              className="input-refined resize-y"
-            />
-            <div className="border-t-2 border-line pt-4 flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-xs font-bold text-sub">
-                {scratchText.length} / {MAX_SCRATCH}자
-                {scratchText.trim() && (
-                  <span className="ml-2 text-sub">· AI 토큰 <span className="text-primary">{scratchTokenCost}</span>개 소모</span>
-                )}
-              </p>
-              <button
-                type="button"
-                onClick={handleExtract}
-                disabled={!scratchText.trim() || extracting || !aiUsage.hasEnough(scratchTokenCost)}
-                className="btn-refined btn-refined-primary"
-              >
-                {extracting ? 'AI 분석 중...' : 'AI로 아이디어 추출'}
-              </button>
-            </div>
-            <AiUsageBadge usage={aiUsage.usage} cost={scratchTokenCost} variant="inline" />
-            {extractResult && (
-              <div className="border-t-2 border-line pt-4 space-y-3">
-                <p className="text-xs font-black text-sub">분석 결과 — 확인 후 저장하세요</p>
-                <ul aria-label="분석된 아이디어" className="overflow-hidden rounded-lg border border-line">
-                  {extractResult.map((node, i) => (
-                    <ExtractPreviewNode key={i} node={node} />
-                  ))}
-                </ul>
-                <div className="flex gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleConfirmExtract}
-                    disabled={saving}
-                    className="btn-refined btn-refined-primary"
-                  >
-                    저장
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExtractResult(null)}
-                    className="btn-refined btn-refined-text"
-                  >
-                    취소
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="space-y-3">
-            <input
-              ref={newTitleRef}
-              aria-label="제목"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              onKeyDown={handleNewIdeaKeyDown}
-              placeholder="제목"
-              maxLength={200}
-              className="input-refined font-bold"
-            />
-            <textarea
-              aria-label="내용 (선택)"
-              value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
-              rows={3}
-              maxLength={5000}
-              placeholder="내용 (선택)"
-              className="input-refined resize-y"
-            />
-            <div className="border-t-2 border-line pt-3 flex flex-wrap items-center gap-2">
-              <CategoryPills value={newCategory} onChange={setNewCategory} iconOnly />
-              <select
-                aria-label="상위 아이디어"
-                value={newParentId}
-                onChange={(e) => setNewParentId(e.target.value)}
-                className="input-refined max-w-[180px] text-sm font-bold"
-              >
-                <option value="">상위 아이디어 없음</option>
-                {ideas.map((idea) => (
-                  <option key={idea.ideaId} value={idea.ideaId}>{idea.title}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => handleNewIdeaKeyDown({ key: 'Enter' })}
-                disabled={!newTitle.trim() || saving}
-                className="btn-refined btn-refined-primary ml-auto"
-              >
-                저장
-              </button>
-            </div>
+        <div className="space-y-3">
+          <input
+            aria-label="제목"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            onKeyDown={handleNewIdeaKeyDown}
+            placeholder="제목"
+            maxLength={200}
+            className="input-refined font-bold"
+          />
+          <textarea
+            aria-label="내용 (선택)"
+            value={newContent}
+            onChange={(e) => setNewContent(e.target.value)}
+            rows={3}
+            maxLength={5000}
+            placeholder="내용 (선택)"
+            className="input-refined resize-y"
+          />
+          <div className="border-t-2 border-line pt-3 flex flex-wrap items-center gap-2">
+            <CategoryPills value={newCategory} onChange={setNewCategory} iconOnly />
+            <select
+              aria-label="상위 아이디어"
+              value={newParentId}
+              onChange={(e) => setNewParentId(e.target.value)}
+              className="input-refined max-w-[180px] text-sm font-bold"
+            >
+              <option value="">상위 아이디어 없음</option>
+              {ideas.map((idea) => (
+                <option key={idea.ideaId} value={idea.ideaId}>{idea.title}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => handleNewIdeaKeyDown({ key: 'Enter' })}
+              disabled={!newTitle.trim() || saving}
+              className="btn-refined btn-refined-primary ml-auto"
+            >
+              저장
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
       {error && (

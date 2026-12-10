@@ -57,7 +57,10 @@ const secondIdea = {
 
 function renderPage() {
   const router = createMemoryRouter(
-    [{ path: '/ideas', element: <IdeaDumpPage /> }],
+    [
+      { path: '/ideas', element: <IdeaDumpPage /> },
+      { path: '/brain-dump', element: <p>브레인덤프 화면</p> },
+    ],
     { initialEntries: ['/ideas'] },
   )
   return render(<RouterProvider router={router} />)
@@ -132,7 +135,7 @@ describe('IdeaDumpPage', () => {
 
     ideas = [{ ...firstIdea, title: '첫 번째 아이디어 갱신' }, { ...secondIdea, title: '두 번째 아이디어 갱신' }]
     mocks.patch.mockResolvedValueOnce({ data: secondIdea })
-    fireEvent.click(screen.getByRole('button', { name: '저장', exact: true }))
+    fireEvent.click(within(detailSection).getByRole('button', { name: '저장', exact: true }))
 
     await waitFor(() => expect(screen.getByRole('textbox', { name: '아이디어 제목' })).toHaveValue('두 번째 아이디어 갱신'))
   })
@@ -140,14 +143,13 @@ describe('IdeaDumpPage', () => {
   it('새 아이디어 카테고리 선택지에 루틴이 없다', async () => {
     renderPage()
     await screen.findByRole('textbox', { name: '아이디어 제목' })
-    fireEvent.click(screen.getByRole('button', { name: '새 아이디어', exact: true }))
     const titleInput = screen.getByRole('textbox', { name: '제목', exact: true })
     const form = within(titleInput.closest('.space-y-3'))
     expect(form.getByRole('button', { name: '기타', exact: true })).toBeInTheDocument()
     expect(form.queryByRole('button', { name: '루틴', exact: true })).not.toBeInTheDocument()
   })
 
-  it('새 아이디어 모드가 커밋된 뒤 제목에 초점을 주고 생성 항목을 선택한다', async () => {
+  it('덤프 토글 없이 새 아이디어 칸이 바로 열려 있고 Enter로 저장해 생성 항목을 선택한다', async () => {
     mocks.post.mockImplementation(async (url) => {
       if (url !== '/ideas') throw new Error(`예상하지 못한 POST ${url}`)
       const created = { ...firstIdea, ideaId: 3, title: '세 번째 아이디어', content: '' }
@@ -157,23 +159,16 @@ describe('IdeaDumpPage', () => {
     renderPage()
     await screen.findByRole('textbox', { name: '아이디어 제목' })
 
-    const newButton = screen.getByRole('button', { name: '새 아이디어', exact: true })
-    const dumpButton = screen.getByRole('button', { name: '덤프', exact: true })
-    expect(newButton).toHaveClass('btn-refined')
-    expect(dumpButton).toHaveAttribute('aria-pressed', 'true')
-    expect(newButton).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.click(newButton)
+    expect(screen.queryByRole('button', { name: '덤프', exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '새 아이디어', exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: '아이디어 입력' })).not.toBeInTheDocument()
+
     const titleInput = screen.getByRole('textbox', { name: '제목', exact: true })
-    await waitFor(() => expect(titleInput).toHaveFocus())
     expect(titleInput).toHaveClass('input-refined')
     const newIdeaForm = within(titleInput.closest('.space-y-3'))
     const otherCategory = newIdeaForm.getByRole('button', { name: '기타', exact: true })
     const workCategory = newIdeaForm.getByRole('button', { name: '업무', exact: true })
-    expect(newButton).toHaveAttribute('aria-pressed', 'true')
-    expect(dumpButton).toHaveAttribute('aria-pressed', 'false')
-    expect(otherCategory).toHaveClass('btn-refined')
     expect(otherCategory).toHaveAttribute('aria-pressed', 'true')
-    expect(workCategory).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(workCategory)
     expect(otherCategory).toHaveAttribute('aria-pressed', 'false')
     expect(workCategory).toHaveAttribute('aria-pressed', 'true')
@@ -182,6 +177,28 @@ describe('IdeaDumpPage', () => {
     fireEvent.keyDown(titleInput, { key: 'Enter' })
 
     await waitFor(() => expect(screen.getByRole('textbox', { name: '아이디어 제목' })).toHaveValue('세 번째 아이디어'))
+    expect(mocks.post).toHaveBeenCalledWith('/ideas', expect.objectContaining({ title: '세 번째 아이디어', category: 'WORK' }))
+    expect(titleInput).toHaveValue('')
+  })
+
+  it('"브레인덤프에서 쏟아내기" 링크가 /brain-dump로 가고 옛 AI 추출 API를 부르지 않는다', async () => {
+    renderPage()
+    await screen.findByRole('textbox', { name: '아이디어 제목' })
+
+    expect(screen.getByText('여러 생각을 한꺼번에 적으려면')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: '브레인덤프에서 쏟아내기' })
+    expect(link).toHaveAttribute('href', '/brain-dump')
+    expect(mocks.post).not.toHaveBeenCalled()
+
+    fireEvent.click(link)
+    expect(await screen.findByText('브레인덤프 화면')).toBeInTheDocument()
+  })
+
+  it('예전 덤프 입력칸이 남긴 로컬 저장 글을 비운다', async () => {
+    localStorage.setItem('dumpit:idea-scratch', '예전에 쓰던 글')
+    renderPage()
+    await screen.findByRole('textbox', { name: '아이디어 제목' })
+    expect(localStorage.getItem('dumpit:idea-scratch')).toBeNull()
   })
 
   it('선택한 아이디어를 삭제하면 남은 첫 아이디어를 선택한다', async () => {
@@ -240,22 +257,6 @@ describe('IdeaDumpPage', () => {
     expect(screen.queryByRole('button', { name: /첫 번째 아이디어/ })).not.toBeInTheDocument()
   })
 
-  it('덤프 입력과 분석 행동에 refined 표현과 5점 inline 안내를 사용한다', async () => {
-    renderPage()
-    await screen.findByRole('textbox', { name: '아이디어 제목' })
-
-    const dumpButton = screen.getByRole('button', { name: '덤프', exact: true })
-    const scratchInput = screen.getByRole('textbox', { name: '아이디어 입력' })
-    const extractButton = screen.getByRole('button', { name: 'AI로 아이디어 추출' })
-    expect(dumpButton).toHaveClass('btn-refined', 'btn-refined-selected')
-    expect(scratchInput).toHaveClass('input-refined')
-    expect(scratchInput).toHaveAttribute('maxlength', '2000')
-    expect(extractButton).toHaveClass('btn-refined', 'btn-refined-primary')
-    expect(screen.getByText('사용 25 / 100')).toBeInTheDocument()
-    expect(screen.getByText('잔여 75점')).toBeInTheDocument()
-    expect(screen.getByText(/이 작업은 5점을 사용해요/)).toBeInTheDocument()
-  })
-
   it('조회 중과 빈 목록을 그림자 없는 refined 표면으로 표시한다', async () => {
     const request = deferred()
     mocks.get.mockReset().mockReturnValueOnce(request.promise)
@@ -282,48 +283,5 @@ describe('IdeaDumpPage', () => {
     const childButton = screen.getByRole('button', { name: /연결된 하위 아이디어/ })
     expect(childButton).toHaveClass('btn-refined', '!block', 'w-full', 'text-left')
     expect(childButton).not.toHaveClass('border-2')
-  })
-
-  it('분석 결과의 중첩 계층은 유지하되 장식 진입과 중첩 카드를 사용하지 않는다', async () => {
-    mocks.post.mockResolvedValueOnce({
-      data: {
-        ideas: [{
-          title: '상위 분석 아이디어',
-          content: '상위 본문',
-          category: 'OTHER',
-          children: [{ title: '하위 분석 아이디어', content: '', category: 'OTHER', children: [] }],
-        }],
-      },
-    })
-    renderPage()
-    const scratchInput = screen.getByRole('textbox', { name: '아이디어 입력' })
-    fireEvent.change(scratchInput, { target: { value: '분석할 원문' } })
-    fireEvent.click(screen.getByRole('button', { name: 'AI로 아이디어 추출' }))
-
-    const resultList = await screen.findByRole('list', { name: '분석된 아이디어' })
-    expect(resultList).not.toHaveClass('stagger-in')
-    const resultItems = within(resultList).getAllByRole('listitem')
-    expect(resultItems).toHaveLength(2)
-    expect(resultItems[0]).toHaveClass('result-row-refined')
-    expect(resultItems[1]).toHaveClass('result-row-refined')
-    expect(resultItems[0]).not.toHaveClass('rounded-lg', 'border-2')
-  })
-
-  it('분석 실패 뒤 오류와 원문을 보존해 같은 내용으로 다시 시도할 수 있다', async () => {
-    mocks.post
-      .mockRejectedValueOnce({ response: { data: { error: '분석 서버가 바빠요.' } } })
-      .mockResolvedValueOnce({ data: { ideas: [] } })
-    renderPage()
-    const scratchInput = screen.getByRole('textbox', { name: '아이디어 입력' })
-    fireEvent.change(scratchInput, { target: { value: '보존할 원문' } })
-    fireEvent.click(screen.getByRole('button', { name: 'AI로 아이디어 추출' }))
-
-    expect(await screen.findByText('분석 서버가 바빠요.')).toBeInTheDocument()
-    expect(scratchInput).toHaveValue('보존할 원문')
-    expect(localStorage.getItem('dumpit:idea-scratch')).toBe('보존할 원문')
-
-    fireEvent.click(screen.getByRole('button', { name: 'AI로 아이디어 추출' }))
-    expect(await screen.findByText('분석 결과 — 확인 후 저장하세요')).toBeInTheDocument()
-    expect(scratchInput).toHaveValue('보존할 원문')
   })
 })

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, DUMP_SAMPLE } from './fixtures'
 
 async function openSettings(page, width = 1280) {
   if (width >= 1024) {
@@ -114,14 +114,15 @@ for (const width of [320, 360, 1280]) {
     await expect(page.getByRole('heading', { name: '브레인덤프' })).toBeVisible()
     await expectNoHorizontalOverflow(page)
 
-    await page.getByRole('textbox', { name: '브레인덤프 입력' }).fill('반응형 확인')
-    await page.getByRole('button', { name: 'AI로 정리하기' }).click()
-    await page.getByRole('button', { name: '발표 자료 정리 수정' }).click()
-    const editor = page.getByRole('form', { name: '발표 자료 정리 수정' })
-    await expect(editor.getByLabel('할 일 제목')).toBeFocused()
+    await page.getByRole('textbox', { name: '쏟아내기' }).fill(DUMP_SAMPLE.text)
+    await page.getByRole('button', { name: '정리하기' }).click()
+    const firstTitle = DUMP_SAMPLE.items[0].task.title
+    const expand = page.getByRole('button', { name: `${firstTitle} 편집` })
+    await expand.click()
+    await expect(page.getByLabel('할 일 제목')).toBeVisible()
     await expectNoHorizontalOverflow(page)
-    await editor.getByRole('button', { name: '취소' }).click()
-    await expect(page.getByRole('button', { name: '발표 자료 정리 수정' })).toBeFocused()
+    await expand.click()
+    await expect(expand).toHaveAttribute('aria-expanded', 'false')
 
     const dialog = await openSettings(page, width)
     await expectNoHorizontalOverflow(page)
