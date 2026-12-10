@@ -297,6 +297,34 @@ export function clearPastDeadlines(items, now) {
   return { items: next, cleared }
 }
 
+const KINDS = new Set(['TASK', 'IDEA', 'BOTH'])
+const DEADLINE_MODES = new Set(['TODAY', 'NONE', 'CUSTOM'])
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isString = (value) => typeof value === 'string'
+const isStringOrNull = (value) => value === null || isString(value)
+const isNumberOrNull = (value) => value === null || (typeof value === 'number' && Number.isFinite(value))
+
+function isTaskEdit(task) {
+  return isObject(task) && isString(task.title) && isStringOrNull(task.description)
+    && isStringOrNull(task.deadline) && DEADLINE_MODES.has(task.deadlineMode)
+    && isNumberOrNull(task.estimatedMinutes) && isNumberOrNull(task.priorityScore) && isString(task.category)
+}
+
+function isIdeaEdit(idea) {
+  return isObject(idea) && isString(idea.title) && isString(idea.content)
+    && isString(idea.category) && isStringOrNull(idea.parentKey)
+}
+
+/** 임시 저장에서 되읽은 값이 ClientItem 모양인지. 깨진 항목은 묶음·확정 본문에서 예외를 내므로 쓰기 전에 거른다. */
+export function isClientItem(value) {
+  if (!isObject(value) || !isString(value.key) || value.key === '' || !KINDS.has(value.kind)) return false
+  if (!Array.isArray(value.sourceSegments) || !value.sourceSegments.every(Number.isInteger)) return false
+  if (typeof value.selected !== 'boolean') return false
+  const taskOk = hasTask(value.kind) ? isTaskEdit(value.task) : value.task === null
+  const ideaOk = hasIdea(value.kind) ? isIdeaEdit(value.idea) : value.idea === null
+  return taskOk && ideaOk
+}
+
 /** 근거 강조 색. 다크 카드 위에서는 진한 선 색이 읽히지 않아 옅은 채움 색을 쓴다(설계 §6). */
 export function highlightColor(category, dark) {
   const tone = CAT_DUOTONE[getCategory(category).icon]

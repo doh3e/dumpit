@@ -13,7 +13,16 @@ import {
 
 const NOW = 2_000_000_000_000
 const ACCOUNT = 'a@example.com'
-const item = (key, seg, title = key) => ({ key, kind: 'TASK', sourceSegments: [seg], selected: true, task: { title }, idea: null })
+const item = (key, seg, title = key) => ({
+  key,
+  kind: 'TASK',
+  sourceSegments: [seg],
+  selected: true,
+  task: {
+    title, description: null, deadline: null, deadlineMode: 'NONE', estimatedMinutes: null, priorityScore: null, category: 'OTHER',
+  },
+  idea: null,
+})
 const baseDraft = () => ({ dumpId: 'd1', edits: { i1: item('i1', 1, '고침') }, added: [item('c1', 0)], nextClientKey: 2 })
 
 describe('brainDumpResultDraft', () => {
@@ -63,6 +72,26 @@ describe('brainDumpResultDraft', () => {
   it('없는_키의_편집은_버린다', () => {
     const result = applyResultDraft([item('i2', 3)], { ...baseDraft(), added: [] })
     expect(result.map((x) => x.key)).toEqual(['i2'])
+  })
+
+  it('항목_모양이_깨진_편집과_추가는_버린다', () => {
+    const server = [item('i1', 1), item('i2', 3), item('i3', 5)]
+    const draft = {
+      ...baseDraft(),
+      edits: {
+        i1: { ...item('i1', 1, '고침'), task: { title: '고침' } },
+        i2: { ...item('i2', 3, '고침'), kind: 'IDEA' },
+        i3: item('i9', 5, '다른 키'),
+      },
+      added: [
+        { ...item('c1', 2), selected: 'yes' },
+        { ...item('c2', 4), task: null, kind: 'IDEA', idea: { title: '구제', content: '', category: 'OTHER', parentKey: null } },
+      ],
+    }
+    const result = applyResultDraft(server, draft)
+    expect(result.map((x) => x.key)).toEqual(['i1', 'i2', 'c2', 'i3'])
+    expect(result.slice(0, 2).map((x) => x.task.title)).toEqual(['i1', 'i2'])
+    expect(result[3].task.title).toBe('i3')
   })
 
   it('pruneExpiredResultDrafts', () => {

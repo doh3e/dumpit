@@ -9,6 +9,7 @@ import {
   effectiveParentKey,
   firstSource,
   highlightColor,
+  isClientItem,
   isDimmed,
   rescueItem,
   sortByFirstSource,
@@ -448,5 +449,24 @@ describe('highlightColor', () => {
     expect(highlightColor('WORK', false)).toBe(CAT_DUOTONE.work.line)
     expect(highlightColor('WORK', true)).toBe(CAT_DUOTONE.work.fill)
     expect(highlightColor('UNKNOWN', false)).toBe(CAT_DUOTONE.other.line)
+  })
+})
+
+describe('isClientItem', () => {
+  it('서버_항목에서_만든_항목과_구제_항목은_모양이_맞다', () => {
+    expect(fresh().every(isClientItem)).toBe(true)
+    expect(isClientItem(rescueItem(segment(2), mock.text, 1))).toBe(true)
+    expect(isClientItem(switchKind(find(fresh(), 'i10'), 'BOTH').item)).toBe(true)
+  })
+
+  it('종류와_맞지_않거나_칸이_깨진_항목은_아니다', () => {
+    const i1 = find(fresh(), 'i1')
+    expect(isClientItem({ ...i1, kind: 'IDEA' })).toBe(false)
+    expect(isClientItem({ ...i1, task: { ...i1.task, deadlineMode: 'SOON' } })).toBe(false)
+    expect(isClientItem({ ...i1, task: { ...i1.task, estimatedMinutes: '30' } })).toBe(false)
+    expect(isClientItem({ ...i1, sourceSegments: ['1'] })).toBe(false)
+    expect(isClientItem({ ...i1, selected: 1 })).toBe(false)
+    expect(isClientItem({ ...i1, key: '' })).toBe(false)
+    expect(isClientItem(null)).toBe(false)
   })
 })

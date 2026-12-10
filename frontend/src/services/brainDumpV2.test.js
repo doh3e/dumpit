@@ -62,6 +62,18 @@ describe('요청', () => {
   it('newRequestId는_UUID다', () => {
     expect(newRequestId()).toMatch(/^[0-9a-f-]{36}$/)
   })
+
+  it('randomUUID가_없는_곳에서도_UUID_v4를_만든다', () => {
+    const real = globalThis.crypto
+    vi.stubGlobal('crypto', { getRandomValues: (bytes) => real.getRandomValues(bytes) })
+    try {
+      const id = newRequestId()
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      expect(newRequestId()).not.toBe(id)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('classifyDumpError', () => {
@@ -81,6 +93,7 @@ describe('classifyDumpError', () => {
     ['notReady', httpError(409, { code: 'DUMP_NOT_READY' })],
     ['itemInvalid', httpError(400, { code: 'DUMP_ITEM_INVALID', itemKey: 'i3', field: 'task.title' })],
     ['notFound', httpError(404, { code: 'NOT_FOUND' })],
+    ['notFound', httpError(403, { code: 'FORBIDDEN' })],
     ['server', httpError(500, { code: 'INTERNAL' })],
     ['requestIdReused', httpError(409, { code: 'REQUEST_ID_REUSED' })],
   ]
@@ -102,14 +115,24 @@ describe('waitForExtract', () => {
     api.get
       .mockResolvedValueOnce({ data: { stage: 'EXTRACTING' } })
       .mockResolvedValueOnce({ data: { stage: 'EXTRACTED', items: [{ key: 'a' }], truncated: true } })
-    expect(await waitForExtract('d', { sleep })).toEqual({ items: [{ key: 'a' }], truncated: true })
+    const signal = new AbortController().signal
+    expect(await waitForExtract('d', { sleep, signal })).toEqual({ items: [{ key: 'a' }], truncated: true })
     expect(api.get).toHaveBeenCalledTimes(2)
-    expect(sleep).toHaveBeenCalledWith(EXTRACT_POLL.intervalMs)
+    expect(sleep).toHaveBeenCalledWith(EXTRACT_POLL.intervalMs, signal)
+    expect(api.get.mock.calls[0][1].signal).toBeUndefined()
   })
 
-  it('EXTRACT_FAILED는_남은_시도를_센다', async () => {
-    api.get.mockResolvedValue({ data: { stage: 'EXTRACT_FAILED', extractAttempts: 1 } })
-    expect(await waitForExtract('d', { sleep: vi.fn().mockResolvedValue() })).toEqual({ failed: true, attemptsLeft: 1 })
+  it('EXTRACT_FAILED는_남은_시도와_환불을_센다', async () => {
+    const sleep = vi.fn().mockResolvedValue()
+    api.get.mockResolvedValueOnce({ data: { stage: 'EXTRACT_FAILED', extractAttempts: 1 } })
+    expect(await waitForExtract('d', { sleep })).toEqual({ failed: true, attemptsLeft: 1, refunded: false })
+    api.get.mockResolvedValueOnce({ data: { stage: 'EXTRACT_FAILED', extractAttempts: 2, refunded: true } })
+    expect(await waitForExtract('d', { sleep })).toEqual({ failed: true, attemptsLeft: 0, refunded: true })
+  })
+
+  it('CONFIRMED면_alreadyConfirmed', async () => {
+    api.get.mockResolvedValue({ data: { stage: 'CONFIRMED', items: [] } })
+    expect(await waitForExtract('d', { sleep: vi.fn().mockResolvedValue() })).toEqual({ alreadyConfirmed: true })
   })
 
   it('waitForExtract는_30번_뒤_timedOut', async () => {
@@ -121,7 +144,24 @@ describe('waitForExtract', () => {
   it('중단 신호가_서면_더_부르지_않는다', async () => {
     const controller = new AbortController()
     controller.abort()
-    expect(await waitForExtract('d', { sleep: vi.fn().mockResolvedValue(), signal: controller.signal })).toEqual({ aborted: true })
+    const sleep = vi.fn().mockResolvedValue()
+    expect(await waitForExtract('d', { sleep, signal: controller.signal })).toEqual({ aborted: true })
+    expect(sleep).not.toHaveBeenCalled()
     expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('기본_대기는_중단되면_타이머를_지우고_바로_끝난다', async () => {
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const waiting = waitForExtract('d', { signal: controller.signal })
+      expect(vi.getTimerCount()).toBe(1)
+      controller.abort()
+      expect(await waiting).toEqual({ aborted: true })
+      expect(vi.getTimerCount()).toBe(0)
+      expect(api.get).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -10,7 +10,13 @@ export const EXTRACT_POLL = { intervalMs: 3000, maxPolls: 30 }
 const request = (timeout) => ({ silent: true, timeout })
 
 export function newRequestId() {
-  return crypto.randomUUID()
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  // randomUUID는 보안 컨텍스트(https·localhost)에만 있다. 비밀이 아닌 중복 막기 키라 getRandomValues로 v4를 만든다.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 export async function createDump(rawText, requestId) {
@@ -24,6 +30,7 @@ export async function extractDump(dumpId) {
   return { items, truncated, stage }
 }
 
+// GET·확정도 35초다. 시간 초과 뒤 확정을 다시 보내면 409 DUMP_ALREADY_CONFIRMED가 와 완료 화면으로 가므로 안전하다.
 export async function getDump(dumpId) {
   const res = await api.get(`/brain-dump/${dumpId}`, request(DUMP_TIMEOUTS.create))
   return res.data
@@ -34,19 +41,36 @@ export async function confirmDump(dumpId, items) {
   return { tasks: res.data.tasks, ideas: res.data.ideas }
 }
 
-const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// 중단되면 타이머를 지우고 바로 끝난다 — 화면을 떠난 뒤 남는 타이머가 없게 한다.
+function defaultSleep(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve()
+      return
+    }
+    const finish = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, ms)
+    signal?.addEventListener('abort', finish)
+  })
+}
 
 // 409 EXTRACT_IN_PROGRESS를 받은 뒤 서버가 끝내길 기다린다.
+// signal은 GET에 넘기지 않는다 — 취소된 GET은 ERR_CANCELED라 classifyDumpError가 시간 초과로 읽는다.
 export async function waitForExtract(dumpId, { sleep = defaultSleep, signal } = {}) {
   for (let i = 0; i < EXTRACT_POLL.maxPolls; i += 1) {
-    await sleep(EXTRACT_POLL.intervalMs)
+    if (signal?.aborted) return { aborted: true }
+    await sleep(EXTRACT_POLL.intervalMs, signal)
     if (signal?.aborted) return { aborted: true }
     const view = await getDump(dumpId)
     if (signal?.aborted) return { aborted: true }
     if (view.stage === 'EXTRACTED') return { items: view.items, truncated: view.truncated }
     if (view.stage === 'CONFIRMED') return { alreadyConfirmed: true }
     if (view.stage === 'EXTRACT_FAILED') {
-      return { failed: true, attemptsLeft: 2 - view.extractAttempts }
+      return { failed: true, attemptsLeft: 2 - view.extractAttempts, refunded: view.refunded === true }
     }
   }
   return { timedOut: true }
@@ -75,7 +99,8 @@ function kindOf(error) {
   if (byCode) return byCode
   if (res.status === 504) return 'timeout'
   if (res.status === 429) return 'limit'
-  if (res.status === 404) return 'notFound'
+  // 남의 덤프(403)도 이 계정에는 없는 덤프다 — 복원은 둘 다 초안을 버린다.
+  if (res.status === 404 || res.status === 403) return 'notFound'
   return 'server'
 }
 

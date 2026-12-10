@@ -1,3 +1,5 @@
+import { isClientItem } from '../utils/dumpItems'
+
 export const RESULT_DRAFT_PREFIX = 'dumpit:brain-dump-result:v2:'
 export const RESULT_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -123,11 +125,15 @@ export function pruneExpiredResultDrafts(now = Date.now()) {
 /**
  * 서버에서 받은 항목 위에 편집을 덮고 구제 항목을 붙인다.
  * 서버에 없는 키의 편집은 버리고, 서버 키와 겹치는 추가 항목도 버린다.
+ * 항목 모양이 깨졌거나 키가 다른 편집·추가도 버린다(편집은 서버 항목으로 돌아간다).
  */
 export function applyResultDraft(clientItems, draft) {
   const serverKeys = new Set(clientItems.map((item) => item.key))
-  const merged = clientItems.map((item) => (Object.hasOwn(draft.edits, item.key) ? draft.edits[item.key] : item))
-  const added = draft.added.filter((item) => !serverKeys.has(item.key))
+  const merged = clientItems.map((item) => {
+    const edit = Object.hasOwn(draft.edits, item.key) ? draft.edits[item.key] : null
+    return edit !== null && edit.key === item.key && isClientItem(edit) ? edit : item
+  })
+  const added = draft.added.filter((item) => isClientItem(item) && !serverKeys.has(item.key))
   return [...merged, ...added]
     .map((item, index) => ({ item, index }))
     .sort((a, b) => {
