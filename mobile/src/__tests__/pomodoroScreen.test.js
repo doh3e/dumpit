@@ -7,19 +7,36 @@ let mockTheme;
 let mockClock;
 let mockSheetProps;
 let mockStoreSession = null;
+let mockParams = {};
+const mockSetParams = jest.fn();
+const mockPresentSettings = jest.fn();
+const mockPresentPicker = jest.fn();
 
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (e, f) => f }));
 jest.mock('../a11y/announce', () => ({ announce: jest.fn() }));
 jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ error: jest.fn(), show: jest.fn() }) }));
-jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useFocusEffect: jest.fn() }));
+jest.mock('expo-router', () => ({
+  router: { back: jest.fn(), setParams: (...a) => mockSetParams(...a) },
+  useFocusEffect: jest.fn(),
+  useLocalSearchParams: () => mockParams,
+}));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
 jest.mock('../components/pomodoro/PomodoroSettingsSheet', () => ({
-  PomodoroSettingsSheet: (props) => { mockSheetProps = props; return null; },
+  PomodoroSettingsSheet: require('react').forwardRef((props, ref) => {
+    mockSheetProps = props;
+    require('react').useImperativeHandle(ref, () => ({ present: mockPresentSettings, dismiss: jest.fn() }));
+    return null;
+  }),
 }));
 jest.mock('../widget/mirror', () => ({ mirrorPomodoroIdle: jest.fn() }));
-jest.mock('../components/pomodoro/TaskPickerSheet', () => ({ TaskPickerSheet: () => null }));
+jest.mock('../components/pomodoro/TaskPickerSheet', () => ({
+  TaskPickerSheet: require('react').forwardRef((props, ref) => {
+    require('react').useImperativeHandle(ref, () => ({ present: mockPresentPicker, dismiss: jest.fn() }));
+    return null;
+  }),
+}));
 jest.mock('../pomodoro/notifications', () => ({
   checkExactAlarm: jest.fn(), openAlarmSettings: jest.fn(), requestNotificationPermission: jest.fn(),
 }));
@@ -74,6 +91,7 @@ beforeEach(() => {
   setTheme();
   mockClock = { session: null, now: NOW };
   mockStoreSession = null;
+  mockParams = {};
   jest.clearAllMocks();
 });
 
@@ -155,5 +173,45 @@ describe('뽀모도로 설정 적용 미러', () => {
     await act(async () => mockSheetProps.onApply({ ...DEFAULT_SETTINGS, focusMin: 50 }));
     expect(mirrorPomodoroIdle).not.toHaveBeenCalled();
     await act(async () => tree.unmount());
+  });
+});
+
+describe('위젯 딥링크 시트 파라미터', () => {
+  it('sheet=settings, 세션 없음: 설정 시트를 한 번 열고 파라미터를 지운다', async () => {
+    mockParams = { sheet: 'settings' };
+    await render();
+    expect(mockPresentSettings).toHaveBeenCalledTimes(1);
+    expect(mockPresentPicker).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
+  });
+
+  it('sheet=task: 고르기 시트를 연다', async () => {
+    mockParams = { sheet: 'task' };
+    await render();
+    expect(mockPresentPicker).toHaveBeenCalledTimes(1);
+    expect(mockPresentSettings).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
+  });
+
+  it('세션이 있으면 열지 않고 지운다', async () => {
+    mockParams = { sheet: 'task' };
+    mockClock = { session: session(), now: NOW };
+    await render();
+    expect(mockPresentPicker).not.toHaveBeenCalled();
+    expect(mockPresentSettings).not.toHaveBeenCalled();
+    expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
+  });
+
+  it('모르는 값은 열지 않는다', async () => {
+    mockParams = { sheet: 'evil' };
+    await render();
+    expect(mockPresentPicker).not.toHaveBeenCalled();
+    expect(mockPresentSettings).not.toHaveBeenCalled();
+  });
+
+  it('파라미터가 없으면 아무것도 하지 않는다', async () => {
+    await render();
+    expect(mockPresentPicker).not.toHaveBeenCalled();
+    expect(mockSetParams).not.toHaveBeenCalled();
   });
 });
