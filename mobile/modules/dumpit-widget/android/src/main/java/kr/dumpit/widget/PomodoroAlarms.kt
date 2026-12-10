@@ -12,11 +12,15 @@ import android.os.Build
 // 그 밖의 1분 틱은 깨우지 않는다 — 화면이 꺼지면 미뤄졌다가 켜질 때 한 번 와서 현재 상태로 다시 그린다.
 internal data class WidgetTick(val atMs: Long, val wakeup: Boolean)
 
-/** 일시정지·완료·페이즈 없음이면 null. 1분 틱은 현재 페이즈 시작에 맞춘다. */
-internal fun nextWidgetTick(snapshot: PomodoroSnapshot?, nowMs: Long): WidgetTick? {
+/**
+ * 일시정지·완료·페이즈 없음이면 null. 1분 틱은 현재 페이즈 시작에 맞춘다.
+ * minuteTicks는 뽀모도로 위젯이 홈에 있을 때만 참이다 — 오늘 위젯만 있으면 분마다 바뀌는 것이 없어 페이즈 경계(집중 ↔ 히어로 전환)만 깨운다.
+ */
+internal fun nextWidgetTick(snapshot: PomodoroSnapshot?, nowMs: Long, minuteTicks: Boolean): WidgetTick? {
     if (snapshot == null || snapshot.pausedAt != null || snapshot.effectivelyDone(nowMs)) return null
     val boundary = snapshot.phases.map { it.endsAt }.filter { it > nowMs }.minOrNull() ?: return null
     val phase = snapshot.currentPhase(nowMs) ?: return null
+    if (!minuteTicks) return WidgetTick(boundary, true)
     val minute = phase.startsAt + ((nowMs - phase.startsAt) / 60_000L + 1) * 60_000L
     return if (minute < boundary) WidgetTick(minute, false) else WidgetTick(boundary, true)
 }
@@ -45,7 +49,7 @@ object PomodoroAlarms {
 
         val snap = PomodoroSnapshot.from(WidgetStore.read(context, WidgetStore.KEY_POMODORO)) ?: return
         val now = System.currentTimeMillis()
-        val tick = nextWidgetTick(snap, now) ?: return
+        val tick = nextWidgetTick(snap, now, minuteTicks = widgetIds.isNotEmpty()) ?: return
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
         when {
             tick.wakeup && exact -> am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, tick.atMs, pi)
