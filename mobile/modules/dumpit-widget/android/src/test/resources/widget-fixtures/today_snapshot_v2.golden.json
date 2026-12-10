@@ -1,0 +1,91 @@
+{
+  "v": 2,
+  "updatedAt": 0,
+  "loggedIn": true,
+  "startHour": 9,
+  "endHour": 22,
+  "suggestedId": "t-slide",
+  "tasks": [
+    {
+      "taskId": "t-late",
+      "title": "어제 보고서",
+      "deadline": "2026-12-09T18:00",
+      "done": false,
+      "category": "work",
+      "hero": true,
+      "next": true
+    },
+    {
+      "taskId": "t-slide",
+      "title": "발표 자료 만들기",
+      "deadline": "2026-12-10T17:00",
+      "done": false,
+      "category": "work",
+      "hero": true,
+      "next": true
+    },
+    {
+      "taskId": "t-gym",
+      "title": "헬스장 가기",
+      "deadline": "2026-12-10T19:00",
+      "done": false,
+      "category": "health",
+      "hero": true,
+      "next": true
+    },
+    {
+      "taskId": "t-book",
+      "title": "도서관 책 반납",
+      "deadline": "2026-12-10T21:00",
+      "done": false,
+      "category": "study",
+      "hero": true,
+      "next": true
+    },
+    {
+      "taskId": "t-bad",
+      "title": "마감이 이상한 일",
+      "deadline": null,
+      "done": false,
+      "category": "hobby",
+      "hero": true,
+      "next": false
+    },
+    {
+      "taskId": "t-meet",
+      "title": "팀 회의 준비",
+      "deadline": "2026-12-10T10:00",
+      "done": true,
+      "category": "work",
+      "hero": false,
+      "next": false
+    },
+    {
+      "taskId": "t-lunch",
+      "title": "점심 약속 장소 예약",
+      "deadline": "2026-12-10T12:30",
+      "done": true,
+      "category": "appointment",
+      "hero": false,
+      "next": false
+    },
+    {
+      "taskId": "t-focus",
+      "title": "주간 회의록 정리",
+      "deadline": null,
+      "done": false,
+      "category": "chore",
+      "hero": false,
+      "next": false
+    },
+    {
+      "taskId": "t-tmr",
+      "title": "내일 팀 회의",
+      "deadline": "2026-12-11T10:00",
+      "done": false,
+      "category": "work",
+      "hero": false,
+      "next": true
+    }
+  ]
+}

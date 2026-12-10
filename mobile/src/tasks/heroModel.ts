@@ -14,7 +14,7 @@ export type HeroModel = {
 
 /**
  * 오늘 묶음 = 취소가 아니고 마감이 now와 같은 날인 태스크. 하루 완주 판정의 기준이라 한 곳에서만 계산한다.
- * 오늘 묶음 규칙은 src/widget/mirror.ts todayTasks와 같아야 한다(mirror는 내부 인라인이라 재사용할 수 없다).
+ * 히어로·오늘 묶음 규칙은 위젯 `TodayModel.kt`와 같아야 한다.
  */
 export function todayGroup(tasks: TaskResponse[] | null | undefined, now: Date): TaskResponse[] {
   return (tasks ?? []).filter((t) => {

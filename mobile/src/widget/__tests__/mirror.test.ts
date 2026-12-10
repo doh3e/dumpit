@@ -1,8 +1,12 @@
-import { buildHeroMirror, buildPomodoroMirror, mirrorPomodoro, buildThemeMirror, clearWidgetMirrors } from '../mirror';
+import {
+  buildPomodoroMirror, buildThemeMirror, buildTodayMirror, clearWidgetMirrors, mirrorPomodoro, mirrorToday,
+  WIDGET_UPCOMING_LIMIT, type WidgetTask,
+} from '../mirror';
 import { widgetNative } from '../native';
 import { loadSettings } from '../../pomodoro/persistence';
 import { pause, resume, type Session } from '../../pomodoro/engine';
-import type { PlanningResponse } from '../../api/types';
+import type { PlanningResponse, UserSettings } from '../../api/types';
+import { updateTaskInPlanning } from '../../tasks/planningCache';
 
 jest.mock('../native', () => ({
   widgetNative: {
@@ -131,46 +135,152 @@ describe('buildPomodoroMirror', () => {
   });
 });
 
-// isToday()는 LOCAL 날짜로 비교하므로(dates.ts) 픽스처도 로컬 필드로 조립한다.
-// toISOString()은 UTC 변환이라 KST 자정~09시엔 날짜가 하루 밀려 todayTotal 계산이 깨진다.
-const today = new Date();
-const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-const iso = (h: number) => `${localDate}T${String(h).padStart(2, '0')}:00:00`;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { readFileSync } = require('fs');
+// tsconfig types가 jest뿐이라 Node 전역이 선언돼 있지 않다 — cwd에 기대지 않으려고 __dirname을 쓴다
+declare const __dirname: string;
 
-function makePlanning(): PlanningResponse {
-  return {
-    now: iso(9), availableFocusMinutes: 60,
-    tasks: [
-      { taskId: 'a', title: '히어로', status: 'TODO', deadline: iso(18) } as any,
-      { taskId: 'b', title: '완료됨', status: 'DONE', deadline: iso(12) } as any,
-      { taskId: 'c', title: '취소됨', status: 'CANCELLED', deadline: iso(13) } as any,
-    ],
-    nowSuggestion: { type: 'OPEN_SLOT', title: '집중 타임', message: '몰입!', task: { taskId: 'a', title: '히어로', status: 'TODO', deadline: iso(18) } as any, focusMinutes: 25 },
-    focusRecommendations: [
-      { task: { taskId: 'q1', title: '다음1' } as any, score: 1, bucket: 'TODAY', reasons: [] },
-      { task: { taskId: 'q2', title: '다음2' } as any, score: 1, bucket: 'LATER', reasons: [] },
-    ],
-    sections: { overdue: [], today: [], tomorrow: [], next7Days: [], later: [], someday: [], recentDone: [] },
-  };
+// 위젯 Kotlin 테스트(TodaySnapshotBuilderTest)도 같은 두 파일을 읽는다 — 골든은 손으로 고치지 않는다
+const FIXTURES = `${__dirname}/../../../modules/dumpit-widget/android/src/test/resources/widget-fixtures`;
+const readFixture = (name: string) => JSON.parse(readFileSync(`${FIXTURES}/${name}`, 'utf8'));
+const fixturePlanning = (): PlanningResponse => readFixture('planning.json');
+
+// 마감은 기기 로컬 벽시계로 읽으므로 now도 로컬 필드로 만든다(시간대가 달라도 같은 결과)
+const FIXTURE_NOW = new Date(2026, 11, 10, 14, 20);
+
+type Snapshot = {
+  v: number; updatedAt: number; loggedIn: boolean; startHour: number; endHour: number;
+  suggestedId: string | null; tasks: WidgetTask[];
+};
+
+function snapshot(
+  data: PlanningResponse = fixturePlanning(),
+  opts: Partial<Parameters<typeof buildTodayMirror>[1]> = {},
+): Snapshot {
+  return JSON.parse(buildTodayMirror(data, { now: FIXTURE_NOW, startHour: 9, endHour: 22, focusTaskId: 't-focus', ...opts }));
 }
+const ids = (s: Snapshot) => s.tasks.map((t) => t.taskId);
+const taskOf = (s: Snapshot, id: string) => s.tasks.find((t) => t.taskId === id);
+const sectionTask = (data: PlanningResponse, id: string) =>
+  Object.values(data.sections).flat().find((t) => t.taskId === id)!;
+const lastSent = () => JSON.parse((widgetNative!.mirrorTodayTasks as jest.Mock).mock.calls.at(-1)![0]);
 
-test('buildHeroMirror가 히어로·큐·진행률을 담는다', () => {
-  const s = JSON.parse(buildHeroMirror(makePlanning(), 1234));
-  expect(s.updatedAt).toBe(1234);
-  expect(s.hero).toMatchObject({ taskId: 'a', title: '히어로' });
-  expect(s.hero.deadlineLabel).toContain('마감');
-  expect(s.todayDone).toBe(1);
-  expect(s.todayTotal).toBe(2);      // CANCELLED 제외
-  expect(s.allDone).toBe(false);
-  expect(s.queue).toHaveLength(2);
-  expect(s.queue[0]).toEqual({ taskId: 'q1', title: '다음1', bucket: 'TODAY', done: false });
+describe('buildTodayMirror', () => {
+  it('골든 픽스처와 같다', () => {
+    const s = snapshot();
+    expect(s.updatedAt).toBe(FIXTURE_NOW.getTime());
+    expect({ ...s, updatedAt: 0 }).toEqual(readFixture('today_snapshot_v2.golden.json'));
+  });
+
+  it('취소는 어디에도 없다', () => {
+    const data = fixturePlanning();
+    const cancelled = sectionTask(data, 't-cancel');
+    data.nowSuggestion.task = cancelled;
+    data.sections.tomorrow.push(cancelled);
+    expect(ids(snapshot(data, { focusTaskId: 't-cancel' }))).not.toContain('t-cancel');
+  });
+
+  it('마감 지남·오늘 칸만 hero, 내일 칸은 next만', () => {
+    const s = snapshot();
+    expect(s.tasks.filter((t) => t.hero).map((t) => t.taskId)).toEqual(['t-late', 't-slide', 't-gym', 't-book', 't-bad']);
+    expect(taskOf(s, 't-tmr')).toMatchObject({ hero: false, next: true });
+  });
+
+  it('오늘 끝낸 일은 data.tasks에서 done으로 들어온다', () => {
+    const data = fixturePlanning();
+    data.sections.recentDone = [];
+    const s = snapshot(data);
+    expect(taskOf(s, 't-meet')).toMatchObject({ done: true, hero: false, next: false });
+    expect(taskOf(s, 't-lunch')).toMatchObject({ done: true, hero: false, next: false });
+  });
+
+  it('추천은 data.tasks 최신본을 따른다', () => {
+    const data = updateTaskInPlanning(fixturePlanning(), 't-slide', { status: 'DONE' });
+    expect(data.nowSuggestion.task?.status).toBe('IN_PROGRESS');
+    const s = snapshot(data);
+    expect(s.suggestedId).toBe('t-slide');
+    expect(taskOf(s, 't-slide')).toMatchObject({ done: true });
+
+    const someday = fixturePlanning();
+    someday.nowSuggestion.task = sectionTask(someday, 't-focus');
+    const renamed = updateTaskInPlanning(someday, 't-focus', { title: '회의록 정리 끝', status: 'DONE' });
+    const t = taskOf(snapshot(renamed, { focusTaskId: null }), 't-focus');
+    expect(t).toMatchObject({ title: '회의록 정리 끝', done: true });
+  });
+
+  it('추천이 data.tasks에 없으면 추천 원본을 쓴다', () => {
+    const data = fixturePlanning();
+    data.nowSuggestion.task = { ...sectionTask(data, 't-focus'), taskId: 't-only-suggested', title: '추천에만 있는 일' };
+    const s = snapshot(data);
+    expect(s.suggestedId).toBe('t-only-suggested');
+    expect(taskOf(s, 't-only-suggested')).toMatchObject({ title: '추천에만 있는 일', hero: false, next: false });
+  });
+
+  it('칸에 없는 집중 할 일도 들어온다', () => {
+    expect(taskOf(snapshot(), 't-focus')).toEqual({
+      taskId: 't-focus', title: '주간 회의록 정리', deadline: null, done: false, category: 'chore', hero: false, next: false,
+    });
+    expect(ids(snapshot(undefined, { focusTaskId: null }))).not.toContain('t-focus');
+    expect(ids(snapshot(undefined, { focusTaskId: 't-missing' }))).not.toContain('t-missing');
+  });
+
+  it('다음 일은 마감순 5개까지', () => {
+    const data = fixturePlanning();
+    const extra = (taskId: string, deadline: string) => ({ ...sectionTask(data, 't-gym'), taskId, title: taskId, deadline });
+    // 칸 순서가 마감순과 다르다 — 칸 순서로 자르면 t-night가, 마감순이면 t-early가 들어간다
+    data.sections.today.unshift(extra('t-night', '2026-12-10T23:00:00'));
+    data.sections.today.push(extra('t-early', '2026-12-10T15:30:00'));
+    const s = snapshot(data);
+    expect(WIDGET_UPCOMING_LIMIT).toBe(5);
+    expect(s.tasks.filter((t) => t.next).map((t) => t.taskId)).toEqual(['t-late', 't-slide', 't-gym', 't-book', 't-early']);
+    expect(taskOf(s, 't-night')).toMatchObject({ hero: true, next: false });
+    expect(ids(s)).not.toContain('t-tmr');
+  });
+
+  it('마감 정규화 — 문자열·Jackson 배열은 "YYYY-MM-DDTHH:mm", 못 읽으면 null', () => {
+    const s = snapshot();
+    expect(taskOf(s, 't-late')!.deadline).toBe('2026-12-09T18:00');
+    expect(taskOf(s, 't-lunch')!.deadline).toBe('2026-12-10T12:30');
+    expect(taskOf(s, 't-bad')!.deadline).toBeNull();
+  });
+
+  it('활동시간 22~2는 9~22', () => {
+    expect(snapshot(undefined, { startHour: 22, endHour: 2 })).toMatchObject({ startHour: 9, endHour: 22 });
+    expect(snapshot(undefined, { startHour: 7, endHour: 23 })).toMatchObject({ startHour: 7, endHour: 23 });
+  });
+
+  it('분류는 catKey, 모르면 other', () => {
+    const data = fixturePlanning();
+    (sectionTask(data, 't-gym') as { category: unknown }).category = 'SPACE';
+    (sectionTask(data, 't-book') as { category: unknown }).category = null;
+    const s = snapshot(data);
+    expect(taskOf(s, 't-lunch')!.category).toBe('appointment');
+    expect(taskOf(s, 't-bad')!.category).toBe('hobby');
+    expect(taskOf(s, 't-gym')!.category).toBe('other');
+    expect(taskOf(s, 't-book')!.category).toBe('other');
+  });
+});
+
+describe('mirrorToday', () => {
+  it('settings 없음 9~22', async () => {
+    await mirrorToday(fixturePlanning(), undefined, null);
+    expect(lastSent()).toMatchObject({ v: 2, loggedIn: true, startHour: 9, endHour: 22 });
+    expect(ids(lastSent())).not.toContain('t-focus');
+  });
+
+  it('설정 활동시간과 집중 할 일 id를 넘긴다', async () => {
+    const settings = { routineStartHour: 7, routineEndHour: 23 } as UserSettings;
+    await mirrorToday(fixturePlanning(), settings, 't-focus');
+    expect(lastSent()).toMatchObject({ startHour: 7, endHour: 23 });
+    expect(ids(lastSent())).toContain('t-focus');
+  });
 });
 
 describe('clearWidgetMirrors', () => {
-  it('로그아웃 형태로 히어로 미러를 비운다', async () => {
+  it('로그아웃 스냅샷 — v2 빈 목록, 활동시간 9~22', async () => {
     await clearWidgetMirrors();
     expect(widgetNative!.mirrorTodayTasks).toHaveBeenCalledWith(
-      JSON.stringify({ updatedAt: 0, loggedIn: false, allDone: false, todayDone: 0, todayTotal: 0, hero: null, suggestion: null, queue: [] }),
+      JSON.stringify({ v: 2, updatedAt: 0, loggedIn: false, startHour: 9, endHour: 22, suggestedId: null, tasks: [] }),
     );
     expect(widgetNative!.mirrorPomodoro).toHaveBeenCalledWith(null);
   });

@@ -2,9 +2,14 @@ import { widgetNative } from './native';
 import { API_BASE_URL } from '../api/client';
 import { deriveState, phasesFrom, phaseProgress, type PomodoroSettings, type Session } from '../pomodoro/engine';
 import { loadSettings } from '../pomodoro/persistence';
-import type { PlanningResponse } from '../api/types';
-import { formatDeadline, formatTime, isToday } from '../tasks/dates';
-import { buildHeroQueue } from '../tasks/heroQueue';
+import type { PlanningResponse, TaskResponse, UserSettings } from '../api/types';
+import type { PixelCatKey } from '../assets/pixel/icons.generated';
+import { CATEGORIES } from '../tasks/constants';
+import { parseDate, toLocalDateTimeString } from '../tasks/dates';
+import { sortByDeadline } from '../tasks/grouping';
+import { todayGroup } from '../tasks/heroModel';
+import { activeHours, DEFAULT_END_HOUR, DEFAULT_START_HOUR } from '../tasks/orbit';
+import { isOpen } from '../tasks/taskTabs';
 import { skinKey } from '../theme/skins';
 import type { ThemeMode } from '../theme/context';
 import type { Equipments } from '../theme/compose';
@@ -57,39 +62,98 @@ export async function mirrorPomodoroIdle(settings: PomodoroSettings): Promise<vo
 }
 
 /**
- * 홈 히어로 카드(NowHeroCard)를 그대로 미러링한다 — 오늘 진행률·지금 할 일·다음 제안·대기열.
- * todayDone/Total/allDone 계산은 app/(tabs)/index.tsx와 동일한 규칙(오늘 마감 + CANCELLED 제외)을 따른다.
+ * hero: 마감 지남·오늘 칸(추천이 비었을 때 히어로 후보). next: 다음 줄 후보(마감순 앞 WIDGET_UPCOMING_LIMIT개).
+ * 히어로·궤도·행은 위젯이 그릴 때 이 목록으로 계산한다(집중 전환·자정을 그리는 시각 기준으로).
  */
-export function buildHeroMirror(data: PlanningResponse, now: number): string {
-  const todayTasks = (data.tasks ?? []).filter((t) => isToday(t.deadline) && t.status !== 'CANCELLED');
-  const done = todayTasks.filter((t) => t.status === 'DONE').length;
-  const allDone = todayTasks.length > 0 && done === todayTasks.length;
-  const task = allDone ? null : data.nowSuggestion?.task ?? null;
+export type WidgetTask = {
+  taskId: string;
+  title: string;
+  deadline: string | null;
+  done: boolean;
+  category: PixelCatKey;
+  hero: boolean;
+  next: boolean;
+};
+
+export const WIDGET_UPCOMING_LIMIT = 5;
+
+const HERO_SECTIONS = ['overdue', 'today'] as const;
+const UPCOMING_SECTIONS = ['overdue', 'today', 'tomorrow', 'next7Days', 'later'] as const;
+
+/** 서버가 Jackson 배열로 보내도 문자열로 맞춘다. 못 읽는 마감은 마감 없음으로 보낸다 */
+function widgetDeadline(value: TaskResponse['deadline'] | number[]): string | null {
+  const date = parseDate(value);
+  return date ? toLocalDateTimeString(date) : null;
+}
+
+function widgetCategory(value: string | null | undefined): PixelCatKey {
+  return CATEGORIES.find((c) => c.value === value)?.catKey ?? 'other';
+}
+
+/**
+ * 오늘 할 일 위젯 스냅샷 v2.
+ * 모으는 규칙은 위젯 TodaySnapshot.kt buildTodaySnapshot과 같아야 한다 — 골든 픽스처
+ * (modules/dumpit-widget/android/src/test/resources/widget-fixtures)가 둘을 묶는다.
+ */
+export function buildTodayMirror(
+  data: PlanningResponse,
+  opts: { now: Date; startHour?: number | null; endHour?: number | null; focusTaskId?: string | null },
+): string {
+  const { now, focusTaskId } = opts;
+  const tasks = data.tasks ?? [];
+  const sections = data.sections;
+  const collected = new Map<string, WidgetTask>();
+  const add = (task: TaskResponse | null | undefined, hero: boolean, next = false) => {
+    if (!task || task.status === 'CANCELLED') return;
+    const seen = collected.get(task.taskId);
+    if (seen) {
+      seen.next = seen.next || next;
+      return;
+    }
+    collected.set(task.taskId, {
+      taskId: task.taskId,
+      title: task.title,
+      deadline: widgetDeadline(task.deadline),
+      done: task.status === 'DONE',
+      category: widgetCategory(task.category),
+      hero,
+      next,
+    });
+  };
+
+  HERO_SECTIONS.forEach((key) => sections?.[key]?.forEach((t) => add(t, true)));
+  todayGroup(tasks, now).forEach((t) => add(t, false));
+  const suggested = data.nowSuggestion?.task ?? null;
+  // 낙관 갱신은 planning.tasks에만 반영되므로 추천 원본 대신 같은 id의 최신본을 쓴다(heroModel과 같은 규칙)
+  add(suggested ? tasks.find((t) => t.taskId === suggested.taskId) ?? suggested : null, false);
+  if (focusTaskId != null) add(tasks.find((t) => t.taskId === focusTaskId), false);
+  const upcoming = UPCOMING_SECTIONS.flatMap((key) => sections?.[key] ?? [])
+    .filter((t) => isOpen(t) && parseDate(t.deadline) != null);
+  sortByDeadline(upcoming).slice(0, WIDGET_UPCOMING_LIMIT).forEach((t) => add(t, false, true));
+
+  const hours = activeHours(opts.startHour, opts.endHour);
   return JSON.stringify({
-    updatedAt: now,
+    v: 2,
+    updatedAt: now.getTime(),
     loggedIn: true,
-    allDone,
-    todayDone: done,
-    todayTotal: todayTasks.length,
-    hero: task ? {
-      taskId: task.taskId, title: task.title,
-      deadlineLabel: task.deadline
-        ? (isToday(task.deadline) ? `${formatTime(task.deadline)} 마감` : `${formatDeadline(task.deadline)} 마감`)
-        : null,
-    } : null,
-    suggestion: {
-      title: data.nowSuggestion?.title ?? '지금은 비어 있는 시간이에요.',
-      message: data.nowSuggestion?.message ?? '가벼운 일부터 하나 시작해볼까요?',
-    },
-    // 추천 원본이 아니라 웹 패리티 큐(buildHeroQueue) — 히어로 태스크가 큐에 중복 등장하지 않는다.
-    queue: buildHeroQueue(data, task?.taskId ?? null).map((r) => ({
-      taskId: r.task.taskId, title: r.task.title, bucket: r.bucket, done: false,
-    })),
+    startHour: hours.start,
+    endHour: hours.end,
+    suggestedId: suggested?.taskId ?? null,
+    tasks: [...collected.values()],
   });
 }
 
-export async function mirrorHero(data: PlanningResponse): Promise<void> {
-  await widgetNative?.mirrorTodayTasks(buildHeroMirror(data, Date.now()));
+export async function mirrorToday(
+  data: PlanningResponse,
+  settings: UserSettings | undefined,
+  focusTaskId: string | null,
+): Promise<void> {
+  await widgetNative?.mirrorTodayTasks(buildTodayMirror(data, {
+    now: new Date(),
+    startHour: settings?.routineStartHour,
+    endHour: settings?.routineEndHour,
+    focusTaskId,
+  }));
 }
 
 /** PLANET 코드는 스킨 7종 목록에 없으므로 skinKey를 못 쓴다 — 접미사만 딴다 */
@@ -118,8 +182,8 @@ export async function mirrorTheme(mode: ThemeMode, equipments: Equipments, highC
  */
 export async function clearWidgetMirrors(): Promise<void> {
   await widgetNative?.mirrorTodayTasks(JSON.stringify({
-    updatedAt: 0, loggedIn: false, allDone: false, todayDone: 0, todayTotal: 0,
-    hero: null, suggestion: null, queue: [],
+    v: 2, updatedAt: 0, loggedIn: false, startHour: DEFAULT_START_HOUR, endHour: DEFAULT_END_HOUR,
+    suggestedId: null, tasks: [],
   }));
   await widgetNative?.mirrorPomodoro(null);
   // 장착 스킨 유출 방지(다음 계정에 이전 테마가 보이면 안 됨) — mode는 기기 설정값이라 초기화와 무관하므로 system 고정
