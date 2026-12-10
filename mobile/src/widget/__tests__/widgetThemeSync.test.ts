@@ -5,7 +5,10 @@ import { highContrast, palettes } from '../../theme/tokens';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { readFileSync } = require('fs');
 
-const WIDGET_THEME_KT = `${process.cwd()}/modules/dumpit-widget/android/src/main/java/kr/dumpit/widget/WidgetTheme.kt`;
+// tsconfig types가 jest뿐이라 Node 전역이 선언돼 있지 않다 — cwd에 기대지 않으려고 __dirname을 쓴다
+declare const __dirname: string;
+
+const WIDGET_THEME_KT = `${__dirname}/../../../modules/dumpit-widget/android/src/main/java/kr/dumpit/widget/WidgetTheme.kt`;
 
 /** WPalette에서 파생 토큰(pxLine·pxDot·accentDrop)을 뺀 필드 — 위젯에 없는 키(subOnChip 등)는 비교하지 않는다 */
 const WIDGET_FIELDS = [

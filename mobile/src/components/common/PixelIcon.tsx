@@ -25,7 +25,6 @@ const ICONS = {
   document: require('../../../assets/icons/ui_document.png'),
   lock: require('../../../assets/icons/ui_lock.png'),
   token: require('../../../assets/icons/ui_token.png'),
-  // 위젯 컬러 토마토 스프라이트 1프레임 재사용 (128×128, w_i_tomato_c_f1)
   tomato: require('../../../assets/icons/ui_tomato.png'),
   moon: require('../../../assets/icons/ui_moon.png'),
   calendar: require('../../../assets/icons/ui_calendar.png'),

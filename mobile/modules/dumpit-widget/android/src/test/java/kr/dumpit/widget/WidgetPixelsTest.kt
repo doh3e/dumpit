@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class WidgetPixelsTest {
     @Test
@@ -99,6 +100,19 @@ class WidgetPixelsTest {
         names.forEach { name ->
             assertTrue(name, resourceFile("src/main/res/drawable-nodpi/$name.png") != null)
         }
+    }
+
+    // 위젯 그림은 이름으로 찾는다(getIdentifier) — R8 리소스 축소가 지우지 않게 keep 규칙이 w_ 접두사 전부를 붙잡는다
+    @Test
+    fun `R8 keep 규칙은 w_ 그림을 모두 붙잡고 drawable-nodpi 파일은 모두 w_로 시작한다`() {
+        val keep = requireNotNull(resourceFile("src/main/res/raw/keep_dumpit_widget.xml"))
+        val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(keep).documentElement
+        assertTrue(root.getAttribute("tools:keep").split(',').map(String::trim).contains("@drawable/w_*"))
+
+        val nodpi = requireNotNull(resourceFile("src/main/res/drawable-nodpi/w_g_30.png")).parentFile
+        val files = nodpi.listFiles().orEmpty().filter(File::isFile)
+        assertTrue(files.isNotEmpty())
+        assertEquals(emptyList<String>(), files.map(File::getName).filterNot { it.startsWith("w_") })
     }
 
     @Test
