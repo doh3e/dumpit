@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 
 const DOCS = [
-  { key: 'terms', to: '/terms', label: '서비스 이용약관' },
+  { key: 'terms', to: '/terms', label: '이용약관' },
   { key: 'privacy', to: '/privacy', label: '개인정보처리방침' },
-  { key: 'deletion', to: '/account-deletion', label: '계정 삭제 안내' },
+  { key: 'deletion', to: '/account-deletion', label: '계정 삭제' },
 ]
 
 export const BulletList = ({ items }) => (
