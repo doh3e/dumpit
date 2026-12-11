@@ -48,7 +48,7 @@ export function heroModel(planning: PlanningResponse, focusTaskId: string | null
   return {
     state,
     task,
-    dueText: task?.deadline ? rowDueText(task, now) : null,
+    dueText: task && deadline ? rowDueText(task, now) : null,
     overdue: deadline != null && deadline < now,
     description: firstLine(task?.description),
     nextText: nextTaskText(planning.sections, now, state === 'task' ? task : null),

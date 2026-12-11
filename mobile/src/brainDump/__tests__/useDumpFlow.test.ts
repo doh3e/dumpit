@@ -815,6 +815,7 @@ describe('복원', () => {
     respond('get', fail(status, { code }));
     const { result } = await mount();
     expect(result.current.state.phase).toBe('input');
+    expect(result.current.state.restoreNotice).toBe('정리 결과를 찾을 수 없어요. 새로 적어 주세요.');
     expect(await storedDraft()).toBeNull();
   });
 
@@ -823,6 +824,7 @@ describe('복원', () => {
     respond('get', reject({ code: 'ERR_NETWORK' }));
     const { result } = await mount();
     expect(result.current.state.phase).toBe('input');
+    expect(result.current.state.restoreNotice).toBe('정리 결과를 불러오지 못했어요. 잠시 후 다시 열어 주세요.');
     expect(await storedDraft()).not.toBeNull();
   });
 

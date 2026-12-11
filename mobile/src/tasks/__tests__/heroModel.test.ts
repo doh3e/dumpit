@@ -71,15 +71,24 @@ describe('heroModel', () => {
     expect(heroModel(planning({ tasks: [tomorrow], suggestion: tomorrow }), null, NOW)).toMatchObject({ overdue: false, dueText: '내일 09:00' });
   });
 
-  it('마감 글자는 목록 행과 같은 rowDueText — 오늘은 HH:MM, 파싱 못 한 마감도 행과 같이 언젠가', () => {
+  it('마감 글자는 목록 행과 같은 rowDueText — 오늘은 HH:MM', () => {
     const deadlines = ['2026-12-09T18:30:00', '2026-12-09T09:00:00', '2026-12-08T09:00:00', '2026-12-10T09:00:00',
-      '2026-12-15T12:00:00', 'not-a-date'];
+      '2026-12-15T12:00:00'];
     for (const deadline of deadlines) {
       const s = t(1, { deadline });
       const { dueText } = heroModel(planning({ tasks: [s], suggestion: s }), null, NOW);
       expect([deadline, dueText]).toEqual([deadline, rowDueText(s, NOW)]);
     }
     expect(rowDueText(t(1, { deadline: '2026-12-09T18:30:00' }), NOW)).toBe('18:30');
+  });
+
+  it('마감을 해석하지 못하면 dueText는 null이고 마감 없음과 같다', () => {
+    const bad = t(1, { deadline: 'not-a-date' });
+    const m = heroModel(planning({ tasks: [bad], suggestion: bad }), null, NOW);
+    expect(m.dueText).toBeNull();
+    expect(m.overdue).toBe(false);
+    const none = t(2);
+    expect(heroModel(planning({ tasks: [none], suggestion: none }), null, NOW).dueText).toBeNull();
   });
 
   it('낙관 갱신으로 제안이 DONE이 되면 planning.tasks의 최신본을 따른다(완주)', () => {

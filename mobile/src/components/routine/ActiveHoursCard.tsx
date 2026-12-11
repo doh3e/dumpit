@@ -28,7 +28,7 @@ export function ActiveHoursCard() {
   const settings = useUserSettings();
   const save = useSaveSettings();
   const sheet = useRef<BottomSheetModal>(null);
-  const { headingRef, onChange } = useSheetFocus();
+  const { headingRef, onChange } = useSheetFocus(() => sheet.current?.dismiss());
 
   const serverBaseline = settings.data
     ? { start: settings.data.routineStartHour, end: settings.data.routineEndHour }

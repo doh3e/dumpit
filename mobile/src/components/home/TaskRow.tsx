@@ -31,7 +31,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
   const { colors, fonts } = useTheme();
   const [pressed, setPressed] = useState(false);
   const done = task.status === 'DONE';
-  const inProgress = !done && task.status === 'IN_PROGRESS';
+  const inProgress = !done && !overdue && task.status === 'IN_PROGRESS';
   const category = getCategory(task.category);
   // 레거시 category=ROUTINE 태스크는 카테고리 이름이 이미 '루틴'이다
   const routine = !!task.routineId && task.category !== 'ROUTINE';

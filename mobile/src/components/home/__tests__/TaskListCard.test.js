@@ -322,7 +322,24 @@ describe('할 일 목록', () => {
     act(() => tree.unmount());
   });
 
-  it('360dp 전날 마감 행 — 마감 지남·진행 중·루틴·코인 +n은 줄지 않고 카테고리·분 글자만 준다', async () => {
+  it('마감 지난 행은 진행 중 상태여도 진행 중을 meta와 접근성 라벨에서 뺀다', async () => {
+    const current = task({ taskId: 'r7', title: '밀린 일', category: 'WORK', status: 'IN_PROGRESS', deadline: at(9, 0, 8) });
+    const overdueTree = await renderRow({ task: current, overdue: true });
+    const [overdueBody] = bodies(overdueTree.root);
+    expect(texts(byTestID(overdueBody, 'task-meta'))).toContain('마감 지남');
+    expect(texts(byTestID(overdueBody, 'task-meta'))).not.toContain('진행 중');
+    expect(overdueBody.props.accessibilityLabel).not.toContain('진행 중');
+    expect(overdueBody.props.accessibilityLabel).toContain('마감 지남');
+    act(() => overdueTree.unmount());
+
+    const liveTree = await renderRow({ task: current, overdue: false });
+    const [liveBody] = bodies(liveTree.root);
+    expect(texts(byTestID(liveBody, 'task-meta'))).toContain('진행 중');
+    expect(liveBody.props.accessibilityLabel).toContain('진행 중');
+    act(() => liveTree.unmount());
+  });
+
+  it('360dp 전날 마감 행 — 마감 지남·루틴·코인 +n은 줄지 않고 카테고리·분 글자만 준다', async () => {
     const shrinkOf = (node) => flat(node).flexShrink ?? 0;
     const current = task({
       taskId: 'r8', title: '어제 끝냈어야 할 보고서', category: 'WORK', routineId: 'rt1', status: 'IN_PROGRESS',
@@ -331,11 +348,11 @@ describe('할 일 목록', () => {
     const tree = await renderRow({ task: current, overdue: true });
     const [body] = bodies(tree.root);
     const meta = byTestID(body, 'task-meta');
-    expect(texts(meta)).toEqual(['업무', '·', '루틴', '·', '30분 소요', '·', '진행 중', '·', '마감 지남', '+5']);
+    expect(texts(meta)).toEqual(['업무', '·', '루틴', '·', '30분 소요', '·', '마감 지남', '+5']);
     for (const word of ['업무', '30분 소요']) {
       expect([word, shrinkOf(textNode(meta, word)), textNode(meta, word).props.numberOfLines]).toEqual([word, 1, 1]);
     }
-    for (const word of ['루틴', '진행 중', '마감 지남', '·']) {
+    for (const word of ['루틴', '마감 지남', '·']) {
       for (const node of meta.findAll((n) => n.type === Text && textOf(n) === word)) {
         expect([word, shrinkOf(node)]).toEqual([word, 0]);
       }
@@ -369,7 +386,7 @@ describe('할 일 목록', () => {
     act(() => plainTree.unmount());
   });
 
-  it('서브 태스크는 들여쓰기와 읽기 이름만, 진행 중·마감 지남·스티커', async () => {
+  it('서브 태스크는 들여쓰기와 읽기 이름만, 마감 지남·스티커', async () => {
     const { colors } = mockTheme;
     const current = task({
       taskId: 'r2', parentTaskId: 'p1', title: '하위 일', category: 'HEALTH', status: 'IN_PROGRESS',
@@ -381,12 +398,11 @@ describe('할 일 목록', () => {
     const [body] = bodies(tree.root);
     const meta = byTestID(body, 'task-meta');
     // 서브 태스크는 코인이 없다(calcCompletionCoins 0)
-    expect(texts(meta)).toEqual(['건강', '·', '진행 중', '·', '마감 지남']);
-    expect(flat(textNode(meta, '진행 중')).color).toBe(colors.accentText);
+    expect(texts(meta)).toEqual(['건강', '·', '마감 지남']);
     expect(flat(textNode(meta, '마감 지남')).color).toBe(colors.dangerText);
     const due = rowDueText(current, NOW);
     expect(flat(textNode(body, due)).color).toBe(colors.dangerText);
-    expect(body.props.accessibilityLabel).toBe(`서브 태스크, 하위 일, 마감 지남, 진행 중, 마감 ${due}, 건강`);
+    expect(body.props.accessibilityLabel).toBe(`서브 태스크, 하위 일, 마감 지남, 마감 ${due}, 건강`);
     expect(texts(tree.root).some((t) => t.includes('↳'))).toBe(false);
 
     const sticker = body.findByType(Image);
@@ -534,7 +550,7 @@ describe('할 일 목록', () => {
         for (const highContrast of [false, true]) {
           setTheme(scheme, equipments, highContrast);
           const { colors } = mockTheme;
-          for (const [current, overdue] of [[open, true], [done, false]]) {
+          for (const [current, overdue] of [[open, true], [open, false], [done, false]]) {
             const tree = await renderRow({ task: current, overdue });
             const body = () => bodies(tree.root)[0];
             const colorsIn = () => body().findAll((n) => n.type === Text).map((n) => [textOf(n), flat(n).color]);

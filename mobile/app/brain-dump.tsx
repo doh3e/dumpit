@@ -236,7 +236,9 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
   const hasEnough = aiUsage.data == null || aiUsage.data.remaining >= AI_COSTS.BRAIN_DUMP;
   const canAfford = hasEnough || (freeResend?.text === sendText && freeResend.free);
   // 서버가 거절한 까닭은 글을 고치기 전까지 보인다.
-  const serverNotice = phase === 'input' && state.error && state.error !== quietError ? state.error.message : null;
+  const serverNotice = phase === 'input' && state.error && state.error !== quietError
+    ? state.error.message
+    : phase === 'input' ? state.restoreNotice : null;
 
   useEffect(() => {
     mountedRef.current = true;

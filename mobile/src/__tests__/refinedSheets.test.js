@@ -988,4 +988,35 @@ describe('하드웨어 뒤로가기는 열린 시트를 먼저 닫는다', () =>
     await act(async () => tree.unmount());
     spy.mockRestore();
   });
+
+  it.each([
+    ['활동 시간(루틴)', async (tree) => { await act(async () => control(tree, '변경').props.onPress()); }, () => <ActiveHoursCard />],
+    ['상위 아이디어 선택(아이디어 편집)', async (tree) => {
+      mockQueryData = [];
+      const parent = tree.root.find((node) => node.props.accessibilityRole === 'button'
+        && node.findAll((child) => child.type === Text && String(child.props.children).includes('상위:')).length > 0);
+      await act(async () => parent.props.onPress());
+    }, () => <IdeaEditScreen />],
+  ])('%s — 버튼으로 열고, 열린 동안만 뒤로가기를 가로채 dismiss한다', async (_name, open, element) => {
+    const { BackHandler } = require('react-native');
+    const handlers = [];
+    const remove = jest.fn();
+    mockDismiss.mockClear();
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, handler) => {
+      handlers.push({ event, handler });
+      return { remove };
+    });
+    const tree = await render(element());
+    expect(handlers).toHaveLength(0);
+
+    await open(tree);
+    expect(handlers.map((h) => h.event)).toEqual(['hardwareBackPress']);
+    let consumed;
+    await act(async () => { consumed = handlers[0].handler(); });
+    expect(consumed).toBe(true);
+    expect(mockDismiss).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+    spy.mockRestore();
+  });
 });

@@ -105,7 +105,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
   const [busy, setBusy] = useState(false);
   const [stickerCode, setStickerCode] = useState<string | null>(editing?.stickerCode ?? null);
   const parentSheet = useRef<BottomSheetModal>(null);
-  const { headingRef, onChange } = useSheetFocus();
+  const { headingRef, onChange } = useSheetFocus(() => parentSheet.current?.dismiss());
 
   const childCount = editing ? allIdeas.filter((i) => i.parentIdeaId === editing.ideaId).length : 0;
   // 자기 자신·자기 후손은 상위로 지정 불가 (사이클 방지)

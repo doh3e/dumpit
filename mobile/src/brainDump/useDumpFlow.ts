@@ -55,6 +55,8 @@ export type FlowCore = {
   requestId: string | null;
   done: { tasks: number; ideas: number } | null;
   restoredCleared: number;
+  /** 복원이 실패해 입력으로 돌아왔을 때의 안내 */
+  restoreNotice: string | null;
   nextClientKey: number;
   elapsed: number;
 };
@@ -90,6 +92,7 @@ const IDLE: FlowCore = {
   requestId: null,
   done: null,
   restoredCleared: 0,
+  restoreNotice: null,
   nextClientKey: 1,
   elapsed: 0,
 };
@@ -97,6 +100,8 @@ const IDLE: FlowCore = {
 // 서버 오류 문구와 같다. GET·대기로 알게 된 실패에는 오류 응답이 없어 여기서 채운다.
 const EXTRACT_FAILED_MESSAGE = '항목을 뽑다가 멈췄어요.';
 const EXHAUSTED_MESSAGE = '정리하지 못했어요. 점수는 돌려드렸어요.';
+const RESTORE_NOT_FOUND_MESSAGE = '정리 결과를 찾을 수 없어요. 새로 적어 주세요.';
+const RESTORE_FAILED_MESSAGE = '정리 결과를 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
 
 const currentTime = () => new Date();
 
@@ -471,8 +476,9 @@ function createFlowEngine({ initial, setCore, accountKey: firstAccount, ...first
     } catch (requestError) {
       if (!live(gen, signal)) return;
       // 없거나 남의 덤프면 초안을 버린다. 연결 오류 등은 초안을 남겨 다음에 다시 이어 본다.
-      if (classifyDumpError(requestError).kind === 'notFound') discardDraft(accountKey);
-      commit(gen, IDLE);
+      const notFound = classifyDumpError(requestError).kind === 'notFound';
+      if (notFound) discardDraft(accountKey);
+      commit(gen, { ...IDLE, restoreNotice: notFound ? RESTORE_NOT_FOUND_MESSAGE : RESTORE_FAILED_MESSAGE });
       return;
     }
     // GET이 멈춘 두 번째 시도를 닫으며 환불했을 수 있다.
