@@ -16,7 +16,7 @@ API를 거치므로 DB 자격 증명이 사용자 PC에 들어가지 않습니�
 
 ## 지원 범위와 설치
 
-- 소스의 패키지 버전은 `0.1.12`이며 Electron 30 계열과 electron-builder 24 계열을
+- 소스의 패키지 버전은 `0.1.13`이며 Electron 30 계열과 electron-builder 24 계열을
   사용합니다.
 - 배포 대상은 Windows 설치 파일입니다. 최신 설치 파일은
   [GitHub Releases](https://github.com/doh3e/dumpit/releases/latest)에서 받을 수 있습니다.
