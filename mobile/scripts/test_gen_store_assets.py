@@ -111,8 +111,7 @@ class StoreAssetsTest(unittest.TestCase):
         self.assertEqual(png(g.PUBLIC / "favicon.png").size, (32, 32))
         self.assertEqual(png(g.PUBLIC / "apple-touch-icon.png").size, (180, 180))
         icos = {g.PUBLIC / "favicon.ico": [16, 32, 48], g.DESKTOP_ICONS / "app.ico": [16, 24, 32, 48, 64, 128, 256],
-                g.DESKTOP_ICONS / "app-32.ico": [32], g.DESKTOP_ICONS / "app-48.ico": [48],
-                g.DESKTOP_ICONS / "app-128.ico": [128], g.DESKTOP_ICONS / "tray.ico": [16, 24, 32]}
+                g.DESKTOP_ICONS / "tray.ico": [16, 24, 32]}
         for path, sizes in icos.items():
             self.assertEqual([f.size for f in ico_frames(path)], [(s, s) for s in sizes], path.name)
         for size, (cells, px) in g.ICON_FRAMES.items():

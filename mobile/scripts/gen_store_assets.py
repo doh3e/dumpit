@@ -434,9 +434,6 @@ def build():
     out[PUBLIC / "favicon.ico"] = Ico(tuple(frames[s] for s in (16, 32, 48)), bmp=False)
     out[PUBLIC / "apple-touch-icon.png"] = render(center(fg, APPLE_TOUCH_CELLS), 5, bg=NIGHT)
     out[DESKTOP_ICONS / "app.ico"] = Ico(tuple(frames.values()), bmp=True)
-    # app-32·48·128.ico는 저장소 안에서 쓰는 곳이 없다. 이름 크기 한 장만 담는다.
-    for size in (32, 48, 128):
-        out[DESKTOP_ICONS / f"app-{size}.ico"] = Ico((frames[size],), bmp=True)
     out[DESKTOP_ICONS / "tray.ico"] = Ico(tuple(frames[s] for s in (16, 24, 32)), bmp=True)
     return out
 
