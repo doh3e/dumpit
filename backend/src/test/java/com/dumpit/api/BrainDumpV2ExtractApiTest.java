@@ -3,6 +3,7 @@ package com.dumpit.api;
 import com.dumpit.common.ActiveHours;
 import com.dumpit.entity.BrainDump;
 import com.dumpit.repository.BrainDumpRepository;
+import com.dumpit.service.AiUsageService;
 import com.dumpit.service.OpenAiService.DumpIdeaNodeV2;
 import com.dumpit.service.OpenAiService.DumpTaskV2;
 import com.dumpit.service.dump.SegmentLabel;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
@@ -40,6 +42,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -52,6 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
 
     @Autowired private BrainDumpRepository brainDumpRepository;
+    @MockitoSpyBean private AiUsageService aiUsageService;
 
     private static final String TEXT = "보고서 내일까지 내기\n보드게임 모임 열면 좋겠다\n공지 초안 쓰고 모임도 열자\n아 졸려";
     private static final List<String> SEGMENT_TEXTS =
@@ -575,6 +579,37 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
         assertThat(refundRows()).isEqualTo(1);
         assertThat(attempts(dumpId)).isEqualTo(2);
         verifyNoExtractionCalls();
+    }
+
+    @Test
+    void 환불이_던져도_조회는_정상_응답한다() throws Exception {
+        UUID dumpId = createDump();
+        setExtracting(dumpId, 2, LocalDateTime.now().minusSeconds(91));
+        willThrow(new RuntimeException("refund down")).given(aiUsageService).refund(any(), any(), any(), any());
+
+        mockMvc.perform(get("/brain-dump/{dumpId}", dumpId).with(asUser(USER_A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("EXTRACT_FAILED"));
+
+        assertThat(row(dumpId).get("stage")).isEqualTo("EXTRACT_FAILED");
+        assertThat(refundRows()).isZero();
+    }
+
+    @Test
+    void 환불이_던지면_정리_요청은_410에_refunded_false() throws Exception {
+        UUID dumpId = createDump();
+        setExtracting(dumpId, 2, LocalDateTime.now().minusSeconds(91));
+        willThrow(new RuntimeException("refund down")).given(aiUsageService).refund(any(), any(), any(), any());
+
+        MvcResult result = extract(USER_A, dumpId)
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("EXTRACT_EXHAUSTED"))
+                .andExpect(jsonPath("$.refunded").value(false))
+                .andReturn();
+        assertKoreanError(result);
+        assertThat(json(result).get("error").asString()).doesNotContain("돌려드렸어요");
+        assertThat(row(dumpId).get("stage")).isEqualTo("EXTRACT_FAILED");
+        assertThat(refundRows()).isZero();
     }
 
     @Test

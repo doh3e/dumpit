@@ -441,8 +441,9 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     private DumpItemsResponse settleWithoutClaim(String email, BrainDump current, LocalDateTime staleBefore,
                                                  Supplier<ApiException> otherwise) {
         if (isStaleExhausted(current, staleBefore)) {
-            if (failStaleExhaustedAndRefund(email, current, staleBefore)) {
-                throw exhausted();
+            StaleClose closed = failStaleExhaustedAndRefund(email, current, staleBefore);
+            if (closed != StaleClose.LOST) {
+                throw exhausted(closed == StaleClose.REFUNDED);
             }
             current = reload(current.getDumpId());
         }
@@ -450,7 +451,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             return storedItems(current);
         }
         if (current.getStage() != BrainDump.Stage.EXTRACTING && current.getExtractAttempts() >= MAX_EXTRACT_ATTEMPTS) {
-            throw exhausted();
+            throw exhausted(true);
         }
         throw otherwise.get();
     }
@@ -462,12 +463,14 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
                 && dump.getExtractStartedAt().isBefore(staleBefore);
     }
 
-    private boolean failStaleExhaustedAndRefund(String email, BrainDump dump, LocalDateTime staleBefore) {
+    private enum StaleClose { LOST, REFUNDED, REFUND_FAILED }
+
+    /** FAILED 전환 뒤 환불이 던져도 500으로 새지 않게 한다. 환불은 전환에 이긴 쪽만 하므로 재조회로는 복구되지 않는다. */
+    private StaleClose failStaleExhaustedAndRefund(String email, BrainDump dump, LocalDateTime staleBefore) {
         if (brainDumpRepository.failStaleExhausted(dump.getDumpId(), staleBefore) == 0) {
-            return false;
+            return StaleClose.LOST;
         }
-        refundExtract(email, dump);
-        return true;
+        return refundExtractQuietly(email, dump) ? StaleClose.REFUNDED : StaleClose.REFUND_FAILED;
     }
 
     private DetailedApiException extractFailed(String email, BrainDump dump, int attempt) {
@@ -494,9 +497,10 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
                 dump.getCreatedAt().toLocalDate(), "REFUND_EXTRACT_FAILED");
     }
 
-    private static DetailedApiException exhausted() {
-        return new DetailedApiException(HttpStatus.GONE, "EXTRACT_EXHAUSTED", "정리하지 못했어요. 점수는 돌려드렸어요.",
-                Map.of("refunded", true));
+    private static DetailedApiException exhausted(boolean refunded) {
+        return new DetailedApiException(HttpStatus.GONE, "EXTRACT_EXHAUSTED",
+                refunded ? "정리하지 못했어요. 점수는 돌려드렸어요." : "정리하지 못했어요.",
+                Map.of("refunded", refunded));
     }
 
     private static ApiException dumpExpired() {
