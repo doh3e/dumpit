@@ -148,13 +148,16 @@ export function AuthProvider({ children }) {
       clearSkins()
       resetUserSettings()
       if (accountKey) {
-        try {
-          clearPendingDump(accountKey)
-          clearDraft(accountKey)
-          clearResultDraft(accountKey)
-        } catch {
-          window.alert('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
+        // 하나가 실패해도 나머지는 지운다
+        let failed = false
+        for (const clear of [clearPendingDump, clearDraft, clearResultDraft]) {
+          try {
+            clear(accountKey)
+          } catch {
+            failed = true
+          }
         }
+        if (failed) window.alert('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
       }
       window.location.href = '/'
     }

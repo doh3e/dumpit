@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
 import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
-import { parseDate } from '../utils/dates'
+import { parseDate, toLocalDateString } from '../utils/dates'
 import Dialog from '../components/Dialog'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
 import { iconProps } from '../assets/icons'
@@ -24,7 +24,7 @@ const MONTHLY_ORDINALS = [
   { value: 5, label: '다섯째' },
 ]
 
-const EMPTY_FORM = {
+const emptyForm = () => ({
   name: '',
   description: '',
   category: '',
@@ -39,9 +39,9 @@ const EMPTY_FORM = {
   startTime: '06:00',
   hasEndTime: false,
   endTime: '07:00',
-  startDate: new Date().toISOString().slice(0, 10),
+  startDate: toLocalDateString(),
   endDate: '',
-}
+})
 
 function formatDate(value) {
   const date = parseDate(value)
@@ -86,9 +86,10 @@ export default function RoutinePage() {
   const startDateId = useId()
   const endDateId = useId()
   const [routines, setRoutines] = useState([])
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [pendingCategoryChange, setPendingCategoryChange] = useState(null)
@@ -101,9 +102,14 @@ export default function RoutinePage() {
 
   const fetchRoutines = () => {
     api.get('/routines')
-      .then((res) => setRoutines(res.data))
-      .catch(() => setRoutines([]))
+      .then((res) => { setRoutines(res.data); setLoadFailed(false) })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false))
+  }
+
+  const retryLoad = () => {
+    setLoading(true)
+    fetchRoutines()
   }
 
   useEffect(() => { fetchRoutines() }, [])
@@ -119,7 +125,7 @@ export default function RoutinePage() {
 
   const resetForm = () => {
     setEditingId(null)
-    setForm(EMPTY_FORM)
+    setForm(emptyForm())
     setError(null)
   }
 
@@ -140,7 +146,7 @@ export default function RoutinePage() {
       startTime: (routine.routineStartTime || routine.createTime)?.slice(0, 5) || '06:00',
       hasEndTime: Boolean(routine.routineEndTime),
       endTime: routine.routineEndTime?.slice(0, 5) || '07:00',
-      startDate: routine.startDate || new Date().toISOString().slice(0, 10),
+      startDate: routine.startDate || toLocalDateString(),
       endDate: routine.endDate || '',
     })
     setError(null)
@@ -272,6 +278,13 @@ export default function RoutinePage() {
 
           {loading ? (
             <div className="py-12 text-center font-bold text-sub">불러오는 중...</div>
+          ) : loadFailed && sortedRoutines.length === 0 ? (
+            <div role="status" className="py-12 text-center">
+              <p className="font-extrabold text-dark">루틴을 불러오지 못했어요.</p>
+              <button type="button" onClick={retryLoad} className="btn-refined btn-refined-text mt-2 text-xs">
+                다시 시도
+              </button>
+            </div>
           ) : sortedRoutines.length === 0 ? (
             <div className="py-12 text-center">
               <p className="font-extrabold text-dark">아직 루틴이 없어요</p>

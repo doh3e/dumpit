@@ -210,6 +210,9 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
         )}
       </div>
       {phase === 'restoring' && <p role="status" className="dump-loading font-dungeon">불러오는 중이에요.</p>}
+      {phase === 'input' && state.restoreNotice && (
+        <p role="status" className="dump-note">{state.restoreNotice}</p>
+      )}
       {phase === 'input' && (
         <DumpInput
           text={text}

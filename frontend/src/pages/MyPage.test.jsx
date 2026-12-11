@@ -285,7 +285,22 @@ describe('MyPage', () => {
       : base(url)))
     renderPage()
     expect(await screen.findByText('우주정리인')).toBeInTheDocument()
-    expect(await screen.findByText('아직 루틴 기록이 없어요.')).toBeInTheDocument()
+    expect(await screen.findByText('루틴 기록을 불러오지 못했어요.')).toBeInTheDocument()
+    expect(screen.queryByText('아직 루틴 기록이 없어요.')).not.toBeInTheDocument()
+  })
+
+  it('루틴 통계 실패 뒤 다시 시도하면 불러온다', async () => {
+    const base = mocks.get.getMockImplementation()
+    mocks.get.mockImplementation((url) => (url === '/me/routine-stats'
+      ? Promise.reject(new Error('boom'))
+      : base(url)))
+    renderPage()
+    const retry = await screen.findByRole('button', { name: '다시 시도' })
+    expect(retry).toHaveClass('btn-refined-text')
+
+    mocks.get.mockImplementation(base)
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.queryByText('루틴 기록을 불러오지 못했어요.')).not.toBeInTheDocument())
   })
 
   it('창 focus가 오면 통계·기한 초과·루틴 기록을 다시 받되 프로필 편집 입력은 건드리지 않는다', async () => {

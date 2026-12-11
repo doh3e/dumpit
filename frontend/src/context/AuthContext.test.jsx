@@ -212,4 +212,16 @@ describe('AuthProvider 계정 수명', () => {
     expect(window.alert).toHaveBeenCalledWith('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
     expect(window.alert.mock.calls.flat().join(' ')).not.toContain('민감한 저장 오류')
   })
+
+  it('원문 초안 삭제가 실패해도 결과 초안은 지운다', async () => {
+    mocks.get.mockResolvedValueOnce({ data: { email: 'a@example.com', equipments: {} } })
+    mocks.clearDraft.mockImplementationOnce(() => { throw new Error('저장 오류') })
+    await renderProvider()
+    writeResultDraft('a@example.com', { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 })
+
+    await act(async () => { await auth.logout() })
+
+    expect(readResultDraft('a@example.com')).toBeNull()
+    expect(window.alert).toHaveBeenCalledTimes(1)
+  })
 })

@@ -188,6 +188,31 @@ describe('RoutinePage', () => {
     expect(screen.getByRole('button', { name: '추가', exact: true })).toBeEnabled()
   })
 
+  it('불러오기에 실패하면 빈 상태 대신 실패 문구와 다시 시도를 보여준다', async () => {
+    mocks.get.mockRejectedValueOnce(new Error('boom'))
+    render(<RoutinePage />)
+    expect(await screen.findByText('루틴을 불러오지 못했어요.')).toBeInTheDocument()
+    expect(screen.queryByText('아직 루틴이 없어요')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByRole('button', { name: /아침 스트레칭/ })).toBeInTheDocument()
+    expect(screen.queryByText('루틴을 불러오지 못했어요.')).not.toBeInTheDocument()
+  })
+
+  it('KST 오전 8시에도 시작일 기본값은 로컬 날짜다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 로컬 12월 11일 08:00. 한국에서는 UTC로 12월 10일이다.
+    vi.setSystemTime(new Date(2026, 11, 11, 8, 0, 0))
+    try {
+      mocks.get.mockResolvedValue({ data: [] })
+      render(<RoutinePage />)
+      await screen.findByText('아직 루틴이 없어요')
+      expect(screen.getByLabelText('시작일')).toHaveValue('2026-12-11')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('목록 행에 루틴 카테고리 칩을 보여준다', async () => {
     render(<RoutinePage />)
     const row = await screen.findByRole('button', { name: /아침 스트레칭/ })

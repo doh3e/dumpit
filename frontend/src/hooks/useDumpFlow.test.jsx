@@ -695,6 +695,7 @@ describe('복원', () => {
     const { result } = mount()
     await flush()
     expect(result.current.state.phase).toBe('input')
+    expect(result.current.state.restoreNotice).toBe('정리 결과를 찾을 수 없어요. 새로 적어 주세요.')
     expect(readResultDraft(ACCOUNT)).toBeNull()
   })
 
@@ -704,6 +705,7 @@ describe('복원', () => {
     const { result } = mount()
     await flush()
     expect(result.current.state.phase).toBe('input')
+    expect(result.current.state.restoreNotice).toBe('정리 결과를 불러오지 못했어요. 잠시 후 다시 열어 주세요.')
     expect(readResultDraft(ACCOUNT)).not.toBeNull()
   })
 

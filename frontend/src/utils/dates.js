@@ -28,7 +28,14 @@ export function isSameLocalDate(a, b) {
     && a.getDate() === b.getDate()
 }
 
-const WEEKDAYS = '일월화수목금토'
+/** 기기 시간대 기준 YYYY-MM-DD. toISOString은 UTC라 KST 오전 9시 전에 전날이 된다. */
+export function toLocalDateString(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+const WEEKDAYS ='일월화수목금토'
 
 export function formatDueLabel(value, now = new Date()) {
   const date = parseDate(value)

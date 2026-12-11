@@ -211,6 +211,8 @@ export default function MyPage() {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false)
   const [routinePeriod, setRoutinePeriod] = useState('30d')
   const [routineStats, setRoutineStats] = useState(null)
+  const [routineStatsFailed, setRoutineStatsFailed] = useState(false)
+  const [routineReload, setRoutineReload] = useState(0)
   const [guard] = useState(createMutationGuard)
   const periodRef = useRef(routinePeriod)
   useEffect(() => { periodRef.current = routinePeriod }, [routinePeriod])
@@ -239,10 +241,10 @@ export default function MyPage() {
   useEffect(() => {
     let cancelled = false
     api.get('/me/routine-stats', { params: { period: routinePeriod } })
-      .then((res) => { if (!cancelled) setRoutineStats(res.data) })
-      .catch(() => { if (!cancelled) setRoutineStats(null) })
+      .then((res) => { if (!cancelled) { setRoutineStats(res.data); setRoutineStatsFailed(false) } })
+      .catch(() => { if (!cancelled) { setRoutineStats(null); setRoutineStatsFailed(true) } })
     return () => { cancelled = true }
-  }, [routinePeriod])
+  }, [routinePeriod, routineReload])
 
   // 통계·기한 초과·루틴 기록만 갱신한다. 프로필·AI 메모리와 그 편집 입력(bioInput 등)은 건드리지 않는다.
   // 각 요청은 따로 실패해도 나머지를 반영하고, 실패하면 있던 값을 둔다. 루틴 기록은 응답이 올 때의 기간과 같을 때만 반영한다.
@@ -254,7 +256,9 @@ export default function MyPage() {
       api.get('/me/stats', { silent: true }).then((r) => { if (live()) setStats(r.data) }).catch(() => {}),
       api.get('/tasks/overdue', { silent: true }).then((r) => { if (live()) setOverdue(r.data) }).catch(() => {}),
       api.get('/me/routine-stats', { params: { period }, silent: true })
-        .then((r) => { if (live() && periodRef.current === period) setRoutineStats(r.data) })
+        .then((r) => {
+          if (live() && periodRef.current === period) { setRoutineStats(r.data); setRoutineStatsFailed(false) }
+        })
         .catch(() => {}),
     ])
   }, [guard])
@@ -563,7 +567,18 @@ export default function MyPage() {
             ))}
           </div>
         </div>
-        {!routineStats || routineStats.routines.length === 0 ? (
+        {routineStatsFailed && !routineStats ? (
+          <div role="status" className="py-4 text-center">
+            <p className="text-xs font-semibold text-sub">루틴 기록을 불러오지 못했어요.</p>
+            <button
+              type="button"
+              onClick={() => setRoutineReload((n) => n + 1)}
+              className="btn-refined btn-refined-text mt-1 text-xs"
+            >
+              다시 시도
+            </button>
+          </div>
+        ) : !routineStats || routineStats.routines.length === 0 ? (
           <p className="text-xs font-semibold text-sub py-4 text-center">아직 루틴 기록이 없어요.</p>
         ) : (
           <>
