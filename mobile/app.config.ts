@@ -47,8 +47,8 @@ const config: ExpoConfig = {
       {
         backgroundColor: '#F7EFDF',
         image: './assets/images/splash-icon.png',
-        // 로고 112칸 × 2dp. scripts/gen_store_assets.py의 SPLASH_DP_PER_CELL과 함께 바꾼다.
-        imageWidth: 224,
+        // 로고 112칸 × 1.75dp — Android 12+의 192dp 원 마스크 안. scripts/gen_store_assets.py의 SPLASH_DP_PER_CELL과 함께 바꾼다.
+        imageWidth: 196,
         dark: {
           backgroundColor: '#1F1B2E',
         },

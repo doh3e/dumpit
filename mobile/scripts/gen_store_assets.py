@@ -49,10 +49,11 @@ VISIBLE_CELLS = 36  # 적응형 보이는 영역 72dp
 DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 LEGACY_DP = 48
 SPLASH_CANVAS_DP = 288
-# app.config.ts의 splash imageWidth(224) = 로고 112칸 × SPLASH_DP_PER_CELL. 둘을 함께 바꾼다.
-# Android 12+는 288dp 캔버스의 가운데 지름 192dp 원 밖을 가린다. 2dp면 고리 끝과 모서리 별이 잘리고,
-# 로고 전체가 들어가는 상한은 약 1.77dp다. 밀도별 칸당 px는 이 값 × 배율의 정수 내림이다.
-SPLASH_DP_PER_CELL = 2
+# app.config.ts의 splash imageWidth(196) = 로고 112칸 × SPLASH_DP_PER_CELL. 둘을 함께 바꾼다.
+# Android 12+는 288dp 캔버스의 가운데 지름 192dp 원 밖을 가린다. 로고 전체가 들어가는 상한은 약 1.77dp다.
+# 밀도별 칸당 px는 이 값 × 배율의 정수 내림(1·2·3·5·7px)이다.
+SPLASH_DP_PER_CELL = 1.75
+SPLASH_MASK_DP = 192
 
 # Galmuri11의 PIL 격자는 12px(11px 글리프 + 1px 행간)이다. 11로 주면 글리프가 뭉개진다.
 FONT_PX = 12

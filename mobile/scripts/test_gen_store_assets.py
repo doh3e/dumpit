@@ -91,7 +91,21 @@ class StoreAssetsTest(unittest.TestCase):
         self.assertEqual(png(g.STORE / "feature-graphic.png").size, (1024, 500))
         self.assertEqual(png(g.OG_OUT).size, (1200, 630))
         self.assertEqual(png(g.IMAGES / "icon.png").size, (1024, 1024))
-        self.assertEqual(png(g.IMAGES / "splash-icon.png").size, (896, 672))
+        self.assertEqual(png(g.IMAGES / "splash-icon.png").size, (112 * 7, 84 * 7))
+
+    def test_splash_logo_inside_android12_mask(self):
+        self.assertEqual([g.splash_px(s) for s in g.DENSITIES.values()], [1, 2, 3, 5, 7])
+        for name, scale in g.DENSITIES.items():
+            img = png(g.ANDROID_RES / f"drawable-{name}" / "splashscreen_logo.png")
+            r = g.SPLASH_MASK_DP * scale / 2
+            c = img.width / 2
+            alpha = img.getchannel("A").load()
+            for y in range(img.height):
+                for x in range(img.width):
+                    if alpha[x, y]:
+                        dx = max(abs(x - c), abs(x + 1 - c))
+                        dy = max(abs(y - c), abs(y + 1 - c))
+                        self.assertLessEqual((dx * dx + dy * dy) ** 0.5, r, (name, x, y))
 
     def test_colour_changes_only_on_cell_boundaries(self):
         cases = []
@@ -109,7 +123,7 @@ class StoreAssetsTest(unittest.TestCase):
         cases += [
             (g.IMAGES / "android-icon-foreground.png", 8, (0, 0)),
             (g.IMAGES / "android-icon-monochrome.png", 8, (0, 0)),
-            (g.IMAGES / "splash-icon.png", 8, (0, 0)),
+            (g.IMAGES / "splash-icon.png", g.splash_px(4), (0, 0)),
             (g.IMAGES / "icon.png", 24, (8, 8)),
             (g.IMAGES / "favicon.png", 2, (0, 0)),
             (g.STORE / "icon-512.png", 12, (4, 4)),
