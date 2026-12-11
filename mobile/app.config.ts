@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   android: {
     package: 'kr.dumpit.mobile',
     adaptiveIcon: {
-      backgroundColor: '#F7EFDF',
+      backgroundColor: '#1F1B2E',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -47,7 +47,8 @@ const config: ExpoConfig = {
       {
         backgroundColor: '#F7EFDF',
         image: './assets/images/splash-icon.png',
-        imageWidth: 180,
+        // 로고 112칸 × 2dp. scripts/gen_store_assets.py의 SPLASH_DP_PER_CELL과 함께 바꾼다.
+        imageWidth: 224,
         dark: {
           backgroundColor: '#1F1B2E',
         },
@@ -69,6 +70,8 @@ const config: ExpoConfig = {
     ],
     './plugins/withR8Optimization',
     './plugins/withMavenContentFilter',
+    // 아이콘·스플래시 원본은 Expo 생성용이고, 실제 res는 밀도별 정수배 PNG(assets/android-res)로 덮어쓴다.
+    './plugins/withPixelResources',
   ],
   experiments: {
     typedRoutes: true,

@@ -1,0 +1,155 @@
+import sys
+import unittest
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_store_assets as g  # noqa: E402
+
+
+def max_band_diff(a, b):
+    bands = [ImageChops.difference(x, y) for x, y in zip(a.split(), b.split())]
+    out = bands[0]
+    for band in bands[1:]:
+        out = ImageChops.lighter(out, band)
+    return out
+
+
+def off_lattice(img, k, origin, box=None, skip=None):
+    """색이 바뀌는 자리가 칸 경계(origin + n·k)가 아닌 곳의 범위. 없으면 None."""
+    img = img.convert("RGBA")
+    ox, oy = origin
+    if box:
+        img = img.crop(box)
+        ox, oy = ox - box[0], oy - box[1]
+    w, h = img.size
+    found = []
+    for axis in (0, 1):
+        if axis == 0:
+            d = max_band_diff(img.crop((0, 0, w - 1, h)), img.crop((1, 0, w, h)))
+            o, n = ox, w - 1
+        else:
+            d = max_band_diff(img.crop((0, 0, w, h - 1)), img.crop((0, 1, w, h)))
+            o, n = oy, h - 1
+        draw = ImageDraw.Draw(d)
+        for i in range(n):
+            if (i + 1 - o) % k == 0:
+                draw.line([(i, 0), (i, h)] if axis == 0 else [(0, i), (w, i)], fill=0)
+        if skip:
+            sx0, sy0, sx1, sy1 = (v - (box[i % 2] if box else 0) for i, v in enumerate(skip))
+            draw.rectangle([sx0 - 1, sy0 - 1, sx1, sy1], fill=0)
+        found.append(d.getbbox())
+    return None if found == [None, None] else found
+
+
+def png(path):
+    with Image.open(path) as img:
+        img.load()
+        return img
+
+
+class StoreAssetsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.outputs = g.build()
+        cls.grid = g.load_grid()
+
+    def test_launcher_art_inside_safe_zone(self):
+        self.assertEqual(g.cells_outside_safe_zone(self.grid), [])
+        for name, scale in g.DENSITIES.items():
+            img = png(g.ANDROID_RES / f"mipmap-{name}" / "ic_launcher_foreground.png").convert("RGBA")
+            r = 33 * scale
+            c = img.width / 2
+            alpha = img.getchannel("A").load()
+            for y in range(img.height):
+                for x in range(img.width):
+                    if alpha[x, y]:
+                        dx = max(abs(x - c), abs(x + 1 - c))
+                        dy = max(abs(y - c), abs(y + 1 - c))
+                        self.assertLessEqual((dx * dx + dy * dy) ** 0.5, r + 1e-9, (name, x, y))
+
+    def test_committed_files_match_generator(self):
+        for path, content in self.outputs.items():
+            with self.subTest(path=path.relative_to(g.REPO).as_posix()):
+                if isinstance(content, str):
+                    self.assertEqual(path.read_text(encoding="utf-8"), content)
+                else:
+                    disk = png(path)
+                    self.assertEqual(disk.size, content.size)
+                    self.assertEqual(disk.convert("RGBA").tobytes(), content.convert("RGBA").tobytes())
+
+    def test_sizes(self):
+        res = g.ANDROID_RES
+        for name, scale in g.DENSITIES.items():
+            for layer in ("foreground", "background", "monochrome"):
+                self.assertEqual(png(res / f"mipmap-{name}" / f"ic_launcher_{layer}.png").size, (108 * scale,) * 2)
+            for legacy in ("ic_launcher", "ic_launcher_round"):
+                self.assertEqual(png(res / f"mipmap-{name}" / f"{legacy}.png").size, (48 * scale,) * 2)
+            self.assertEqual(png(res / f"drawable-{name}" / "splashscreen_logo.png").size, (288 * scale,) * 2)
+        self.assertEqual(png(g.STORE / "icon-512.png").size, (512, 512))
+        self.assertEqual(png(g.STORE / "feature-graphic.png").size, (1024, 500))
+        self.assertEqual(png(g.OG_OUT).size, (1200, 630))
+        self.assertEqual(png(g.IMAGES / "icon.png").size, (1024, 1024))
+        self.assertEqual(png(g.IMAGES / "splash-icon.png").size, (896, 672))
+
+    def test_colour_changes_only_on_cell_boundaries(self):
+        cases = []
+        for name, scale in g.DENSITIES.items():
+            mip = g.ANDROID_RES / f"mipmap-{name}"
+            k = g.adaptive_px(scale)
+            cases += [(mip / f"ic_launcher_{layer}.png", k, (0, 0)) for layer in ("foreground", "background", "monochrome")]
+            lk = g.legacy_px(scale)
+            off = (int(48 * scale) - g.N * lk) // 2
+            cases += [(mip / f"{n}.png", lk, (off, off)) for n in ("ic_launcher", "ic_launcher_round")]
+            canvas = int(288 * scale)
+            sk = g.splash_px(scale)
+            cases.append((g.ANDROID_RES / f"drawable-{name}" / "splashscreen_logo.png", sk,
+                          ((canvas - 112 * sk) // 2, (canvas - 84 * sk) // 2)))
+        cases += [
+            (g.IMAGES / "android-icon-foreground.png", 8, (0, 0)),
+            (g.IMAGES / "android-icon-monochrome.png", 8, (0, 0)),
+            (g.IMAGES / "splash-icon.png", 8, (0, 0)),
+            (g.IMAGES / "icon.png", 24, (8, 8)),
+            (g.IMAGES / "favicon.png", 2, (0, 0)),
+            (g.STORE / "icon-512.png", 12, (4, 4)),
+        ]
+        for path, k, origin in cases:
+            with self.subTest(path=path.name, parent=path.parent.name):
+                self.assertIsNone(off_lattice(png(path), k, origin))
+
+    def test_banners_keep_integer_grids(self):
+        logo = g.parse_logo()
+        for path, spec in ((g.STORE / "feature-graphic.png", g.FEATURE), (g.OG_OUT, g.OG)):
+            img = png(path).convert("RGB")
+            items = g.banner_layout(spec, logo)
+            lx, ly, unit, logo_art = items[0]
+            sx, sy, sub_unit, sub_art = items[-1]
+            sub_box = (sx, sy, sx + sub_art.width, sy + sub_art.height)
+            with self.subTest(path=path.name):
+                self.assertTrue(all(scale == unit for _, _, scale, _ in items[:-1]))
+                self.assertTrue(all((x - lx) % unit == 0 and (y - ly) % unit == 0 for x, y, _, _ in items))
+                self.assertTrue(all((x - lx) % unit == 0 and (y - ly) % unit == 0 for x, y, _ in spec["stars"]))
+                self.assertIsNone(off_lattice(img, unit, (lx, ly), skip=sub_box))
+                self.assertIsNone(off_lattice(img, sub_unit, (sx, sy), box=sub_box))
+                region = img.crop((lx, ly, lx + logo_art.width, ly + logo_art.height)).convert("RGBA")
+                expected = region.copy()
+                expected.alpha_composite(logo_art)
+                self.assertEqual(region.tobytes(), expected.tobytes())
+
+    def test_lattice_check_catches_resampling(self):
+        sharp = g.render(self.grid, 3)
+        self.assertIsNone(off_lattice(sharp, 3, (0, 0)))
+        self.assertIsNotNone(off_lattice(sharp, 3, (1, 0)))
+        blurred = sharp.resize((108, 108), Image.LANCZOS)
+        self.assertIsNotNone(off_lattice(blurred, 2, (0, 0)))
+
+    def test_alpha_is_binary(self):
+        for path, content in self.outputs.items():
+            if not isinstance(content, str) and content.mode == "RGBA":
+                with self.subTest(path=path.name):
+                    self.assertTrue(set(content.getchannel("A").getdata()) <= {0, 255})
+
+
+if __name__ == "__main__":
+    unittest.main()

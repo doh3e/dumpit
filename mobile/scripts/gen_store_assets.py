@@ -1,93 +1,332 @@
-# Play 스토어 등록 그래픽 생성: docs/store/assets/{icon-512, feature-graphic}.png
-# 픽셀 텍스트는 폰트 네이티브 그리드로 앨리어스드 렌더 후 NN 확대해 도트를 보존한다.
-# 갈무리11의 PIL 그리드는 12px(11px 글리프 + 1px 행간) — 11로 주면 글리프가 뭉개진다.
-import os
-import random
+"""덤핏 도트 출시 그래픽 — 런처 아이콘·스플래시·스토어 그래픽·웹 OG 이미지를 만든다.
+
+실행: python -I mobile/scripts/gen_store_assets.py
+검사: python -I mobile/scripts/test_gen_store_assets.py
+
+원본
+- mobile/assets/launcher/launcher-grid.txt: 런처 그림 54×54칸(1칸 = 2dp). 글자 하나가 한 칸이고 키는 PALETTE다.
+- frontend/public/brand/dumpit-planet-logo-pixel.svg: 행성 로고 112×84칸(gen_pixel_logo.py 생성물).
+
+래스터는 칸당 정수 px 최근접 확대로만 만든다. 정수배가 안 맞는 크기는 작은 쪽 정수배로 그리고 가운데에 둔다.
+mobile/assets/android-res/는 android/app/src/main/res/와 같은 구조이고, plugins/withPixelResources.js가
+prebuild 마지막에 그대로 덮어쓴다(Expo는 원본 PNG 하나를 밀도별로 리샘플링해 칸 경계가 번진다).
+"""
+import re
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-MOBILE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = os.path.dirname(MOBILE)
-OUT = os.path.join(MOBILE, 'docs', 'store', 'assets')
-FONTS = os.path.join(MOBILE, 'assets', 'fonts')
-os.makedirs(OUT, exist_ok=True)
+MOBILE = Path(__file__).resolve().parents[1]
+REPO = MOBILE.parent
+LAUNCHER = MOBILE / "assets" / "launcher"
+GRID_SRC = LAUNCHER / "launcher-grid.txt"
+ANDROID_RES = MOBILE / "assets" / "android-res"
+IMAGES = MOBILE / "assets" / "images"
+STORE = MOBILE / "docs" / "store" / "assets"
+OG_OUT = REPO / "frontend" / "public" / "og-image.png"
+LOGO_SVG = REPO / "frontend" / "public" / "brand" / "dumpit-planet-logo-pixel.svg"
+FONT = MOBILE / "assets" / "fonts" / "Galmuri11-Bold.ttf"
 
-# ---------- 1) 512x512 아이콘 ----------
-icon = Image.open(os.path.join(MOBILE, 'assets', 'images', 'icon.png')).convert('RGB')
-icon.resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, 'icon-512.png'), optimize=True)
+NIGHT = "#1F1B2E"
+MONO = "#000000"
+PALETTE = {
+    "O": "#BB0A03",  # 테두리
+    "h": "#F8B98C",  # 빛
+    "l": "#F28A5A",
+    "m": "#E8573A",  # 몸
+    "d": "#C23A26",
+    "k": "#9E2A1C",
+    "r": "#CF3B21",  # 고리 그림자
+    "c": "#FEEAA7",  # 고리
+    "a": "#E9A23B",
+    "y": "#E9B44C",
+    "w": "#FFF8DC",
+}
 
-# ---------- 2) 1024x500 피처 그래픽 ----------
-W, H = 1024, 500
-DARK = (31, 27, 46)        # #1F1B2E 스플래시 다크
-CREAM = (247, 239, 223)    # #F7EFDF
-GOLD = (233, 180, 76)      # #E9B44C starlight
-TEAL = (95, 196, 180)      # #5FC4B4 다크모드 accent2
+N = 54
+SAFE_RADIUS = 16.5  # 적응형 안전 영역 66dp
+VISIBLE_CELLS = 36  # 적응형 보이는 영역 72dp
+DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
+LEGACY_DP = 48
+SPLASH_CANVAS_DP = 288
+# app.config.ts의 splash imageWidth(224) = 로고 112칸 × SPLASH_DP_PER_CELL. 둘을 함께 바꾼다.
+# Android 12+는 288dp 캔버스의 가운데 지름 192dp 원 밖을 가린다. 2dp면 고리 끝과 모서리 별이 잘리고,
+# 로고 전체가 들어가는 상한은 약 1.77dp다. 밀도별 칸당 px는 이 값 × 배율의 정수 내림이다.
+SPLASH_DP_PER_CELL = 2
 
-img = Image.new('RGB', (W, H), DARK)
-draw = ImageDraw.Draw(img)
-
-for y in range(H):
-    t = y / H
-    draw.line([(0, y), (W, y)], fill=(int(DARK[0] + 6 * t), int(DARK[1] + 5 * t), int(DARK[2] + 10 * t)))
-
-
-def pixel_star(d, cx, cy, s, color):
-    for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]:
-        d.rectangle([cx + dx * s, cy + dy * s, cx + dx * s + s - 1, cy + dy * s + s - 1], fill=color)
-
-
-def pixel_dot(d, cx, cy, s, color):
-    d.rectangle([cx, cy, cx + s - 1, cy + s - 1], fill=color)
-
-
-random.seed(42)
-star_colors = [GOLD, CREAM, TEAL, (200, 195, 220)]
-for _ in range(46):
-    x, y = random.randint(8, W - 16), random.randint(8, H - 16)
-    if 430 < x < 1000 and 120 < y < 400:
-        continue
-    if 40 < x < 430 and 60 < y < 440 and random.random() < 0.75:
-        continue
-    c = random.choice(star_colors)
-    if random.random() < 0.35:
-        pixel_star(draw, x, y, random.choice([3, 4]), c)
-    else:
-        pixel_dot(draw, x, y, random.choice([3, 4, 5]), c)
-
-pixel_star(draw, 500, 60, 6, GOLD)
-pixel_star(draw, 960, 400, 5, TEAL)
-pixel_star(draw, 60, 440, 5, CREAM)
-
-logo = Image.open(os.path.join(REPO, 'frontend', 'public', 'logo.webp')).convert('RGBA')
-LW = 430
-logo = logo.resize((LW, LW), Image.LANCZOS)
-img.paste(logo, (18, (H - LW) // 2), logo)
-
-
-def draw_pixel_text(base, text, font_path, grid, scale, color, pos, anchor='la'):
-    font = ImageFont.truetype(font_path, grid)
-    tmp = Image.new('RGBA', (600, grid * 3), (0, 0, 0, 0))
-    td = ImageDraw.Draw(tmp)
-    td.fontmode = '1'
-    td.text((0, grid), text, font=font, fill=color + (255,))
-    bbox = tmp.getbbox()
-    if bbox is None:
-        return
-    tmp = tmp.crop(bbox)
-    tmp = tmp.resize((tmp.width * scale, tmp.height * scale), Image.NEAREST)
-    x, y = pos
-    if anchor == 'ma':
-        x -= tmp.width // 2
-    base.paste(tmp, (x, y), tmp)
+# Galmuri11의 PIL 격자는 12px(11px 글리프 + 1px 행간)이다. 11로 주면 글리프가 뭉개진다.
+FONT_PX = 12
+BANNER_LOGO_SCALE = 4
+BANNER_HEAD = "#FFF8DC"
+BANNER_SUB = "#E9A23B"
+STAR_CORE = "#E9B44C"
+STAR_ARM = "#FEEAA7"
+BANNER_TEXT = (("생각을 쏟아내면,", 80, 4, BANNER_HEAD), ("AI가 정리해드려요", 144, 4, BANNER_HEAD),
+               ("그냥 다 쏟아내세요!", 224, 3, BANNER_SUB))
+BANNER_TEXT_GAP = 40
+# 별은 로고 4px 격자에 맞춘 1칸 점과 3×3칸 십자 반짝이다.
+FEATURE = {
+    "size": (1024, 500),
+    "logo": (62, 82),
+    "stars": [(22, 34, "#E9B44C"), (250, 30, "#FEEAA7"), (470, 58, "#F8B98C"), (930, 42, "#FEEAA7"),
+              (990, 110, "#FEEAA7"), (606, 438, "#FEEAA7"), (846, 462, "#E9B44C"), (26, 446, "#FEEAA7"),
+              (318, 462, "#FEEAA7"), (982, 370, "#FEEAA7"), (506, 442, "#FEEAA7"), (770, 26, "#F8B98C"),
+              (138, 26, "#F8B98C"), (42, 250, "#FEEAA7")],
+    "sparkles": [(898, 434), (558, 74)],
+}
+OG = {
+    "size": (1200, 630),
+    "logo": (150, 147),
+    "stars": [(26, 43, "#E9B44C"), (290, 35, "#FEEAA7"), (550, 71, "#F8B98C"), (1090, 51, "#FEEAA7"),
+              (1158, 139, "#FEEAA7"), (710, 551, "#FEEAA7"), (990, 579, "#E9B44C"), (30, 559, "#FEEAA7"),
+              (370, 579, "#FEEAA7"), (1150, 463, "#FEEAA7"), (590, 555, "#FEEAA7"), (902, 31, "#F8B98C"),
+              (162, 31, "#F8B98C"), (46, 315, "#FEEAA7")],
+    "sparkles": [(1050, 547), (654, 91)],
+}
+RUN = re.compile(r"M(\d+) (\d+)h(\d+)v1h-(\d+)z")
 
 
-GAL_B = os.path.join(FONTS, 'Galmuri11-Bold.ttf')
-DGM = os.path.join(FONTS, 'DungGeunMo.ttf')
+def rgba(color, alpha=255):
+    return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16), alpha
 
-CX = 716
-draw_pixel_text(img, '생각을 쏟아내면,', GAL_B, 12, 5, CREAM, (CX, 140), 'ma')
-draw_pixel_text(img, 'AI가 정리해드려요', GAL_B, 12, 5, CREAM, (CX, 218), 'ma')
-draw_pixel_text(img, '그냥 다 쏟아내세요!', DGM, 16, 3, GOLD, (CX, 322), 'ma')
 
-img.save(os.path.join(OUT, 'feature-graphic.png'), optimize=True)
-print('done:', sorted(os.listdir(OUT)))
+def adaptive_px(scale):
+    return int(2 * scale)
+
+
+def legacy_px(scale):
+    return int(LEGACY_DP * scale) // VISIBLE_CELLS
+
+
+def splash_px(scale):
+    return int(SPLASH_DP_PER_CELL * scale)
+
+
+def load_grid(path=GRID_SRC):
+    rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line]
+    assert len(rows) == N and all(len(row) == N for row in rows), path
+    unknown = {ch for row in rows for ch in row} - set(PALETTE) - {"."}
+    assert not unknown, unknown
+    return [[PALETTE.get(ch) for ch in row] for row in rows]
+
+
+def mono_grid(grid):
+    """실루엣. 칠한 칸 사이에 낀 테두리 칸은 비워 고리와 행성이 갈라져 보이게 한다."""
+    out = [[None] * N for _ in range(N)]
+    for y in range(N):
+        for x in range(N):
+            if grid[y][x] is None:
+                continue
+            if grid[y][x] == PALETTE["O"]:
+                around = [grid[yy][xx] if 0 <= xx < N and 0 <= yy < N else None
+                          for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))]
+                if None not in around:
+                    continue
+            out[y][x] = MONO
+    return out
+
+
+def cells_outside_safe_zone(grid):
+    """칸의 가장 먼 모서리까지 재서 66dp 원 밖으로 나간 칸."""
+    c = N / 2
+    bad = []
+    for y in range(N):
+        for x in range(N):
+            if grid[y][x] is None:
+                continue
+            dx = max(abs(x - c), abs(x + 1 - c))
+            dy = max(abs(y - c), abs(y + 1 - c))
+            if (dx * dx + dy * dy) ** 0.5 > SAFE_RADIUS:
+                bad.append((x, y))
+    return bad
+
+
+def parse_logo(path=LOGO_SVG):
+    text = path.read_text(encoding="utf-8")
+    w, h = map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', text).groups())
+    grid = [[None] * w for _ in range(h)]
+    for color, d in re.findall(r'<path fill="(#[0-9A-F]{6})" d="([^"]+)"/>', text):
+        assert RUN.sub("", d) == "", d[:40]
+        for x, y, run, back in RUN.findall(d):
+            x, y, run = int(x), int(y), int(run)
+            assert run == int(back)
+            for xx in range(x, x + run):
+                assert grid[y][xx] is None, (xx, y)
+                grid[y][xx] = color
+    return grid
+
+
+def svg_of(grid, bg=None):
+    """칸 = 1단위, 색마다 path 하나, 가로로 이어진 칸은 한 사각형으로 묶는다."""
+    h, w = len(grid), len(grid[0])
+    runs = {}
+    for y in range(h):
+        x = 0
+        while x < w:
+            color = grid[y][x]
+            if color is None:
+                x += 1
+                continue
+            start = x
+            while x < w and grid[y][x] == color:
+                x += 1
+            runs.setdefault(color, []).append(f"M{start} {y}h{x - start}v1h-{x - start}z")
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+             'shape-rendering="crispEdges">']
+    if bg:
+        parts.append(f'<path fill="{bg}" d="M0 0h{w}v{h}h-{w}z"/>')
+    parts += [f'<path fill="{color}" d="{"".join(r)}"/>' for color, r in runs.items()]
+    parts.append("</svg>\n")
+    return "".join(parts)
+
+
+def render(grid, scale, bg=None):
+    h, w = len(grid), len(grid[0])
+    img = Image.new("RGBA", (w, h), rgba(bg) if bg else (0, 0, 0, 0))
+    px = img.load()
+    for y, row in enumerate(grid):
+        for x, color in enumerate(row):
+            if color:
+                px[x, y] = rgba(color)
+    return img.resize((w * scale, h * scale), Image.NEAREST)
+
+
+def solid(size, color):
+    return Image.new("RGB", (size, size), rgba(color)[:3])
+
+
+def legacy_icon(fg, scale, round_icon):
+    """API 26 미만용 48dp 아이콘. 보이는 72dp(36칸)를 48dp에 담는 칸당 px의 정수 내림으로 그린다."""
+    size = int(LEGACY_DP * scale)
+    k = legacy_px(scale)
+    off = (size - N * k) // 2
+    assert (size - N * k) % 2 == 0, scale
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    img.paste(render(fg, k, bg=NIGHT), (off, off))
+    if not round_icon:
+        return img.convert("RGB")
+    # 원 테두리도 칸 단위로 계단지게 자른다. 칸 중심이 원 안이면 남긴다.
+    mask = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(mask)
+    r = size / 2
+    for j in range(N):
+        for i in range(N):
+            cx, cy = (i + 0.5 - N / 2) * k, (j + 0.5 - N / 2) * k
+            if cx * cx + cy * cy <= r * r:
+                x0, y0 = off + i * k, off + j * k
+                draw.rectangle([x0, y0, x0 + k - 1, y0 + k - 1], fill=255)
+    img.putalpha(mask)
+    return img
+
+
+def framed_icon(fg, px, cells, border):
+    """가운데 cells칸을 칸당 px로 그리고 둘레 border px를 밤색으로 채운 정사각 아이콘."""
+    c0 = (N - cells) // 2
+    art = render(fg, px, bg=NIGHT).crop((c0 * px, c0 * px, (c0 + cells) * px, (c0 + cells) * px))
+    img = solid(cells * px + 2 * border, NIGHT)
+    img.paste(art.convert("RGB"), (border, border))
+    return img
+
+
+def splash_logo(logo, scale):
+    canvas = int(SPLASH_CANVAS_DP * scale)
+    art = render(logo, splash_px(scale))
+    assert (canvas - art.width) % 2 == 0 and (canvas - art.height) % 2 == 0, scale
+    img = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    img.paste(art, ((canvas - art.width) // 2, (canvas - art.height) // 2))
+    return img
+
+
+_font = None
+
+
+def pixel_text(text, scale, color):
+    """갈무리11을 원래 격자(12px)에 안티앨리어싱 없이 찍은 뒤 정수배 최근접 확대한다."""
+    global _font
+    if _font is None:
+        _font = ImageFont.truetype(str(FONT), FONT_PX)
+    box = _font.getbbox(text)
+    mask = Image.new("1", (box[2] + 1, 16), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.fontmode = "1"
+    draw.text((0, 0), text, font=_font, fill=1)
+    mask = mask.crop((0, box[1], box[2], box[3]))
+    out = Image.new("RGBA", mask.size, (0, 0, 0, 0))
+    out.paste(Image.new("RGBA", mask.size, rgba(color)), (0, 0), mask.convert("L"))
+    return out.resize((mask.width * scale, mask.height * scale), Image.NEAREST)
+
+
+def banner_layout(spec, logo):
+    """로고·글줄의 (x, y, 칸당 px, 이미지)."""
+    lx, ly = spec["logo"]
+    art = render(logo, BANNER_LOGO_SCALE)
+    tx = lx + art.width + BANNER_TEXT_GAP
+    items = [(lx, ly, BANNER_LOGO_SCALE, art)]
+    items += [(tx, ly + dy, scale, pixel_text(text, scale, color)) for text, dy, scale, color in BANNER_TEXT]
+    return items
+
+
+def banner(spec, logo):
+    img = Image.new("RGBA", spec["size"], rgba(NIGHT))
+    draw = ImageDraw.Draw(img)
+    u = BANNER_LOGO_SCALE
+    for x, y, color in spec["stars"]:
+        draw.rectangle([x, y, x + u - 1, y + u - 1], fill=rgba(color))
+    for cx, cy in spec["sparkles"]:
+        for dx, dy in ((0, 0), (-u, 0), (u, 0), (0, -u), (0, u)):
+            color = STAR_CORE if (dx, dy) == (0, 0) else STAR_ARM
+            draw.rectangle([cx + dx, cy + dy, cx + dx + u - 1, cy + dy + u - 1], fill=rgba(color))
+    for x, y, _scale, art in banner_layout(spec, logo):
+        img.paste(art, (x, y), art)
+    return img.convert("RGB")
+
+
+def build():
+    """{출력 경로: 내용}. 내용은 PIL 이미지 또는 SVG 문자열이다."""
+    fg = load_grid()
+    mono = mono_grid(fg)
+    logo = parse_logo()
+    out = {
+        LAUNCHER / "launcher-foreground.svg": svg_of(fg),
+        LAUNCHER / "launcher-monochrome.svg": svg_of(mono),
+        LAUNCHER / "launcher-background.svg": svg_of([[None] * N for _ in range(N)], bg=NIGHT),
+    }
+    for name, scale in DENSITIES.items():
+        k = adaptive_px(scale)
+        mipmap = ANDROID_RES / f"mipmap-{name}"
+        out[mipmap / "ic_launcher_foreground.png"] = render(fg, k)
+        out[mipmap / "ic_launcher_background.png"] = solid(N * k, NIGHT)
+        out[mipmap / "ic_launcher_monochrome.png"] = render(mono, k)
+        out[mipmap / "ic_launcher.png"] = legacy_icon(fg, scale, round_icon=False)
+        out[mipmap / "ic_launcher_round.png"] = legacy_icon(fg, scale, round_icon=True)
+        out[ANDROID_RES / f"drawable-{name}" / "splashscreen_logo.png"] = splash_logo(logo, scale)
+
+    # app.config.ts가 가리키는 Expo 생성용 원본. 같은 그림의 최대 해상도다.
+    top = adaptive_px(DENSITIES["xxxhdpi"])
+    out[IMAGES / "android-icon-foreground.png"] = render(fg, top)
+    out[IMAGES / "android-icon-background.png"] = solid(N * top, NIGHT)
+    out[IMAGES / "android-icon-monochrome.png"] = render(mono, top)
+    out[IMAGES / "icon.png"] = framed_icon(fg, 24, 42, 8)
+    out[IMAGES / "favicon.png"] = framed_icon(fg, 2, 32, 0)
+    out[IMAGES / "splash-icon.png"] = render(logo, splash_px(DENSITIES["xxxhdpi"]))
+
+    out[STORE / "icon-512.png"] = framed_icon(fg, 12, 42, 4)
+    out[STORE / "feature-graphic.png"] = banner(FEATURE, logo)
+    out[OG_OUT] = banner(OG, logo)
+    return out
+
+
+def write(outputs):
+    for path, content in outputs.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, str):
+            path.write_text(content, encoding="utf-8", newline="\n")
+        else:
+            if content.mode == "RGBA" and content.getextrema()[3][0] == 255:
+                content = content.convert("RGB")
+            content.save(path, optimize=True)
+        print(path.relative_to(REPO).as_posix(), "" if isinstance(content, str) else content.size)
+
+
+if __name__ == "__main__":
+    write(build())
