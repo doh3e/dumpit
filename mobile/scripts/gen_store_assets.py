@@ -1,17 +1,22 @@
-"""덤핏 도트 출시 그래픽 — 런처 아이콘·스플래시·스토어 그래픽·웹 OG 이미지를 만든다.
+"""덤핏 도트 출시 그래픽 — 런처 아이콘·스플래시·스토어 그래픽·웹 OG 이미지·웹 파비콘·데스크톱 아이콘을 만든다.
 
 실행: python -I mobile/scripts/gen_store_assets.py
 검사: python -I mobile/scripts/test_gen_store_assets.py
 
 원본
 - mobile/assets/launcher/launcher-grid.txt: 런처 그림 54×54칸(1칸 = 2dp). 글자 하나가 한 칸이고 키는 PALETTE다.
+- mobile/assets/launcher/planet-16-grid.txt·planet-24-grid.txt: 같은 그림을 16·24px용으로 다시 그린 16×16·24×24칸.
+  32px 이상 아이콘은 런처 격자의 가운데 32칸(그림 30×22)을 그대로 키운다.
 - frontend/public/brand/dumpit-planet-logo-pixel.svg: 행성 로고 112×84칸(gen_pixel_logo.py 생성물).
 
 래스터는 칸당 정수 px 최근접 확대로만 만든다. 정수배가 안 맞는 크기는 작은 쪽 정수배로 그리고 가운데에 둔다.
 mobile/assets/android-res/는 android/app/src/main/res/와 같은 구조이고, plugins/withPixelResources.js가
 prebuild 마지막에 그대로 덮어쓴다(Expo는 원본 PNG 하나를 밀도별로 리샘플링해 칸 경계가 번진다).
 """
+import io
 import re
+import struct
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -20,6 +25,9 @@ MOBILE = Path(__file__).resolve().parents[1]
 REPO = MOBILE.parent
 LAUNCHER = MOBILE / "assets" / "launcher"
 GRID_SRC = LAUNCHER / "launcher-grid.txt"
+SMALL_GRIDS = {16: LAUNCHER / "planet-16-grid.txt", 24: LAUNCHER / "planet-24-grid.txt"}
+PUBLIC = REPO / "frontend" / "public"
+DESKTOP_ICONS = REPO / "desktop" / "assets" / "icons"
 ANDROID_RES = MOBILE / "assets" / "android-res"
 IMAGES = MOBILE / "assets" / "images"
 STORE = MOBILE / "docs" / "store" / "assets"
@@ -92,6 +100,10 @@ BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 STORE_DOTS = [(19, 9, "#FEEAA7"), (34, 10, "#F8B98C"), (44, 14, "#FEEAA7"), (9, 24, "#E9B44C"),
               (10, 36, "#FEEAA7"), (18, 43, "#F8B98C"), (31, 44, "#FEEAA7"), (45, 31, "#E9B44C")]
 STORE_SPARKLES = [(12, 13), (41, 41)]
+# 웹 파비콘·데스크톱 아이콘(2026-12-11 사용자 결정: 투명 바탕, apple-touch-icon만 밤).
+# 아이콘 px → (격자 칸 수, 칸당 px). 32칸은 런처 격자 가운데 32칸이다.
+ICON_FRAMES = {16: (16, 1), 24: (24, 1), 32: (32, 1), 48: (24, 2), 64: (32, 2), 128: (32, 4), 256: (32, 8)}
+APPLE_TOUCH_CELLS = 36  # 180px = 36칸 × 5
 RUN = re.compile(r"M(\d+) (\d+)h(\d+)v1h-(\d+)z")
 
 
@@ -111,9 +123,9 @@ def splash_px(scale):
     return int(SPLASH_DP_PER_CELL * scale)
 
 
-def load_grid(path=GRID_SRC):
+def load_grid(path=GRID_SRC, n=N):
     rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line]
-    assert len(rows) == N and all(len(row) == N for row in rows), path
+    assert len(rows) == n and all(len(row) == n for row in rows), path
     unknown = {ch for row in rows for ch in row} - set(PALETTE) - {"."}
     assert not unknown, unknown
     return [[PALETTE.get(ch) for ch in row] for row in rows]
@@ -274,6 +286,67 @@ def splash_logo(logo, scale):
     return img
 
 
+def center(grid, cells):
+    """런처 격자의 가운데 cells칸. 그림이 잘리면 실패한다."""
+    c0 = (N - cells) // 2
+    assert all(grid[y][x] is None for y in range(N) for x in range(N)
+               if not (c0 <= x < c0 + cells and c0 <= y < c0 + cells)), cells
+    return [row[c0:c0 + cells] for row in grid[c0:c0 + cells]]
+
+
+def icon_grids(fg):
+    """격자 칸 수 → 아이콘 격자."""
+    return {16: load_grid(SMALL_GRIDS[16], 16), 24: load_grid(SMALL_GRIDS[24], 24), 32: center(fg, 32)}
+
+
+def icon_frames(fg):
+    grids = icon_grids(fg)
+    return {size: render(grids[cells], px) for size, (cells, px) in ICON_FRAMES.items()}
+
+
+@dataclass(frozen=True)
+class Ico:
+    """.ico 한 파일의 크기별 그림(리샘플링 없이 그대로 담는다).
+
+    bmp=True는 지금까지 데스크톱 릴리스에 써 온 아이콘과 같은 형식(32비트 BMP 프레임 + 1비트 AND 마스크)이다.
+    electron-builder 경로에 새 형식을 들이지 않으려고 데스크톱은 BMP, 웹은 작은 PNG 프레임을 쓴다.
+    """
+    frames: tuple
+    bmp: bool
+
+
+def ico_bytes(ico):
+    blobs = []
+    for img in ico.frames:
+        img = img.convert("RGBA")
+        w, h = img.size
+        if not ico.bmp:
+            buf = io.BytesIO()
+            img.save(buf, "PNG", optimize=True)
+            blobs.append(buf.getvalue())
+            continue
+        px = img.load()
+        stride = (w + 31) // 32 * 4
+        color, mask = bytearray(), bytearray()
+        for y in range(h - 1, -1, -1):
+            bits = bytearray(stride)
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                color += bytes((b, g, r, a))
+                if a == 0:
+                    bits[x // 8] |= 0x80 >> (x % 8)
+            mask += bits
+        header = struct.pack("<IiiHHIIiiII", 40, w, 2 * h, 1, 32, 0, len(color) + len(mask), 0, 0, 0, 0)
+        blobs.append(header + bytes(color) + bytes(mask))
+    out = bytearray(struct.pack("<HHH", 0, 1, len(blobs)))
+    offset = len(out) + 16 * len(blobs)
+    for img, blob in zip(ico.frames, blobs):
+        w, h = img.size
+        out += struct.pack("<BBBBHHII", w % 256, h % 256, 0, 0, 1, 32, len(blob), offset)
+        offset += len(blob)
+    return bytes(out) + b"".join(blobs)
+
+
 _font = None
 
 
@@ -350,6 +423,21 @@ def build():
     out[STORE / "icon-512.png"] = framed_icon(layered(store_decor(), fg), 12, 42, 4)
     out[STORE / "feature-graphic.png"] = banner(FEATURE, logo)
     out[OG_OUT] = banner(OG, logo)
+
+    grids = icon_grids(fg)
+    out[LAUNCHER / "planet-16.svg"] = svg_of(grids[16])
+    out[LAUNCHER / "planet-24.svg"] = svg_of(grids[24])
+    frames = icon_frames(fg)
+    for size in (16, 32, 48):
+        out[PUBLIC / f"favicon-{size}x{size}.png"] = frames[size]
+    out[PUBLIC / "favicon.png"] = frames[32]
+    out[PUBLIC / "favicon.ico"] = Ico(tuple(frames[s] for s in (16, 32, 48)), bmp=False)
+    out[PUBLIC / "apple-touch-icon.png"] = render(center(fg, APPLE_TOUCH_CELLS), 5, bg=NIGHT)
+    out[DESKTOP_ICONS / "app.ico"] = Ico(tuple(frames.values()), bmp=True)
+    # app-32·48·128.ico는 저장소 안에서 쓰는 곳이 없다. 이름 크기 한 장만 담는다.
+    for size in (32, 48, 128):
+        out[DESKTOP_ICONS / f"app-{size}.ico"] = Ico((frames[size],), bmp=True)
+    out[DESKTOP_ICONS / "tray.ico"] = Ico(tuple(frames[s] for s in (16, 24, 32)), bmp=True)
     return out
 
 
@@ -358,11 +446,16 @@ def write(outputs):
         path.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(content, str):
             path.write_text(content, encoding="utf-8", newline="\n")
+            info = ""
+        elif isinstance(content, Ico):
+            path.write_bytes(ico_bytes(content))
+            info = [f.width for f in content.frames]
         else:
             if content.mode == "RGBA" and content.getextrema()[3][0] == 255:
                 content = content.convert("RGB")
             content.save(path, optimize=True)
-        print(path.relative_to(REPO).as_posix(), "" if isinstance(content, str) else content.size)
+            info = content.size
+        print(path.relative_to(REPO).as_posix(), info)
 
 
 if __name__ == "__main__":
