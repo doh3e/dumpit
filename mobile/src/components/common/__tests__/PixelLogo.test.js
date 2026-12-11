@@ -73,6 +73,14 @@ describe('PixelLogo', () => {
     act(() => tree.unmount());
   });
 
+  it('로그인 화면 값(planet ×2, title "덤핏 로고")으로 그려진다', () => {
+    const { svg, tree } = renderLogo({ variant: 'planet', scale: 2, title: '덤핏 로고' }, 3);
+    expect(svg.props.accessibilityLabel).toBe('덤핏 로고');
+    expect(svg.props.width).toBe(224);
+    expect(svg.props.height).toBe(168);
+    act(() => tree.unmount());
+  });
+
   it('title을 비우면 장식으로 숨긴다', () => {
     const { svg, tree } = renderLogo({ title: '' });
     expect(svg.props.accessible).toBe(false);

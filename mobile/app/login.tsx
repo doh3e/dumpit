@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { describeError, type ErrorInfo } from '../src/api/errors';
 import { useAuth } from '../src/auth/AuthContext';
 import { GoogleGIcon } from '../src/components/common/GoogleGIcon';
+import PixelLogo from '../src/components/common/PixelLogo';
 import { PRIVACY_URL, TERMS_URL } from '../src/legal/links';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { useTheme } from '../src/theme/useTheme';
-
-// 스플래시 원본을 440px로 줄인 사본(scripts/gen_login_logo.py) — 원본을 require하면 AAB가 1.5MB 늘어난다
-const LOGO = require('../assets/images/login-logo.png');
 
 // 문구는 웹 랜딩(frontend/src/pages/HomePage.jsx)과 글자 단위로 같아야 한다 — 바꿀 때 양쪽 동시 수정
 export default function LoginScreen() {
@@ -42,7 +40,9 @@ export default function LoginScreen() {
           { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
         ]}
       >
-        <Image source={LOGO} style={styles.logo} resizeMode="contain" accessibilityLabel="덤핏 로고" />
+        <View style={styles.logo}>
+          <PixelLogo variant="planet" scale={2} title="덤핏 로고" />
+        </View>
         <Text style={[styles.headline, { color: colors.fg, fontFamily: fonts.bodyBold }]}>
           생각을 쏟아내면, AI가 정리해드려요
         </Text>
@@ -111,7 +111,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 8 },
-  logo: { width: 220, height: 220, marginBottom: 4 },
+  logo: { marginBottom: 4 },
   headline: { fontSize: 19, letterSpacing: 0.3, textAlign: 'center', marginBottom: 20 },
   body: { fontSize: 15, lineHeight: 23, textAlign: 'center' },
   shout: { fontSize: 28, lineHeight: 36, textAlign: 'center', marginVertical: 12 },
