@@ -72,19 +72,54 @@ describe('공개 페이지', () => {
   })
 
   it.each([
-    { Page: PrivacyPage, path: '/privacy', title: '개인정보처리방침' },
-    { Page: TermsPage, path: '/terms', title: '서비스 이용약관' },
-    { Page: AccountDeletionPage, path: '/account-deletion', title: '계정 및 데이터 삭제' },
-  ])('$title의 제목과 홈 링크를 유지한 refined 정책 표면을 제공한다', ({ Page, path, title }) => {
+    { Page: PrivacyPage, path: '/privacy', title: '개인정보처리방침', policy: true },
+    { Page: TermsPage, path: '/terms', title: '서비스 이용약관', policy: true },
+    { Page: AccountDeletionPage, path: '/account-deletion', title: '계정 및 데이터 삭제', policy: false },
+  ])('$title의 제목·홈 링크·문서 탭을 제공한다', ({ Page, path, title }) => {
     renderPage(<Page />, path)
 
     expect(screen.getByRole('heading', { name: title, level: 1 })).toHaveClass('page-refined-heading')
     expect(screen.getByRole('link', { name: '← 홈으로' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('heading', { name: title }).closest('.surface-refined')).toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: '정책 문서' })
+    expect(within(tabs).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/terms', '/privacy', '/account-deletion'])
+    const current = within(tabs).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(current).toHaveLength(1)
+    expect(current[0]).toHaveAttribute('href', path)
   })
 
-  it('계정 삭제 안내의 개인정보처리방침 링크 목적지를 유지한다', () => {
-    renderPage(<AccountDeletionPage />, '/account-deletion')
-    expect(screen.getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/privacy')
+  it.each([
+    { Page: PrivacyPage, path: '/privacy' },
+    { Page: TermsPage, path: '/terms' },
+  ])('$path는 공고일·시행일·요약·목차·부칙을 갖춘다', ({ Page, path }) => {
+    const { container } = renderPage(<Page />, path)
+
+    const meta = container.querySelector('dl.legal-meta')
+    expect(within(meta).getByText('공고일').nextElementSibling).toHaveTextContent('2026년 12월 4일')
+    expect(within(meta).getByText('시행일').nextElementSibling).toHaveTextContent('2026년 12월 11일')
+    expect(container.querySelector('aside.px-frame')).toHaveTextContent('이번 개정의 주요 내용')
+
+    const sections = [...container.querySelectorAll('section[id^="article-"]')]
+    const tocLinks = [...container.querySelectorAll('.legal-toc-side a')]
+    expect(sections.length).toBeGreaterThan(0)
+    expect(tocLinks).toHaveLength(sections.length)
+    tocLinks.forEach((a) => {
+      const target = container.querySelector(a.getAttribute('href'))
+      expect(target?.tagName).toBe('SECTION')
+    })
+    expect(container.querySelectorAll('.legal-toc-fold a')).toHaveLength(sections.length)
+
+    const addendum = sections.find((s) => s.querySelector('h2')?.textContent === '부칙')
+    expect(addendum).toHaveTextContent('2026년 12월 11일부터 시행')
+  })
+
+  it('계정 삭제 안내는 공고일·요약 없이 목차와 개인정보처리방침 링크를 유지한다', () => {
+    const { container } = renderPage(<AccountDeletionPage />, '/account-deletion')
+    expect(container.querySelector('dl.legal-meta')).toBeNull()
+    expect(container.querySelector('aside')).toBeNull()
+    expect(container.querySelectorAll('.legal-toc-side a')).toHaveLength(5)
+    const body = container.querySelector('.legal-sections')
+    expect(within(body).getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/privacy')
+    expect(container).not.toHaveTextContent(/브레인덤프는 직접 삭제/)
+    expect(container).not.toHaveTextContent('브레인덤프는 웹사이트와 앱에서')
   })
 })
