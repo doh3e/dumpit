@@ -151,6 +151,29 @@ class StoreAssetsTest(unittest.TestCase):
                 expected.alpha_composite(logo_art)
                 self.assertEqual(region.tobytes(), expected.tobytes())
 
+    def test_store_icon_decor_keeps_planet_and_play_mask(self):
+        decor = g.store_decor()
+        lo, hi, corner = 6, 48, 0.2 * 512 / 12  # 가운데 42칸 창, Play 둥근 모서리 20%
+        stars = [(x, y) for y in range(g.N) for x in range(g.N)
+                 if decor[y][x] not in (None, g.STORE_HALO_INNER, g.STORE_HALO_OUTER)]
+        self.assertEqual(len(stars), len(g.STORE_DOTS) + 5 * len(g.STORE_SPARKLES))
+        for x, y in stars:
+            for cx, cy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)):
+                ax = min(max(cx, lo + corner), hi - corner)
+                ay = min(max(cy, lo + corner), hi - corner)
+                self.assertLessEqual((cx - ax) ** 2 + (cy - ay) ** 2, corner ** 2, (x, y))
+            near = [self.grid[yy][xx] for yy in range(y - 2, y + 3) for xx in range(x - 2, x + 3)]
+            self.assertTrue(all(c is None for c in near), (x, y))
+        store = png(g.STORE / "icon-512.png").convert("RGB")
+        plain = g.framed_icon(self.grid, 12, 42, 4)
+        for y in range(g.N):
+            for x in range(g.N):
+                if self.grid[y][x]:
+                    p = (4 + (x - 6) * 12, 4 + (y - 6) * 12)
+                    self.assertEqual(store.getpixel(p), plain.getpixel(p), (x, y))
+        launcher = png(g.IMAGES / "android-icon-foreground.png").convert("RGBA")
+        self.assertEqual(launcher.tobytes(), g.render(self.grid, 8).tobytes())
+
     def test_lattice_check_catches_resampling(self):
         sharp = g.render(self.grid, 3)
         self.assertIsNone(off_lattice(sharp, 3, (0, 0)))

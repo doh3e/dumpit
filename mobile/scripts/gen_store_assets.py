@@ -84,6 +84,14 @@ OG = {
               (162, 31, "#F8B98C"), (46, 315, "#FEEAA7")],
     "sparkles": [(1050, 547), (654, 91)],
 }
+# 스토어 아이콘 장식 S3(2026-12-11 사용자 결정): 54칸 격자 위 디더링 후광과 도트 별. 런처 아이콘에는 넣지 않는다.
+STORE_HALO_INNER = "#2B2540"
+STORE_HALO_OUTER = "#262036"
+STORE_HALO_RADII = (13.5, 16, 20.5)  # 안쪽 단색 끝, 안→바깥 디더 끝, 바깥→밤 디더 끝(칸)
+BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+STORE_DOTS = [(19, 9, "#FEEAA7"), (34, 10, "#F8B98C"), (44, 14, "#FEEAA7"), (9, 24, "#E9B44C"),
+              (10, 36, "#FEEAA7"), (18, 43, "#F8B98C"), (31, 44, "#FEEAA7"), (45, 31, "#E9B44C")]
+STORE_SPARKLES = [(12, 13), (41, 41)]
 RUN = re.compile(r"M(\d+) (\d+)h(\d+)v1h-(\d+)z")
 
 
@@ -220,6 +228,34 @@ def legacy_icon(fg, scale, round_icon):
     return img
 
 
+def store_decor():
+    """스토어 아이콘 배경 칸(None = 밤색). 가운데에서 멀어질수록 Bayer 4×4로 밤색에 섞이는 후광 위에 별을 얹는다."""
+    r0, r1, r2 = STORE_HALO_RADII
+    c = N / 2
+    out = [[None] * N for _ in range(N)]
+    for y in range(N):
+        for x in range(N):
+            r = ((x + 0.5 - c) ** 2 + (y + 0.5 - c) ** 2) ** 0.5
+            t = BAYER4[y % 4][x % 4] / 16
+            if r < r0:
+                out[y][x] = STORE_HALO_INNER
+            elif r < r1:
+                out[y][x] = STORE_HALO_OUTER if (r - r0) / (r1 - r0) > t else STORE_HALO_INNER
+            elif r < r2:
+                out[y][x] = None if (r - r1) / (r2 - r1) > t else STORE_HALO_OUTER
+    for x, y, color in STORE_DOTS:
+        out[y][x] = color
+    for x, y in STORE_SPARKLES:
+        out[y][x] = STAR_CORE
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            out[y + dy][x + dx] = STAR_ARM
+    return out
+
+
+def layered(base, top):
+    return [[t or b for b, t in zip(base_row, top_row)] for base_row, top_row in zip(base, top)]
+
+
 def framed_icon(fg, px, cells, border):
     """가운데 cells칸을 칸당 px로 그리고 둘레 border px를 밤색으로 채운 정사각 아이콘."""
     c0 = (N - cells) // 2
@@ -311,7 +347,7 @@ def build():
     out[IMAGES / "favicon.png"] = framed_icon(fg, 2, 32, 0)
     out[IMAGES / "splash-icon.png"] = render(logo, splash_px(DENSITIES["xxxhdpi"]))
 
-    out[STORE / "icon-512.png"] = framed_icon(fg, 12, 42, 4)
+    out[STORE / "icon-512.png"] = framed_icon(layered(store_decor(), fg), 12, 42, 4)
     out[STORE / "feature-graphic.png"] = banner(FEATURE, logo)
     out[OG_OUT] = banner(OG, logo)
     return out
