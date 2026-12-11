@@ -90,7 +90,7 @@ DungGeunMo를 이름이 비슷한 **NeoDunggeunmo**의 OFL과 혼동하지 않�
 |---|---|---|
 | `mobile/LICENSE` | Expo(650 Industries)의 MIT 전문이 템플릿 도입 커밋부터 존재 | [원문](mobile/LICENSE)을 유지한다. DumpIt 전체의 MIT 채택 여부를 이 파일 하나로 확정하지 않는다 |
 | `mobile/assets/expo.icon/`의 Expo 심벌·grid | Expo 템플릿 흔적이며 현재 iOS 아이콘 설정이 가리킴 | 저장소 보존 자료로 기록. Expo 상표·브랜드 사용 조건 및 향후 iOS 배포 전 아이콘 교체 여부를 별도로 확인 |
-| DumpIt 로고·문자 로고·favicon, 데스크톱 앱/트레이 ICO, 모바일 앱·스플래시 이미지 | 관리자가 로고를 AI로 자체 생성했다고 확인. 저장소의 리사이즈·변환 파일은 그 파생본 | 브랜드 자산으로서 코드 라이선스의 재사용 허락에서 제외. [적용 범위](LICENSING.md) 참조 |
+| DumpIt 로고·문자 로고·favicon, 데스크톱 앱/트레이 ICO, 모바일 앱·스플래시 이미지, 스토어 그래픽·OG 이미지 | 관리자가 원래 로고를 AI로 자체 생성했다고 확인. 2026-12 도트 리디자인 이후의 도트 로고(`frontend/public/brand/*-pixel.svg`)와 런처·파비콘·ICO·스토어 그래픽은 그 로고를 바탕으로 AI 에이전트가 그린 칸 원본(`mobile/assets/launcher/*`)에서 `mobile/scripts/gen_store_assets.py`로 생성 | 브랜드 자산으로서 코드 라이선스의 재사용 허락에서 제외. [적용 범위](LICENSING.md) 참조. Play 스토어에는 아이콘·피처 그래픽을 'AI 생성·수정'으로 선언함 |
 
 원출처를 확인하지 못한 항목에 무료·CC0·자체 제작 표시를 임의로 붙이지 않는다. 새 자료를 추가할 때에는 파일, 제작자, 원작 URL, 라이선스 원문과 개작 여부를 함께 갱신한다.
 
