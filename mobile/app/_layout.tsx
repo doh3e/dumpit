@@ -71,9 +71,10 @@ export default function RootLayout() {
           <WidgetConfigGate />
           <PushHandlerGate />
           <AccountQueryProvider>
-            <BottomSheetModalProvider>
-              <ToastProvider>
-                <SheetA11yProvider>
+            {/* 시트 내용은 BottomSheetModalProvider 자리에 그려지므로 Toast·SheetA11y 안쪽이어야 시트 안에서 훅을 쓸 수 있다 */}
+            <ToastProvider>
+              <SheetA11yProvider>
+                <BottomSheetModalProvider>
                   <ThemedStatusBar />
                   <AuthRouteGate />
                   <WidgetMirrorGate />
@@ -87,9 +88,9 @@ export default function RootLayout() {
                       }}
                     />
                   </SheetA11yScreenHost>
-                </SheetA11yProvider>
-              </ToastProvider>
-            </BottomSheetModalProvider>
+                </BottomSheetModalProvider>
+              </SheetA11yProvider>
+            </ToastProvider>
           </AccountQueryProvider>
         </ThemeProvider>
       </AuthProvider>
