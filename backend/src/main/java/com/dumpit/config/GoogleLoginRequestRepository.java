@@ -22,7 +22,7 @@ final class GoogleLoginRequestRepository implements AuthorizationRequestReposito
     }
 
     boolean supportsDevPreview() {
-        return "https://dumpit.kr".equals(frontendUrl);
+        return "https://dumpit.kr".equals(frontendUrl) || "https://www.dumpit.kr".equals(frontendUrl);
     }
 
     String returnOrigin(HttpServletRequest request) {

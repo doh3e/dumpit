@@ -28,13 +28,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @TestPropertySource(properties = {
-        "app.frontend-url=https://dumpit.kr",
-        "app.cors.allowed-origins=https://dumpit.kr",
+        "app.frontend-url=https://www.dumpit.kr",
+        "app.cors.allowed-origins=https://dumpit.kr,https://www.dumpit.kr",
         "spring.security.oauth2.client.provider.google.token-uri=http://127.0.0.1:1/token"
 })
 class GoogleLoginRedirectTest extends ApiIntegrationTestBase {
     private static final String DEV = "https://dev.dumpit-4we.pages.dev";
-    private static final String PROD = "https://dumpit.kr";
+    private static final String PROD = "https://www.dumpit.kr";
     private static final String CALLBACK = "/login/oauth2/code/google";
 
     @MockitoBean OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokens;
@@ -129,7 +129,7 @@ class GoogleLoginRedirectTest extends ApiIntegrationTestBase {
 
     @Test
     void 운영과_고정_dev_출처만_인증된_API_요청을_허용한다() throws Exception {
-        for (String origin : new String[]{DEV, PROD}) {
+        for (String origin : new String[]{DEV, PROD, "https://dumpit.kr"}) {
             mockMvc.perform(options("/auth/me").header("Origin", origin)
                             .header("Access-Control-Request-Method", "GET")
                             .header("Access-Control-Request-Headers", "X-Requested-With"))
