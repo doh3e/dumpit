@@ -13,6 +13,10 @@ import planetGalaxy from '../assets/shop/planet_galaxy.png'
 import planetWhale from '../assets/shop/planet_whale.png'
 import planetSun from '../assets/shop/planet_sun.png'
 import planetBlackhole from '../assets/shop/planet_blackhole.png'
+import planetAchAurora from '../assets/shop/planet_ach_aurora.png'
+import planetAchComet from '../assets/shop/planet_ach_comet.png'
+import planetAchChrono from '../assets/shop/planet_ach_chrono.png'
+import planetAchCrown from '../assets/shop/planet_ach_crown.png'
 import celebrationDefault from '../assets/shop/celeb_rocket_default.png'
 import celebrationUfo from '../assets/shop/celeb_ufo.png'
 import celebrationGoldenRocket from '../assets/shop/celeb_golden_rocket.png'
@@ -44,6 +48,14 @@ import stickerCheck from '../assets/shop/sticker_check.png'
 import stickerCircle from '../assets/shop/sticker_circle.png'
 import stickerCross from '../assets/shop/sticker_cross.png'
 import stickerClover from '../assets/shop/sticker_clover.png'
+import stickerAchSprout from '../assets/shop/sticker_ach_sprout.png'
+import stickerAchMedal from '../assets/shop/sticker_ach_medal.png'
+import stickerAchSpark from '../assets/shop/sticker_ach_spark.png'
+import stickerAchCloud from '../assets/shop/sticker_ach_cloud.png'
+import stickerAchPrism from '../assets/shop/sticker_ach_prism.png'
+import stickerAchTomato from '../assets/shop/sticker_ach_tomato.png'
+import stickerAchRibbon from '../assets/shop/sticker_ach_ribbon.png'
+import stickerAchTrophy from '../assets/shop/sticker_ach_trophy.png'
 
 // frames/fps 메타가 있으면 가로 프레임 시트 — PixelSprite가 CSS steps 애니로 재생
 export const PLANET_SPRITES = {
@@ -62,6 +74,10 @@ export const PLANET_SPRITES = {
   'planet.whale': { name: '우주 고래', img: planetWhale, frames: 8, fps: 5 },
   'planet.sun': { name: '태양', img: planetSun, frames: 8, fps: 5 },
   'planet.blackhole': { name: '블랙홀', img: planetBlackhole, frames: 8, fps: 5 },
+  'planet.ach.aurora': { name: '오로라 행성', img: planetAchAurora, achievementOnly: true },
+  'planet.ach.comet': { name: '혜성 행성', img: planetAchComet, achievementOnly: true },
+  'planet.ach.chrono': { name: '시계 행성', img: planetAchChrono, achievementOnly: true },
+  'planet.ach.crown': { name: '왕관 행성', img: planetAchCrown, achievementOnly: true },
 }
 
 // motion 생략 = 'launch'(기존 발사 연출). motion·parts는 celebrationMotions.js의 빌더가 소비.
@@ -110,6 +126,14 @@ export const STICKER_SPRITES = {
   'sticker.circle': { name: '동그라미', img: stickerCircle },
   'sticker.cross': { name: '엑스', img: stickerCross },
   'sticker.clover': { name: '네잎클로버', img: stickerClover },
+  'sticker.ach.sprout': { name: '새싹 배지', img: stickerAchSprout, achievementOnly: true },
+  'sticker.ach.medal': { name: '백 개 메달', img: stickerAchMedal, achievementOnly: true },
+  'sticker.ach.spark': { name: '주간 불꽃', img: stickerAchSpark, achievementOnly: true },
+  'sticker.ach.cloud': { name: '생각 구름', img: stickerAchCloud, achievementOnly: true },
+  'sticker.ach.prism': { name: '프리즘', img: stickerAchPrism, achievementOnly: true },
+  'sticker.ach.tomato': { name: '황금 토마토', img: stickerAchTomato, achievementOnly: true },
+  'sticker.ach.ribbon': { name: '리본', img: stickerAchRibbon, achievementOnly: true },
+  'sticker.ach.trophy': { name: '트로피', img: stickerAchTrophy, achievementOnly: true },
 }
 
 export function spriteFor(map, code) {

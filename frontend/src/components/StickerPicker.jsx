@@ -25,11 +25,21 @@ function fetchOwnedStickers() {
 
   ownedPromise = api.get('/shop/catalog')
     .then((res) => {
+      const byCode = new Map()
       const items = Array.isArray(res.data?.items) ? res.data.items : []
-      const owned = items
-        .filter((item) => item.type === 'STICKER' && item.owned)
-        .map((item) => ({ code: item.code, ...spriteFor(STICKER_SPRITES, item.code) }))
-        .filter((sticker) => sticker.img)
+      for (const item of items) {
+        if (item?.type !== 'STICKER' || !item?.owned) continue
+        const sprite = spriteFor(STICKER_SPRITES, item.code)
+        if (sprite?.img) byCode.set(item.code, { code: item.code, ...sprite })
+      }
+      // 업적 전용 스티커 포함 보유 스티커 코드 목록 (ShopService.CatalogResponse.ownedStickers)
+      const ownedStickers = Array.isArray(res.data?.ownedStickers) ? res.data.ownedStickers : []
+      for (const code of ownedStickers) {
+        if (!code || byCode.has(code)) continue
+        const sprite = STICKER_SPRITES[code]
+        if (sprite?.img) byCode.set(code, { code, ...sprite })
+      }
+      const owned = Array.from(byCode.values())
       ownedCache = owned
       return owned
     })

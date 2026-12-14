@@ -20,8 +20,12 @@ export async function unequipSlot(slot: string): Promise<void> {
   await api.delete(`/shop/equip/${slot}`);
 }
 
-/** 보유 스티커 코드 목록 (웹 StickerPicker와 동일 필터) */
+/** 보유 스티커 코드 목록 (상점 구매 + 업적 전용 보상 ownedStickers 병합) */
 export async function fetchOwnedStickers(): Promise<string[]> {
-  const { items } = await fetchCatalog();
-  return items.filter((i) => i.type === 'STICKER' && i.owned).map((i) => i.code);
+  const data = await fetchCatalog();
+  const fromItems = (data.items ?? [])
+    .filter((i) => i.type === 'STICKER' && i.owned)
+    .map((i) => i.code);
+  const fromOwned = Array.isArray(data.ownedStickers) ? data.ownedStickers : [];
+  return Array.from(new Set([...fromItems, ...fromOwned]));
 }

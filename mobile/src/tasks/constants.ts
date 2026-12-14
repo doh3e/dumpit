@@ -36,4 +36,8 @@ export const STICKER_NAMES: Record<string, string> = {
   'sticker.heart': '하트', 'sticker.important': '중요', 'sticker.star': '별',
   'sticker.fire': '불꽃', 'sticker.check': '체크', 'sticker.circle': '동그라미',
   'sticker.cross': '엑스', 'sticker.clover': '네잎클로버',
+  'sticker.ach.sprout': '새싹 배지', 'sticker.ach.medal': '백 개 메달',
+  'sticker.ach.spark': '주간 불꽃', 'sticker.ach.cloud': '생각 구름',
+  'sticker.ach.prism': '프리즘', 'sticker.ach.tomato': '황금 토마토',
+  'sticker.ach.ribbon': '리본', 'sticker.ach.trophy': '트로피',
 };

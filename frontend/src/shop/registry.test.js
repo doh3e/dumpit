@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CELEBRATION_SPRITES, STICKER_SPRITES } from './registry'
+import { CELEBRATION_SPRITES, PLANET_SPRITES, STICKER_SPRITES } from './registry'
 import { BUILDERS, buildParticles } from './celebrationMotions'
 
 // 카탈로그(백엔드)와 registry(프론트)의 짝 맞음 + 빌더 계약을 지키는지 검사
@@ -32,10 +32,25 @@ describe('registry 무결성', () => {
     parts.forEach((p) => expect(p.className).toBe('celebration-sprite'))
   })
 
-  it('스티커는 8종이고 전부 img를 가진다', () => {
-    expect(Object.keys(STICKER_SPRITES)).toHaveLength(8)
-    for (const [code, sprite] of Object.entries(STICKER_SPRITES)) {
+  it('스티커는 상점 8종 + 업적 전용 8종이고 전부 img를 가진다', () => {
+    const entries = Object.entries(STICKER_SPRITES)
+    expect(entries).toHaveLength(16)
+    expect(entries.filter(([, s]) => !s.achievementOnly)).toHaveLength(8)
+    expect(entries.filter(([, s]) => s.achievementOnly)).toHaveLength(8)
+    for (const [code, sprite] of entries) {
       expect(sprite.img, code).toBeTruthy()
+      expect(sprite.name, code).toBeTruthy()
+    }
+  })
+
+  it('행성은 기본·상점 15종 + 업적 전용 4종이고 전부 img를 가진다', () => {
+    const entries = Object.entries(PLANET_SPRITES)
+    expect(entries).toHaveLength(19)
+    expect(entries.filter(([, s]) => !s.achievementOnly)).toHaveLength(15)
+    expect(entries.filter(([, s]) => s.achievementOnly)).toHaveLength(4)
+    for (const [code, sprite] of entries) {
+      expect(sprite.img, code).toBeTruthy()
+      expect(sprite.name, code).toBeTruthy()
     }
   })
 })

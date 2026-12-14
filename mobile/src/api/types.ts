@@ -269,4 +269,27 @@ export type CatalogItem = {
   equipped: boolean;
 };
 
-export type CatalogResponse = { coinBalance: number; items: CatalogItem[] };
+export type CatalogResponse = { coinBalance: number; items: CatalogItem[]; ownedStickers?: string[] };
+
+export type AchievementItem = {
+  code: string;
+  title: string;
+  icon: string;
+  current: number;
+  target: number;
+  unit: string;
+  achieved: boolean;
+  achievedAt: string | number[] | null;
+  rewardItemCode?: string | null;
+  rewardCode?: string | null;
+  rewardItemName?: string | null;
+  rewardName?: string | null;
+  rewardSlot?: 'STICKER' | 'PLANET' | string | null;
+};
+
+export type AchievementsResponse = {
+  achievedCount: number;
+  totalCount: number;
+  items: AchievementItem[];
+  newlyAchieved: (AchievementItem | string)[];
+};

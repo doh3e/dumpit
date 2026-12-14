@@ -1,16 +1,19 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getApiErrorMessage } from '../../api/client';
 import { useSaveSettings, useUserSettings } from '../../query/routineHooks';
 import { useTheme } from '../../theme/useTheme';
-import { PixelIcon } from '../common/PixelIcon';
-import { RetroButton } from '../retro/RetroButton';
-import { RetroCard } from '../retro/RetroCard';
+import { MIN_TOUCH } from '../common/hit';
+import PixelButton from '../common/PixelButton';
+import { PixelField } from '../common/PixelField';
 import { useToast } from '../retro/ToastProvider';
 
 const MAX_LENGTH = 500;
 
-/** AI 메모리 카드 — /me/settings.aiMemory 소비. 저장한 컨텍스트는 서버가 AI 분석 프롬프트에 주입한다 */
+/**
+ * AI 메모리 점선 섹션 (mypage_v2 D1 · B1 기준).
+ * /me/settings.aiMemory 소비. 한글 IME 보호를 위해 ㉯ PixelField를 비제어 입력으로 사용한다.
+ */
 export function AiMemoryCard() {
   const { colors, fonts } = useTheme();
   const { data: settings } = useUserSettings();
@@ -18,81 +21,117 @@ export function AiMemoryCard() {
   const toast = useToast();
 
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [charCount, setCharCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const draftRef = useRef('');
 
   if (!settings) return null;
   const memory = settings.aiMemory ?? '';
 
   const startEdit = () => {
-    setDraft(memory);
+    draftRef.current = memory;
+    setCharCount(memory.length);
     setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    draftRef.current = memory;
+    setCharCount(memory.length);
+    setEditing(false);
   };
 
   const saveMemory = () => {
     setSaving(true);
-    save.mutate({ aiMemory: draft.trim() }, {
-      onSuccess: () => setEditing(false),
-      onError: (e) => toast.error(getApiErrorMessage(e, 'AI 메모리를 저장하지 못했어요.')),
-      onSettled: () => setSaving(false),
-    });
+    save.mutate(
+      { aiMemory: draftRef.current.trim() },
+      {
+        onSuccess: () => {
+          setEditing(false);
+          toast.show('AI 메모리를 저장했어요.');
+        },
+        onError: (e) => toast.error(getApiErrorMessage(e, 'AI 메모리를 저장하지 못했어요.')),
+        onSettled: () => setSaving(false),
+      },
+    );
   };
 
   return (
-    <RetroCard appearance="refined" style={styles.card}>
+    <View style={styles.section}>
       <View style={styles.titleRow}>
-        <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-          <PixelIcon name="sparkle" size={13} /> AI 메모리
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+          AI 메모리
         </Text>
-        {!editing && (
-          <Pressable onPress={startEdit} accessibilityRole="button" accessibilityLabel="AI 메모리 편집" hitSlop={8}>
-            <Text style={[styles.editLabel, { color: colors.sub, fontFamily: fonts.chrome }]}>수정</Text>
+        {!editing ? (
+          <Pressable
+            onPress={startEdit}
+            accessibilityRole="button"
+            accessibilityLabel="AI 메모리 수정"
+            style={({ pressed }) => [
+              styles.editBtn,
+              { backgroundColor: pressed ? colors.chip : 'transparent' },
+            ]}
+          >
+            <Text style={[styles.editLabel, { color: colors.fg, fontFamily: fonts.display }]}>수정</Text>
           </Pressable>
-        )}
+        ) : null}
       </View>
+
       <Text style={[styles.hint, { color: colors.sub, fontFamily: fonts.body }]}>
         우선순위 기준, 자주 쓰는 용어, 생활 패턴을 적어두면 AI가 할 일과 아이디어를 분석할 때 참고해요.
       </Text>
+
       {editing ? (
-        <>
-          {/* 한글 IME 조합 보호 — uncontrolled */}
-          <TextInput
+        <View style={styles.editWrap}>
+          {/* 한글 IME 조합 보호 — 비제어 입력(defaultValue + ref) */}
+          <PixelField
+            testID="ai-memory-field"
+            surface="page"
             defaultValue={memory}
-            onChangeText={setDraft}
+            onChangeText={(text) => {
+              draftRef.current = text;
+              setCharCount(text.length);
+            }}
             maxLength={MAX_LENGTH}
+            currentLength={charCount}
+            showCount
             multiline
+            numberOfLines={4}
             placeholder={'예) 운동 관련 일이 나에게 제일 중요해요.\n예) "펌"은 회사 프로젝트를 뜻해요.'}
-            placeholderTextColor={colors.subOnChip}
-            style={[styles.input, { borderColor: colors.line, backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.body }]}
-            accessibilityLabel="AI 메모리 내용"
+            accessibilityLabel="AI 메모리"
           />
           <View style={styles.actions}>
-            <Text style={[styles.counter, { color: colors.sub, fontFamily: fonts.chrome }]}>
-              {draft.length}/{MAX_LENGTH}
-            </Text>
-            <RetroButton appearance="refined" label="취소" variant="ghost" size="sm" onPress={() => setEditing(false)} />
-            <RetroButton appearance="refined" label="저장" size="sm" onPress={saveMemory} busy={saving} />
+            <PixelButton label="취소" secondary disabled={saving} onPress={cancelEdit} />
+            <PixelButton label="저장" busy={saving} onPress={saveMemory} />
           </View>
-        </>
+        </View>
       ) : (
-        <Pressable onPress={startEdit} accessibilityRole="button" accessibilityLabel="AI 메모리 편집">
-          <Text style={[styles.memory, { color: memory ? colors.fg : colors.sub, fontFamily: fonts.body }]}>
-            {memory || '저장된 AI 메모리가 없어요'}
-          </Text>
-        </Pressable>
+        <Text style={[styles.memory, { color: memory ? colors.fg : colors.sub, fontFamily: fonts.body }]}>
+          {memory || '저장된 AI 메모리가 없어요'}
+        </Text>
       )}
-    </RetroCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 14 },
-  editLabel: { fontSize: 12 },
+  section: { gap: 8 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 40,
+  },
+  sectionTitle: { fontSize: 17, lineHeight: 24 },
+  editBtn: {
+    minHeight: MIN_TOUCH,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    marginRight: -8,
+    borderRadius: 0,
+  },
+  editLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   hint: { fontSize: 12, lineHeight: 18 },
-  input: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, minHeight: 88, textAlignVertical: 'top' },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  counter: { fontSize: 11, marginRight: 'auto' },
-  memory: { fontSize: 13, lineHeight: 19 },
+  editWrap: { gap: 10 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  memory: { fontSize: 14, lineHeight: 21 },
 });

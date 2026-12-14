@@ -13,10 +13,10 @@ type Props = {
   disabled?: boolean;
 };
 
-/** 보유 스티커 그리드 — GET /shop/catalog에서 owned STICKER만 (정수배 32px, 0px 도트 틀) */
+/** 보유 스티커 그리드 — 상점 구매 + 업적 전용 스티커 (정수배 32px, 0px 도트 틀) */
 export function StickerPicker({ current, onSelect, disabled }: Props) {
   const { colors, fonts } = useTheme();
-  const owned = useQuery({ queryKey: keys.catalog, queryFn: fetchOwnedStickers, staleTime: 5 * 60_000 });
+  const owned = useQuery({ queryKey: keys.ownedStickers, queryFn: fetchOwnedStickers, staleTime: 5 * 60_000 });
   const codes = (owned.data ?? []).filter((c) => STICKER_SPRITES[c]);
 
   if (owned.isLoading) return null;

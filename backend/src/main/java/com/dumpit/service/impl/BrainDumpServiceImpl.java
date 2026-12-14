@@ -11,6 +11,7 @@ import com.dumpit.exception.NotFoundException;
 import com.dumpit.repository.BrainDumpRepository;
 import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.AchievementService;
 import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.AiUsageService;
 import com.dumpit.service.BrainDumpService;
@@ -42,6 +43,7 @@ public class BrainDumpServiceImpl implements BrainDumpService {
     private final DeadlineNudgeService deadlineNudgeService;
     private final ActivityLogService activityLogService;
     private final UserSettingsService userSettingsService;
+    private final AchievementService achievementService;
 
     @Override
     @Transactional
@@ -100,6 +102,7 @@ public class BrainDumpServiceImpl implements BrainDumpService {
             activityLogService.record(user, "TASK_CREATED", "TASK", t.getTaskId(), null, taskSnapshot(t));
             saved.add(t);
         }
+        achievementService.evaluateQuietly(user.getUserId());
         return saved;
     }
 

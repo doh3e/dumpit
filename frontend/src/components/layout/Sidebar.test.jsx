@@ -88,6 +88,15 @@ describe('Sidebar', () => {
     expect(within(nav).getByRole('link', { name: '아이디어' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('/mypage/stats에서도 사이드바 마이페이지 메뉴가 선택 표시를 유지한다', () => {
+    renderSidebar({ initialEntry: '/mypage/stats' })
+
+    const nav = screen.getByRole('navigation', { name: '주 메뉴' })
+    const mypageLink = within(nav).getByRole('link', { name: '마이페이지' })
+    expect(mypageLink).toHaveAttribute('aria-current', 'page')
+    expect(mypageLink).toHaveClass('bg-primary-soft', 'text-on-primary-soft', 'font-bold')
+  })
+
   it('선택 메뉴는 옅은 대표색 바탕·진한 글자, 비활성은 본문색이다', () => {
     renderSidebar({ initialEntry: '/ideas' })
 

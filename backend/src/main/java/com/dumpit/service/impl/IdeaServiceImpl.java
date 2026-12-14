@@ -11,6 +11,7 @@ import com.dumpit.exception.NotFoundException;
 import com.dumpit.repository.IdeaRepository;
 import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.AchievementService;
 import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.AiUsageService;
 import com.dumpit.service.DeadlineNudgeService;
@@ -41,6 +42,7 @@ public class IdeaServiceImpl implements IdeaService {
     private final OpenAiService openAiService;
     private final ShopService shopService;
     private final UserSettingsService userSettingsService;
+    private final AchievementService achievementService;
 
     @Override
     @Transactional(readOnly = true)
@@ -59,6 +61,8 @@ public class IdeaServiceImpl implements IdeaService {
 
         Idea saved = ideaRepository.save(idea);
         activityLogService.record(user, "IDEA_CREATED", "IDEA", saved.getIdeaId(), null, snapshot(saved));
+        ideaRepository.flush();
+        achievementService.evaluateQuietly(user.getUserId());
         return saved;
     }
 
@@ -80,6 +84,10 @@ public class IdeaServiceImpl implements IdeaService {
             created.add(saved);
         }
 
+        if (!created.isEmpty()) {
+            ideaRepository.flush();
+            achievementService.evaluateQuietly(user.getUserId());
+        }
         return created;
     }
 
@@ -174,6 +182,10 @@ public class IdeaServiceImpl implements IdeaService {
         List<Idea> allSaved = new ArrayList<>();
         for (IdeaExtractConfirmRequest.IdeaNodeInput node : nodes) {
             saveNodeRecursive(user, node, null, allSaved);
+        }
+        if (!allSaved.isEmpty()) {
+            ideaRepository.flush();
+            achievementService.evaluateQuietly(user.getUserId());
         }
         return allSaved;
     }

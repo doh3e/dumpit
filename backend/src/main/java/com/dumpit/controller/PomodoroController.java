@@ -5,6 +5,7 @@ import com.dumpit.dto.PomodoroStartRequest;
 import com.dumpit.entity.User;
 import com.dumpit.exception.NotFoundException;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.AchievementService;
 import com.dumpit.service.pomodoro.PomodoroSettleCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,7 @@ public class PomodoroController {
     private static final long MAX_GRACE_SECONDS = 60;
 
     private final UserRepository userRepository;
+    private final AchievementService achievementService;
 
     @PostMapping("/start")
     @Transactional
@@ -86,6 +88,10 @@ public class PomodoroController {
             user.clearPomodoro();
         }
         userRepository.save(user);
+        if (newSettled > 0) {
+            userRepository.flush();
+            achievementService.evaluateQuietly(user.getUserId());
+        }
 
         return ResponseEntity.ok(Map.of(
                 "coins", coins,
@@ -132,6 +138,10 @@ public class PomodoroController {
         }
         user.clearPomodoro(); // 성공이든 아니든 세션 소거 — 같은 start로 재청구 불가
         userRepository.save(user);
+        if (elapsedEnough) {
+            userRepository.flush();
+            achievementService.evaluateQuietly(user.getUserId());
+        }
 
         return ResponseEntity.ok(Map.of(
                 "coins", coins,

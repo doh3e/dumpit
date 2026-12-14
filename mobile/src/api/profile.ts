@@ -1,5 +1,12 @@
 import { api } from './client';
-import type { OverdueTask, ProfileResponse, RoutineStatsPeriod, RoutineStatsResponse, StatsResponse } from './types';
+import type {
+  AchievementsResponse,
+  OverdueTask,
+  ProfileResponse,
+  RoutineStatsPeriod,
+  RoutineStatsResponse,
+  StatsResponse,
+} from './types';
 
 export async function fetchProfile(): Promise<ProfileResponse> {
   const res = await api.get('/me/profile');
@@ -29,5 +36,10 @@ export async function fetchOverdueTasks(): Promise<OverdueTask[]> {
 
 export async function fetchRoutineStats(period: RoutineStatsPeriod): Promise<RoutineStatsResponse> {
   const res = await api.get('/me/routine-stats', { params: { period } });
+  return res.data;
+}
+
+export async function fetchAchievements(): Promise<AchievementsResponse> {
+  const res = await api.get('/me/achievements');
   return res.data;
 }

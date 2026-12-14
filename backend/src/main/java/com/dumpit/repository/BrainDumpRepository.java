@@ -21,6 +21,15 @@ public interface BrainDumpRepository extends JpaRepository<BrainDump, UUID> {
 
     long countByUserAndDeletedAtIsNull(User user);
 
+    // 확정된 브레인덤프 수 — v2는 CONFIRMED, 구 경로(stage IS NULL)는 ANALYZED 기준
+    @Query("""
+        SELECT COUNT(b) FROM BrainDump b
+        WHERE b.user = :user
+          AND b.deletedAt IS NULL
+          AND (b.stage = 'CONFIRMED' OR (b.stage IS NULL AND b.status = 'ANALYZED'))
+    """)
+    long countConfirmedByUser(@Param("user") User user);
+
     long countByCreatedAtGreaterThanEqual(LocalDateTime since);
 
     List<BrainDump> findByUserAndDeletedAtIsNull(User user);

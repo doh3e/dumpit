@@ -1,5 +1,7 @@
 package com.dumpit.service;
 
+import com.dumpit.achievement.AchievementCatalog;
+import com.dumpit.achievement.AchievementDefinition;
 import com.dumpit.entity.*;
 import com.dumpit.exception.BadRequestException;
 import com.dumpit.exception.NotFoundException;
@@ -18,13 +20,15 @@ import java.util.stream.Collectors;
 public class ShopService {
 
     private final ShopCatalog catalog;
+    private final AchievementCatalog achievementCatalog;
     private final UserRepository userRepository;
     private final PurchaseRepository purchaseRepository;
     private final UserEquipmentRepository equipmentRepository;
+    private final UserAchievementRepository userAchievementRepository;
 
     public record CatalogItem(String code, String type, String slot, String name, String description,
                               int price, String tier, boolean owned, boolean equipped) {}
-    public record CatalogResponse(int coinBalance, List<CatalogItem> items) {}
+    public record CatalogResponse(int coinBalance, List<CatalogItem> items, List<String> ownedStickers) {}
     public record PurchaseResult(int remainingCoins, boolean equipped) {}
 
     @Transactional(readOnly = true)
@@ -34,6 +38,9 @@ public class ShopService {
                 .map(UserPurchase::getItemCode)
                 .collect(Collectors.toSet());
         Map<String, String> equipped = getEquipments(user); // slot명 → code
+        Set<String> earnedRewards = userAchievementRepository.findByUserUserIdOrderByAchievedAtDesc(user.getUserId()).stream()
+                .map(UserAchievement::getRewardItemCode)
+                .collect(Collectors.toSet());
 
         List<CatalogItem> items = catalog.getAll().stream()
                 .map(i -> new CatalogItem(
@@ -43,12 +50,28 @@ public class ShopService {
                         ownedCodes.contains(i.code()),
                         i.slot() != null && i.code().equals(equipped.get(i.slot().name()))))
                 .toList();
-        return new CatalogResponse(user.getCoinBalance(), items);
+
+        List<String> ownedStickers = new ArrayList<>();
+        for (ShopItem item : catalog.getAll()) {
+            if (item.type() == ShopItem.ItemType.STICKER && ownedCodes.contains(item.code())) {
+                ownedStickers.add(item.code());
+            }
+        }
+        for (AchievementDefinition def : achievementCatalog.getAll()) {
+            if (def.rewardSlot() == AchievementDefinition.RewardSlot.STICKER
+                    && earnedRewards.contains(def.rewardItemCode())) {
+                ownedStickers.add(def.rewardItemCode());
+            }
+        }
+        return new CatalogResponse(user.getCoinBalance(), items, List.copyOf(ownedStickers));
     }
 
     @Transactional
     public PurchaseResult purchase(String email, String code) {
         User user = findUser(email);
+        if (achievementCatalog.isExclusiveReward(code)) {
+            throw new BadRequestException("업적 보상은 상점에서 구매할 수 없어요.");
+        }
         ShopItem item = catalog.findByCode(code)
                 .orElseThrow(() -> new BadRequestException("존재하지 않는 아이템입니다."));
         if (purchaseRepository.existsByUserAndItemCode(user, code)) {
@@ -62,7 +85,7 @@ public class ShopService {
 
         boolean equipped = false;
         if (item.type() == ShopItem.ItemType.THEME) {
-            upsertEquipment(user, item);
+            upsertEquipment(user, item.slot().name(), item.code());
             equipped = true;
         }
         return new PurchaseResult(user.getCoinBalance(), equipped);
@@ -71,15 +94,32 @@ public class ShopService {
     @Transactional
     public void equip(String email, String code) {
         User user = findUser(email);
-        ShopItem item = catalog.findByCode(code)
-                .orElseThrow(() -> new BadRequestException("존재하지 않는 아이템입니다."));
-        if (item.type() != ShopItem.ItemType.THEME) {
-            throw new BadRequestException("장착할 수 없는 아이템입니다.");
+        Optional<ShopItem> shopItem = catalog.findByCode(code);
+        if (shopItem.isPresent()) {
+            ShopItem item = shopItem.get();
+            if (item.type() != ShopItem.ItemType.THEME) {
+                throw new BadRequestException("장착할 수 없는 아이템입니다.");
+            }
+            if (!purchaseRepository.existsByUserAndItemCode(user, code)) {
+                throw new BadRequestException("보유하지 않은 아이템입니다.");
+            }
+            upsertEquipment(user, item.slot().name(), item.code());
+            return;
         }
-        if (!purchaseRepository.existsByUserAndItemCode(user, code)) {
-            throw new BadRequestException("보유하지 않은 아이템입니다.");
+
+        Optional<AchievementDefinition> reward = achievementCatalog.findByRewardItemCode(code);
+        if (reward.isPresent()) {
+            if (reward.get().rewardSlot() != AchievementDefinition.RewardSlot.PLANET) {
+                throw new BadRequestException("장착할 수 없는 아이템입니다.");
+            }
+            if (!userAchievementRepository.existsByUserUserIdAndRewardItemCode(user.getUserId(), code)) {
+                throw new BadRequestException("보유하지 않은 아이템입니다.");
+            }
+            upsertEquipment(user, ShopItem.Slot.PLANET.name(), code);
+            return;
         }
-        upsertEquipment(user, item);
+
+        throw new BadRequestException("존재하지 않는 아이템입니다.");
     }
 
     @Transactional
@@ -96,22 +136,36 @@ public class ShopService {
 
     @Transactional(readOnly = true)
     public void assertOwnsSticker(User user, String code) {
-        ShopItem item = catalog.findByCode(code)
-                .orElseThrow(() -> new BadRequestException("존재하지 않는 스티커입니다."));
-        if (item.type() != ShopItem.ItemType.STICKER) {
-            throw new BadRequestException("스티커가 아닌 아이템입니다.");
+        Optional<ShopItem> shopItem = catalog.findByCode(code);
+        if (shopItem.isPresent()) {
+            if (shopItem.get().type() != ShopItem.ItemType.STICKER) {
+                throw new BadRequestException("스티커가 아닌 아이템입니다.");
+            }
+            if (!purchaseRepository.existsByUserAndItemCode(user, code)) {
+                throw new BadRequestException("보유하지 않은 스티커입니다.");
+            }
+            return;
         }
-        if (!purchaseRepository.existsByUserAndItemCode(user, code)) {
-            throw new BadRequestException("보유하지 않은 스티커입니다.");
+
+        Optional<AchievementDefinition> reward = achievementCatalog.findByRewardItemCode(code);
+        if (reward.isPresent()) {
+            if (reward.get().rewardSlot() != AchievementDefinition.RewardSlot.STICKER) {
+                throw new BadRequestException("스티커가 아닌 아이템입니다.");
+            }
+            if (!userAchievementRepository.existsByUserUserIdAndRewardItemCode(user.getUserId(), code)) {
+                throw new BadRequestException("보유하지 않은 스티커입니다.");
+            }
+            return;
         }
+
+        throw new BadRequestException("존재하지 않는 스티커입니다.");
     }
 
-    private void upsertEquipment(User user, ShopItem item) {
-        String slot = item.slot().name();
+    private void upsertEquipment(User user, String slot, String itemCode) {
         equipmentRepository.findByUserAndSlot(user, slot)
                 .ifPresentOrElse(
-                        e -> { e.changeItem(item.code()); equipmentRepository.save(e); },
-                        () -> equipmentRepository.save(UserEquipment.of(user, slot, item.code())));
+                        e -> { e.changeItem(itemCode); equipmentRepository.save(e); },
+                        () -> equipmentRepository.save(UserEquipment.of(user, slot, itemCode)));
     }
 
     private User findUser(String email) {

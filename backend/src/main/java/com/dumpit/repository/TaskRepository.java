@@ -106,6 +106,16 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
     """)
     long countAllRoutineCompletions(@Param("user") User user);
 
+    // 단일 루틴별 누적 완료 횟수 (업적 판정용)
+    @Query("""
+        SELECT COUNT(t) FROM Task t
+        WHERE t.user = :user
+          AND t.routineId IS NOT NULL
+          AND t.status = 'DONE'
+        GROUP BY t.routineId
+    """)
+    List<Long> countDoneGroupedByRoutine(@Param("user") User user);
+
     @Query("""
         SELECT t FROM Task t
         WHERE t.user = :user
@@ -182,6 +192,16 @@ public interface TaskRepository extends JpaRepository<Task, UUID> {
         ORDER BY t.completedAt DESC
     """)
     List<LocalDateTime> findCompletedAtSince(@Param("user") User user, @Param("since") LocalDateTime since);
+
+    @Query("""
+        SELECT t.completedAt FROM Task t
+        WHERE t.user = :user
+          AND t.deletedAt IS NULL
+          AND t.status = 'DONE'
+          AND t.completedAt IS NOT NULL
+        ORDER BY t.completedAt ASC
+    """)
+    List<LocalDateTime> findAllCompletedAtAsc(@Param("user") User user);
 
     @Modifying
     @Query("""

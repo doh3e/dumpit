@@ -25,6 +25,7 @@ import com.dumpit.repository.BrainDumpRepository;
 import com.dumpit.repository.IdeaRepository;
 import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.AchievementService;
 import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.AiUsageService;
 import com.dumpit.service.DeadlineNudgeService;
@@ -118,6 +119,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     private final UserSettingsService userSettingsService;
     private final DeadlineNudgeService deadlineNudgeService;
     private final ActivityLogService activityLogService;
+    private final AchievementService achievementService;
     private final ObjectMapper objectMapper;
 
     // ExecutorService를 빈으로 올리면 Boot의 applicationTaskExecutor 자동 구성이 물러나 @Async 실행기가 바뀐다
@@ -564,6 +566,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
                 .filter(DumpParentPlan::hasIdea)
                 .map(item -> IdeaResponse.from(ideas.get(item.key())))
                 .toList();
+        achievementService.evaluateQuietly(user.getUserId());
         return new DumpConfirmV2Response(tasks, createdIdeas);
     }
 

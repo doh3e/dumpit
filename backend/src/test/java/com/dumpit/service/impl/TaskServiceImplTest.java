@@ -6,6 +6,7 @@ import com.dumpit.entity.User;
 import com.dumpit.exception.BadRequestException;
 import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.AchievementService;
 import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.AiUsageService;
 import com.dumpit.service.DeadlineNudgeService;
@@ -42,10 +43,12 @@ class TaskServiceImplTest {
     private final ActivityLogService activityLogService = mock(ActivityLogService.class);
     private final ShopService shopService = mock(ShopService.class);
     private final UserSettingsService userSettingsService = mock(UserSettingsService.class);
+    private final AchievementService achievementService = mock(AchievementService.class);
 
     private final TaskServiceImpl taskService = new TaskServiceImpl(
             taskRepository, userRepository, openAiService,
-            deadlineNudgeService, aiUsageService, activityLogService, shopService, userSettingsService);
+            deadlineNudgeService, aiUsageService, activityLogService,
+            shopService, userSettingsService, achievementService);
 
     @BeforeEach
     void setUp() {

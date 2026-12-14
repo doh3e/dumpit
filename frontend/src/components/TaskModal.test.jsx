@@ -323,4 +323,23 @@ describe('StickerPicker', () => {
     expect(container).not.toContainElement(sticker)
     expect(document.body).toContainElement(sticker)
   })
+
+  it('업적으로 획득한 전용 스티커도 ownedStickers 목록에서 표시한다', async () => {
+    mocks.get.mockResolvedValue({
+      data: {
+        items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }],
+        ownedStickers: ['sticker.star', 'sticker.ach.sprout', 'sticker.ach.medal'],
+      },
+    })
+    render(
+      <MemoryRouter>
+        <StickerPicker current={null} onSelect={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
+    expect(await screen.findByRole('button', { name: '별' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '새싹 배지' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '백 개 메달' })).toBeInTheDocument()
+  })
 })

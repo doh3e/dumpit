@@ -1,10 +1,12 @@
 package com.dumpit.service;
 
+import com.dumpit.achievement.AchievementCatalog;
 import com.dumpit.entity.User;
 import com.dumpit.entity.UserEquipment;
 import com.dumpit.entity.UserPurchase;
 import com.dumpit.exception.BadRequestException;
 import com.dumpit.repository.PurchaseRepository;
+import com.dumpit.repository.UserAchievementRepository;
 import com.dumpit.repository.UserEquipmentRepository;
 import com.dumpit.repository.UserRepository;
 import com.dumpit.shop.ShopCatalog;
@@ -31,12 +33,16 @@ class ShopServiceTest {
     @Mock UserRepository userRepository;
     @Mock PurchaseRepository purchaseRepository;
     @Mock UserEquipmentRepository equipmentRepository;
+    @Mock UserAchievementRepository userAchievementRepository;
     ShopCatalog catalog = new ShopCatalog();
+    AchievementCatalog achievementCatalog = new AchievementCatalog();
     ShopService shopService;
 
     @BeforeEach
     void setUp() {
-        shopService = new ShopService(catalog, userRepository, purchaseRepository, equipmentRepository);
+        shopService = new ShopService(
+                catalog, achievementCatalog, userRepository,
+                purchaseRepository, equipmentRepository, userAchievementRepository);
     }
 
     private User userWithCoins(int coins) {
@@ -173,5 +179,44 @@ class ShopServiceTest {
         assertThatThrownBy(() -> shopService.assertOwnsSticker(user, "bg.ocean"))
                 .isInstanceOf(BadRequestException.class);
         verify(purchaseRepository, never()).existsByUserAndItemCode(any(), any());
+    }
+
+    @Test
+    void 업적_전용_보상은_구매_불가() {
+        userWithCoins(5000);
+
+        assertThatThrownBy(() -> shopService.purchase(EMAIL, "planet.ach.aurora"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("업적 보상");
+        assertThatThrownBy(() -> shopService.purchase(EMAIL, "sticker.ach.sprout"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("업적 보상");
+        verify(purchaseRepository, never()).save(any());
+    }
+
+    @Test
+    void 획득한_업적_행성은_장착할_수_있다() {
+        User user = userWithCoins(0);
+        when(userAchievementRepository.existsByUserUserIdAndRewardItemCode(user.getUserId(), "planet.ach.aurora"))
+                .thenReturn(true);
+        when(equipmentRepository.findByUserAndSlot(user, "PLANET")).thenReturn(Optional.empty());
+
+        shopService.equip(EMAIL, "planet.ach.aurora");
+
+        ArgumentCaptor<UserEquipment> captor = ArgumentCaptor.forClass(UserEquipment.class);
+        verify(equipmentRepository).save(captor.capture());
+        assertThat(captor.getValue().getSlot()).isEqualTo("PLANET");
+        assertThat(captor.getValue().getItemCode()).isEqualTo("planet.ach.aurora");
+    }
+
+    @Test
+    void 획득한_업적_스티커는_부착_검증을_통과한다() {
+        User user = User.of(EMAIL, "tester", "google", "pid");
+        when(userAchievementRepository.existsByUserUserIdAndRewardItemCode(user.getUserId(), "sticker.ach.sprout"))
+                .thenReturn(false, true);
+
+        assertThatThrownBy(() -> shopService.assertOwnsSticker(user, "sticker.ach.sprout"))
+                .isInstanceOf(BadRequestException.class);
+        shopService.assertOwnsSticker(user, "sticker.ach.sprout");
     }
 }

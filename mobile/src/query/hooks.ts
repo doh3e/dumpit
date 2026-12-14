@@ -2,6 +2,7 @@ import { hashKey, useMutation, useQuery, useQueryClient, type QueryClient } from
 import { useEffect, useState } from 'react';
 import { fetchAiUsage } from '../api/aiUsage';
 import { fetchPlanning } from '../api/planning';
+import { fetchAchievements } from '../api/profile';
 import { patchTask } from '../api/tasks';
 import type { PlanningResponse, TaskResponse, TaskStatus } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -37,6 +38,10 @@ export function usePlanningSyncKey(): number {
 
 export function useAiUsage() {
   return useQuery({ queryKey: keys.aiUsage, queryFn: fetchAiUsage });
+}
+
+export function useMyAchievements() {
+  return useQuery({ queryKey: keys.achievements, queryFn: fetchAchievements });
 }
 
 /** AI 소비 mutation 성공 시 호출 — 잔여 점수 배지 갱신 */

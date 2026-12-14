@@ -18,6 +18,11 @@ export const PLANET_SPRITES: Record<string, SpriteEntry> = {
   'planet.whale': { name: '우주 고래', img: require('../../assets/shop/planet_whale.png'), frames: 8, fps: 5 },
   'planet.sun': { name: '태양', img: require('../../assets/shop/planet_sun.png'), frames: 8, fps: 5 },
   'planet.blackhole': { name: '블랙홀', img: require('../../assets/shop/planet_blackhole.png'), frames: 8, fps: 5 },
+  // 업적 전용 행성 4종 (상점 미판매)
+  'planet.ach.aurora': { name: '오로라 행성', img: require('../../assets/shop/planet_ach_aurora.png') },
+  'planet.ach.comet': { name: '혜성 행성', img: require('../../assets/shop/planet_ach_comet.png') },
+  'planet.ach.chrono': { name: '시계 행성', img: require('../../assets/shop/planet_ach_chrono.png') },
+  'planet.ach.crown': { name: '왕관 행성', img: require('../../assets/shop/planet_ach_crown.png') },
 };
 
 export function spriteFor(registry: Record<string, SpriteEntry>, code: string | undefined | null): SpriteEntry {

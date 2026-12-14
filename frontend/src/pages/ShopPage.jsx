@@ -634,7 +634,14 @@ export default function ShopPage() {
     })
   }
 
-  const items = useMemo(() => catalog?.items || [], [catalog])
+  const items = useMemo(
+    () => (catalog?.items || []).filter(
+      (item) => !item.achievementOnly
+        && !STICKER_SPRITES[item.code]?.achievementOnly
+        && !PLANET_SPRITES[item.code]?.achievementOnly,
+    ),
+    [catalog],
+  )
   const coinBalance = catalog?.coinBalance ?? 0
 
   const { ownedItems, unownedItems, orderedItems } = useMemo(() => {

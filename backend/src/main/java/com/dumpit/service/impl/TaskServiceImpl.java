@@ -8,6 +8,7 @@ import com.dumpit.exception.ForbiddenException;
 import com.dumpit.exception.NotFoundException;
 import com.dumpit.repository.TaskRepository;
 import com.dumpit.repository.UserRepository;
+import com.dumpit.service.AchievementService;
 import com.dumpit.service.ActivityLogService;
 import com.dumpit.service.AiUsageService;
 import com.dumpit.service.DeadlineNudgeService;
@@ -41,6 +42,7 @@ public class TaskServiceImpl implements TaskService {
     private final ActivityLogService activityLogService;
     private final ShopService shopService;
     private final UserSettingsService userSettingsService;
+    private final AchievementService achievementService;
 
     @Override
     @Transactional(readOnly = true)
@@ -155,7 +157,8 @@ public class TaskServiceImpl implements TaskService {
             task.setCategory(fields.category());
         }
 
-        if (prevStatus != Task.Status.DONE && task.getStatus() == Task.Status.DONE) {
+        boolean justCompleted = prevStatus != Task.Status.DONE && task.getStatus() == Task.Status.DONE;
+        if (justCompleted) {
             // 점감 카운트는 completedAt 설정 전에 계산 — 지금 완료하는 이 태스크가 스스로를 세지 않게
             int coins = calcGrantCoins(task);
             task.setCompletedAt(LocalDateTime.now());
@@ -176,6 +179,10 @@ public class TaskServiceImpl implements TaskService {
         deadlineNudgeService.index(saved);
         Map<String, Object> after = snapshot(saved);
         activityLogService.record(task.getUser(), TaskChangeClassifier.classify(before, after), "TASK", saved.getTaskId(), before, after);
+        if (justCompleted) {
+            taskRepository.flush();
+            achievementService.evaluateQuietly(task.getUser().getUserId());
+        }
         return saved;
     }
 
