@@ -10,16 +10,20 @@ type CheckboxProps = {
   onChange?: (next: boolean, event: GestureResponderEvent) => void;
   label: string;
   disabled?: boolean;
+  /** 기본은 대표색(accent), 설정 알림 시점·루틴 옵션 등 빨강 절약 화면은 본문색(fg) 채움 */
+  tone?: 'accent' | 'fg';
   testID?: string;
 };
 
 const BOX = 16;
 
 // 터치 영역은 48dp Pressable 자신이다(hitSlop은 조상이 자르면 안 먹는다). 16dp 상자는 그 안 가운데에 둔다.
-export function PixelCheckbox({ checked, onChange, label, disabled, testID }: CheckboxProps) {
+export function PixelCheckbox({ checked, onChange, label, disabled, tone = 'accent', testID }: CheckboxProps) {
   const { colors } = useTheme();
   const [pressed, setPressed] = useState(false);
-  const frame = checked ? colors.accentFill : colors.pxLine;
+  const fill = tone === 'fg' ? colors.fg : colors.accentFill;
+  const checkInk = tone === 'fg' ? colors.bg : colors.onAccent;
+  const frame = checked ? fill : colors.pxLine;
   const mark = checked ? 1 : pressed ? 0.45 : 0;
   return (
     <Pressable
@@ -35,10 +39,10 @@ export function PixelCheckbox({ checked, onChange, label, disabled, testID }: Ch
       <PixelFrame
         testID="check-box"
         color={frame}
-        style={{ width: BOX, height: BOX, backgroundColor: checked ? colors.accentFill : colors.card, alignItems: 'center', justifyContent: 'center' }}
+        style={{ width: BOX, height: BOX, backgroundColor: checked ? fill : colors.card, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}
       >
         <View testID="check-mark" style={{ opacity: mark }}>
-          <PixelMark name="check" size={12} color={checked ? colors.onAccent : colors.accentFill} />
+          <PixelMark name="check" size={12} color={checked ? checkInk : fill} />
         </View>
       </PixelFrame>
     </Pressable>

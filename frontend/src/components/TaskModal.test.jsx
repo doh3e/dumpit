@@ -285,16 +285,16 @@ describe('StickerPicker', () => {
     )
 
     const trigger = screen.getByRole('button', { name: '스티커 붙이기' })
-    expect(trigger).toHaveClass('btn-refined')
+    expect(trigger).toHaveClass('px-cat-btn', 'px-hit')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/shop/catalog'))
     const sticker = await screen.findByRole('button', { name: '별' })
-    expect(sticker).toHaveClass('btn-refined')
+    expect(sticker).toHaveClass('px-cell')
     expect(sticker).toHaveAttribute('aria-pressed', 'false')
-    expect(within(sticker).getByRole('img')).toHaveClass('h-6', 'w-6')
+    expect(within(sticker).getByRole('img')).toHaveClass('h-8', 'w-8')
     expect(sticker.parentElement).toHaveClass('gap-1.5')
   })
 

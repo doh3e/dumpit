@@ -8,12 +8,15 @@ const mockPurchaseItem = jest.fn();
 const mockUnequipSlot = jest.fn();
 const mockInvalidateQueries = jest.fn();
 const mockRefreshAuth = jest.fn();
+const mockRefetchCatalog = jest.fn();
 const mockToast = { error: jest.fn(), show: jest.fn() };
+const mockDismiss = jest.fn();
 
 let mockCatalog;
+let mockCatalogState;
 let mockRefreshMe;
 let mockHarness;
-let mockWindowWidth = 320;
+let mockWindowWidth = 360;
 let mockWindowHeight = 800;
 let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -38,9 +41,28 @@ jest.mock('../api/client', () => ({
   getApiErrorMessage: (error, fallback) => error?.message ?? fallback,
 }));
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: mockCatalog, isLoading: false }),
+  useQuery: () => ({
+    data: mockCatalog,
+    isLoading: mockCatalogState.isLoading,
+    isError: mockCatalogState.isError,
+    refetch: mockRefetchCatalog,
+  }),
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const Modal = React.forwardRef(function Modal({ children, onChange, onDismiss, ...props }, ref) {
+    const [open, setOpen] = React.useState(false);
+    React.useImperativeHandle(ref, () => ({
+      present: () => { setOpen(true); onChange?.(0); },
+      dismiss: () => { setOpen(false); onChange?.(-1); onDismiss?.(); mockDismiss(); },
+    }));
+    return <View testID="shop-product-sheet" accessibilityState={{ expanded: open }} {...props}>{children}</View>;
+  });
+  const Scroll = ({ children, ...props }) => <View {...props}>{children}</View>;
+  return { BottomSheetModal: Modal, BottomSheetScrollView: Scroll };
+});
 jest.mock('../components/retro/ToastProvider', () => ({
   useToast: () => mockToast,
 }));
@@ -51,13 +73,13 @@ jest.mock('../components/settings/AiMemoryCard', () => ({ AiMemoryCard: () => nu
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => mockInsets,
 }));
-
 jest.mock('../components/shop/PixelSprite', () => {
   const React = require('react');
   const { View } = require('react-native');
   return { PixelSprite: (props) => <View testID="sprite" {...props} /> };
 });
 
+const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
 const { RetroCard } = require('../components/retro/RetroCard');
 const { ThemeProvider, useSkinPreview } = require('../theme/ThemeProvider');
 const { BG_SKINS, CHROME_SKINS } = require('../theme/skins');
@@ -121,6 +143,7 @@ function ThemeProbe() {
         bg: theme.colors.bg,
         card: theme.colors.card,
         chromeBg: theme.colors.chromeBg,
+        chip: theme.colors.chip,
       })}
     </Text>
   );
@@ -139,8 +162,10 @@ const Harness = React.forwardRef(function Harness({ initialMe = ACCOUNT_A }, ref
   return (
     <mockAuthContext.Provider value={{ me, loading: false, refresh }}>
       <ThemeProvider>
-        {showShop && <ShopScreen />}
-        <ThemeProbe />
+        <ConfirmDialogProvider>
+          {showShop && <ShopScreen />}
+          <ThemeProbe />
+        </ConfirmDialogProvider>
       </ThemeProvider>
     </mockAuthContext.Provider>
   );
@@ -166,24 +191,29 @@ async function renderShop(initialMe = ACCOUNT_A) {
 
 function button(tree, label) {
   return tree.root.find(
-    (node) => node.props.accessibilityRole === 'button'
-      && node.props.accessibilityLabel === label
-      && typeof node.props.style === 'function',
+    (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label,
   );
 }
 
-function itemCard(tree, name) {
-  return tree.root.findAllByType(RetroCard).find((card) => (
-    card.findAll((node) => node.type === Text && node.props.children === name).length > 0
-  ));
+function tab(tree, label) {
+  return tree.root.find(
+    (node) => node.props.accessibilityRole === 'tab' && node.props.accessibilityLabel === label,
+  );
 }
 
-function itemAction(tree, name, label) {
-  return itemCard(tree, name).find(
-    (node) => node.props.accessibilityRole === 'button'
-      && node.props.accessibilityLabel === label
-      && typeof node.props.style === 'function',
+function sheet(tree) {
+  return tree.root.findByProps({ testID: 'shop-product-sheet' });
+}
+
+function sheetButton(tree, label) {
+  return sheet(tree).find(
+    (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label,
   );
+}
+
+function dialogButton(tree, label) {
+  const dialog = tree.root.find((node) => typeof node.type === 'string' && node.props.testID === 'confirm-dialog');
+  return dialog.find((node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label);
 }
 
 function themeState(tree) {
@@ -194,26 +224,37 @@ async function press(node) {
   await act(async () => node.props.onPress());
 }
 
+async function openSheet(tree, itemName) {
+  await press(button(tree, itemName));
+}
+
 async function preview(tree, itemName) {
-  await press(button(tree, `${itemName} 미리보기`));
+  await openSheet(tree, itemName);
+  const tryBtn = sheet(tree).find(
+    (node) => node.props.accessibilityRole === 'button'
+      && (node.props.accessibilityLabel === '화면에 입혀 보기' || node.props.accessibilityLabel === '입혀 보기 해제'),
+  );
+  await press(tryBtn);
 }
 
 async function chooseTab(tree, label) {
-  await press(button(tree, label));
+  await press(tab(tree, label));
 }
 
 async function startAction(tree, itemName, label) {
+  await openSheet(tree, itemName);
   await act(async () => {
-    void itemAction(tree, itemName, label).props.onPress();
+    void sheetButton(tree, label).props.onPress();
     await Promise.resolve();
   });
 }
 
 async function startPurchase(tree, itemName) {
-  await press(itemAction(tree, itemName, '30'));
-  const purchase = Alert.alert.mock.calls.at(-1)[2].find((entry) => entry.text === '구매');
+  await openSheet(tree, itemName);
+  await press(sheetButton(tree, '구매'));
+  expect(Alert.alert).not.toHaveBeenCalled();
   await act(async () => {
-    void purchase.onPress();
+    void dialogButton(tree, '구매하기').props.onPress();
     await Promise.resolve();
   });
 }
@@ -222,10 +263,15 @@ async function unmount(tree) {
   await act(async () => tree.unmount());
 }
 
+function allTexts(tree) {
+  return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+}
+
 beforeEach(() => {
   mockCatalog = { coinBalance: 100, items: ITEMS.map((item) => ({ ...item })) };
+  mockCatalogState = { isLoading: false, isError: false };
   mockRefreshMe = NO_AUTH_UPDATE;
-  mockWindowWidth = 320;
+  mockWindowWidth = 360;
   mockWindowHeight = 800;
   mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   mockHarness = React.createRef();
@@ -234,6 +280,8 @@ beforeEach(() => {
   mockUnequipSlot.mockReset().mockResolvedValue(undefined);
   mockInvalidateQueries.mockReset().mockResolvedValue(undefined);
   mockRefreshAuth.mockReset().mockResolvedValue(undefined);
+  mockRefetchCatalog.mockReset().mockResolvedValue(undefined);
+  mockDismiss.mockReset();
   mockToast.error.mockReset();
   mockToast.show.mockReset();
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -243,49 +291,42 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('상점 슬롯 미리보기', () => {
-  it('낮은 창에서도 카테고리 행이 축소되지 않고 48dp 조작을 수용한다', async () => {
+describe('상점 v2 레이아웃·상태·시트 미리보기', () => {
+  it('점선 행 목록(RetroCard 없음)과 탭 6종(배경·메뉴·뽀모도로·행성·축하·스티커)을 사용한다', async () => {
     const tree = await renderShop();
-
-    mockWindowHeight = 160;
-    await act(async () => tree.update(<Harness ref={mockHarness} initialMe={ACCOUNT_A} />));
-
-    const [tabs] = tree.root.findAllByType(ScrollView);
-    expect(StyleSheet.flatten(tabs.props.style)).toEqual(expect.objectContaining({
-      flexGrow: 0,
-      flexShrink: 0,
-    }));
-    for (const label of ['배경', '크롬', '뽀모도로', '행성', '축하', '스티커']) {
-      expect(StyleSheet.flatten(button(tree, label).props.style({ pressed: false })))
-        .toEqual(expect.objectContaining({ minHeight: 48 }));
+    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
+    for (const label of ['배경', '메뉴', '뽀모도로', '행성', '축하', '스티커']) {
+      expect(StyleSheet.flatten(tab(tree, label).props.style)).toEqual(expect.objectContaining({ minHeight: 48 }));
     }
+    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === '크롬')).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === '정거장')).toHaveLength(0);
+
+    // 행을 눌러도 즉시 화면에 입혀지지 않고 상품 시트가 열린다
+    await openSheet(tree, '바다 배경');
+    expect(themeState(tree).preview).toBeNull();
+    expect(sheet(tree).props.accessibilityState.expanded).toBe(true);
+    expect(allTexts(tree)).toContain('뽀모도로 스킨이 없으면 뽀모도로도 이 색을 따라가요.');
     await unmount(tree);
   });
 
-  it('창 크기 변경에도 카테고리와 콘텐츠만 같은 읽기 프레임을 쓰고 카탈로그를 유지한다', async () => {
-    const tree = await renderShop();
-    const [tabs, content] = tree.root.findAllByType(ScrollView);
-    const originalCards = tree.root.findAllByType(RetroCard).length;
+  it('카탈로그 로딩·실패 때는 코인을 비우고 실패 화면에 다시 시도를 표시한다', async () => {
+    mockCatalog = undefined;
+    mockCatalogState = { isLoading: true, isError: false };
+    const loadingTree = await renderShop();
+    expect(loadingTree.root.findAll((n) => n.props.accessibilityLabel?.startsWith('코인 '))).toHaveLength(0);
+    await unmount(loadingTree);
 
-    mockWindowWidth = 1200;
-    await act(async () => tree.update(<Harness ref={mockHarness} initialMe={ACCOUNT_A} />));
-    expect(StyleSheet.flatten(tabs.props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
-    expect(StyleSheet.flatten(content.props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(originalCards);
-    expect(button(tree, '배경').props.accessibilityState.selected).toBe(true);
-
-    mockWindowWidth = 600;
-    await act(async () => tree.update(<Harness ref={mockHarness} initialMe={ACCOUNT_A} />));
-    expect(StyleSheet.flatten(tabs.props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 16, paddingRight: 16 }));
-    expect(StyleSheet.flatten(content.props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 16, paddingRight: 16 }));
-    await unmount(tree);
+    mockCatalogState = { isLoading: false, isError: true };
+    const errorTree = await renderShop();
+    expect(errorTree.root.findAll((n) => n.props.accessibilityLabel?.startsWith('코인 '))).toHaveLength(0);
+    expect(allTexts(errorTree)).toContain('상점을 불러오지 못했어요.');
+    expect(allTexts(errorTree)).toContain('연결을 확인한 뒤 다시 시도해 주세요.');
+    await press(button(errorTree, '다시 시도'));
+    expect(mockRefetchCatalog).toHaveBeenCalledTimes(1);
+    await unmount(errorTree);
   });
 
-  it('미리보기 바는 전체 표면을 유지하고 하나의 내부 행만 읽기 프레임에 맞춘다', async () => {
+  it('창 크기 변경에도 콘텐츠가 같은 읽기 프레임을 유지하고 미리보기 띠도 폭에 맞춘다', async () => {
     mockInsets = { top: 0, right: 0, bottom: 24, left: 0 };
     const tree = await renderShop();
     await preview(tree, '바다 배경');
@@ -293,59 +334,24 @@ describe('상점 슬롯 미리보기', () => {
     mockWindowWidth = 1200;
     await act(async () => tree.update(<Harness ref={mockHarness} initialMe={ACCOUNT_A} />));
 
-    const previewLabel = tree.root.find(
-      (node) => node.type === Text
-        && Array.isArray(node.props.children)
-        && node.props.children.includes(' 미리보기 중 — 아직 장착되지 않았어요'),
-    );
-    const previewContent = previewLabel.parent;
-    const previewSurface = tree.root.find((node) => {
-      const style = StyleSheet.flatten(node.props.style);
-      return node.type === View
-        && style?.position === 'absolute'
-        && style.left === 0
-        && style.right === 0
-        && style.bottom === 0
-        && style.borderTopWidth === 2;
-    });
-    expect(StyleSheet.flatten(previewContent.props.style)).toEqual(expect.objectContaining({
-      flexDirection: 'row',
-      paddingLeft: 236,
-      paddingRight: 236,
-    }));
-    expect(StyleSheet.flatten(previewSurface.props.style)).toEqual(expect.objectContaining({
+    const contentScrolls = tree.root.findAllByType(ScrollView);
+    const listScroll = contentScrolls[contentScrolls.length - 1];
+    expect(StyleSheet.flatten(listScroll.props.contentContainerStyle))
+      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
+
+    const strip = tree.root.findByProps({ testID: 'shop-preview-strip' });
+    expect(StyleSheet.flatten(strip.props.style)).toEqual(expect.objectContaining({
       position: 'absolute',
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: themeState(tree).card,
-      borderTopWidth: 2,
       paddingBottom: 34,
     }));
-    expect(StyleSheet.flatten(previewSurface.props.style).paddingHorizontal).toBeUndefined();
-    expect(themeState(tree).preview).toEqual({ BACKGROUND: 'bg.ocean' });
-    expect(tree.root.findAll(
-      (node) => node.props.accessibilityLabel === '원래대로' && typeof node.props.style === 'function',
-    )).toHaveLength(1);
-
-    mockWindowWidth = 320;
-    await act(async () => tree.update(<Harness ref={mockHarness} initialMe={ACCOUNT_A} />));
-    const narrowLabel = tree.root.find(
-      (node) => node.type === Text
-        && Array.isArray(node.props.children)
-        && node.props.children.includes(' 미리보기 중 — 아직 장착되지 않았어요'),
-    );
-    expect(StyleSheet.flatten(narrowLabel.parent.props.style)).toEqual(expect.objectContaining({
-      paddingLeft: 16,
-      paddingRight: 16,
-    }));
+    expect(allTexts(tree).some((t) => t.includes('입혀 보는 중') && t.includes('바다 배경') && t.includes('아직 장착되지 않았어요'))).toBe(true);
     expect(themeState(tree).preview).toEqual({ BACKGROUND: 'bg.ocean' });
 
     await press(button(tree, '원래대로'));
     expect(themeState(tree).preview).toBeNull();
-    expect(tree.root.findAll(
-      (node) => node.props.accessibilityLabel === '원래대로' && typeof node.props.style === 'function',
-    )).toHaveLength(0);
     await unmount(tree);
   });
 
@@ -360,7 +366,7 @@ describe('상점 슬롯 미리보기', () => {
     expect(themeState(tree).preview).toEqual({ BACKGROUND: 'bg.ocean' });
     expect(themeState(tree).chromeBg).toBe(CHROME_SKINS.candy.light.chromeBg);
 
-    await chooseTab(tree, '크롬');
+    await chooseTab(tree, '메뉴');
     await preview(tree, '장미 크롬');
     await chooseTab(tree, '배경');
     await preview(tree, '바다 배경');
@@ -386,13 +392,59 @@ describe('상점 슬롯 미리보기', () => {
     expect(themeState(tree).preview).toBeNull();
     await unmount(tree);
   });
+
+  it('배경 시트 견본은 장착된 뽀모도로 스킨을 유지하고 미장착 시 배경 색을 따른다', async () => {
+    const withPomo = await renderShop({
+      ...ACCOUNT_A,
+      equipments: { BACKGROUND: 'bg.galaxy', POMODORO: 'pomo.candy' },
+    });
+    await openSheet(withPomo, '바다 배경');
+    const pomoNode = withPomo.root.find((n) => n.type === View && n.props.testID === 'preview-dash-pomo');
+    const expectedPomo = composeTheme('light', { BACKGROUND: 'bg.ocean', POMODORO: 'pomo.candy' }).pomo.focus;
+    expect(StyleSheet.flatten(pomoNode.props.style).backgroundColor).toBe(expectedPomo);
+    await unmount(withPomo);
+
+    const withoutPomo = await renderShop({ ...ACCOUNT_A, equipments: {} });
+    await openSheet(withoutPomo, '바다 배경');
+    const oceanPomoNode = withoutPomo.root.find((n) => n.type === View && n.props.testID === 'preview-dash-pomo');
+    expect(StyleSheet.flatten(oceanPomoNode.props.style).backgroundColor).toBe(BG_SKINS.ocean.light.accentFill);
+    await unmount(withoutPomo);
+  });
+
+  it('뽀모도로 견본은 집중 채움과 진한 휴식선을 보여준다', async () => {
+    mockCatalog.items.push({
+      code: 'pomo.candy', type: 'THEME', slot: 'POMODORO', name: '사탕 뽀모도로',
+      description: '견본', price: 30, tier: 'COLOR', owned: false, equipped: false,
+    });
+    const tree = await renderShop();
+    await chooseTab(tree, '뽀모도로');
+    const focus = tree.root.find((n) => n.type === View && n.props.testID === 'pomo-thumb-focus');
+    const restLine = tree.root.find((n) => n.type === View && n.props.testID === 'pomo-thumb-restline');
+    const { pomo } = composeTheme('light', { POMODORO: 'pomo.candy' });
+    expect(StyleSheet.flatten(focus.props.style).backgroundColor).toBe(pomo.focus);
+    expect(StyleSheet.flatten(restLine.props.style).backgroundColor).toBe(pomo.restLine);
+    expect(pomo.restLine).not.toBe(pomo.rest);
+    await unmount(tree);
+  });
+
+  it('출처는 아이콘 라이선스 URL만 연결한다', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const tree = await renderShop();
+    const links = tree.root.findAll((node) => node.type !== View && node.props.accessibilityRole === 'link' && typeof node.props.onPress === 'function');
+    expect(links.map((node) => node.props.accessibilityLabel)).toEqual(['아이콘 출처', 'HackerNoon·Streamline 아이콘 출처']);
+    await press(links[0]);
+    expect(open).toHaveBeenCalledWith('https://dumpit.kr/licenses/icons-essential.txt');
+    await press(links[1]);
+    expect(open).toHaveBeenCalledWith('https://dumpit.kr/licenses/pixel-icons.txt');
+    await unmount(tree);
+  });
 });
 
-describe('상점 장착 acknowledgement', () => {
+describe('상점 장착 acknowledgement 및 구매 확인창', () => {
   it.each([
-    ['장착', '장미 배경', '장착', 'bg.rose'],
-    ['구매', '사탕 배경', '30', 'bg.candy'],
-    ['해제', '은하 배경', '해제', null],
+    ['장착', '장미 배경', '장착하기', 'bg.rose'],
+    ['구매', '사탕 배경', '구매', 'bg.candy'],
+    ['해제', '은하 배경', '기본으로', null],
   ])('%s 성공은 refresh의 실제 장착 반영 뒤 성공 슬롯만 지운다', async (kind, itemName, label, expectedCode) => {
     const refreshGate = deferred();
     mockRefreshAuth.mockReturnValue(refreshGate.promise);
@@ -404,19 +456,21 @@ describe('상점 장착 acknowledgement', () => {
     };
     const tree = await renderShop();
     await preview(tree, '바다 배경');
-    await chooseTab(tree, '크롬');
+    await chooseTab(tree, '메뉴');
     await preview(tree, '장미 크롬');
     await chooseTab(tree, '배경');
 
     if (kind === '구매') await startPurchase(tree, itemName);
     else await startAction(tree, itemName, label);
 
+    if (kind === '구매') {
+      expect(mockToast.show).toHaveBeenCalledWith('사탕 배경을 샀어요. 바로 장착했어요.');
+    }
+
     expect(themeState(tree).preview).toEqual({
       BACKGROUND: 'bg.ocean',
       CHROME: 'chrome.rose',
     });
-    expect(itemAction(tree, kind === '해제' ? '장미 배경' : '은하 배경', kind === '해제' ? '장착' : '해제').props.disabled)
-      .toBe(true);
 
     await act(async () => refreshGate.resolve());
     expect(themeState(tree).preview).toEqual({ CHROME: 'chrome.rose' });
@@ -425,9 +479,9 @@ describe('상점 장착 acknowledgement', () => {
   });
 
   it.each([
-    ['장착', '장미 배경', '장착', mockEquipItem],
-    ['구매', '사탕 배경', '30', mockPurchaseItem],
-    ['해제', '은하 배경', '해제', mockUnequipSlot],
+    ['장착', '장미 배경', '장착하기', mockEquipItem],
+    ['구매', '사탕 배경', '구매', mockPurchaseItem],
+    ['해제', '은하 배경', '기본으로', mockUnequipSlot],
   ])('%s API 실패는 preview와 장착 표시를 보존한다', async (kind, itemName, label, apiCall) => {
     apiCall.mockRejectedValueOnce(new Error(`${kind} 실패`));
     const tree = await renderShop();
@@ -447,10 +501,10 @@ describe('상점 장착 acknowledgement', () => {
     mockRefreshMe = NO_AUTH_UPDATE;
     const tree = await renderShop();
     await preview(tree, '바다 배경');
-    await startAction(tree, '장미 배경', '장착');
+    await startAction(tree, '장미 배경', '장착하기');
 
     expect(themeState(tree).preview).toEqual({ BACKGROUND: 'bg.ocean' });
-    expect(itemAction(tree, '장미 배경', '장착').props.disabled).toBe(false);
+    expect(sheetButton(tree, '장착하기').props.accessibilityState.disabled).toBe(false);
     await unmount(tree);
   });
 
@@ -460,7 +514,7 @@ describe('상점 장착 acknowledgement', () => {
     mockRefreshMe = { ...ACCOUNT_A, equipments: { ...ACCOUNT_A.equipments, BACKGROUND: 'bg.rose' } };
     const tree = await renderShop();
     await preview(tree, '바다 배경');
-    await startAction(tree, '장미 배경', '장착');
+    await startAction(tree, '장미 배경', '장착하기');
 
     await preview(tree, '바다 배경');
     await preview(tree, '사탕 배경');
@@ -477,7 +531,8 @@ describe('상점 mutation 경계', () => {
     const equipGate = deferred();
     mockEquipItem.mockReturnValue(equipGate.promise);
     const tree = await renderShop();
-    const equip = itemAction(tree, '장미 배경', '장착');
+    await openSheet(tree, '장미 배경');
+    const equip = sheetButton(tree, '장착하기');
 
     await act(async () => {
       void equip.props.onPress();
@@ -486,7 +541,8 @@ describe('상점 mutation 경계', () => {
     });
 
     expect(mockEquipItem).toHaveBeenCalledTimes(1);
-    expect(itemAction(tree, '사탕 배경', '30').props.disabled).toBe(true);
+    await openSheet(tree, '사탕 배경');
+    expect(sheetButton(tree, '구매').props.accessibilityState.disabled).toBe(true);
     await act(async () => equipGate.resolve());
     await unmount(tree);
   });
@@ -496,7 +552,7 @@ describe('상점 mutation 경계', () => {
     mockEquipItem.mockReturnValue(equipGate.promise);
     const tree = await renderShop();
     await preview(tree, '바다 배경');
-    await startAction(tree, '장미 배경', '장착');
+    await startAction(tree, '장미 배경', '장착하기');
 
     await act(async () => mockHarness.current.setMe(ACCOUNT_B));
     await act(async () => mockHarness.current.setMe(ACCOUNT_A));
@@ -513,54 +569,13 @@ describe('상점 mutation 경계', () => {
     mockEquipItem.mockReturnValue(equipGate.promise);
     const tree = await renderShop();
     await preview(tree, '바다 배경');
-    await startAction(tree, '장미 배경', '장착');
+    await startAction(tree, '장미 배경', '장착하기');
     await act(async () => mockHarness.current.setShowShop(false));
     expect(themeState(tree).preview).toBeNull();
 
     await act(async () => equipGate.resolve());
     expect(mockRefreshAuth).not.toHaveBeenCalled();
     expect(themeState(tree).preview).toBeNull();
-    await unmount(tree);
-  });
-});
-
-
-describe('상점 카테고리와 출처', () => {
-  it('정거장 카테고리는 더 이상 없다', async () => {
-    const tree = await renderShop();
-    const labels = tree.root.findAll((node) => node.props.accessibilityRole === 'button' && typeof node.props.accessibilityLabel === 'string')
-      .map((node) => node.props.accessibilityLabel);
-    expect(labels).toEqual(expect.arrayContaining(['배경', '크롬', '뽀모도로', '행성', '축하', '스티커']));
-    expect(labels).not.toContain('정거장');
-    await unmount(tree);
-  });
-
-  it('뽀모도로 견본은 집중 채움과 진한 휴식선을 보여준다 (웹 --pomo-focus·--pomo-break-line)', async () => {
-    mockCatalog.items.push({
-      code: 'pomo.candy', type: 'THEME', slot: 'POMODORO', name: '사탕 뽀모도로',
-      description: '견본', price: 30, tier: 'COLOR', owned: false, equipped: false,
-    });
-    const tree = await renderShop();
-    await chooseTab(tree, '뽀모도로');
-    const swatches = itemCard(tree, '사탕 뽀모도로').findAll(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.width === 11,
-    );
-    const { pomo } = composeTheme('light', { POMODORO: 'pomo.candy' });
-    expect(swatches.map((node) => StyleSheet.flatten(node.props.style).backgroundColor))
-      .toEqual([pomo.focus, pomo.restLine]);
-    expect(pomo.restLine).not.toBe(pomo.rest);
-    await unmount(tree);
-  });
-
-  it('출처는 아이콘 라이선스 URL만 연결한다', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    const tree = await renderShop();
-    const links = tree.root.findAll((node) => node.type !== View && node.props.accessibilityRole === 'link' && typeof node.props.onPress === 'function');
-    expect(links.map((node) => node.props.accessibilityLabel)).toEqual(['아이콘 출처', 'HackerNoon·Streamline 아이콘 출처']);
-    await press(links[0]);
-    expect(open).toHaveBeenCalledWith('https://dumpit.kr/licenses/icons-essential.txt');
-    await press(links[1]);
-    expect(open).toHaveBeenCalledWith('https://dumpit.kr/licenses/pixel-icons.txt');
     await unmount(tree);
   });
 });

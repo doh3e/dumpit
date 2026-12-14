@@ -17,6 +17,7 @@ const LEGACY_KEYS = [
 ]
 
 let settings = { ...DEFAULT_SETTINGS }
+let loadStatus = 'idle'
 let sessionGeneration = 0
 let operationGeneration = 0
 let pendingSaveCount = 0
@@ -31,6 +32,10 @@ export function getUserSettings() {
   return settings
 }
 
+export function getUserSettingsStatus() {
+  return loadStatus
+}
+
 export function subscribeUserSettings(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -42,6 +47,7 @@ export function startUserSettingsSession() {
   pendingSaveCount = 0
   saveQueue = Promise.resolve()
   settings = { ...DEFAULT_SETTINGS }
+  loadStatus = 'idle'
   emit()
 }
 
@@ -49,6 +55,7 @@ export function startUserSettingsSession() {
 export async function loadUserSettings() {
   const generation = sessionGeneration
   const operation = ++operationGeneration
+  loadStatus = 'loading'
   try {
     const res = await api.get('/me/settings')
     if (
@@ -57,10 +64,14 @@ export async function loadUserSettings() {
       || pendingSaveCount > 0
     ) return settings
     settings = { ...DEFAULT_SETTINGS, ...res.data }
+    loadStatus = 'loaded'
     LEGACY_KEYS.forEach((key) => localStorage.removeItem(key))
     emit()
   } catch {
-    /* 네트워크 오류 등 — 기본값 유지 */
+    if (generation === sessionGeneration && operation === operationGeneration) {
+      loadStatus = 'error'
+      emit()
+    }
   }
   return settings
 }
@@ -75,6 +86,7 @@ export async function saveUserSettings(patch) {
     const res = await api.patch('/me/settings', patch)
     if (generation !== sessionGeneration) throw sessionChangedError()
     settings = { ...DEFAULT_SETTINGS, ...res.data }
+    loadStatus = 'loaded'
     emit()
     return settings
   })
@@ -96,6 +108,7 @@ export function resetUserSettings() {
   pendingSaveCount = 0
   saveQueue = Promise.resolve()
   settings = { ...DEFAULT_SETTINGS }
+  loadStatus = 'idle'
   emit()
 }
 

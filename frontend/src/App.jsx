@@ -15,6 +15,7 @@ const ShopPage = lazy(() => import('./pages/ShopPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const MyPage = lazy(() => import('./pages/MyPage'))
 const NoticePage = lazy(() => import('./pages/NoticePage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const TermsPage = lazy(() => import('./pages/TermsPage'))
 const AccountDeletionPage = lazy(() => import('./pages/AccountDeletionPage'))
@@ -92,6 +93,7 @@ const router = createBrowserRouter([
           { path: '/shop', element: <PrivateRoute><ShopPage /></PrivateRoute> },
           { path: '/mypage', element: <PrivateRoute><MyPage /></PrivateRoute> },
           { path: '/notices', element: <PrivateRoute><NoticePage /></PrivateRoute> },
+          { path: '/settings', element: <PrivateRoute><SettingsPage /></PrivateRoute> },
           { path: '/admin', element: <AdminRoute><AdminPage /></AdminRoute> },
         ],
       },

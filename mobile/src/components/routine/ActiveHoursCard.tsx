@@ -6,17 +6,15 @@ import { useSaveSettings, useUserSettings } from '../../query/routineHooks';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
 import PixelButton from '../common/PixelButton';
+import PixelDots from '../common/PixelDots';
 import PixelFrame from '../common/PixelFrame';
-import { PixelIcon } from '../common/PixelIcon';
 import { PixelSheet } from '../common/PixelSheet';
-import { RetroButton } from '../retro/RetroButton';
-import { RetroCard } from '../retro/RetroCard';
 import { useToast } from '../retro/ToastProvider';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
-/** 활동시간(일과) 카드 — 서버 /me/settings 소비, AI 시각 배치·추천 개인화에 쓰인다 */
+/** 활동 시간 한 줄(E1, routine_v2) + 도트 바텀시트 편집기 — 서버 /me/settings 소비 */
 export function ActiveHoursCard() {
   const { colors, fonts } = useTheme();
   const toast = useToast();
@@ -97,22 +95,44 @@ export function ActiveHoursCard() {
     sheet.current?.dismiss();
   };
 
+  const rangeText = baseline
+    ? `${hh(start)} ~ ${start > end ? `다음날 ${hh(end)}` : hh(end)}`
+    : settings.isError
+      ? '불러오지 못했어요'
+      : '불러오는 중…';
+
   return (
-    <RetroCard appearance="refined" style={styles.card}>
-      <View style={styles.row}>
-        <View style={styles.textCol}>
-          <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-            <PixelIcon name="clock" size={13} /> 활동 시간
+    <View style={styles.wrap}>
+      <View style={styles.barRow}>
+        <Text
+          numberOfLines={1}
+          style={[styles.lineText, { color: colors.fg, fontFamily: fonts.display }]}
+        >
+          활동 시간{' '}
+          <Text style={[styles.rangeText, { color: baseline ? colors.fg : colors.sub, fontFamily: fonts.chrome }]}>
+            {rangeText}
           </Text>
-          <Text style={[styles.value, { color: colors.sub, fontFamily: fonts.chrome }]}>
-            {hh(start)} ~ {start > end ? `다음날 ${hh(end)}` : hh(end)}
+        </Text>
+        <Pressable
+          onPress={baseline ? openEditor : undefined}
+          disabled={!baseline}
+          accessibilityRole="button"
+          accessibilityLabel="변경"
+          accessibilityState={{ disabled: !baseline }}
+          style={({ pressed }) => [
+            styles.changeBtn,
+            {
+              backgroundColor: pressed && baseline ? colors.chip : 'transparent',
+              opacity: baseline ? 1 : 0.45,
+            },
+          ]}
+        >
+          <Text style={[styles.changeLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+            변경
           </Text>
-          <Text style={[styles.hint, { color: colors.sub, fontFamily: fonts.body }]}>
-            AI가 이 시간 안에서 일정·추천을 배치해요
-          </Text>
-        </View>
-        <RetroButton appearance="refined" label="변경" size="sm" variant="ghost" onPress={openEditor} disabled={!baseline} />
+        </Pressable>
       </View>
+      <PixelDots />
 
       <PixelSheet
         ref={sheet}
@@ -202,7 +222,7 @@ export function ActiveHoursCard() {
 
         {wraps && (
           <Text style={[styles.wrapNote, { color: colors.warnText, fontFamily: fonts.body }]}>
-            <PixelIcon name="moon" size={12} /> 자정을 넘겨 다음날 새벽 {hh(draftEnd)}까지 이어지는 야행성 일과예요.
+            자정을 넘겨 다음날 새벽 {hh(draftEnd)}까지 이어지는 야행성 일과예요.
           </Text>
         )}
         {draftStart === draftEnd && (
@@ -224,17 +244,30 @@ export function ActiveHoursCard() {
           style={styles.saveBtn}
         />
       </PixelSheet>
-    </RetroCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  textCol: { flex: 1, gap: 4 },
-  title: { fontSize: 15 },
-  value: { fontSize: 14 },
-  hint: { fontSize: 12 },
+  wrap: { gap: 4 },
+  barRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: MIN_TOUCH,
+  },
+  lineText: { fontSize: 14, lineHeight: 20, flex: 1, flexShrink: 1 },
+  rangeText: { fontSize: 13, lineHeight: 20 },
+  changeBtn: {
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 0,
+  },
+  changeLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   sheetBody: { padding: 20, gap: 10 },
   sheetTitle: { fontSize: 14, marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

@@ -49,7 +49,6 @@ function renderSidebar({ initialEntry = '/dashboard', user = { isAdmin: false },
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Sidebar
-        onOpenSettings={vi.fn()}
         onOpenHelp={vi.fn()}
         tasks={[]}
         focusRecommendation={null}
@@ -100,17 +99,18 @@ describe('Sidebar', () => {
     expect(nav.textContent).not.toMatch(/[▶▼]/)
   })
 
-  it('보조 메뉴 nav에 공지사항·도움말·설정이 있고 콜백을 부른다', () => {
+  it('보조 메뉴 nav에 공지사항·도움말·설정이 있고 설정은 /settings 링크로 선택 표시된다', () => {
     const onOpenHelp = vi.fn()
-    const onOpenSettings = vi.fn()
-    renderSidebar({ onOpenHelp, onOpenSettings })
+    renderSidebar({ initialEntry: '/settings', onOpenHelp })
 
     const sub = screen.getByRole('navigation', { name: '보조 메뉴' })
     expect(within(sub).getByRole('link', { name: '공지사항' })).toHaveAttribute('href', '/notices')
+    const settingsLink = within(sub).getByRole('link', { name: '설정' })
+    expect(settingsLink).toHaveAttribute('href', '/settings')
+    expect(settingsLink).toHaveAttribute('aria-current', 'page')
+    expect(settingsLink).toHaveClass('bg-primary-soft', 'text-on-primary-soft', 'font-bold')
     fireEvent.click(within(sub).getByRole('button', { name: '도움말' }))
-    fireEvent.click(within(sub).getByRole('button', { name: '설정' }))
     expect(onOpenHelp).toHaveBeenCalledOnce()
-    expect(onOpenSettings).toHaveBeenCalledOnce()
   })
 
   it('데스크톱 앱에서는 데스크톱 앱 받기를 숨기고 안드로이드 링크는 계속 보인다', () => {
@@ -177,9 +177,8 @@ describe('Sidebar', () => {
 
   it('도움말·설정·닫기 콜백과 Escape 탈출구를 유지한다', () => {
     const onOpenHelp = vi.fn()
-    const onOpenSettings = vi.fn()
     const onCloseDrawer = vi.fn()
-    renderSidebar({ isDrawerOpen: true, onOpenHelp, onOpenSettings, onCloseDrawer })
+    renderSidebar({ isDrawerOpen: true, onOpenHelp, onCloseDrawer })
 
     const drawer = screen.getByRole('dialog', { name: '메뉴' })
     expect(drawer).toHaveFocus()
@@ -188,8 +187,7 @@ describe('Sidebar', () => {
     expect(onOpenHelp).toHaveBeenCalledOnce()
     expect(onCloseDrawer).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(within(drawer).getByRole('button', { name: '설정' }))
-    expect(onOpenSettings).toHaveBeenCalledOnce()
+    fireEvent.click(within(drawer).getByRole('link', { name: '설정' }))
     expect(onCloseDrawer).toHaveBeenCalledTimes(2)
 
     fireEvent.click(within(drawer).getByRole('button', { name: '메뉴 닫기' }))

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   put: vi.fn(),
   delete: vi.fn(),
   refreshCoins: vi.fn(),
+  showToast: vi.fn(),
+  equipments: { BACKGROUND: 'bg.candy' },
 }))
 
 vi.mock('../services/api', async (importOriginal) => {
@@ -28,13 +30,17 @@ vi.mock('../services/api', async (importOriginal) => {
 
 vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
-    user: { email: 'tester@example.com', equipments: { BACKGROUND: 'bg.candy' } },
+    user: { email: 'tester@example.com', equipments: mocks.equipments },
     refreshCoins: mocks.refreshCoins,
   }),
 }))
 
+vi.mock('../hooks/useToast', () => ({
+  useToast: () => ({ showToast: mocks.showToast }),
+}))
+
 const longName = '아주 긴 한국어 상품명으로 좁은 화면과 큰 글자에서도 카드 바깥으로 넘치지 않아야 하는 은하 배경 테마 상품 이름입니다'
-const longDescription = '집중할 내용을 편안하게 구분하면서도 레트로 우주의 분위기를 유지하는 설명입니다. 화면이 좁거나 글자 크기를 키운 경우에도 가격과 보유 상태, 미리보기와 구매 조작을 밀어내지 않고 카드 안에서 자연스럽게 여러 줄로 읽혀야 합니다.'.repeat(2)
+const longDescription = '집중할 내용을 편안하게 구분하면서도 레트로 우주의 분위기를 유지하는 설명입니다.'
 
 const backgroundItems = [
   {
@@ -55,7 +61,7 @@ const backgroundItems = [
     price: 120,
     type: 'THEME',
     slot: 'BACKGROUND',
-    tier: 'COLOR',
+    tier: 'CONCEPT',
     owned: false,
     equipped: false,
   },
@@ -85,8 +91,20 @@ const pomodoroItem = {
   equipped: false,
 }
 
+const stickerItem = {
+  code: 'sticker.star',
+  name: '별',
+  description: '빛나는 항목에 붙여요.',
+  price: 100,
+  type: 'STICKER',
+  slot: 'STICKER',
+  tier: 'COLOR',
+  owned: false,
+  equipped: false,
+}
+
 function catalog(coinBalance = 300) {
-  return { data: { coinBalance, items: [...backgroundItems, pomodoroItem, planetItem] } }
+  return { data: { coinBalance, items: [...backgroundItems, pomodoroItem, planetItem, stickerItem] } }
 }
 
 beforeAll(() => {
@@ -99,6 +117,7 @@ beforeAll(() => {
 describe('ShopPage', () => {
   beforeEach(() => {
     document.documentElement.dataset.theme = 'light'
+    mocks.equipments = { BACKGROUND: 'bg.candy' }
     window.matchMedia = vi.fn().mockReturnValue({
       matches: false,
       addEventListener: vi.fn(),
@@ -110,6 +129,7 @@ describe('ShopPage', () => {
     mocks.put.mockReset().mockResolvedValue({ data: {} })
     mocks.delete.mockReset().mockResolvedValue({ data: {} })
     mocks.refreshCoins.mockReset()
+    mocks.showToast.mockReset()
   })
 
   afterEach(() => {
@@ -120,111 +140,119 @@ describe('ShopPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('refined 상점 표현에서 긴 상품 정보를 감싸고 배경 미리보기를 적용·취소한다', async () => {
+  it('탭 6개와 유일한 견본 상자(.px-frame)를 두고 화면에 입혀 보기·원래대로를 처리한다', async () => {
     render(<ShopPage />)
 
     const heading = await screen.findByRole('heading', { level: 1, name: '상점' })
-    expect(heading).toHaveClass('page-refined-heading')
-    expect(heading.parentElement.parentElement).not.toHaveClass('px-4', 'py-8')
-    const preview = screen.getAllByRole('button', { name: '미리보기' })[0]
-    expect(preview).toHaveClass('btn-refined')
-    expect(screen.getByRole('heading', { level: 3, name: '보유중' })).toHaveClass('font-galmuri')
-    expect(screen.getByText(longName)).toHaveClass('break-words')
-    expect(screen.getByText(longDescription)).toHaveClass('break-words')
-    expect(screen.getByText(longName).closest('.surface-refined')).toHaveClass('min-w-0')
+    expect(heading).toHaveClass('sr-only')
 
+    const tabNames = within(screen.getByRole('group', { name: '상점 분류' }))
+      .getAllByRole('button')
+      .map((btn) => btn.textContent)
+    expect(tabNames).toEqual(['배경', '메뉴', '뽀모도로', '행성', '완료 축하', '스티커'])
+
+    // 목록 행에는 구매 버튼이 없고, 오른쪽 견본 상자(.px-frame)에 집약된다
+    const previewBox = screen.getByRole('complementary', { name: '상품 견본' })
+    expect(previewBox).toHaveClass('px-frame', 'bg-card')
+    expect(within(previewBox).getByText('뽀모도로 스킨이 없으면 뽀모도로도 이 색을 따라가요.')).toBeInTheDocument()
+
+    // 미보유 은하 배경 행 선택 → 화면에 입혀 보기 → 하단 띠 '원래대로'
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(longName) }))
     expect(document.documentElement.dataset.skinBg).toBe('candy')
-    fireEvent.click(preview)
+    fireEvent.click(within(previewBox).getByRole('button', { name: '화면에 입혀 보기' }))
     expect(document.documentElement.dataset.skinBg).toBe('galaxy')
-    fireEvent.click(screen.getByRole('button', { name: '미리보기 취소' }))
+    expect(screen.getByText(/입혀 보는 중 · .* · 아직 장착되지 않았어요/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '원래대로' }))
     expect(document.documentElement.dataset.skinBg).toBe('candy')
   })
 
-  it('색상 스와치는 CSS 스킨 토큰을 사용하고 현재 테마 변경에 반응한다', async () => {
+  it('견본 상자는 현재 장착 상태 위에 선택한 상품만 바꿔 입힌다', async () => {
+    mocks.equipments = { BACKGROUND: 'bg.candy', POMODORO: 'pomo.ocean' }
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '상점' })
+    await screen.findByRole('complementary', { name: '상품 견본' })
 
-    const card = screen.getByText('캔디 배경').closest('.surface-refined')
-    const preview = card.querySelector('[data-skin-bg="candy"]')
-    expect(preview).not.toBeNull()
-    const swatches = [...preview.querySelectorAll('span')]
-    expect(preview).toHaveAttribute('data-theme', 'light')
-    expect(swatches.map((swatch) => swatch.style.backgroundColor))
-      .toEqual(['var(--bg)', 'var(--accent)', 'var(--chip)'])
+    // 배경 선택 시 장착된 뽀모도로(ocean)를 유지한다
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(longName) }))
+    const bgPreview = screen.getByRole('img', { name: `${longName} 배경 견본` })
+    expect(bgPreview).toHaveAttribute('data-skin-bg', 'galaxy')
+    expect(bgPreview).toHaveAttribute('data-skin-pomodoro', 'ocean')
 
-    document.documentElement.dataset.theme = 'dark'
-    await waitFor(() => expect(preview).toHaveAttribute('data-theme', 'dark'))
-
+    // 뽀모도로 탭 선택 시 장착된 배경(candy)을 유지하고 뽀모도로만 바꾼다
     fireEvent.click(screen.getByRole('button', { name: '뽀모도로' }))
-    const pomodoroCard = screen.getByText('캔디 뽀모도로').closest('.surface-refined')
-    const pomodoroPreview = pomodoroCard.querySelector('[data-skin-pomodoro="candy"]')
-    expect(pomodoroPreview).not.toBeNull()
-    expect([...pomodoroPreview.querySelectorAll('span')].map((swatch) => swatch.style.backgroundColor))
-      .toEqual(['var(--pomo-focus)', 'var(--pomo-break-line)'])
+    const pomoPreview = screen.getByRole('img', { name: '캔디 뽀모도로 뽀모도로 견본' })
+    expect(pomoPreview).toHaveAttribute('data-skin-bg', 'candy')
+    expect(pomoPreview).toHaveAttribute('data-skin-pomodoro', 'candy')
   })
 
-  it('PLANET 미리보기는 refined Dialog로 열고 실제 THEME 장착 API를 유지한다', async () => {
+  it('행성 탭은 별도 확대 모달 없이 견본 상자 안에서 궤도선을 보여주고 장착한다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '상점' })
+    await screen.findByRole('complementary', { name: '상품 견본' })
+
     fireEvent.click(screen.getByRole('button', { name: '행성' }))
-    fireEvent.click(screen.getByRole('button', { name: '미리보기' }))
+    const previewBox = screen.getByRole('complementary', { name: '상품 견본' })
+    expect(within(previewBox).getByRole('img', { name: '나선 은하 행성 견본' })).toBeInTheDocument()
+    expect(within(previewBox).getByText('지금')).toBeInTheDocument()
+    expect(within(previewBox).queryByRole('button', { name: '화면에 입혀 보기' })).not.toBeInTheDocument()
 
-    const dialog = screen.getByRole('dialog', { name: '나선 은하' })
-    expect(dialog.firstElementChild).toHaveClass('surface-refined', 'p-5')
-    expect(within(dialog).getByRole('button', { name: '닫기' })).toHaveClass('btn-refined')
-    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
-
-    const equip = screen.getByRole('button', { name: '장착하기' })
-    expect(equip).toHaveClass('btn-refined')
-    fireEvent.click(equip)
+    fireEvent.click(within(previewBox).getByRole('button', { name: '장착하기' }))
     await waitFor(() => expect(mocks.put).toHaveBeenCalledWith('/shop/equip', { code: 'planet.galaxy' }))
   })
 
-  it('코인 가격과 구매 실패 재시도 정책을 보존한다', async () => {
-    mocks.post.mockRejectedValue({ response: { data: { message: '잔액 처리 중 오류가 발생했어요.' } } })
+  it('구매 확인 ㉮ 창에서 차감 내역을 보여주고 구매 성공 시 느낌표 없는 토스트를 띄운다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '상점' })
+    await screen.findByRole('complementary', { name: '상품 견본' })
 
-    expect(screen.getByText('120')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '구매' }))
-    const dialog = screen.getByRole('dialog', { name: longName })
-    expect(dialog.firstElementChild).toHaveClass('surface-refined', 'p-5')
-    expect(within(dialog).getByRole('heading', { level: 2, name: longName })).toHaveClass('font-galmuri')
-    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveClass('btn-refined')
-    expect(within(dialog).getByRole('button', { name: '구매하기' })).toHaveClass('btn-refined', 'btn-refined-primary')
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(longName) }))
+    const previewBox = screen.getByRole('complementary', { name: '상품 견본' })
+    fireEvent.click(within(previewBox).getByRole('button', { name: '구매' }))
+
+    const dialog = screen.getByRole('dialog', { name: '상품 구매' })
+    expect(dialog.firstElementChild).toHaveClass('px-dlg')
+    expect(within(dialog).getByText('300')).toBeInTheDocument()
+    expect(within(dialog).getByText('−120')).toBeInTheDocument()
+    expect(within(dialog).getByText('180')).toBeInTheDocument()
+    expect(within(dialog).getByText('사면 바로 장착돼요.')).toBeInTheDocument()
 
     fireEvent.click(within(dialog).getByRole('button', { name: '구매하기' }))
-    expect(await within(dialog).findByText('잔액 처리 중 오류가 발생했어요.')).toHaveAttribute('role', 'alert')
-    expect(mocks.post).toHaveBeenCalledWith('/shop/purchase', { code: 'bg.galaxy' })
-    fireEvent.click(within(dialog).getByRole('button', { name: '구매하기' }))
-    await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/shop/purchase', { code: 'bg.galaxy' }))
+    expect(mocks.showToast).toHaveBeenCalledWith(expect.stringContaining('샀어요. 바로 장착했어요.'), 'success')
+    expect(mocks.showToast.mock.calls[0][0]).not.toContain('!')
   })
 
-  it('코인이 부족하면 기존 가격을 유지하고 구매를 막는다', async () => {
+  it('코인이 부족하면 행과 견본 상자에서 부족 금액을 알리고 구매를 막는다', async () => {
     mocks.get.mockResolvedValue(catalog(100))
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '상점' })
+    await screen.findByRole('complementary', { name: '상품 견본' })
 
-    expect(screen.getByText('120')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '코인 부족' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '코인 부족' })).toHaveClass('btn-refined')
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(longName) }))
+    const previewBox = screen.getByRole('complementary', { name: '상품 견본' })
+    expect(within(previewBox).getByText('20코인이 모자라요.')).toBeInTheDocument()
+    expect(within(previewBox).getByRole('button', { name: '코인 부족' })).toBeDisabled()
     expect(mocks.post).not.toHaveBeenCalled()
   })
 
-  it('슬롯 탭에 우주정거장이 없다', async () => {
+  it('불러오기 실패 시 다시 시도를 제공하고 장착 실패는 공통 오류 토스트로 알린다', async () => {
+    mocks.get.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(catalog())
+    mocks.put.mockRejectedValueOnce(new Error('fail'))
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '상점' })
-    expect(screen.queryByRole('button', { name: '우주정거장' })).toBeNull()
+
+    expect(await screen.findByText('상점을 불러오지 못했어요.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    await screen.findByRole('complementary', { name: '상품 견본' })
+
+    fireEvent.click(screen.getByRole('button', { name: '행성' }))
+    fireEvent.click(screen.getByRole('button', { name: '장착하기' }))
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith('장착을 바꾸지 못했어요.', 'error'))
   })
 
   it('아이콘 출처 링크가 번들에 포함한 라이선스 고지를 연다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '상점' })
+    await screen.findByRole('complementary', { name: '상품 견본' })
     const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.includes('licenses/'))
     expect(links.map((a) => a.getAttribute('href').replace(/^.*licenses\//, 'licenses/'))).toEqual([
       'licenses/pixel-icons.txt',
     ])
-    expect(screen.queryByText(/Crusenho/)).toBeNull()
     expect(screen.getByText('아이콘: HackerNoon·Streamline(CC BY 4.0)')).toHaveAttribute('target', '_blank')
   })
 })

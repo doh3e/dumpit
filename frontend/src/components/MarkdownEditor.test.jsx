@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MarkdownEditor from './MarkdownEditor'
 
-function ControlledEditor({ initialValue = '**굵게** 본문', maxLength = 20 }) {
+function ControlledEditor({ initialValue = '**굵게** 본문', maxLength = 5000 }) {
   const [value, setValue] = useState(initialValue)
   return (
     <MarkdownEditor
@@ -36,28 +36,27 @@ describe('MarkdownEditor', () => {
     vi.restoreAllMocks()
   })
 
-  it('refined 조작과 입력 표현으로 쓰기와 실제 마크다운 미리보기를 전환한다', () => {
-    const { container } = render(<ControlledEditor />)
+  it('도트 띠(.px-strip) 탭과 ㉯ 입력 칸으로 쓰기와 마크다운 미리보기를 전환한다', () => {
+    render(<ControlledEditor />)
 
     const writeButton = screen.getByRole('button', { name: '쓰기' })
     const previewButton = screen.getByRole('button', { name: '미리보기' })
     const textarea = screen.getByRole('textbox', { name: '아이디어 본문' })
-    expect(container.firstChild).toHaveClass('surface-refined')
-    expect(container.firstChild).not.toHaveClass('overflow-hidden')
-    expect(writeButton).toHaveClass('btn-refined', 'btn-refined-selected')
-    expect(previewButton).toHaveClass('btn-refined')
+    expect(writeButton.parentElement).toHaveClass('px-strip')
+    expect(writeButton).toHaveClass('px-tab')
+    expect(previewButton).toHaveClass('px-tab')
     expect(writeButton).toHaveAttribute('aria-pressed', 'true')
     expect(previewButton).toHaveAttribute('aria-pressed', 'false')
-    expect(textarea).toHaveClass('input-refined')
-    expect(textarea).toHaveAttribute('maxlength', '20')
+    expect(textarea).toHaveClass('px-field')
+    expect(textarea).toHaveAttribute('maxlength', '5000')
     expect(textarea).toHaveAttribute('rows', '4')
     expect(textarea).toHaveAttribute('placeholder', '아이디어 내용')
+    expect(screen.getByText(/5,000자 · 마크다운 지원/)).toBeInTheDocument()
 
     fireEvent.click(previewButton)
 
     expect(screen.queryByRole('textbox', { name: '아이디어 본문' })).not.toBeInTheDocument()
     expect(screen.getByText('굵게').tagName).toBe('STRONG')
-    expect(previewButton).toHaveClass('btn-refined-selected')
     expect(writeButton).toHaveAttribute('aria-pressed', 'false')
     expect(previewButton).toHaveAttribute('aria-pressed', 'true')
 
@@ -65,13 +64,21 @@ describe('MarkdownEditor', () => {
     expect(screen.getByRole('textbox', { name: '아이디어 본문' })).toHaveValue('**굵게** 본문')
   })
 
+  it('빈 내용 미리보기는 코칭 문구 없이 차분하게 표시한다', () => {
+    render(<ControlledEditor initialValue="" />)
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }))
+    expect(screen.getByText('아직 내용이 없어요.')).toBeInTheDocument()
+    expect(screen.queryByText(/작성해보세요/)).not.toBeInTheDocument()
+  })
+
   it('선택한 문자열에 굵게 서식을 적용한 뒤 선택과 포커스를 복원한다', () => {
-    render(<ControlledEditor initialValue="굵게 할 문장" />)
+    render(<ControlledEditor initialValue="굵게 할 문장" maxLength={20} />)
     const textarea = screen.getByRole('textbox', { name: '아이디어 본문' })
     textarea.focus()
     textarea.setSelectionRange(0, 2)
 
     const boldButton = screen.getByRole('button', { name: '굵게' })
+    expect(boldButton).toHaveClass('px-tool-btn')
     fireEvent.mouseDown(boldButton)
     fireEvent.click(boldButton)
     expect(textarea).toHaveValue('**굵게** 할 문장')

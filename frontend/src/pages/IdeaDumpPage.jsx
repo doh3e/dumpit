@@ -1,23 +1,37 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Link, useBlocker } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import api, { getApiErrorMessage } from '../services/api'
+import { notifyToast } from '../services/notifyToast'
 import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
+import { useAuth } from '../hooks/useAuth'
+import { useToast } from '../hooks/useToast'
+import useDraftGuard from '../hooks/useDraftGuard'
+import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
-import MarkdownEditor from '../components/MarkdownEditor'
+import MarkdownEditor, { MarkdownView } from '../components/MarkdownEditor'
 import StickerPicker from '../components/StickerPicker'
-import { dispatchAiUsed } from '../hooks/useAiUsage'
-import { parseDate } from '../utils/dates'
-import { STICKER_SPRITES } from '../shop/registry'
-import { iconProps } from '../assets/icons'
+import Dialog from '../components/Dialog'
+import ConfirmDialog from '../components/common/ConfirmDialog'
+import { DraftRestoredStrip } from '../components/common/PixelControls'
+import { PixelCheckbox } from '../components/common/PixelCheckbox'
 import PixelIcon from '../components/common/PixelIcon'
 import PixelMark from '../components/common/PixelMark'
-
-const EMPTY_DETAIL = { title: '', content: '', category: 'OTHER', pinned: false, parentIdeaId: '' }
+import { parseDate } from '../utils/dates'
+import { STICKER_SPRITES } from '../shop/registry'
 
 function formatDate(value) {
   const date = parseDate(value)
   if (!date || Number.isNaN(date.getTime())) return ''
   return date.toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+function firstLineSnippet(content) {
+  if (!content) return ''
+  const line = content
+    .split('\n')
+    .map((l) => l.replace(/^[#>*\-\s]+/, '').trim())
+    .find(Boolean)
+  return line || ''
 }
 
 function buildTreeRows(ideas, query, expandedIds) {
@@ -59,9 +73,23 @@ function buildTreeRows(ideas, query, expandedIds) {
   return rows
 }
 
+function getDescendantIds(ideas, rootId) {
+  const excluded = new Set([rootId])
+  let added = true
+  while (added) {
+    added = false
+    for (const idea of ideas) {
+      if (idea.parentIdeaId && excluded.has(idea.parentIdeaId) && !excluded.has(idea.ideaId)) {
+        excluded.add(idea.ideaId)
+        added = true
+      }
+    }
+  }
+  return excluded
+}
+
 /**
  * 상위 아이디어 선택 목록 정렬 — 최상위 아이디어를 먼저 묶고, 각 묶음 안에서 제목 오름차순.
- * 트리의 어디에 붙일지 고르는 화면이라 뼈대가 되는 최상위가 먼저 보여야 한다.
  * 부모가 목록에 없는 고아는 buildTreeRows가 루트로 승격시키는 것과 같은 기준으로 최상위로 본다.
  */
 function sortParentCandidates(candidates, all) {
@@ -74,7 +102,7 @@ function sortParentCandidates(candidates, all) {
   )
 }
 
-function StickerBadge({ stickerCode }) {
+function StickerBadge({ stickerCode, size = 16 }) {
   const sprite = stickerCode ? STICKER_SPRITES[stickerCode] : null
   if (!sprite) return null
   return (
@@ -82,70 +110,284 @@ function StickerBadge({ stickerCode }) {
       src={sprite.img}
       alt={sprite.name}
       title={sprite.name}
-      className="h-4 w-4 flex-shrink-0 object-contain"
+      width={size}
+      height={size}
+      className={size === 32 ? 'h-8 w-8 flex-shrink-0 object-contain' : 'h-4 w-4 flex-shrink-0 object-contain'}
       style={{ imageRendering: 'pixelated' }}
     />
   )
 }
 
-function CategoryPills({ value, onChange, compact = false, iconOnly = false }) {
+function IdeaFormModal({
+  editingIdea,
+  initialParentId = '',
+  initialCategory = 'OTHER',
+  ideas,
+  accountKey,
+  onClose,
+  onSaved,
+  showToast,
+}) {
+  const titleId = useId()
+  const parentId = useId()
+  const titleRef = useRef(null)
+
+  const initialForm = useMemo(() => (
+    editingIdea
+      ? {
+          title: editingIdea.title || '',
+          content: editingIdea.content || '',
+          category: editingIdea.category || 'OTHER',
+          pinned: Boolean(editingIdea.pinned),
+          parentIdeaId: editingIdea.parentIdeaId ? String(editingIdea.parentIdeaId) : '',
+        }
+      : {
+          title: '',
+          content: '',
+          category: initialCategory || 'OTHER',
+          pinned: false,
+          parentIdeaId: initialParentId ? String(initialParentId) : '',
+        }
+  ), [editingIdea, initialCategory, initialParentId])
+
+  const [form, setForm] = useState(initialForm)
+  const [titleError, setTitleError] = useState(null)
+  const [saving, setSaving] = useState(false)
+
+  const dirty = useMemo(() => {
+    if (!editingIdea) {
+      return Boolean(form.title.trim() || form.content.trim())
+    }
+    return JSON.stringify(form) !== JSON.stringify(initialForm)
+  }, [editingIdea, form, initialForm])
+
+  const handleRestore = useCallback((draft) => {
+    if (!draft || typeof draft !== 'object') return
+    setForm((prev) => ({ ...prev, ...draft }))
+  }, [])
+
+  const handleDiscard = useCallback(() => {
+    setForm(initialForm)
+    setTitleError(null)
+  }, [initialForm])
+
+  const draftGuard = useDraftGuard({
+    accountKey,
+    formKey: editingIdea ? `idea:edit:${editingIdea.ideaId}` : 'idea:new',
+    values: form,
+    dirty,
+    onRestore: handleRestore,
+    onDiscard: handleDiscard,
+    onClose,
+  })
+
+  const selectableParents = useMemo(() => {
+    const excluded = editingIdea ? getDescendantIds(ideas, editingIdea.ideaId) : new Set()
+    return sortParentCandidates(
+      ideas.filter((idea) => !excluded.has(idea.ideaId)),
+      ideas,
+    )
+  }, [ideas, editingIdea])
+
+  const submitForm = async () => {
+    if (saving) return
+    if (!form.title.trim()) {
+      setTitleError('제목을 적어 주세요.')
+      return
+    }
+    setTitleError(null)
+    setSaving(true)
+    try {
+      const parentVal = form.parentIdeaId ? Number(form.parentIdeaId) || form.parentIdeaId : null
+      let res
+      if (editingIdea) {
+        res = await api.patch(`/ideas/${editingIdea.ideaId}`, {
+          title: form.title.trim(),
+          content: form.content.trim(),
+          category: form.category,
+          pinned: form.pinned,
+          parentIdeaId: parentVal,
+        })
+      } else {
+        res = await api.post('/ideas', {
+          title: form.title.trim(),
+          content: form.content.trim(),
+          category: form.category,
+          pinned: form.pinned,
+          parentIdeaId: parentVal,
+        })
+      }
+      draftGuard.clearSavedDraft()
+      onSaved(res.data?.ideaId ?? editingIdea?.ideaId ?? null, parentVal)
+    } catch (err) {
+      showToast(
+        getApiErrorMessage(err, editingIdea ? '아이디어를 수정하지 못했어요.' : '아이디어를 저장하지 못했어요.'),
+        'error',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleTitleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.nativeEvent?.isComposing) {
+      e.preventDefault()
+      submitForm()
+    }
+  }
+
+  const selectedCategoryLabel = getCategory(form.category).label
+
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {TASK_CATEGORIES.map((category) => {
-        const isSelected = value === category.value
-        return (
-          <div key={category.value} className={iconOnly ? 'relative group' : ''}>
-            <button
-              type="button"
-              onClick={() => onChange(category.value)}
-              aria-pressed={isSelected}
-              className={`btn-refined !rounded-full font-bold ${
-                iconOnly ? '!p-2' : compact ? '!px-2' : '!px-3'
-              } ${isSelected ? 'btn-refined-selected' : ''}`}
-            >
-              {iconOnly ? (
-                <img {...iconProps(category.icon, 14)} alt={category.label} className="w-3.5 h-3.5 object-contain" />
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <img {...iconProps(category.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
-                  {category.label}
-                </span>
-              )}
-            </button>
-            {iconOnly && (
-              <div className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded bg-chip px-1.5 py-0.5 text-[0.625rem] font-bold text-dark border border-line opacity-0 transition-opacity group-hover:opacity-100">
-                {category.label}
-              </div>
-            )}
+    <>
+      <Dialog
+        variant="pixel"
+        title={editingIdea ? '아이디어 수정' : '새 아이디어'}
+        onClose={draftGuard.requestClose}
+        closeOnBackdrop={!saving}
+        initialFocusRef={titleRef}
+        className="w-full max-w-xl"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            submitForm()
+          }}
+          noValidate
+          className="space-y-4"
+        >
+          {draftGuard.restored && <DraftRestoredStrip onDiscard={draftGuard.discardDraft} />}
+
+          <div>
+            <label htmlFor={titleId} className="block text-xs font-bold text-sub mb-1">제목</label>
+            <input
+              id={titleId}
+              ref={titleRef}
+              type="text"
+              value={form.title}
+              onChange={(e) => {
+                setForm((prev) => ({ ...prev, title: e.target.value }))
+                if (titleError) setTitleError(null)
+              }}
+              onKeyDown={handleTitleKeyDown}
+              placeholder="아이디어 제목"
+              maxLength={200}
+              aria-invalid={titleError ? 'true' : undefined}
+              className="px-field"
+            />
+            {titleError && <p role="alert" className="px-field-err">{titleError}</p>}
           </div>
-        )
-      })}
-    </div>
+
+          <MarkdownEditor
+            value={form.content}
+            onChange={(content) => setForm((prev) => ({ ...prev, content }))}
+            maxLength={5000}
+            rows={9}
+            placeholder="세부 메모를 적어 두세요."
+            defaultMode={editingIdea?.content ? 'preview' : 'write'}
+            ariaLabel="내용"
+          />
+
+          <div className="px-dots pt-3 space-y-3">
+            <div>
+              <div className="flex items-baseline justify-between gap-2 mb-1">
+                <span className="text-xs font-bold text-sub">카테고리</span>
+                <span className="text-xs font-bold text-dark">{selectedCategoryLabel}</span>
+              </div>
+              <div role="group" aria-label="카테고리" className="px-cats">
+                {TASK_CATEGORIES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, category: c.value }))}
+                    aria-label={c.label}
+                    title={c.label}
+                    aria-pressed={form.category === c.value}
+                    className="px-cat-btn px-hit"
+                  >
+                    <PixelIcon name={c.icon} cat={c.icon} size={24} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+              <div className="min-w-0">
+                <label htmlFor={parentId} className="block text-xs font-bold text-sub mb-1">상위 아이디어</label>
+                <select
+                  id={parentId}
+                  value={form.parentIdeaId}
+                  onChange={(e) => setForm((prev) => ({ ...prev, parentIdeaId: e.target.value }))}
+                  className="px-field"
+                >
+                  <option value="">상위 아이디어 없음</option>
+                  {selectableParents.map((idea) => (
+                    <option key={idea.ideaId} value={String(idea.ideaId)}>{idea.title}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="inline-flex min-h-[40px] items-center gap-2.5 pb-0.5">
+                <PixelCheckbox
+                  checked={form.pinned}
+                  label="상단 고정"
+                  onChange={(checked) => setForm((prev) => ({ ...prev, pinned: checked }))}
+                />
+                <span className="text-sm text-dark whitespace-nowrap">상단 고정</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-dlg-foot">
+            <span className="flex-1" />
+            <button
+              type="submit"
+              disabled={!form.title.trim() || saving}
+              className="px-btn"
+            >
+              {saving ? '저장 중...' : '저장'}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+
+      {draftGuard.confirmingClose && <ConfirmDialog {...draftGuard.guardDialogProps} />}
+    </>
   )
 }
 
 export default function IdeaDumpPage() {
-  const detailParentId = useId()
+  const auth = useAuth()
+  const toast = useToast()
+  const aiUsage = useAiUsage()
   const [ideas, setIdeas] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [expandedIds, setExpandedIds] = useState(() => new Set())
-  const [detailForm, setDetailForm] = useState(EMPTY_DETAIL)
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(null)
-  const [newTitle, setNewTitle] = useState('')
-  const [newContent, setNewContent] = useState('')
-  const [newCategory, setNewCategory] = useState('OTHER')
-  const [newParentId, setNewParentId] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [modalMode, setModalMode] = useState(null) // null | { type: 'new', parentIdeaId?, category? } | { type: 'edit', idea }
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [guard] = useState(createMutationGuard)
+
+  const showToast = useCallback((message, type = 'error') => {
+    if (toast?.showToast) toast.showToast(message, type)
+    else notifyToast(message, type)
+  }, [toast])
 
   const selectedIdea = useMemo(
     () => ideas.find((idea) => idea.ideaId === selectedId) || null,
-    [ideas, selectedId]
+    [ideas, selectedId],
+  )
+
+  const parentIdea = useMemo(
+    () => (selectedIdea?.parentIdeaId ? ideas.find((idea) => idea.ideaId === selectedIdea.parentIdeaId) || null : null),
+    [ideas, selectedIdea],
   )
 
   const rows = useMemo(() => buildTreeRows(ideas, query, expandedIds), [ideas, query, expandedIds])
+
   const childCounts = useMemo(() => {
     const counts = new Map()
     ideas.forEach((idea) => {
@@ -157,49 +399,8 @@ export default function IdeaDumpPage() {
 
   const selectedChildren = useMemo(
     () => ideas.filter((idea) => idea.parentIdeaId === selectedId),
-    [ideas, selectedId]
+    [ideas, selectedId],
   )
-
-  const selectableParents = useMemo(
-    () => sortParentCandidates(ideas.filter((idea) => idea.ideaId !== selectedId), ideas),
-    [ideas, selectedId]
-  )
-
-  const isDirty = useMemo(() => {
-    if (!selectedIdea) return false
-    return (
-      detailForm.title !== (selectedIdea.title || '') ||
-      detailForm.content !== (selectedIdea.content || '') ||
-      detailForm.category !== (selectedIdea.category || 'OTHER') ||
-      detailForm.pinned !== Boolean(selectedIdea.pinned) ||
-      (detailForm.parentIdeaId || '') !== (selectedIdea.parentIdeaId || '')
-    )
-  }, [detailForm, selectedIdea])
-
-  const blocker = useBlocker(isDirty)
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return
-    if (window.confirm('저장하지 않은 변경사항이 있어요. 페이지를 이동할까요?')) {
-      blocker.proceed()
-    } else {
-      blocker.reset()
-    }
-  }, [blocker])
-
-  useEffect(() => {
-    if (!isDirty) return
-    const handler = (e) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [isDirty])
-
-  const handleSelectIdea = (ideaId) => {
-    if (isDirty && !window.confirm('저장하지 않은 변경사항이 있어요. 다른 아이디어로 이동할까요?')) return
-    setSelectedId(ideaId)
-  }
 
   const toggleExpanded = (ideaId) => {
     setExpandedIds((prev) => {
@@ -210,29 +411,41 @@ export default function IdeaDumpPage() {
     })
   }
 
-  const fetchIdeas = useCallback(() => {
+  const fetchIdeas = useCallback((preferId = undefined) => {
     return api.get('/ideas')
       .then((res) => {
-        setIdeas(res.data)
-        setSelectedId((current) => current || res.data[0]?.ideaId || null)
+        const list = Array.isArray(res.data) ? res.data : []
+        setIdeas(list)
+        setLoadFailed(false)
+        setSelectedId((current) => {
+          if (preferId !== undefined) {
+            if (preferId && list.some((it) => it.ideaId === preferId)) return preferId
+            return list[0]?.ideaId || null
+          }
+          if (current && list.some((it) => it.ideaId === current)) return current
+          return list[0]?.ideaId || null
+        })
       })
-      .catch(() => setIdeas([]))
+      .catch(() => {
+        setLoadFailed(true)
+      })
       .finally(() => setLoading(false))
   }, [])
 
+  const retryLoad = () => {
+    setLoading(true)
+    fetchIdeas()
+  }
+
   useEffect(() => { fetchIdeas() }, [fetchIdeas])
 
-  // 선택한 아이디어가 바뀌면 아래 효과가 detailForm을 서버 값으로 덮으므로, 수정 중(isDirty)에는 자동 갱신을 통째로 건너뛴다.
-  const isDirtyRef = useRef(false)
-  useEffect(() => { isDirtyRef.current = isDirty }, [isDirty])
+  // 편집 모달이 열려 있어도 모달 내부 폼 상태는 독립적이므로 목록 자동 갱신이 안전하다.
   const refreshQuietly = useCallback(() => {
-    if (isDirtyRef.current) return Promise.resolve()
     const token = guard.begin()
     return api.get('/ideas', { silent: true })
       .then((res) => {
-        if (guard.isStale(token) || isDirtyRef.current || !Array.isArray(res.data)) return
+        if (guard.isStale(token) || !Array.isArray(res.data)) return
         setIdeas(res.data)
-        // 다른 기기에서 지운 아이디어를 가리키고 있으면 첫 항목으로 옮긴다
         setSelectedId((current) => (
           current && res.data.some((idea) => idea.ideaId === current) ? current : res.data[0]?.ideaId || null
         ))
@@ -241,430 +454,388 @@ export default function IdeaDumpPage() {
   }, [guard])
   useLiveRefresh(refreshQuietly)
 
-  useEffect(() => {
-    if (!selectedIdea) {
-      setDetailForm(EMPTY_DETAIL)
-      return
-    }
-    setDetailForm({
-      title: selectedIdea.title || '',
-      content: selectedIdea.content || '',
-      category: selectedIdea.category || 'OTHER',
-      pinned: Boolean(selectedIdea.pinned),
-      parentIdeaId: selectedIdea.parentIdeaId || '',
-    })
-  }, [selectedIdea])
-
-  const handleNewIdeaKeyDown = async (e) => {
-    if (e.key !== 'Enter' || !newTitle.trim() || saving) return
-    setSaving(true)
-    setError(null)
-    guard.bump()
-    try {
-      const res = await api.post('/ideas', {
-        title: newTitle.trim(),
-        content: newContent.trim(),
-        category: newCategory,
-        parentIdeaId: newParentId || null,
-      })
-      setNewTitle('')
-      setNewContent('')
-      setNewCategory('OTHER')
-      setNewParentId('')
-      setSelectedId(res.data.ideaId)
-      fetchIdeas()
-    } catch (err) {
-      setError(getApiErrorMessage(err, '아이디어를 저장하지 못했어요.'))
-    } finally {
-      guard.bump()
-      setSaving(false)
-    }
-  }
-
-  const saveDetail = async () => {
-    if (!selectedIdea || !detailForm.title.trim() || saving) return
-    setSaving(true)
-    setError(null)
-    guard.bump()
-    try {
-      const res = await api.patch(`/ideas/${selectedIdea.ideaId}`, {
-        title: detailForm.title.trim(),
-        content: detailForm.content.trim(),
-        category: detailForm.category,
-        pinned: detailForm.pinned,
-        parentIdeaId: detailForm.parentIdeaId || null,
-      })
-      setSelectedId(res.data.ideaId)
-      fetchIdeas()
-    } catch (err) {
-      setError(getApiErrorMessage(err, '아이디어를 수정하지 못했어요.'))
-    } finally {
-      guard.bump()
-      setSaving(false)
-    }
-  }
-
-  const addChildIdea = async () => {
-    if (!selectedIdea || saving) return
-    setSaving(true)
-    setError(null)
-    guard.bump()
-    try {
-      const res = await api.post('/ideas', {
-        title: '새 하위 아이디어',
-        content: '',
-        category: selectedIdea.category || 'OTHER',
-        parentIdeaId: selectedIdea.ideaId,
-      })
-      setExpandedIds((prev) => new Set(prev).add(selectedIdea.ideaId))
-      setSelectedId(res.data.ideaId)
-      fetchIdeas()
-    } catch (err) {
-      setError(getApiErrorMessage(err, '하위 아이디어를 만들지 못했어요.'))
-    } finally {
-      guard.bump()
-      setSaving(false)
-    }
-  }
-
   const convertToTask = async () => {
-    if (!selectedIdea || selectedIdea.convertedTaskId || saving) return
-    setSaving(true)
-    setError(null)
+    if (!selectedIdea || selectedIdea.convertedTaskId || busy) return
+    setBusy(true)
     guard.bump()
     try {
       await api.post(`/ideas/${selectedIdea.ideaId}/convert-to-task`)
       dispatchAiUsed()
-      fetchIdeas()
+      await fetchIdeas()
+      showToast('태스크로 전환했어요.', 'success')
     } catch (err) {
-      setError(getApiErrorMessage(err, '태스크로 전환하지 못했어요.'))
+      showToast(getApiErrorMessage(err, '태스크로 전환하지 못했어요.'), 'error')
     } finally {
       guard.bump()
-      setSaving(false)
+      setBusy(false)
     }
   }
 
   const handleStickerSelect = async (idea, code) => {
-    setError(null)
     guard.bump()
     try {
       const res = await api.put(`/ideas/${idea.ideaId}/sticker`, { code })
       // 목록 재조회 대신 제자리 갱신 — updatedAt이 바뀌지 않으므로 순서도 그대로 유지된다.
       setIdeas((prev) =>
-        prev.map((it) => (it.ideaId === idea.ideaId ? { ...it, stickerCode: res.data.stickerCode } : it))
+        prev.map((it) => (it.ideaId === idea.ideaId ? { ...it, stickerCode: res.data.stickerCode } : it)),
       )
     } catch (err) {
-      setError(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'))
+      showToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'), 'error')
     } finally {
       guard.bump()
     }
   }
 
-  const deleteSelected = async () => {
-    if (!selectedIdea || !window.confirm('이 아이디어를 삭제할까요?')) return
+  const handleConfirmDelete = async () => {
+    if (!selectedIdea || busy) return
+    setBusy(true)
     guard.bump()
     try {
       await api.delete(`/ideas/${selectedIdea.ideaId}`)
-      setSelectedId(null)
-      fetchIdeas()
+      setConfirmingDelete(false)
+      await fetchIdeas(null)
     } catch (err) {
-      setError(getApiErrorMessage(err, '아이디어를 삭제하지 못했어요.'))
+      setConfirmingDelete(false)
+      showToast(getApiErrorMessage(err, '아이디어를 삭제하지 못했어요.'), 'error')
     } finally {
       guard.bump()
+      setBusy(false)
     }
   }
 
+  const selectedChildCount = selectedIdea ? (childCounts.get(selectedIdea.ideaId) || 0) : 0
+  const hasEnoughAi = aiUsage?.hasEnough ? aiUsage.hasEnough(1) : true
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="page-refined-heading">아이디어</h1>
-          <p className="mt-2 text-sm font-semibold text-sub">
-            떠오른 생각을 아이디어로 남기고 트리로 이어 붙여요.
-          </p>
+    <div className="space-y-5">
+      <h1 className="sr-only">아이디어</h1>
+
+      {/* 머리줄: 아이디어 N + [브레인덤프] + [+ 새 아이디어] */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="font-galmuri text-base font-bold text-dark">아이디어</h2>
+          <span className="font-dungeon text-base text-sub">{ideas.length}</span>
         </div>
-        <div className="surface-refined px-5 py-3">
-          <p className="text-xs font-bold text-sub">저장한 아이디어</p>
-          <p className="text-xl font-black text-primary">{ideas.length}</p>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/brain-dump"
+            aria-label="브레인덤프 — 여러 개를 한꺼번에 적기"
+            className="px-tbtn inline-flex items-center gap-1.5 text-sm"
+          >
+            <PixelIcon name="dump" size={24} />
+            <span>브레인덤프</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setModalMode({ type: 'new' })}
+            className="px-btn"
+          >
+            + 새 아이디어
+          </button>
         </div>
       </div>
 
-      <div className="surface-refined space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b-2 border-dotted border-[color:var(--px-dot)] pb-3">
-          <h2 className="font-galmuri text-[0.9375rem] font-bold text-dark">새 아이디어</h2>
-          <p className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-sub">
-            여러 생각을 한꺼번에 적으려면
-            <Link to="/brain-dump" className="inline-flex min-h-[max(44px,2.75rem)] items-center gap-1 font-galmuri text-sm font-bold text-primary">
-              <PixelIcon name="dump" size={24} />
-              브레인덤프에서 쏟아내기
-              <PixelMark name="chevron" size={12} className="-rotate-90" />
-            </Link>
-          </p>
+      {loading ? (
+        <div className="py-16 text-center text-sm font-bold text-sub">불러오는 중...</div>
+      ) : loadFailed && ideas.length === 0 ? (
+        <div role="status" className="py-16 text-center space-y-2">
+          <p className="font-galmuri font-bold text-dark">아이디어를 불러오지 못했어요.</p>
+          <button type="button" onClick={retryLoad} className="px-tbtn">
+            다시 시도
+          </button>
         </div>
-        <div className="space-y-3">
-          <input
-            aria-label="제목"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            onKeyDown={handleNewIdeaKeyDown}
-            placeholder="제목"
-            maxLength={200}
-            className="input-refined font-bold"
-          />
-          <textarea
-            aria-label="내용 (선택)"
-            value={newContent}
-            onChange={(e) => setNewContent(e.target.value)}
-            rows={3}
-            maxLength={5000}
-            placeholder="내용 (선택)"
-            className="input-refined resize-y"
-          />
-          <div className="border-t-2 border-line pt-3 flex flex-wrap items-center gap-2">
-            <CategoryPills value={newCategory} onChange={setNewCategory} iconOnly />
-            <select
-              aria-label="상위 아이디어"
-              value={newParentId}
-              onChange={(e) => setNewParentId(e.target.value)}
-              className="input-refined max-w-[180px] text-sm font-bold"
-            >
-              <option value="">상위 아이디어 없음</option>
-              {ideas.map((idea) => (
-                <option key={idea.ideaId} value={idea.ideaId}>{idea.title}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => handleNewIdeaKeyDown({ key: 'Enter' })}
-              disabled={!newTitle.trim() || saving}
-              className="btn-refined btn-refined-primary ml-auto"
-            >
-              저장
-            </button>
-          </div>
+      ) : ideas.length === 0 ? (
+        <div className="py-16 text-center space-y-1.5">
+          <p className="font-galmuri font-bold text-dark">아이디어가 아직 없어요.</p>
+          <p className="text-sm text-sub">브레인덤프에서 정리한 아이디어도 여기에 모여요.</p>
         </div>
-      </div>
-
-      {error && (
-        <div className="surface-refined tone-overdue p-3" role="alert">
-          <p className="text-sm font-bold text-primary">{error}</p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)] gap-6">
-        <section className="space-y-3">
-          <div className="surface-refined p-3">
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.15fr)] gap-6 items-start">
+          {/* 왼쪽: 검색 + 점선 트리 목록 */}
+          <section aria-label="아이디어 목록" className="space-y-3 min-w-0">
             <input
               aria-label="검색"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="검색"
-              className="input-refined"
+              className="px-field px-field-on-bg"
             />
-          </div>
 
-          {loading ? (
-            <div className="surface-refined px-5 py-12 text-center">
-              <p className="font-bold text-sub">불러오는 중...</p>
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="surface-refined px-5 py-12 text-center">
-              <p className="font-extrabold text-dark">아이디어가 아직 없어요</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {rows.map(({ idea, depth, childCount, isExpanded }) => {
-                const category = getCategory(idea.category)
-                const isSelected = selectedId === idea.ideaId
-                return (
-                  <div
-                    key={idea.ideaId}
-                    className={`surface-refined flex items-start gap-2 border p-3 transition-colors ${
-                      isSelected ? 'border-edge bg-chip' : 'border-line hover:bg-chip'
-                    }`}
-                    style={{ paddingLeft: `${12 + depth * 18}px` }}
-                  >
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        toggleExpanded(idea.ideaId)
-                      }}
-                      disabled={childCount === 0}
-                      aria-expanded={isExpanded}
-                      aria-label={isExpanded ? '하위 아이디어 접기' : '하위 아이디어 펼치기'}
-                      className="btn-refined btn-refined-text !p-0 shrink-0 text-[0.625rem] leading-none disabled:invisible"
+            {rows.length === 0 ? (
+              <p className="py-10 text-center text-sm text-sub">검색 결과가 없어요.</p>
+            ) : (
+              <div className="border-t-2 border-dotted border-[color:var(--px-dot)]">
+                {rows.map(({ idea, depth, childCount, isExpanded }) => {
+                  const category = getCategory(idea.category)
+                  const isSelected = selectedId === idea.ideaId
+                  const snippet = firstLineSnippet(idea.content)
+                  const meta = [
+                    category.label,
+                    childCount > 0 ? `하위 ${childCount}` : null,
+                    snippet || null,
+                  ].filter(Boolean).join(' · ')
+
+                  return (
+                    <div
+                      key={idea.ideaId}
+                      className={`flex items-start gap-1.5 border-b-2 border-dotted border-[color:var(--px-dot)] py-2.5 pr-2 transition-colors ${
+                        isSelected
+                          ? 'bg-primary-soft text-on-primary-soft'
+                          : 'hover:bg-chip'
+                      }`}
+                      style={{ paddingLeft: `${8 + depth * 18}px` }}
                     >
-                      {isExpanded ? '▼' : '▶'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectIdea(idea.ideaId)}
-                      className="min-h-[max(44px,2.75rem)] min-w-0 flex-1 text-left"
-                    >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${category.color}`}>
-                          {category.label}
+                      {depth > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="mt-2.5 mr-0.5 inline-block h-3 w-2.5 flex-none border-l-2 border-b-2 border-dotted border-[color:var(--px-dot)]"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          toggleExpanded(idea.ideaId)
+                        }}
+                        disabled={childCount === 0}
+                        aria-expanded={childCount > 0 ? isExpanded : undefined}
+                        aria-label={isExpanded ? '하위 아이디어 접기' : '하위 아이디어 펼치기'}
+                        className="px-hit mt-1 inline-flex h-6 w-6 flex-none items-center justify-center bg-transparent p-0 text-sub disabled:invisible"
+                      >
+                        <PixelMark
+                          name="chevron"
+                          size={12}
+                          className={isExpanded ? '' : '-rotate-90'}
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(idea.ideaId)}
+                        className="min-h-[44px] min-w-0 flex-1 flex items-start gap-2.5 py-0.5 text-left"
+                      >
+                        <span className="mt-0.5 flex-none">
+                          <PixelIcon name={category.icon} cat={category.icon} size={24} />
                         </span>
-                        {idea.pinned && <span className="text-[0.625rem] font-black text-primary">고정</span>}
-                        {idea.convertedTaskId && <span className="text-[0.625rem] font-black text-primary">태스크 전환됨</span>}
-                        {childCount > 0 && <span className="text-[0.625rem] font-black text-sub">하위 {childCount}</span>}
-                      </div>
-                      <div className="mt-1 flex min-w-0 items-center gap-1.5">
-                        <p className="truncate font-galmuri galmuri-semibold text-sm text-dark">{idea.title}</p>
-                        <StickerBadge stickerCode={idea.stickerCode} />
-                      </div>
-                    </button>
-                    <StickerPicker
-                      current={idea.stickerCode}
-                      onSelect={(code) => handleStickerSelect(idea, code)}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="surface-refined min-h-[28rem] p-5">
-          {!selectedIdea ? (
-            <div className="h-full min-h-[20rem] flex items-center justify-center text-center">
-              <div>
-                <p className="font-extrabold text-dark">아이디어를 선택하세요</p>
-                <p className="mt-2 text-xs font-semibold text-sub">목록에서 아이디어를 클릭하면 세부 내용을 편집할 수 있어요.</p>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[0.625rem] font-bold text-sub">수정 {formatDate(selectedIdea.updatedAt)}</p>
-                  <h3 className="mt-1 font-galmuri font-bold text-lg text-dark">아이디어 상세</h3>
-                </div>
-                <label className="flex min-h-[max(44px,2.75rem)] items-center gap-2 px-2 text-sm font-extrabold text-dark">
-                  <input
-                    type="checkbox"
-                    checked={detailForm.pinned}
-                    onChange={(e) => setDetailForm((prev) => ({ ...prev, pinned: e.target.checked }))}
-                    className="w-4 h-4 accent-primary"
-                  />
-                  고정
-                </label>
-              </div>
-
-              <input
-                aria-label="아이디어 제목"
-                value={detailForm.title}
-                onChange={(e) => setDetailForm((prev) => ({ ...prev, title: e.target.value }))}
-                maxLength={200}
-                className="input-refined font-bold"
-              />
-
-              <div className="space-y-3">
-                <div>
-                  <p className="mb-2 text-xs font-black text-sub">카테고리</p>
-                  <CategoryPills
-                    value={detailForm.category}
-                    onChange={(category) => setDetailForm((prev) => ({ ...prev, category }))}
-                    compact
-                  />
-                </div>
-                <div>
-                  <label htmlFor={detailParentId} className="mb-1 block text-xs font-black text-sub">상위 아이디어</label>
-                  <select
-                    id={detailParentId}
-                    value={detailForm.parentIdeaId}
-                    onChange={(e) => setDetailForm((prev) => ({ ...prev, parentIdeaId: e.target.value }))}
-                    className="input-refined text-sm font-bold"
-                  >
-                    <option value="">상위 아이디어 없음</option>
-                    {selectableParents.map((idea) => (
-                      <option key={idea.ideaId} value={idea.ideaId}>{idea.title}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <MarkdownEditor
-                key={selectedIdea.ideaId}
-                value={detailForm.content}
-                onChange={(content) => setDetailForm((prev) => ({ ...prev, content }))}
-                maxLength={5000}
-                rows={12}
-                placeholder="이 아이디어의 세부 메모를 적어두세요. 마크다운 서식을 쓸 수 있어요."
-                defaultMode={selectedIdea.content ? 'preview' : 'write'}
-              />
-
-              <div className="surface-refined border border-line p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <h4 className="font-galmuri font-bold text-sm text-dark">하위 아이디어</h4>
-                  <span className="text-[0.625rem] font-black text-sub">{selectedChildren.length}개</span>
-                </div>
-                {selectedChildren.length === 0 ? (
-                  <p className="mt-3 text-xs font-semibold text-sub">아직 연결된 하위 아이디어가 없어요.</p>
-                ) : (
-                  <div className="mt-3 space-y-2">
-                    {selectedChildren.map((child) => {
-                      const category = getCategory(child.category)
-                      return (
-                        <button
-                          key={child.ideaId}
-                          type="button"
-                          onClick={() => handleSelectIdea(child.ideaId)}
-                          className="btn-refined !block w-full !font-sans text-left"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${category.color}`}>
-                              {category.label}
+                        <span className="min-w-0 flex-1 block">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`truncate font-galmuri text-sm ${
+                                isSelected ? 'font-bold text-on-primary-soft' : 'font-bold text-dark'
+                              }`}
+                            >
+                              {idea.title}
                             </span>
-                            {child.convertedTaskId && <span className="text-[0.625rem] font-black text-primary">태스크 전환됨</span>}
-                          </div>
-                          <p className="mt-1 truncate font-galmuri galmuri-semibold text-sm text-dark">{child.title}</p>
-                        </button>
-                      )
-                    })}
+                            <StickerBadge stickerCode={idea.stickerCode} size={16} />
+                            {idea.pinned && <span className="px-tag">고정</span>}
+                            {idea.convertedTaskId && <span className="px-tag">태스크 전환됨</span>}
+                          </span>
+                          <span
+                            className={`mt-0.5 block truncate text-xs ${
+                              isSelected ? 'text-dark' : 'text-sub'
+                            }`}
+                          >
+                            {meta}
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 오른쪽: 화면의 유일한 테두리 상자(.px-frame) — 읽기 전용 상세 */}
+          <section aria-label="아이디어 상세" className="px-frame bg-card p-5 sm:p-6 min-h-[24rem] min-w-0">
+            {!selectedIdea ? (
+              <div className="flex min-h-[18rem] items-center justify-center text-center">
+                <p className="text-sm text-sub">목록에서 아이디어를 골라 보세요.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* 상단 메타 + 편집 버튼 */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dotted border-[color:var(--px-dot)]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
+                    <span className="inline-flex items-center gap-1 font-bold text-dark">
+                      <PixelIcon name={getCategory(selectedIdea.category).icon} cat={getCategory(selectedIdea.category).icon} size={24} />
+                      {getCategory(selectedIdea.category).label}
+                    </span>
+                    {selectedIdea.pinned && <span className="px-tag">고정</span>}
+                    {selectedIdea.updatedAt && (
+                      <span>수정 {formatDate(selectedIdea.updatedAt)}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalMode({ type: 'edit', idea: selectedIdea })}
+                    className="px-tbtn text-sm"
+                  >
+                    편집
+                  </button>
+                </div>
+
+                {/* 제목 + 32px 스티커 */}
+                <div className="flex items-start gap-2.5">
+                  <h3 className="flex-1 min-w-0 break-words font-galmuri text-lg font-bold text-dark leading-snug">
+                    {selectedIdea.title}
+                  </h3>
+                  <StickerBadge stickerCode={selectedIdea.stickerCode} size={32} />
+                </div>
+
+                {/* 상위 아이디어 링크 */}
+                {parentIdea && (
+                  <div className="flex items-center gap-1.5 text-xs text-sub">
+                    <span>상위</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(parentIdea.ideaId)}
+                      className="px-tbtn !min-h-[32px] text-xs"
+                    >
+                      {parentIdea.title}
+                    </button>
                   </div>
                 )}
-              </div>
 
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={saveDetail}
-                  disabled={!detailForm.title.trim() || saving}
-                  className="btn-refined btn-refined-primary"
-                >
-                  저장
-                </button>
-                <button
-                  type="button"
-                  onClick={addChildIdea}
-                  disabled={saving}
-                  className="btn-refined"
-                >
-                  하위 아이디어
-                </button>
-                <button
-                  type="button"
-                  onClick={convertToTask}
-                  disabled={saving || Boolean(selectedIdea.convertedTaskId)}
-                  className="btn-refined"
-                >
-                  {selectedIdea.convertedTaskId ? '태스크 전환됨' : '태스크로 전환'}
-                </button>
-                <button
-                  type="button"
-                  onClick={deleteSelected}
-                  disabled={saving || childCounts.get(selectedIdea.ideaId) > 0}
-                  className="btn-refined btn-refined-danger"
-                >
-                  삭제
-                </button>
+                {/* 마크다운 본문 */}
+                <div className="min-h-[6rem] py-1">
+                  {selectedIdea.content?.trim() ? (
+                    <MarkdownView>{selectedIdea.content}</MarkdownView>
+                  ) : (
+                    <p className="text-sm text-sub">내용이 없어요.</p>
+                  )}
+                </div>
+
+                {/* 하위 아이디어 */}
+                <div className="px-dots pt-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5">
+                      <h4 className="font-galmuri text-sm font-bold text-dark">하위 아이디어</h4>
+                      <span className="font-dungeon text-xs text-sub">{selectedChildren.length}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setModalMode({
+                        type: 'new',
+                        parentIdeaId: selectedIdea.ideaId,
+                        category: selectedIdea.category || 'OTHER',
+                      })}
+                      className="px-tbtn !min-h-[36px] text-xs"
+                    >
+                      + 하위 아이디어
+                    </button>
+                  </div>
+
+                  {selectedChildren.length === 0 ? (
+                    <p className="text-xs text-sub">연결된 하위 아이디어가 없어요.</p>
+                  ) : (
+                    <div className="border-t-2 border-dotted border-[color:var(--px-dot)]">
+                      {selectedChildren.map((child) => {
+                        const childCat = getCategory(child.category)
+                        return (
+                          <button
+                            key={child.ideaId}
+                            type="button"
+                            onClick={() => setSelectedId(child.ideaId)}
+                            className="flex min-h-[44px] w-full items-center gap-2.5 border-b-2 border-dotted border-[color:var(--px-dot)] px-1 py-2 text-left hover:bg-chip"
+                          >
+                            <PixelIcon name={childCat.icon} cat={childCat.icon} size={24} />
+                            <span className="min-w-0 flex-1 truncate font-galmuri text-sm font-bold text-dark">
+                              {child.title}
+                            </span>
+                            {child.convertedTaskId && <span className="px-tag">태스크 전환됨</span>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* 하단 단일 동작 줄 (결정 1) */}
+                <div className="px-dots pt-4 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {selectedIdea.convertedTaskId ? (
+                      <span className="px-tag px-tag-soft">✓ 태스크 전환됨</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={convertToTask}
+                        disabled={busy || !hasEnoughAi}
+                        className="px-tbtn inline-flex items-center gap-1.5 text-sm"
+                      >
+                        <span>태스크로 전환</span>
+                        <span className="inline-flex items-center gap-0.5 font-dungeon text-xs text-sub">
+                          <PixelIcon name="energy" size={24} />
+                          1점
+                        </span>
+                      </button>
+                    )}
+
+                    <StickerPicker
+                      variant="text"
+                      label="스티커"
+                      current={selectedIdea.stickerCode}
+                      onSelect={(code) => handleStickerSelect(selectedIdea, code)}
+                      align="start"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDelete(true)}
+                      disabled={busy || selectedChildCount > 0}
+                      className="px-tbtn px-tbtn-danger ml-auto text-sm"
+                    >
+                      삭제
+                    </button>
+                  </div>
+                  {selectedChildCount > 0 && (
+                    <p className="text-right text-xs text-sub">
+                      하위 아이디어가 있으면 삭제할 수 없어요.
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </section>
-      </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {modalMode && (
+        <IdeaFormModal
+          key={modalMode.type === 'edit' ? `edit-${modalMode.idea.ideaId}` : `new-${modalMode.parentIdeaId || 'root'}`}
+          editingIdea={modalMode.type === 'edit' ? modalMode.idea : null}
+          initialParentId={modalMode.type === 'new' ? modalMode.parentIdeaId : ''}
+          initialCategory={modalMode.type === 'new' ? modalMode.category : 'OTHER'}
+          ideas={ideas}
+          accountKey={auth?.user?.email}
+          onClose={() => setModalMode(null)}
+          onSaved={(savedId, parentVal) => {
+            guard.bump()
+            setModalMode(null)
+            if (parentVal) {
+              setExpandedIds((prev) => new Set(prev).add(parentVal))
+            }
+            fetchIdeas(savedId)
+          }}
+          showToast={showToast}
+        />
+      )}
+
+      {confirmingDelete && selectedIdea && (
+        <ConfirmDialog
+          title="아이디어 삭제"
+          body="이 아이디어를 삭제할까요?"
+          confirmLabel={busy ? '삭제 중...' : '삭제'}
+          cancelLabel="취소"
+          danger
+          confirmDisabled={busy}
+          cancelDisabled={busy}
+          closeOnBackdrop={!busy}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => !busy && setConfirmingDelete(false)}
+        />
+      )}
     </div>
   )
 }

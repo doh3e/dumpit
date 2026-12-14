@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import api from '../services/api'
 import { STICKER_SPRITES, spriteFor } from '../shop/registry'
+import PixelMark from './common/PixelMark'
 
 // 모듈 레벨 캐시 — 여러 StickerPicker 인스턴스가 /shop/catalog 결과를 공유.
 // 최초 팝오버 오픈 시 fetch, 'dumpit:catalog-updated' 수신 시 무효화.
@@ -40,11 +41,11 @@ function fetchOwnedStickers() {
   return ownedPromise
 }
 
-const POPOVER_WIDTH = 224 // w-56
-const POPOVER_EST_HEIGHT = 214 // 플립 판단용 추정치 (두 줄 격자 + 떼기 버튼 + 패딩)
+const POPOVER_WIDTH = 228
+const POPOVER_EST_HEIGHT = 228 // 플립 판단용 추정치 (두 줄 격자 + 떼기 버튼 + 패딩)
 const VIEWPORT_MARGIN = 8
 
-export default function StickerPicker({ current, onSelect, align = 'end' }) {
+export default function StickerPicker({ current, onSelect, align = 'end', variant = 'icon', label = '스티커' }) {
   const [open, setOpen] = useState(false)
   const [owned, setOwned] = useState(ownedCache || [])
   const [loading, setLoading] = useState(false)
@@ -88,7 +89,6 @@ export default function StickerPicker({ current, onSelect, align = 'end' }) {
 
   const loadOwned = useCallback(() => {
     if (ownedCache) {
-      // 캐시가 따뜻하면 로딩 플래시 없이 바로 반영
       setOwned(ownedCache)
       return
     }
@@ -106,13 +106,12 @@ export default function StickerPicker({ current, onSelect, align = 'end' }) {
     left = Math.min(left, window.innerWidth - POPOVER_WIDTH - VIEWPORT_MARGIN)
     left = Math.max(left, VIEWPORT_MARGIN)
 
-    // 아래 공간이 모자라고 위 공간이 충분하면 트리거 위로 플립
     const flipUp = rect.bottom + POPOVER_EST_HEIGHT > window.innerHeight - VIEWPORT_MARGIN
       && rect.top > POPOVER_EST_HEIGHT + VIEWPORT_MARGIN
     if (flipUp) {
-      return { left, bottom: window.innerHeight - rect.top + 4 }
+      return { left, bottom: window.innerHeight - rect.top + 6 }
     }
-    return { left, top: rect.bottom + 4 }
+    return { left, top: rect.bottom + 6 }
   }
 
   const handleTriggerClick = (event) => {
@@ -141,20 +140,20 @@ export default function StickerPicker({ current, onSelect, align = 'end' }) {
     <div
       ref={popoverRef}
       role="presentation"
-      className="fixed z-50 w-56"
-      style={popoverPos}
+      className="fixed z-50"
+      style={{ width: `${POPOVER_WIDTH}px`, ...popoverPos }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="surface-refined border border-line p-3">
+      <div className="px-pop p-3">
         {loading ? (
           <p className="py-3 text-center text-xs font-bold text-sub">불러오는 중...</p>
         ) : owned.length === 0 ? (
-          <div className="py-2 text-center">
+          <div className="py-2 text-center space-y-1.5">
             <p className="text-xs font-bold text-dark">보유한 스티커가 없어요</p>
             <Link
               to="/shop"
               onClick={(event) => { event.stopPropagation(); setOpen(false) }}
-              className="btn-refined btn-refined-text mt-2 !px-2 text-xs text-primary"
+              className="px-tbtn !min-h-[36px] text-xs text-primary"
             >
               상점에서 스티커를 살 수 있어요
             </Link>
@@ -167,35 +166,38 @@ export default function StickerPicker({ current, onSelect, align = 'end' }) {
                   key={sticker.code}
                   type="button"
                   title={sticker.name}
+                  aria-label={sticker.name}
                   onClick={(event) => handleChoose(event, sticker.code)}
                   aria-pressed={current === sticker.code}
-                  className={`btn-refined !h-11 !w-11 !p-0 ${
-                    current === sticker.code ? 'btn-refined-selected' : ''
-                  }`}
+                  className="px-cell !h-11 !w-11 !min-h-0 !p-0"
                 >
                   <img
                     src={sticker.img}
                     alt={sticker.name}
-                    className="h-6 w-6 object-contain"
+                    width={32}
+                    height={32}
+                    className="h-8 w-8 object-contain"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 </button>
               ))}
             </div>
             {current && (
-              <button
-                type="button"
-                onClick={(event) => handleChoose(event, null)}
-                className="btn-refined btn-refined-danger mt-3 w-full text-xs"
-              >
-                떼기
-              </button>
+              <div className="mt-2.5 pt-2 border-t-2 border-dotted border-[color:var(--px-dot)] flex justify-center">
+                <button
+                  type="button"
+                  onClick={(event) => handleChoose(event, null)}
+                  className="px-tbtn px-tbtn-danger !min-h-[36px] text-xs"
+                >
+                  떼기
+                </button>
+              </div>
             )}
-            <div className="mt-2 text-center">
+            <div className="mt-1.5 text-center">
               <Link
                 to="/shop"
                 onClick={(event) => { event.stopPropagation(); setOpen(false) }}
-                className="btn-refined btn-refined-text !px-2 text-[0.6875rem] text-sub hover:text-dark"
+                className="px-tbtn !min-h-[36px] text-xs text-sub"
               >
                 상점에서 더 보기
               </Link>
@@ -214,30 +216,40 @@ export default function StickerPicker({ current, onSelect, align = 'end' }) {
       onClick={(e) => e.stopPropagation()}
       onKeyDown={handleKeyDown}
     >
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={handleTriggerClick}
-        aria-expanded={open}
-        aria-label={currentSprite ? `부착된 스티커: ${currentSprite.name}` : '스티커 붙이기'}
-        title={currentSprite ? currentSprite.name : '스티커 붙이기'}
-        className={
-          currentSprite
-            ? 'btn-refined btn-refined-text !h-11 !w-11 !rounded-full !p-0 flex-shrink-0'
-            : 'btn-refined !h-11 !w-11 !rounded-full !border-dashed !p-0 text-sub flex-shrink-0'
-        }
-      >
-        {currentSprite ? (
-          <img
-            src={currentSprite.img}
-            alt={currentSprite.name}
-            className="h-4 w-4 object-contain"
-            style={{ imageRendering: 'pixelated' }}
-          />
-        ) : (
-          <span className="text-[0.6875rem] leading-none font-black">+</span>
-        )}
-      </button>
+      {variant === 'text' ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={handleTriggerClick}
+          aria-expanded={open}
+          className="px-tbtn text-sm"
+        >
+          {label}
+        </button>
+      ) : (
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={handleTriggerClick}
+          aria-expanded={open}
+          aria-label={currentSprite ? `부착된 스티커: ${currentSprite.name}` : '스티커 붙이기'}
+          title={currentSprite ? currentSprite.name : '스티커 붙이기'}
+          className="px-cat-btn px-hit flex-shrink-0"
+        >
+          {currentSprite ? (
+            <img
+              src={currentSprite.img}
+              alt={currentSprite.name}
+              width={16}
+              height={16}
+              className="h-4 w-4 object-contain"
+              style={{ imageRendering: 'pixelated' }}
+            />
+          ) : (
+            <PixelMark name="plus" size={12} className="text-sub" />
+          )}
+        </button>
+      )}
 
       {popover && (inDialog ? popover : createPortal(popover, document.body))}
     </div>

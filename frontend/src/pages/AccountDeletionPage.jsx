@@ -7,7 +7,7 @@ const SECTIONS = [
     title: '1. 직접 삭제하기',
     body: (
       <>
-        <p><strong>웹사이트</strong>: 로그인 후 마이페이지 → 회원 탈퇴</p>
+        <p><strong>웹사이트</strong>: 설정 → 계정 → 회원 탈퇴</p>
         <p><strong>안드로이드 앱</strong>: MY 탭 → 설정 → 회원 탈퇴</p>
       </>
     ),

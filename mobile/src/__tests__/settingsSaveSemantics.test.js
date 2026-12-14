@@ -51,6 +51,7 @@ const { ThemeProvider, useA11yPrefs, useThemeMode } = require('../theme/ThemePro
 const { useTheme } = require('../theme/useTheme');
 const { palettes } = require('../theme/tokens');
 const { mirrorTheme } = require('../widget/mirror');
+const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
 const SettingsScreen = require('../../app/settings').default;
 const { ActiveHoursCard } = require('../components/routine/ActiveHoursCard');
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
@@ -154,6 +155,23 @@ function control(tree, label) {
   );
 }
 
+function tab(tree, label) {
+  return tree.root.find(
+    (node) => node.props.accessibilityRole === 'tab' && node.props.accessibilityLabel === label,
+  );
+}
+
+function switchControl(tree, label) {
+  return tree.root.find(
+    (node) => node.props.accessibilityRole === 'switch' && node.props.accessibilityLabel === label,
+  );
+}
+
+function dialogButton(tree, label) {
+  const dialog = tree.root.find((node) => typeof node.type === 'string' && node.props.testID === 'confirm-dialog');
+  return dialog.find((node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label);
+}
+
 function texts(tree, value) {
   return tree.root.findAll((node) => node.type === Text && node.props.children === value);
 }
@@ -163,7 +181,9 @@ async function renderWithProviders(client, element) {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={client}>
-        <ThemeProvider>{element}</ThemeProvider>
+        <ThemeProvider>
+          <ConfirmDialogProvider>{element}</ConfirmDialogProvider>
+        </ThemeProvider>
       </QueryClientProvider>,
     );
   });
@@ -550,43 +570,48 @@ describe('설정 화면 저장·취소 의미', () => {
   it('창 크기 변경 중 dirty 활동 시간을 보존하고 취소·저장 의미를 유지한다', async () => {
     mockPatchSettings.mockResolvedValueOnce(settings({ routineStartHour: 10 }));
     const client = makeClient();
-    const screen = () => (
+    const wrap = (el) => (
       <QueryClientProvider client={client}>
-        <ThemeProvider><SettingsScreen /></ThemeProvider>
+        <ThemeProvider>
+          <ConfirmDialogProvider>{el}</ConfirmDialogProvider>
+        </ThemeProvider>
       </QueryClientProvider>
     );
-    const tree = await renderWithProviders(client, <SettingsScreen />);
+    const activeTree = await renderWithProviders(client, <ActiveHoursCard />);
 
-    await act(async () => control(tree, '변경').props.onPress());
-    await act(async () => control(tree, '시작 10시').props.onPress());
+    await act(async () => control(activeTree, '변경').props.onPress());
+    await act(async () => control(activeTree, '시작 10시').props.onPress());
     mockWindowWidth = 1200;
     mockWindowHeight = 400;
-    await act(async () => tree.update(screen()));
-    expect(StyleSheet.flatten(tree.root.findByType(ScrollView).props.contentContainerStyle))
-      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
-    expect(control(tree, '시작 10시').props.accessibilityState.selected).toBe(true);
-    expect(tree.root.findByProps({ testID: 'settings-bottom-sheet' }).props.maxDynamicContentSize).toBe(376);
+    await act(async () => activeTree.update(wrap(<ActiveHoursCard />)));
+    expect(control(activeTree, '시작 10시').props.accessibilityState.selected).toBe(true);
+    expect(activeTree.root.findByProps({ testID: 'settings-bottom-sheet' }).props.maxDynamicContentSize).toBe(376);
     expect(mockPatchSettings).not.toHaveBeenCalled();
 
     mockWindowWidth = 600;
     mockWindowHeight = 800;
-    await act(async () => tree.update(screen()));
-    expect(control(tree, '시작 10시').props.accessibilityState.selected).toBe(true);
-    await act(async () => control(tree, '활동 시간 닫기').props.onPress());
-    await act(async () => control(tree, '변경').props.onPress());
-    expect(control(tree, '시작 9시').props.accessibilityState.selected).toBe(true);
+    await act(async () => activeTree.update(wrap(<ActiveHoursCard />)));
+    expect(control(activeTree, '시작 10시').props.accessibilityState.selected).toBe(true);
+    await act(async () => control(activeTree, '활동 시간 닫기').props.onPress());
+    await act(async () => control(activeTree, '변경').props.onPress());
+    expect(control(activeTree, '시작 9시').props.accessibilityState.selected).toBe(true);
 
-    await act(async () => control(tree, '시작 10시').props.onPress());
+    await act(async () => control(activeTree, '시작 10시').props.onPress());
     mockWindowWidth = 1200;
-    await act(async () => tree.update(screen()));
-    expect(control(tree, '시작 10시').props.accessibilityState.selected).toBe(true);
-    await act(async () => control(tree, '활동 시간 저장').props.onPress());
+    await act(async () => activeTree.update(wrap(<ActiveHoursCard />)));
+    expect(control(activeTree, '시작 10시').props.accessibilityState.selected).toBe(true);
+    await act(async () => control(activeTree, '활동 시간 저장').props.onPress());
     await flush();
 
     expect(mockPatchSettings).toHaveBeenCalledTimes(1);
     expect(mockPatchSettings).toHaveBeenCalledWith(expect.objectContaining({ routineStartHour: 10 }));
-    expect(control(tree, '시작 10시').props.accessibilityState.selected).toBe(true);
-    await act(async () => tree.unmount());
+    expect(control(activeTree, '시작 10시').props.accessibilityState.selected).toBe(true);
+    await act(async () => activeTree.unmount());
+
+    const settingsTree = await renderWithProviders(client, <SettingsScreen />);
+    expect(StyleSheet.flatten(settingsTree.root.findByType(ScrollView).props.contentContainerStyle))
+      .toEqual(expect.objectContaining({ paddingLeft: 236, paddingRight: 236 }));
+    await act(async () => settingsTree.unmount());
   });
 
   it('같은 계정의 새 me 객체는 탈퇴 확인을 유지하고 계정 전환만 초기화한다', async () => {
@@ -595,8 +620,8 @@ describe('설정 화면 저장·취소 의미', () => {
     const tree = await renderWithProviders(client, <SettingsScreen />);
 
     await act(async () => control(tree, '회원 탈퇴').props.onPress());
-    const buttons = Alert.alert.mock.calls.at(-1)[2];
-    await act(async () => buttons.find((button) => button.text === '계속').onPress());
+    expect(Alert.alert).not.toHaveBeenCalled();
+    await act(async () => dialogButton(tree, '계속').props.onPress());
     const withdrawalInputs = () => tree.root.findAll(
       (node) => node.type === TextInput && node.props.accessibilityLabel === '탈퇴 확인 입력',
     );
@@ -604,13 +629,25 @@ describe('설정 화면 저장·취소 의미', () => {
 
     mockAuthState.me = { email: 'a@example.com', coins: 10 };
     await act(async () => {
-      tree.update(<QueryClientProvider client={client}><ThemeProvider><SettingsScreen /></ThemeProvider></QueryClientProvider>);
+      tree.update(
+        <QueryClientProvider client={client}>
+          <ThemeProvider>
+            <ConfirmDialogProvider><SettingsScreen /></ConfirmDialogProvider>
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
     });
     expect(withdrawalInputs()).toHaveLength(1);
 
     mockAuthState.me = { email: 'b@example.com' };
     await act(async () => {
-      tree.update(<QueryClientProvider client={client}><ThemeProvider><SettingsScreen /></ThemeProvider></QueryClientProvider>);
+      tree.update(
+        <QueryClientProvider client={client}>
+          <ThemeProvider>
+            <ConfirmDialogProvider><SettingsScreen /></ConfirmDialogProvider>
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
     });
     expect(withdrawalInputs()).toHaveLength(0);
     expect(control(tree, '회원 탈퇴')).toBeTruthy();
@@ -626,11 +663,11 @@ describe('설정 화면 저장·취소 의미', () => {
     const tree = await renderWithProviders(client, <SettingsScreen />);
 
     await act(async () => {
-      void control(tree, '라이트').props.onPress();
+      void tab(tree, '라이트').props.onPress();
       await Promise.resolve();
     });
     expect(texts(tree, '이 기기에 저장했어요.')).toHaveLength(0);
-    expect(control(tree, '다크').props.accessibilityState.disabled).toBe(true);
+    expect(tab(tree, '다크').props.accessibilityState.disabled).toBe(true);
 
     await act(async () => {
       firstWrite.resolve();
@@ -639,12 +676,12 @@ describe('설정 화면 저장·취소 의미', () => {
     expect(texts(tree, '이 기기에 저장했어요.')).toHaveLength(1);
 
     await act(async () => {
-      void control(tree, '다크').props.onPress();
+      void tab(tree, '다크').props.onPress();
       await Promise.resolve();
     });
     await flush();
     expect(texts(tree, '이 기기에 저장하지 못했어요.')).toHaveLength(1);
-    expect(control(tree, '라이트').props.accessibilityState.selected).toBe(true);
+    expect(tab(tree, '라이트').props.accessibilityState.selected).toBe(true);
     await act(async () => tree.unmount());
   });
 
@@ -788,15 +825,15 @@ describe('설정 화면 저장·취소 의미', () => {
     mockPatchSettings.mockReturnValueOnce(saving.promise);
     const client = makeClient();
     const tree = await renderWithProviders(client, <NotificationSettingsCard />);
-    const notificationSwitch = tree.root.findByProps({ accessibilityLabel: '알림 받기 스위치' });
+    const notificationSwitch = switchControl(tree, '알림 받기 스위치');
 
     await act(async () => {
-      notificationSwitch.props.onValueChange(false);
-      notificationSwitch.props.onValueChange(false);
+      notificationSwitch.props.onPress();
+      notificationSwitch.props.onPress();
       await Promise.resolve();
     });
     expect(mockPatchSettings).toHaveBeenCalledTimes(1);
-    expect(tree.root.findByProps({ accessibilityLabel: '알림 받기 스위치' }).props.disabled).toBe(true);
+    expect(switchControl(tree, '알림 받기 스위치').props.accessibilityState.disabled).toBe(true);
     expect(texts(tree, '계정에 저장했어요.')).toHaveLength(0);
 
     await act(async () => {
@@ -811,12 +848,12 @@ describe('설정 화면 저장·취소 의미', () => {
     mockPatchSettings.mockRejectedValueOnce(new Error('알림 저장 실패'));
     const client = makeClient();
     const tree = await renderWithProviders(client, <NotificationSettingsCard />);
-    const notificationSwitch = tree.root.findByProps({ accessibilityLabel: '알림 받기 스위치' });
+    const notificationSwitch = switchControl(tree, '알림 받기 스위치');
 
-    await act(async () => notificationSwitch.props.onValueChange(false));
+    await act(async () => notificationSwitch.props.onPress());
     await flush();
 
-    expect(tree.root.findByProps({ accessibilityLabel: '알림 받기 스위치' }).props.value).toBe(true);
+    expect(switchControl(tree, '알림 받기 스위치').props.accessibilityState.checked).toBe(true);
     expect(texts(tree, '저장하지 못했어요. [APP-UNKNOWN]')).toHaveLength(1);
     await act(async () => tree.unmount());
   });

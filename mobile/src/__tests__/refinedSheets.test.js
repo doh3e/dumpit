@@ -780,11 +780,11 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
   it('스티커 선택과 떼기는 실제 선택 핸들러만 호출하고 48dp 표면을 유지한다', async () => {
     const onSelect = jest.fn();
     const tree = await render(<StickerPicker current="sticker.star" onSelect={onSelect} />);
-    const sticker = tree.root.find((node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel?.startsWith('스티커 '));
+    const sticker = control(tree, '스티커 별');
     expect(style(sticker).minHeight).toBeGreaterThanOrEqual(48);
     await act(async () => sticker.props.onPress());
     expect(onSelect).toHaveBeenCalledWith('sticker.star');
-    await act(async () => control(tree, '떼기 ✕').props.onPress());
+    await act(async () => control(tree, '스티커 떼기').props.onPress());
     expect(onSelect).toHaveBeenCalledWith(null);
     await act(async () => tree.unmount());
   });
@@ -862,7 +862,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     mockWindowHeight = 400;
     const tree = await render(<IdeaEditScreen />);
     const parent = tree.root.find((node) => node.props.accessibilityRole === 'button'
-      && node.findAll((child) => child.type === Text && String(child.props.children).includes('상위:')).length > 0);
+      && node.props.accessibilityLabel?.startsWith('상위:'));
     await act(async () => parent.props.onPress());
 
     const modal = tree.root.findByProps({ testID: 'bottom-sheet-modal' });
@@ -899,16 +899,15 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
   });
 });
 
-describe('활동·알림 카드의 refined 시각 조작', () => {
-  it('서버 저장 의미는 바꾸지 않고 카드와 선택 조작만 refined 48dp·8dp로 표시하며 실제 저장 핸들러를 호출한다', async () => {
+describe('활동·알림 묶음의 도트 시각 조작', () => {
+  it('서버 저장 의미는 바꾸지 않고 도트 48dp·0px 체크 조작으로 표시하며 실제 저장 핸들러를 호출한다', async () => {
     const tree = await render(<View><ActiveHoursCard /><NotificationSettingsCard /></View>);
     const change = control(tree, '변경');
-    const threshold = control(tree, '1시간 전');
+    const threshold = checkbox(tree, '1시간 전');
 
     expect(style(change).minHeight).toBeGreaterThanOrEqual(48);
     expect(style(threshold).minHeight).toBeGreaterThanOrEqual(48);
-    expect(style(threshold).borderRadius).toBe(8);
-    expect(style(threshold).opacity ?? 1).toBe(1);
+    expect(style(change).borderRadius).toBe(0);
     const activeModal = tree.root.find((node) => node.props.testID === 'bottom-sheet-modal' && node.props.keyboardBehavior === 'interactive');
     expect(activeModal.props.keyboardBlurBehavior).toBe('restore');
     expect(activeModal.props.topInset).toBe(36);
@@ -1025,7 +1024,7 @@ describe('하드웨어 뒤로가기는 열린 시트를 먼저 닫는다', () =>
     ['상위 아이디어 선택(아이디어 편집)', async (tree) => {
       mockQueryData = [];
       const parent = tree.root.find((node) => node.props.accessibilityRole === 'button'
-        && node.findAll((child) => child.type === Text && String(child.props.children).includes('상위:')).length > 0);
+        && node.props.accessibilityLabel?.startsWith('상위:'));
       await act(async () => parent.props.onPress());
     }, () => <IdeaEditScreen />],
   ])('%s — 버튼으로 열고, 열린 동안만 뒤로가기를 가로채 dismiss한다', async (_name, open, element) => {

@@ -1,28 +1,39 @@
+import { type BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../src/api/client';
-import { convertIdeaToTask, fetchIdeas } from '../src/api/ideas';
+import { convertIdeaToTask, deleteIdea, fetchIdeas, setIdeaSticker } from '../src/api/ideas';
 import type { IdeaResponse } from '../src/api/types';
+import { useConfirm } from '../src/components/common/ConfirmDialogProvider';
+import { MIN_TOUCH } from '../src/components/common/hit';
 import { MarkdownView } from '../src/components/common/MarkdownView';
+import PixelButton from '../src/components/common/PixelButton';
+import PixelDots from '../src/components/common/PixelDots';
 import { PixelIcon } from '../src/components/common/PixelIcon';
-import { RetroBadge } from '../src/components/retro/RetroBadge';
-import { RetroButton } from '../src/components/retro/RetroButton';
-import { RetroCard } from '../src/components/retro/RetroCard';
+import PixelMark from '../src/components/common/PixelMark';
+import { PixelSheet } from '../src/components/common/PixelSheet';
 import { useToast } from '../src/components/retro/ToastProvider';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
+import { StickerPicker } from '../src/components/task/StickerPicker';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { invalidateAfterAi, useAiUsage } from '../src/query/hooks';
 import { keys } from '../src/query/keys';
 import { AI_COSTS, getCategory } from '../src/tasks/constants';
+import { parseDate } from '../src/tasks/dates';
 import { STICKER_SPRITES } from '../src/tasks/stickers';
 import { useTheme } from '../src/theme/useTheme';
 
+function formatUpdated(iso: string | null | undefined): string | null {
+  const d = parseDate(iso);
+  if (!d) return null;
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 /**
- * 아이디어 읽기 화면 — 좁은 화면에서 곧장 편집 폼이 열리는 게 부담스러워 읽기를 기본으로 둔다.
- * 웹은 좌우 분할이라 목록+상세를 동시에 보지만 앱은 한 번에 하나만 보이므로 읽기 → 편집 순서.
+ * 아이디어 읽기 화면(idea_v2) — 점선 구획 + 머리 단일 '편집' + 하단 한 줄 동작(태스크로 전환 · 스티커 · 삭제).
  */
 export default function IdeaViewScreen() {
   const { colors, fonts } = useTheme();
@@ -31,10 +42,12 @@ export default function IdeaViewScreen() {
   const { ideaId } = useLocalSearchParams<{ ideaId?: string }>();
   const ideas = useQuery({ queryKey: keys.ideas, queryFn: fetchIdeas });
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const aiUsage = useAiUsage();
   const remaining = aiUsage.data?.remaining ?? Infinity;
   const [busy, setBusy] = useState(false);
+  const stickerSheet = useRef<BottomSheetModal>(null);
 
   const idea = useMemo(
     () => ideas.data?.find((i) => i.ideaId === ideaId) ?? null,
@@ -51,45 +64,95 @@ export default function IdeaViewScreen() {
 
   if (!idea) {
     return (
-      <View style={[styles.screen, styles.centered]}>
-        {ideas.isLoading || ideas.isFetching ? (
-          <ActivityIndicator color={colors.accent} />
-        ) : (
-          <>
-            <Text style={[styles.notFound, { color: colors.sub, fontFamily: fonts.body }]}>아이디어를 찾지 못했어요.</Text>
-            <RetroButton appearance="refined" label="돌아가기" size="sm" onPress={() => router.back()} />
-          </>
-        )}
+      <View style={styles.screen}>
+        <ScreenHeader title="아이디어" />
+        <View style={styles.centered}>
+          {ideas.isLoading || ideas.isFetching ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : ideas.isError ? (
+            <>
+              <Text style={[styles.notFound, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                아이디어를 불러오지 못했어요.
+              </Text>
+              <PixelButton label="다시 시도" secondary onPress={() => { void ideas.refetch(); }} />
+            </>
+          ) : (
+            <>
+              <Text style={[styles.notFound, { color: colors.sub, fontFamily: fonts.body }]}>
+                아이디어를 찾지 못했어요.
+              </Text>
+              <PixelButton label="돌아가기" secondary onPress={() => router.back()} />
+            </>
+          )}
+        </View>
       </View>
     );
   }
 
   const sticker = idea.stickerCode ? STICKER_SPRITES[idea.stickerCode] : null;
   const category = idea.category ? getCategory(idea.category) : null;
+  const updatedLabel = formatUpdated(idea.updatedAt);
+  const hasChildren = children.length > 0;
 
-  // 편집창까지 안 들어가도 전환할 수 있게 읽기 화면에도 노출 (idea-edit과 동일 플로우)
-  const confirmConvert = () => {
-    Alert.alert('태스크로 전환', `AI ${AI_COSTS.IDEA_CONVERT}점을 사용해 태스크로 전환해요.\n아이디어는 남아 있어요.`, [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '전환',
-        onPress: async () => {
-          setBusy(true);
-          try {
-            await convertIdeaToTask(idea.ideaId);
-            invalidateAfterAi(qc);
-            qc.invalidateQueries({ queryKey: keys.ideas });
-            qc.invalidateQueries({ queryKey: keys.planning });
-            toast.show('태스크로 전환했어요!');
-          } catch (e) {
-            toast.error(getApiErrorMessage(e, '전환에 실패했어요.'));
-          } finally {
-            setBusy(false);
-          }
-        },
-      },
-    ]);
+  const confirmConvert = async () => {
+    if (idea.convertedTaskId || busy || remaining < AI_COSTS.IDEA_CONVERT) return;
+    const ok = await confirm({
+      title: '태스크로 전환',
+      body: `AI ${AI_COSTS.IDEA_CONVERT}점을 사용해 태스크로 전환해요.\n아이디어는 남아 있어요.`,
+      cancelLabel: '취소',
+      confirmLabel: '전환',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await convertIdeaToTask(idea.ideaId);
+      invalidateAfterAi(qc);
+      qc.invalidateQueries({ queryKey: keys.ideas });
+      qc.invalidateQueries({ queryKey: keys.planning });
+      toast.show('태스크로 전환했어요');
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, '전환에 실패했어요.'));
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const applySticker = async (code: string | null) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await setIdeaSticker(idea.ideaId, code);
+      qc.invalidateQueries({ queryKey: keys.ideas });
+      stickerSheet.current?.dismiss();
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, '스티커를 바꾸지 못했어요.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (hasChildren || busy) return;
+    const ok = await confirm({
+      title: '아이디어 삭제',
+      body: '이 아이디어를 삭제할까요?',
+      cancelLabel: '취소',
+      confirmLabel: '삭제',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await deleteIdea(idea.ideaId);
+      qc.invalidateQueries({ queryKey: keys.ideas });
+      router.replace('/ideas' as Href);
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, '삭제하지 못했어요.'));
+      setBusy(false);
+    }
+  };
+
+  const convertDisabled = busy || remaining < AI_COSTS.IDEA_CONVERT;
 
   return (
     <View style={styles.screen}>
@@ -98,124 +161,310 @@ export default function IdeaViewScreen() {
         right={
           <Pressable
             onPress={() => router.push({ pathname: '/idea-edit', params: { ideaId: idea.ideaId } } as never)}
-            hitSlop={12}
+            accessibilityRole="button"
             accessibilityLabel="편집"
+            style={({ pressed }) => [
+              styles.headerBtn,
+              { backgroundColor: pressed ? colors.chip : 'transparent' },
+            ]}
           >
-            <PixelIcon name="pencil" size={18} />
+            <Text style={[styles.headerBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+              편집
+            </Text>
           </Pressable>
         }
       />
 
-      <ScrollView contentContainerStyle={[styles.body, frame, { paddingBottom: insets.bottom + 32 }]}>
-        <RetroCard appearance="refined" style={styles.card}>
+      <ScrollView contentContainerStyle={[styles.body, frame, { paddingBottom: insets.bottom + 36 }]}>
+        <View style={styles.section}>
+          <View style={styles.metaRow}>
+            {category ? (
+              <View style={styles.catInline}>
+                <PixelIcon name={category.icon} size={14} />
+                <Text style={[styles.metaText, { color: colors.sub, fontFamily: fonts.chrome }]}>
+                  {category.label}
+                </Text>
+              </View>
+            ) : null}
+            {idea.pinned ? (
+              <View style={[styles.tag, { backgroundColor: colors.chip }]}>
+                <Text style={[styles.tagText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
+                  고정
+                </Text>
+              </View>
+            ) : null}
+            {updatedLabel ? (
+              <Text style={[styles.metaText, { color: colors.sub, fontFamily: fonts.chrome }]}>
+                {updatedLabel}
+              </Text>
+            ) : null}
+          </View>
+
           <View style={styles.titleRow}>
-            {sticker && <Image source={sticker.img} style={styles.sticker} resizeMode="contain" />}
-            {idea.pinned && <PixelIcon name="pin" size={14} />}
             <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
               {idea.title}
             </Text>
+            {sticker ? <Image source={sticker.img} style={styles.sticker} resizeMode="contain" /> : null}
           </View>
-          <View style={styles.metaRow}>
-            {category && <RetroBadge text={category.label} tone="sub" icon={<PixelIcon name={category.icon} size={10} />} />}
-            {idea.convertedTaskId && <RetroBadge text="✓ 태스크로 전환됨" tone="accent" />}
-          </View>
-          {parent && (
+
+          {parent ? (
             <Pressable
               onPress={() => router.push({ pathname: '/idea-view', params: { ideaId: parent.ideaId } } as never)}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.parentLink, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
+              accessibilityLabel={`상위 아이디어 ${parent.title} 열기`}
+              style={({ pressed }) => [
+                styles.parentLink,
+                { backgroundColor: pressed ? colors.chip : 'transparent' },
+              ]}
             >
               <Text numberOfLines={1} style={[styles.parentText, { color: colors.sub, fontFamily: fonts.body }]}>
-                <PixelIcon name="tree" size={11} /> 상위: {parent.title}
+                상위 · {parent.title}
               </Text>
+              <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
             </Pressable>
-          )}
-        </RetroCard>
+          ) : null}
+        </View>
 
-        <RetroCard appearance="refined" style={styles.card}>
+        <PixelDots />
+
+        <View style={styles.section}>
           {idea.content?.trim() ? (
             <MarkdownView>{idea.content}</MarkdownView>
           ) : (
             <Text style={[styles.emptyContent, { color: colors.sub, fontFamily: fonts.body }]}>
-              아직 내용이 없어요. 편집으로 채워보세요.
+              내용이 없어요.
             </Text>
           )}
-        </RetroCard>
+        </View>
 
-        <RetroCard appearance="refined" style={styles.card}>
-          <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-            <PixelIcon name="sprout" size={13} /> 하위 아이디어 {children.length > 0 ? children.length : ''}
-          </Text>
+        <PixelDots />
+
+        <View style={styles.section}>
+          <View style={styles.childHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+              하위 아이디어{children.length > 0 ? ` ${children.length}` : ''}
+            </Text>
+            <Pressable
+              onPress={() =>
+                router.push({ pathname: '/idea-edit', params: { parentIdeaId: idea.ideaId } } as never)
+              }
+              accessibilityRole="button"
+              accessibilityLabel="하위 아이디어 추가"
+              style={({ pressed }) => [
+                styles.textBtn,
+                { backgroundColor: pressed ? colors.chip : 'transparent' },
+              ]}
+            >
+              <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                + 하위 아이디어
+              </Text>
+            </Pressable>
+          </View>
+
           {children.length === 0 ? (
             <Text style={[styles.emptyContent, { color: colors.sub, fontFamily: fonts.body }]}>
-              아직 연결된 하위 아이디어가 없어요.
+              연결된 하위 아이디어가 없어요.
             </Text>
           ) : (
-            children.map((child) => {
-              const childCategory = child.category ? getCategory(child.category) : null;
-              return (
-                <Pressable
-                  key={child.ideaId}
-                  onPress={() => router.push({ pathname: '/idea-view', params: { ideaId: child.ideaId } } as never)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.childRow, { borderTopColor: colors.line, backgroundColor: pressed ? colors.chip : colors.card }]}
-                >
-                  {child.pinned && <PixelIcon name="pin" size={11} />}
-                  <Text numberOfLines={1} style={[styles.childTitle, { color: colors.fg, fontFamily: fonts.body }]}>
-                    {child.title}
-                  </Text>
-                  {childCategory && <PixelIcon name={childCategory.icon} size={12} />}
-                </Pressable>
-              );
-            })
+            <View>
+              {children.map((child, idx) => {
+                const childCategory = child.category ? getCategory(child.category) : null;
+                return (
+                  <Fragment key={child.ideaId}>
+                    {idx > 0 ? <PixelDots /> : null}
+                    <Pressable
+                      onPress={() => router.push({ pathname: '/idea-view', params: { ideaId: child.ideaId } } as never)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${child.title} 열기`}
+                      style={({ pressed }) => [
+                        styles.childRow,
+                        { backgroundColor: pressed ? colors.chip : 'transparent' },
+                      ]}
+                    >
+                      {childCategory ? <PixelIcon name={childCategory.icon} size={16} /> : null}
+                      <Text numberOfLines={1} style={[styles.childTitle, { color: colors.fg, fontFamily: fonts.body }]}>
+                        {child.title}
+                      </Text>
+                      {child.pinned ? (
+                        <View style={[styles.tag, { backgroundColor: colors.chip }]}>
+                          <Text style={[styles.tagText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
+                            고정
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  </Fragment>
+                );
+              })}
+            </View>
           )}
-          <RetroButton appearance="refined"
-            label="＋ 하위 아이디어 추가"
-            variant="ghost"
-            size="sm"
-            onPress={() =>
-              router.push({ pathname: '/idea-edit', params: { parentIdeaId: idea.ideaId } } as never)
-            }
-          />
-        </RetroCard>
+        </View>
 
-        <RetroButton appearance="refined"
-          label="편집"
-          icon={<PixelIcon name="pencil" size={14} />}
-          onPress={() => router.push({ pathname: '/idea-edit', params: { ideaId: idea.ideaId } } as never)}
-        />
-        <RetroButton appearance="refined"
-          label={idea.convertedTaskId ? '✓ 이미 태스크로 전환됨' : `태스크로 전환 (${AI_COSTS.IDEA_CONVERT}점)`}
-          icon={idea.convertedTaskId ? undefined : <PixelIcon name="scissors" size={14} />}
-          variant="ghost"
-          onPress={confirmConvert}
-          disabled={!!idea.convertedTaskId || busy || remaining < AI_COSTS.IDEA_CONVERT}
-        />
-        <RetroButton appearance="refined" label="아이디어 목록" icon={<PixelIcon name="bulb" size={13} />} variant="ghost" size="sm" onPress={() => router.replace('/ideas' as Href)} />
+        <PixelDots />
+
+        {/* 결정 1: 보기 아래 한 줄 동작 모음(태스크로 전환 · 스티커 · 삭제) */}
+        <View style={styles.actionBlock}>
+          <View style={styles.actionRow}>
+            {idea.convertedTaskId ? (
+              <View style={styles.convertedWrap}>
+                <Text style={[styles.convertedText, { color: colors.sub, fontFamily: fonts.chrome }]}>
+                  ✓ 태스크 전환됨
+                </Text>
+              </View>
+            ) : (
+              <Pressable
+                onPress={convertDisabled ? undefined : () => { void confirmConvert(); }}
+                disabled={convertDisabled}
+                accessibilityRole="button"
+                accessibilityLabel={`태스크로 전환 ${AI_COSTS.IDEA_CONVERT}점`}
+                accessibilityState={{ disabled: convertDisabled }}
+                style={({ pressed }) => [
+                  styles.actionBtn,
+                  { backgroundColor: pressed && !convertDisabled ? colors.chip : 'transparent', opacity: convertDisabled ? 0.45 : 1 },
+                ]}
+              >
+                <Text style={[styles.actionLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                  태스크로 전환 {AI_COSTS.IDEA_CONVERT}점
+                </Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={busy ? undefined : () => stickerSheet.current?.present()}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="스티커"
+              accessibilityState={{ disabled: busy }}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                { backgroundColor: pressed && !busy ? colors.chip : 'transparent', opacity: busy ? 0.45 : 1 },
+              ]}
+            >
+              <Text style={[styles.actionLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                스티커
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={hasChildren || busy ? undefined : () => { void confirmDelete(); }}
+              disabled={hasChildren || busy}
+              accessibilityRole="button"
+              accessibilityLabel="삭제"
+              accessibilityState={{ disabled: hasChildren || busy }}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                {
+                  backgroundColor: pressed && !hasChildren && !busy ? colors.chip : 'transparent',
+                  opacity: hasChildren || busy ? 0.45 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.actionLabel, { color: colors.dangerText, fontFamily: fonts.displayBold }]}>
+                삭제
+              </Text>
+            </Pressable>
+          </View>
+          {hasChildren ? (
+            <Text style={[styles.deleteHint, { color: colors.sub, fontFamily: fonts.body }]}>
+              하위 아이디어가 있으면 삭제할 수 없어요.
+            </Text>
+          ) : null}
+        </View>
       </ScrollView>
+
+      <PixelSheet
+        ref={stickerSheet}
+        title="스티커"
+        closeLabel="스티커 닫기"
+        maxHeightRatio={0.62}
+        contentPad={20}
+      >
+        <StickerPicker current={idea.stickerCode} onSelect={(code) => { void applySticker(code); }} disabled={busy} />
+      </PixelSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  centered: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
-  notFound: { fontSize: 14 },
-  edit: { fontSize: 18 },
-  body: { padding: 16, gap: 14 },
-  card: { gap: 10 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sticker: { width: 26, height: 26 },
-  title: { fontSize: 18, flexShrink: 1 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  parentLink: { minHeight: 32, justifyContent: 'center' },
-  parentText: { fontSize: 12 },
-  sectionTitle: { fontSize: 14 },
-  emptyContent: { fontSize: 13, lineHeight: 19 },
-  childRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderTopWidth: 1, paddingVertical: 11, minHeight: 44,
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
+  notFound: { fontSize: 14, textAlign: 'center' },
+  headerBtn: {
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 0,
   },
-  childTitle: { fontSize: 14, flex: 1 },
-  childCategory: { fontSize: 12 },
+  headerBtnLabel: { fontSize: 14, lineHeight: 20 },
+  body: { padding: 16, gap: 14 },
+  section: { gap: 10 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  catInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: 12, lineHeight: 16 },
+  tag: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 0 },
+  tagText: { fontSize: 12, lineHeight: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  title: { fontSize: 18, lineHeight: 26, flex: 1, flexShrink: 1 },
+  sticker: { width: 32, height: 32 },
+  parentLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: MIN_TOUCH,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 2,
+    borderRadius: 0,
+  },
+  parentText: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
+  sectionTitle: { fontSize: 15, lineHeight: 22 },
+  childHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: MIN_TOUCH,
+  },
+  textBtn: {
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 0,
+  },
+  textBtnLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  emptyContent: { fontSize: 13, lineHeight: 20 },
+  childRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    minHeight: MIN_TOUCH,
+    borderRadius: 0,
+  },
+  childTitle: { fontSize: 14, lineHeight: 20, flex: 1 },
+  actionBlock: { gap: 6 },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  convertedWrap: {
+    minHeight: MIN_TOUCH,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  convertedText: { fontSize: 13, lineHeight: 18 },
+  actionBtn: {
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 0,
+  },
+  actionLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  deleteHint: { fontSize: 12, lineHeight: 18 },
 });

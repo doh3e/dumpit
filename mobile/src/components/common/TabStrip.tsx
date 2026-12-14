@@ -17,11 +17,12 @@ type Props<T extends string> = {
   value: T;
   onChange: (id: T) => void;
   label: string;
+  disabled?: boolean;
 };
 
 // 바깥 스크롤러가 48dp를 갖고 탭 Pressable이 그 높이를 그대로 쓴다(hitSlop은 스크롤러가 자른다). 36dp 띠는 뒤 배경이다.
 // 좁은 폭·큰 글자에서는 띠 안에서 가로로 스크롤한다.
-export default function TabStrip<T extends string>({ tabs, value, onChange, label }: Props<T>) {
+export default function TabStrip<T extends string>({ tabs, value, onChange, label, disabled = false }: Props<T>) {
   const { colors, fonts } = useTheme();
   const scroller = useRef<ScrollView>(null);
   const boxes = useRef(new Map<string, { x: number; width: number }>());
@@ -65,15 +66,17 @@ export default function TabStrip<T extends string>({ tabs, value, onChange, labe
         return (
           <Pressable
             key={t.id}
+            disabled={disabled}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(t.id)}
+            accessibilityLabel={t.label}
+            accessibilityState={{ selected, disabled }}
+            onPress={disabled ? undefined : () => onChange(t.id)}
             onLayout={(e) => {
               const { x, width } = e.nativeEvent.layout;
               boxes.current.set(t.id, { x, width });
               if (t.id === current.current) reveal();
             }}
-            style={styles.tab}
+            style={[styles.tab, disabled && styles.disabled]}
           >
             <View
               testID={`tab-visual-${t.id}`}
@@ -102,5 +105,6 @@ const styles = StyleSheet.create({
   content: { minWidth: '100%', height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   band: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - BAND) / 2, height: BAND },
   tab: { minWidth: MIN_TOUCH_TIGHT, minHeight: MIN_TOUCH, justifyContent: 'center', marginRight: 2 },
+  disabled: { opacity: 0.5 },
   visual: { paddingVertical: 4, paddingHorizontal: 9, alignItems: 'center' },
 });

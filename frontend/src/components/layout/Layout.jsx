@@ -4,7 +4,6 @@ import Header from './Header'
 import Sidebar from './Sidebar'
 import Footer from './Footer'
 import StarField from '../StarField'
-import SettingsModal from '../SettingsModal'
 import HelpModal from '../HelpModal'
 import NoticeModal from '../NoticeModal'
 import api from '../../services/api'
@@ -22,7 +21,6 @@ export default function Layout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   useDocumentTitle(titleFor(pathname))
-  const [showSettings, setShowSettings] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [tasks, setTasks] = useState([])
@@ -131,7 +129,6 @@ export default function Layout() {
       <Header onOpenDrawer={openDrawer} />
       <div className="relative z-10 flex flex-1">
         <Sidebar
-          onOpenSettings={() => setShowSettings(true)}
           onOpenHelp={() => setShowHelp(true)}
           tasks={tasks}
           focusRecommendation={focusRecommendation}
@@ -145,7 +142,6 @@ export default function Layout() {
 
       <Footer />
 
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showHelp && <HelpModal onClose={handleCloseHelp} />}
       {unreadNotices[0] && <NoticeModal notice={unreadNotices[0]} onClose={handleCloseNotice} />}
     </div>

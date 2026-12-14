@@ -16,7 +16,7 @@ const MENU = [
   { label: '마이페이지', path: '/mypage' },
 ]
 
-export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecommendation, isDrawerOpen, onCloseDrawer }) {
+export default function Sidebar({ onOpenHelp, tasks, focusRecommendation, isDrawerOpen, onCloseDrawer }) {
   const { user } = useAuth()
   const scrollRef = useRef(null)
   const contentRef = useRef(null)
@@ -110,13 +110,9 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
         >
           도움말
         </button>
-        <button
-          type="button"
-          onClick={() => { handleNavClick(); onOpenSettings?.() }}
-          className="sidebar-refined-menu-item w-full flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] text-dark hover:bg-chip"
-        >
+        <NavLink to="/settings" onClick={handleNavClick} className={menuClass(true)}>
           설정
-        </button>
+        </NavLink>
       </nav>
 
       {(!window.dumpitDesktop || ANDROID_APP_URL) && (

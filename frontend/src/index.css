@@ -784,6 +784,107 @@ body {
   }
   .px-tbtn:hover:not(:disabled) { text-decoration-color: var(--fg); }
   .px-tbtn:disabled { opacity: .5; cursor: not-allowed; }
+  .px-tbtn-danger { color: var(--danger-text); text-decoration-color: var(--danger-text); }
+  .px-tbtn-danger:hover:not(:disabled) { text-decoration-color: var(--danger-text); }
+
+  /* 0px 도트 꼬리표(고정·태스크 전환됨·보유·장착 중·컨셉 등) */
+  .px-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    background: var(--chip);
+    color: var(--fg);
+    font-family: 'Galmuri11', 'Pretendard Variable', Pretendard, sans-serif;
+    font-size: .75rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    -webkit-font-smoothing: none;
+  }
+  .px-tag-soft { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 700; }
+  .px-tag-inv { background: var(--fg); color: var(--bg); font-weight: 700; }
+
+  /* 도트 선택 칸 (루틴 요일·날짜·주차 등) */
+  .px-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 4px 6px;
+    border: 0;
+    background: var(--chip);
+    color: var(--fg);
+    font-family: 'Galmuri11', 'Pretendard Variable', Pretendard, sans-serif;
+    font-size: .8125rem;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-font-smoothing: none;
+  }
+  .px-cell:hover:not(:disabled) { background: var(--line); }
+  .px-cell[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--on-accent-soft);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 2px var(--accent-text);
+  }
+  .px-cell:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* 마크다운 도트 툴바 버튼 */
+  .px-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-family: 'DungGeunMo', 'Malgun Gothic', monospace;
+    font-size: .8125rem;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-font-smoothing: none;
+  }
+  .px-tool-btn:hover:not(:disabled) { background: var(--chip); }
+
+  /* 상점 견본 스코프 — 현재 장착 + 선택한 상품 하나만 교체해 토큰 해석 */
+  .shop-scope {
+    --chrome-bg: var(--card);
+    --chrome-line: var(--line);
+    --pomo-focus: var(--accent-fill);
+    --on-pomo-focus: var(--on-accent);
+    --pomo-break: var(--accent-soft);
+    --on-pomo-break: var(--on-accent-soft);
+    --pomo-break-line: var(--accent-text);
+    --px-line: var(--edge);
+    --px-dot: color-mix(in srgb, var(--line) 80%, var(--px-line));
+  }
+  .shop-scope[data-theme="dark"] {
+    --px-line: color-mix(in srgb, #F2E9D8 50%, var(--card));
+    --px-dot: color-mix(in srgb, var(--line) 80%, var(--px-line));
+  }
+  .shop-scope-bg {
+    background-color: var(--bg);
+    background-image: var(--bg-pattern, none);
+    background-repeat: repeat;
+    background-size: 48px 48px;
+    image-rendering: pixelated;
+  }
+  .shop-scope-chrome {
+    background-color: var(--chrome-bg);
+    background-repeat: repeat;
+    background-size: 48px 48px;
+    image-rendering: pixelated;
+  }
+  .shop-scope[data-skin-chrome="sprout"] .shop-scope-chrome { background-image: url('./assets/shop/deco_sprout_light.png'); }
+  .shop-scope[data-skin-chrome="sprout"][data-theme="dark"] .shop-scope-chrome { background-image: url('./assets/shop/deco_sprout_dark.png'); }
+  .shop-scope[data-skin-chrome="galaxy"] .shop-scope-chrome { background-image: url('./assets/shop/deco_galaxy_light.png'); }
+  .shop-scope[data-skin-chrome="galaxy"][data-theme="dark"] .shop-scope-chrome { background-image: url('./assets/shop/deco_galaxy_dark.png'); }
+  .shop-scope[data-skin-chrome="wood"] .shop-scope-chrome { background-image: url('./assets/shop/deco_wood_light.png'); }
+  .shop-scope[data-skin-chrome="wood"][data-theme="dark"] .shop-scope-chrome { background-image: url('./assets/shop/deco_wood_dark.png'); }
+  .shop-scope[data-skin-chrome="candy"] .shop-scope-chrome { background-image: url('./assets/shop/deco_candy_light.png'); }
+  .shop-scope[data-skin-chrome="candy"][data-theme="dark"] .shop-scope-chrome { background-image: url('./assets/shop/deco_candy_dark.png'); }
 
   /* ㉮ 게임 창 모달 틀 (parts_v1 A1/A2 확정) */
   .px-dlg {

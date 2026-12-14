@@ -121,5 +121,19 @@ describe('공개 페이지', () => {
     expect(within(body).getByRole('link', { name: '개인정보처리방침' })).toHaveAttribute('href', '/privacy')
     expect(container).not.toHaveTextContent(/브레인덤프는 직접 삭제/)
     expect(container).not.toHaveTextContent('브레인덤프는 웹사이트와 앱에서')
+    expect(container).toHaveTextContent('웹사이트: 설정 → 계정 → 회원 탈퇴')
+  })
+
+  it('개인정보처리방침과 이용약관은 설정 → 계정 → 회원 탈퇴 경로와 2026-12-14 경미 수정 이력을 포함한다', () => {
+    const { container: privacyContainer } = renderPage(<PrivacyPage />, '/privacy')
+    expect(privacyContainer).toHaveTextContent('설정 → 계정 → 회원 탈퇴')
+    expect(privacyContainer).toHaveTextContent('2026-12-14')
+    expect(privacyContainer).toHaveTextContent('회원 탈퇴 메뉴 위치 안내 수정')
+    cleanup()
+
+    const { container: termsContainer } = renderPage(<TermsPage />, '/terms')
+    expect(termsContainer).toHaveTextContent('설정 → 계정 → 회원 탈퇴')
+    expect(termsContainer).toHaveTextContent('2026-12-14')
+    expect(termsContainer).toHaveTextContent('회원 탈퇴 메뉴 위치 안내 수정')
   })
 })

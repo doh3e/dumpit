@@ -5,15 +5,34 @@ const { StyleSheet, Text } = require('react-native');
 
 let mockTheme;
 let mockRoutineResult;
+let mockSettingsResult;
+let mockIdeasResult;
 const mockMutate = jest.fn();
+const mockSaveSettings = jest.fn();
 const mockPush = jest.fn();
 const mockToastError = jest.fn();
 const mockInvalidateQueries = jest.fn();
 
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const Modal = React.forwardRef(function Modal({ children, onChange, onDismiss, ...props }, ref) {
+    const [open, setOpen] = React.useState(false);
+    React.useImperativeHandle(ref, () => ({
+      present: () => { setOpen(true); onChange?.(0); },
+      dismiss: () => { setOpen(false); onChange?.(-1); onDismiss?.(); },
+    }));
+    return <View testID="bottom-sheet-modal" accessibilityState={{ expanded: open }} {...props}>{children}</View>;
+  });
+  const Scroll = ({ children, ...props }) => <View {...props}>{children}</View>;
+  return { BottomSheetModal: Modal, BottomSheetScrollView: Scroll };
+});
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('../query/routineHooks', () => ({
   useRoutines: () => mockRoutineResult,
   useToggleRoutine: () => ({ mutate: mockMutate }),
+  useUserSettings: () => mockSettingsResult,
+  useSaveSettings: () => ({ mutate: mockSaveSettings, isPending: false }),
 }));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (error) => error.message }));
 jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ error: mockToastError, show: jest.fn() }) }));
@@ -24,7 +43,7 @@ jest.mock('expo-router', () => {
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
-  useQuery: () => ({ data: [], refetch: jest.fn(() => Promise.resolve()) }),
+  useQuery: () => mockIdeasResult,
 }));
 jest.mock('../api/ideas', () => ({
   fetchIdeas: jest.fn(),
@@ -32,7 +51,6 @@ jest.mock('../api/ideas', () => ({
 
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
-const { RetroButton } = require('../components/retro/RetroButton');
 const { RetroCard } = require('../components/retro/RetroCard');
 const RoutineScreen = require('../../app/(tabs)/routine').default;
 const { Redirect } = require('expo-router');
@@ -55,47 +73,92 @@ function pressableStyle(node, pressed = false) {
   return StyleSheet.flatten(node.props.style({ pressed }));
 }
 
+function allTexts(tree) {
+  return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+}
+
 beforeEach(() => {
   setTheme();
-  mockRoutineResult = { data: [{
-    routineId: 'routine-1', name: '아주 길어진 한국어 루틴 이름도 한 줄에서 안전하게 잘려야 해요',
-    enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1], daysOfMonth: [], monthlyWeekOrdinal: null,
-    monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
-    routineEndTime: null, startDate: '2026-09-12', endDate: null, lastGeneratedDate: null,
-    nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'HEALTH',
-  }], refetch: jest.fn(() => Promise.resolve()) };
+  mockSettingsResult = {
+    data: { routineStartHour: 9, routineEndHour: 22, notificationsEnabled: true, notificationThresholds: [60], briefingEnabled: true },
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(() => Promise.resolve()),
+  };
+  mockRoutineResult = {
+    data: [{
+      routineId: 'routine-1', name: '아주 길어진 한국어 루틴 이름도 한 줄에서 안전하게 잘려야 해요',
+      enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1], daysOfMonth: [], monthlyWeekOrdinal: null,
+      monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
+      routineEndTime: null, startDate: '2026-09-12', endDate: null, lastGeneratedDate: null,
+      nextRunAt: '2026-09-14T09:00:00', createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'HEALTH',
+    }],
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(() => Promise.resolve()),
+  };
+  mockIdeasResult = {
+    data: [],
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn(() => Promise.resolve()),
+  };
   mockMutate.mockReset();
+  mockSaveSettings.mockReset();
   mockPush.mockReset();
   mockToastError.mockReset();
   mockInvalidateQueries.mockReset();
 });
 
-describe('루틴 화면의 refined 목록 표면', () => {
-  it('실제 화면 renderer가 빈 목록을 안내하고 긴 한국어 행의 refined 탐색을 전달한다', async () => {
+describe('루틴 화면(routine_v2) 도트 목록 표면', () => {
+  it('활동 시간 한 줄(E1)과 담백한 빈·오류 상태, 점선 목록·꺼진 루틴 접기를 보여준다', async () => {
     mockRoutineResult.data = [];
     let tree = await render(<RoutineScreen />);
-    expect(tree.root.find((node) => node.type === Text && String(node.props.children).includes('반복되는 일을 루틴으로'))).toBeTruthy();
+    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
+    expect(allTexts(tree).some((t) => t.includes('활동 시간'))).toBe(true);
+    expect(allTexts(tree)).toContain('09:00 ~ 22:00');
+    expect(allTexts(tree)).toContain('등록된 루틴이 없어요.');
+    expect(allTexts(tree).some((t) => t.includes('반복되는 일을 루틴으로'))).toBe(false);
     await act(async () => tree.unmount());
 
-    mockRoutineResult.data[0] = {
-      routineId: 'routine-1', name: '아주 길어진 한국어 루틴 이름도 한 줄에서 안전하게 잘려야 해요',
-      enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1], daysOfMonth: [], monthlyWeekOrdinal: null,
-      monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
-      routineEndTime: null, startDate: '2026-09-12', endDate: null, lastGeneratedDate: null,
-      nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'HEALTH',
+    mockRoutineResult = {
+      data: [
+        {
+          routineId: 'routine-1', name: '아주 길어진 한국어 루틴 이름도 한 줄에서 안전하게 잘려야 해요',
+          enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1], daysOfMonth: [], monthlyWeekOrdinal: null,
+          monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
+          routineEndTime: null, startDate: '2026-09-12', endDate: '2026-12-31', lastGeneratedDate: null,
+          nextRunAt: '2026-09-14T09:00:00', createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'HEALTH',
+        },
+        {
+          routineId: 'routine-off', name: '꺼져 있는 루틴',
+          enabled: false, repeatType: 'DAILY', daysOfWeek: [], daysOfMonth: [], monthlyWeekOrdinal: null,
+          monthlyWeekDay: null, runOnLastDayIfMissing: false, createTime: null, routineStartTime: null,
+          routineEndTime: null, startDate: '2026-09-12', endDate: null, lastGeneratedDate: null,
+          nextRunAt: null, createdAt: '2026-09-12T00:00:00', updatedAt: '2026-09-12T00:00:00', description: null, category: 'WORK',
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(() => Promise.resolve()),
     };
     tree = await render(<RoutineScreen />);
-    const card = tree.root.findByType(RetroCard);
-    const createButton = tree.root.findByType(RetroButton);
+    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     const row = tree.root.find((node) => node.props.accessibilityLabel?.endsWith('편집'));
     const name = row.find((node) => node.props.numberOfLines === 1 && typeof node.props.children === 'string');
-
-    expect(card.props.appearance).toBe('refined');
-    expect(createButton.props.appearance).toBe('refined');
+    const toggle = tree.root.find((node) => node.props.accessibilityRole === 'switch' && node.props.accessibilityLabel?.endsWith('활성 스위치'));
+    const track = toggle.findByProps({ testID: 'pixel-switch-track' });
+    expect(StyleSheet.flatten(track.props.style).backgroundColor).toBe(mockTheme.colors.fg);
     expect(pressableStyle(row).minHeight).toBeGreaterThanOrEqual(48);
-    expect(pressableStyle(row, true).opacity ?? 1).toBe(1);
     expect(pressableStyle(row, true).backgroundColor).toBe(mockTheme.colors.chip);
     expect(name.props.numberOfLines).toBe(1);
+    expect(allTexts(tree).some((t) => t.includes('~2026-12-31'))).toBe(true);
+    // 꺼진 루틴은 접혀 있다가 누르면 펼쳐진다
+    expect(allTexts(tree)).not.toContain('꺼져 있는 루틴');
+    const collapse = tree.root.find((node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === '꺼진 루틴 1개');
+    await act(async () => collapse.props.onPress());
+    expect(allTexts(tree)).toContain('꺼져 있는 루틴');
+
     await act(async () => row.props.onPress());
     expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/routine-edit' }));
     await act(async () => tree.unmount());
@@ -104,10 +167,10 @@ describe('루틴 화면의 refined 목록 표면', () => {
   it('실제 화면의 루틴 토글 실패는 오류를 알리고 편집 탐색은 유지한다', async () => {
     mockMutate.mockImplementation((_vars, options) => options.onError(new Error('루틴 상태를 바꾸지 못했어요.')));
     const tree = await render(<RoutineScreen />);
-    const toggle = tree.root.find((node) => node.props.accessibilityLabel?.endsWith('활성 스위치'));
+    const toggle = tree.root.find((node) => node.props.accessibilityRole === 'switch' && node.props.accessibilityLabel?.endsWith('활성 스위치'));
     const row = tree.root.find((node) => node.props.accessibilityLabel?.endsWith('편집'));
 
-    await act(async () => toggle.props.onValueChange(false));
+    await act(async () => toggle.props.onPress());
     expect(mockMutate).toHaveBeenCalledWith(
       { routineId: 'routine-1', enabled: false }, expect.objectContaining({ onError: expect.any(Function) }),
     );
@@ -118,18 +181,56 @@ describe('루틴 화면의 refined 목록 표면', () => {
   });
 });
 
-describe('아이디어 탭의 브레인덤프 입구', () => {
-  it('아이디어_탭에_덤프하기가_없고_쏟아내기_줄이_brain-dump로', async () => {
+describe('아이디어 탭(idea_v2) 도트 트리 목록과 브레인덤프 입구 제거', () => {
+  it('결정 2: 아이디어 탭에 브레인덤프 입구가 없고 담백한 빈 상태와 + 새 아이디어가 있다', async () => {
     const tree = await render(<IdeasScreen />);
-    expect(tree.root.findAll((n) => n.props.label === '덤프하기')).toHaveLength(0);
-    const row = tree.root.find((n) => n.props.accessibilityRole === 'button' && n.findAllByType(Text).some((t) => t.props.children === '브레인덤프에서 쏟아내기') && typeof n.props.style === 'function');
-    const style = pressableStyle(row);
-    expect(style).toEqual(expect.objectContaining({
-      height: 48, paddingLeft: 10, paddingRight: 8, marginTop: 4, marginBottom: 12, backgroundColor: mockTheme.colors.chip,
-    }));
-    await act(async () => row.props.onPress());
-    expect(mockPush).toHaveBeenCalledWith('/brain-dump');
+    const texts = allTexts(tree);
+    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
+    expect(texts.some((t) => t.includes('브레인덤프에서 쏟아내기'))).toBe(false);
+    expect(texts.some((t) => t.includes('덤프하기로 쏟아내면'))).toBe(false);
+    expect(texts).toContain('아직 아이디어가 없어요.');
+    const addBtn = tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '+ 새 아이디어');
+    await act(async () => addBtn.props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/idea-edit');
     await act(async () => tree.unmount());
+  });
+
+  it('트리 접기·펼치기와 하위 └ 연결선, 16px 스티커, 오류 다시 시도를 지원한다', async () => {
+    mockIdeasResult = {
+      data: [
+        {
+          ideaId: 'p1', parentIdeaId: null, convertedTaskId: 't1', title: '상위 아이디어',
+          content: '첫 줄 설명', category: 'WORK', pinned: true, convertedAt: null,
+          createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-01T00:00:00', stickerCode: 'sticker.star',
+        },
+        {
+          ideaId: 'c1', parentIdeaId: 'p1', convertedTaskId: null, title: '하위 아이디어',
+          content: null, category: 'WORK', pinned: false, convertedAt: null,
+          createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-01T00:00:00', stickerCode: null,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(() => Promise.resolve()),
+    };
+    const tree = await render(<IdeasScreen />);
+    expect(allTexts(tree)).toContain('고정');
+    expect(allTexts(tree)).toContain('✓ 태스크');
+    expect(allTexts(tree)).not.toContain('하위 아이디어');
+
+    const expand = tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '하위 1개 펼치기');
+    await act(async () => expand.props.onPress());
+    expect(allTexts(tree)).toContain('└');
+    expect(allTexts(tree)).toContain('하위 아이디어');
+    await act(async () => tree.unmount());
+
+    mockIdeasResult = { data: undefined, isLoading: false, isError: true, refetch: jest.fn(() => Promise.resolve()) };
+    const errTree = await render(<IdeasScreen />);
+    expect(allTexts(errTree)).toContain('아이디어를 불러오지 못했어요.');
+    const retry = errTree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '다시 시도');
+    await act(async () => retry.props.onPress());
+    expect(mockIdeasResult.refetch).toHaveBeenCalledTimes(1);
+    await act(async () => errTree.unmount());
   });
 
   it('idea-dump는_brain-dump로_넘긴다', async () => {
