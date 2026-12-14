@@ -121,13 +121,13 @@ export default function Header({ onOpenDrawer }) {
 
   return (
     <header className="app-header sticky top-0 z-50 bg-chrome">
-      <div className="header-refined-inner">
-        <div className="header-refined-brand">
+      <div className="px-header-inner">
+        <div className="px-header-brand">
           <button
             type="button"
             data-tour="menu-button"
             onClick={onOpenDrawer}
-            className="header-refined-icon-button px-hit text-dark lg:hidden"
+            className="px-header-icon-button px-hit text-dark lg:hidden"
             aria-label="메뉴 열기"
           >
             <PixelIcon name="menu" size={24} tone="mono" />
@@ -139,11 +139,11 @@ export default function Header({ onOpenDrawer }) {
           </Link>
         </div>
 
-        <div className="header-refined-actions">
-          <div className="header-refined-resources" ref={resourcesRef}>
+        <div className="px-header-actions">
+          <div className="px-header-resources" ref={resourcesRef}>
             <button
               type="button"
-              className="header-refined-resource-button px-hit"
+              className="px-header-resource-button px-hit"
               aria-label={aiLabel}
               aria-expanded={openResource === 'ai'}
               aria-controls={aiPopoverId}
@@ -158,7 +158,7 @@ export default function Header({ onOpenDrawer }) {
 
             <button
               type="button"
-              className={`header-refined-resource-button px-hit ${coinPop ? 'coin-bounce' : ''}`}
+              className={`px-header-resource-button px-hit ${coinPop ? 'coin-bounce' : ''}`}
               aria-label={`보유 코인 ${displayCoins}개`}
               aria-expanded={openResource === 'coin'}
               aria-controls={coinPopoverId}
@@ -169,17 +169,17 @@ export default function Header({ onOpenDrawer }) {
             </button>
 
             {openResource === 'ai' && (
-              <div id={aiPopoverId} className="px-pop header-refined-popover text-left">
+              <div id={aiPopoverId} className="px-pop px-header-popover text-left">
                 <div className="px-3 py-2.5 border-b border-line">
                   <p className="text-xs font-black text-dark">AI 잔여량 (오늘)</p>
-                  <p className="mt-0.5 text-[0.6875rem] font-bold text-sub">
+                  <p className="mt-0.5 text-xs font-bold text-sub">
                     {usage
                       ? <><span className={usage.remaining === 0 ? 'text-danger' : 'text-dark'}>{usage.remaining}</span> / {usage.limit}점</>
                       : loading ? '확인 중이에요.' : '현재 확인할 수 없어요.'}
                   </p>
                 </div>
                 <div className="px-3 py-2 border-b border-line">
-                  <p className="text-[0.625rem] font-semibold text-sub leading-relaxed">
+                  <p className="text-xs font-semibold text-sub leading-relaxed">
                     Dumpit!은 베타 서비스 중이에요. 모든 활동이 무료인 대신
                     AI 기능에는 일일 사용량 제한이 있어요.
                   </p>
@@ -194,13 +194,13 @@ export default function Header({ onOpenDrawer }) {
                   </div>
                 ))}
                 <div className="px-3 py-2 border-t border-line">
-                  <p className="text-[0.625rem] font-semibold text-sub">매일 자정(KST)에 초기화돼요.</p>
+                  <p className="text-xs font-semibold text-sub">매일 자정(KST)에 초기화돼요.</p>
                 </div>
               </div>
             )}
 
             {openResource === 'coin' && (
-              <div id={coinPopoverId} className="px-pop header-refined-popover px-3 py-3 text-left text-xs font-bold text-sub">
+              <div id={coinPopoverId} className="px-pop px-header-popover px-3 py-3 text-left text-xs font-bold text-sub">
                 상점에서 각종 테마와 꾸미기 용품, 스티커로 교환할 수 있어요.
               </div>
             )}
@@ -218,19 +218,19 @@ export default function Header({ onOpenDrawer }) {
               aria-label="계정 메뉴"
               aria-describedby={urgentCount > 0 ? urgentId : undefined}
               ref={accountButtonRef}
-              className="header-refined-account-button px-hit font-bold text-sm text-dark"
+              className="px-header-account-button px-hit font-bold text-sm text-dark"
             >
-              <span className="header-refined-avatar">
+              <span className="px-header-avatar">
                 {user?.picture
                   ? <img src={user.picture} alt="" className="w-full h-full object-cover" />
                   : (user?.name?.[0] ?? '?')}
               </span>
-              {urgentCount > 0 && <span aria-hidden="true" className="header-refined-badge" />}
+              {urgentCount > 0 && <span aria-hidden="true" className="px-header-badge" />}
             </button>
             {urgentCount > 0 && <span id={urgentId} className="sr-only">마감 임박 {urgentCount}개</span>}
 
             {menuOpen && (
-              <div id={accountMenuId} className="header-refined-account-menu">
+              <div id={accountMenuId} className="px-header-account-menu">
                 <div className="px-pop py-1" ref={accountPanelRef}>
                   <DeadlineNudgeMenu nudges={nudges} onSelect={closeMenuToButton} />
                   <div aria-hidden="true" className="px-dots" />

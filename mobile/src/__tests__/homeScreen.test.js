@@ -57,7 +57,7 @@ jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ me: { equipments: {} }, refresh: mockRefreshAuth }),
 }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => mockToast }));
+jest.mock('../components/common/ToastProvider', () => ({ useToast: () => mockToast }));
 jest.mock('../query/hooks', () => ({
   usePlanning: () => mockPlanning,
   useAiUsage: () => ({ data: undefined, refetch: mockAiUsageRefetch }),

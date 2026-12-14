@@ -98,12 +98,11 @@ jest.mock('../api/ideas', () => ({
   setIdeaSticker: (...args) => mockSetIdeaSticker(...args),
 }));
 jest.mock('../api/profile', () => ({ deleteAccount: jest.fn(async () => {}) }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => mockToast }));
+jest.mock('../components/common/ToastProvider', () => ({ useToast: () => mockToast }));
 
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
-const { RetroCard } = require('../components/retro/RetroCard');
 const { resetAllFormDraftsForTest, writeFormDraft } = require('../draft/formDraft');
 const RoutineEditScreen = require('../../app/routine-edit').default;
 const IdeaViewScreen = require('../../app/idea-view').default;
@@ -181,7 +180,6 @@ describe('루틴 추가·편집(routine_v2) 도트 폼·임시저장·확인창'
     });
 
     const tree = await render(<RoutineEditScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(allTexts(tree)).toContain('임시저장한 내용을 불러왔어요.');
     expect(input(tree, '루틴 이름').props.defaultValue).toBe('임시저장 루틴');
     expect(input(tree, '루틴 이름').props.value).toBeUndefined();
@@ -249,7 +247,6 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     ];
 
     const tree = await render(<IdeaViewScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     // 편집 버튼은 머리 1개뿐, '아이디어 목록' 버튼 없음
     expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '편집')).toHaveLength(1);
     expect(allTexts(tree)).not.toContain('아이디어 목록');
@@ -290,7 +287,6 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     }];
 
     const tree = await render(<IdeaEditScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(allTexts(tree)).not.toContain('미지정');
     expect(allTexts(tree)).not.toContain('스티커 (바로 저장돼요)');
     expect(button(tree, '학업').props.accessibilityState.selected).toBe(true);
@@ -312,7 +308,6 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
 describe('설정 화면(settings_v2) 도트 묶음·알림 상태·도트 로그아웃 확인창', () => {
   it('활동 시간이 없고 로그아웃이 Alert 없이 도트 확인창으로 동작한다', async () => {
     const tree = await render(<SettingsScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(allTexts(tree).some((t) => t.includes('활동 시간'))).toBe(false);
     expect(allTexts(tree)).toContain('user@example.com');
     expect(allTexts(tree)).toContain('휴대폰 시스템 설정을 따라요');

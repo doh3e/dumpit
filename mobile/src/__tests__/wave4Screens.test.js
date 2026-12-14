@@ -63,7 +63,7 @@ jest.mock('../auth/AuthContext', () => ({
 jest.mock('../auth/accountKey', () => ({
   useOptionalAccountKey: () => 'tester@example.com',
 }));
-jest.mock('../components/retro/ToastProvider', () => ({
+jest.mock('../components/common/ToastProvider', () => ({
   useToast: () => ({ show: (...args) => mockToastShow(...args), error: (...args) => mockToastError(...args) }),
 }));
 jest.mock('../components/common/ConfirmDialogProvider', () => ({
@@ -89,7 +89,6 @@ const { GoogleSignInError } = require('../api/errors');
 const { composeTheme } = require('../theme/compose');
 const { contrastRatio } = require('../theme/contrast');
 const { resolveFonts } = require('../theme/typography');
-const { RetroCard } = require('../components/retro/RetroCard');
 const { default: PixelFrame } = require('../components/common/PixelFrame');
 const { default: PixelDots } = require('../components/common/PixelDots');
 const { PixelLoadingDots } = require('../components/common/PixelLoadingDots');
@@ -211,9 +210,8 @@ afterEach(async () => {
 });
 
 describe('공지사항 목록·읽기(notices.tsx · notice-view.tsx)', () => {
-  it('고정 공지 우선 + 고정 꼬리표 + 오른쪽 등록일 + 점선 행 + 탭 시 /notice-view 이동(아코디언/RetroCard 없음)', async () => {
+  it('고정 공지 우선 + 고정 꼬리표 + 오른쪽 등록일 + 점선 행 + 탭 시 /notice-view 이동(아코디언 없음)', async () => {
     const tree = await render(<NoticesScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(tree.root.findAllByType(PixelDots).length).toBeGreaterThanOrEqual(2);
 
     const texts = allTexts(tree);
@@ -303,9 +301,8 @@ describe('업데이트 공지 팝업(NoticePopup.tsx)', () => {
 });
 
 describe('도움말 목록·읽기(help.tsx · help-view.tsx)', () => {
-  it('화면 둘러보기 다시 보기 띠 + 6개 점선 행, RetroCard/구 기능명/느낌표/확인했어요! 없음', async () => {
+  it('화면 둘러보기 다시 보기 띠 + 6개 점선 행, 구 기능명/느낌표/확인했어요! 없음', async () => {
     const tree = await render(<HelpScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(tree.root.findAllByType(PixelDots).length).toBeGreaterThanOrEqual(6);
 
     const texts = allTexts(tree);
@@ -390,7 +387,7 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
 });
 
 describe('문의하기 화면(inquiry.tsx)', () => {
-  it('RetroCard·별표·빠르게 약속 문구 없이 비제어 ㉯ 입력·3,000 카운터·닫기 경고·임시저장·하단 이메일 한 줄을 제공한다', async () => {
+  it('별표·빠르게 약속 문구 없이 비제어 ㉯ 입력·3,000 카운터·닫기 경고·임시저장·하단 이메일 한 줄을 제공한다', async () => {
     let backListener = null;
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_ev, fn) => {
       backListener = fn;
@@ -398,7 +395,6 @@ describe('문의하기 화면(inquiry.tsx)', () => {
     });
 
     const tree = await render(<InquiryScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     const texts = allTexts(tree);
     expect(texts.join(' ')).not.toContain('*');
     expect(texts.join(' ')).not.toContain('빠르게 확인할 수 있어요');

@@ -173,7 +173,6 @@ export default function AddTaskModal({ onClose, onCreated }) {
   return (
     <>
       <Dialog
-        variant="pixel"
         onClose={guard.requestClose}
         title="태스크 추가"
         className="w-full max-w-md"

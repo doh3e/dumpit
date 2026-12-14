@@ -35,7 +35,7 @@ jest.mock('../query/routineHooks', () => ({
   useSaveSettings: () => ({ mutate: mockSaveSettings, isPending: false }),
 }));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (error) => error.message }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ error: mockToastError, show: jest.fn() }) }));
+jest.mock('../components/common/ToastProvider', () => ({ useToast: () => ({ error: mockToastError, show: jest.fn() }) }));
 jest.mock('expo-router', () => {
   const React = require('react');
   return { router: { push: mockPush }, Redirect: (props) => React.createElement('Redirect', props) };
@@ -51,7 +51,6 @@ jest.mock('../api/ideas', () => ({
 
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
-const { RetroCard } = require('../components/retro/RetroCard');
 const RoutineScreen = require('../../app/(tabs)/routine').default;
 const { Redirect } = require('expo-router');
 const IdeasScreen = require('../../app/(tabs)/ideas').default;
@@ -114,7 +113,6 @@ describe('루틴 화면(routine_v2) 도트 목록 표면', () => {
   it('활동 시간 한 줄(E1)과 담백한 빈·오류 상태, 점선 목록·꺼진 루틴 접기를 보여준다', async () => {
     mockRoutineResult.data = [];
     let tree = await render(<RoutineScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(allTexts(tree).some((t) => t.includes('활동 시간'))).toBe(true);
     expect(allTexts(tree)).toContain('09:00 ~ 22:00');
     expect(allTexts(tree)).toContain('등록된 루틴이 없어요.');
@@ -143,7 +141,6 @@ describe('루틴 화면(routine_v2) 도트 목록 표면', () => {
       refetch: jest.fn(() => Promise.resolve()),
     };
     tree = await render(<RoutineScreen />);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     const row = tree.root.find((node) => node.props.accessibilityLabel?.endsWith('편집'));
     const name = row.find((node) => node.props.numberOfLines === 1 && typeof node.props.children === 'string');
     const toggle = tree.root.find((node) => node.props.accessibilityRole === 'switch' && node.props.accessibilityLabel?.endsWith('활성 스위치'));
@@ -185,7 +182,6 @@ describe('아이디어 탭(idea_v2) 도트 트리 목록과 브레인덤프 입�
   it('결정 2: 아이디어 탭에 브레인덤프 입구가 없고 담백한 빈 상태와 + 새 아이디어가 있다', async () => {
     const tree = await render(<IdeasScreen />);
     const texts = allTexts(tree);
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     expect(texts.some((t) => t.includes('브레인덤프에서 쏟아내기'))).toBe(false);
     expect(texts.some((t) => t.includes('덤프하기로 쏟아내면'))).toBe(false);
     expect(texts).toContain('아직 아이디어가 없어요.');

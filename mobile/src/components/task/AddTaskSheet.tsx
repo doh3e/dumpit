@@ -24,7 +24,7 @@ import PixelGlyph from '../common/PixelGlyph';
 import { PixelIcon } from '../common/PixelIcon';
 import { PixelSheet } from '../common/PixelSheet';
 import TabStrip from '../common/TabStrip';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 import { DateTimeField } from './DateTimeField';
 
 const DEADLINE_TABS: readonly { id: DeadlineMode; label: string }[] = [
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   moreToggleText: { fontSize: 12 },
-  moreToggleArrow: { fontSize: 10 },
+  moreToggleArrow: { fontSize: 12 },
   more: { gap: 10 },
   checkBlock: { gap: 6 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },

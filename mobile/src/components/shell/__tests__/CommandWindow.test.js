@@ -97,7 +97,7 @@ describe('CommandWindow', () => {
       if (i % 2 === 0) {
         expect(style).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 20, color: colors.fg });
       } else {
-        expect(style).toMatchObject({ fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16, color: colors.sub });
+        expect(style).toMatchObject({ fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.sub });
       }
       expect(style.fontWeight).toBeUndefined();
     }

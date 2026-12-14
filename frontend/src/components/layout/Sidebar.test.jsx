@@ -238,24 +238,24 @@ describe('Sidebar', () => {
 
     const nav = screen.getByRole('navigation', { name: '주 메뉴' })
     const dashboard = within(nav).getByRole('link', { name: '대시보드' })
-    expect(dashboard).toHaveClass('sidebar-refined-menu-item', 'font-galmuri')
+    expect(dashboard).toHaveClass('px-sidebar-menu-item', 'font-galmuri')
     expect(dashboard).not.toHaveClass('transition-all')
     expect(screen.queryByText('뽀모도로')).not.toBeInTheDocument()
 
-    expect(cssDeclarationsFor('.sidebar-refined-menu-item')).toMatchObject({
+    expect(cssDeclarationsFor('.px-sidebar-menu-item')).toMatchObject({
       'min-height': 'max(44px, 2.75rem)',
       'min-width': 'max(44px, 2.75rem)',
       transition: 'background-color 80ms ease, color 80ms ease',
     })
-    expect(cssDeclarationsFor('.sidebar-refined-menu-item')).not.toHaveProperty('border-radius')
+    expect(cssDeclarationsFor('.px-sidebar-menu-item')).not.toHaveProperty('border-radius')
 
     let reducedMotion
     stylesheet.walkAtRules('media', (rule) => {
       if (!rule.params.includes('prefers-reduced-motion')) return
       rule.walkRules((nestedRule) => {
-        if (nestedRule.selectors.includes('.sidebar-refined-menu-item')) reducedMotion = rule
+        if (nestedRule.selectors.includes('.px-sidebar-menu-item')) reducedMotion = rule
       })
     })
-    expect(cssDeclarationsFor('.sidebar-refined-menu-item', reducedMotion)).toMatchObject({ transition: 'none' })
+    expect(cssDeclarationsFor('.px-sidebar-menu-item', reducedMotion)).toMatchObject({ transition: 'none' })
   })
 })

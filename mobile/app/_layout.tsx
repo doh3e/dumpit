@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SheetA11yProvider, SheetA11yScreenHost } from '../src/a11y/SheetA11yContext';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { ConfirmDialogProvider, useConfirm } from '../src/components/common/ConfirmDialogProvider';
-import { ToastProvider } from '../src/components/retro/ToastProvider';
+import { ToastProvider } from '../src/components/common/ToastProvider';
 import { AppBackground } from '../src/components/shell/AppBackground';
 import { initPushHandlers } from '../src/push/fcm';
 import { AccountQueryProvider } from '../src/query/AccountQueryProvider';

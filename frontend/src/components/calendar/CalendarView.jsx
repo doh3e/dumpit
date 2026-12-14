@@ -200,7 +200,7 @@ export default function CalendarView({
         <div className="cal-pop-head font-galmuri text-[.8125rem] font-bold">
           <span>
             {`${month + 1}월 ${day}일(${DAYS[column]})`}
-            {!pinned && <> <small className="text-[.6875rem] font-normal text-sub">· 눌러서 고정</small></>}
+            {!pinned && <> <small className="text-xs font-normal text-sub">· 눌러서 고정</small></>}
           </span>
           {pinned && (
             <button
@@ -250,7 +250,7 @@ export default function CalendarView({
 
       <div ref={gridRef} className="cal-grid">
         {DAYS.map((name) => (
-          <div key={name} className="cal-dow font-galmuri text-[.71875rem] text-sub">{name}</div>
+          <div key={name} className="cal-dow font-galmuri text-xs text-sub">{name}</div>
         ))}
         {cells.map((day, index) => {
           if (day == null) return <div key={`blank-${index}`} className="cal-cell" />

@@ -18,7 +18,8 @@ describe('AiUsageBadge', () => {
   it('기본 card 변형의 기존 컨테이너와 기본 비용을 유지한다', () => {
     const { container } = render(<AiUsageBadge usage={usage} />)
 
-    expect(container.firstChild).toHaveClass('rounded-lg', 'border-2', 'bg-card')
+    expect(container.firstChild).toHaveClass('border-2', 'bg-card')
+    expect(container.firstChild).not.toHaveClass('rounded-lg')
     expect(screen.getByText('32 / 100')).toBeInTheDocument()
     expect(screen.getByText(/이 작업은 1점을 사용해요/)).toBeInTheDocument()
   })

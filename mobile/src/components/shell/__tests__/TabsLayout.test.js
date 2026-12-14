@@ -74,7 +74,7 @@ jest.mock('../../../pomodoro/store', () => ({
   resumeSession: jest.fn(async () => {}),
   resetSession: jest.fn(async () => true),
 }));
-jest.mock('../../retro/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: jest.fn() }) }));
+jest.mock('../../common/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: jest.fn() }) }));
 jest.mock('../../task/AddTaskSheet', () => {
   const React = require('react');
   return {
@@ -91,7 +91,7 @@ const { resolveFonts } = require('../../../theme/typography');
 const { SHELL } = require('../../../layout/homeMetrics');
 const AsyncStorage = require('@react-native-async-storage/async-storage').default;
 const { getTourState, HELP_SEEN_KEY, resetTourStoreForTest } = require('../../../tour/tourStore');
-const { RetroTabBar } = require('../RetroTabBar');
+const { PixelTabBar } = require('../PixelTabBar');
 const { PomodoroStrip } = require('../PomodoroStrip');
 const TabsLayout = require('../../../../app/(tabs)/_layout').default;
 
@@ -216,7 +216,7 @@ describe('탭 레이아웃 ＋ 명령창', () => {
   it('탭바 렌더는 View 하나로 감싼다(Task 13이 줄을 끼운다)', () => {
     const tree = render();
     const navigator = tree.root.findByProps({ testID: 'tabs-navigator' });
-    const wrapper = viewAbove(navigator.findByType(RetroTabBar));
+    const wrapper = viewAbove(navigator.findByType(PixelTabBar));
     expect(wrapper).not.toBe(navigator);
     expect(viewAbove(wrapper)).toBe(navigator);
     expect(controls(wrapper).map((n) => n.props.accessibilityLabel)).toEqual(['홈', '루틴', '추가', '아이디어', 'MY']);
@@ -314,7 +314,7 @@ describe('탭 레이아웃 ＋ 명령창', () => {
     };
     const tree = render();
     const navigator = tree.root.findByProps({ testID: 'tabs-navigator' });
-    const wrapper = viewAbove(navigator.findByType(RetroTabBar));
+    const wrapper = viewAbove(navigator.findByType(PixelTabBar));
     expect(viewAbove(wrapper)).toBe(navigator);
     expect(wrapper.findByType(PomodoroStrip)).toBeTruthy();
     // TalkBack 순서: 줄(본문·❚❚·■) → 탭바
@@ -329,7 +329,7 @@ describe('탭 레이아웃 ＋ 명령창', () => {
     // 세션이 끝나면 줄이 빠지고 창도 탭바 위로 내려온다
     mockSession = null;
     act(() => { mockListeners.forEach((fn) => fn()); });
-    expect(wrapper.findAllByType(RetroTabBar)).toHaveLength(1);
+    expect(wrapper.findAllByType(PixelTabBar)).toHaveLength(1);
     expect(controls(wrapper).map((n) => n.props.accessibilityLabel)).toEqual(['홈', '루틴', '닫기', '아이디어', 'MY']);
     expect(flat(layer(tree).props.style).bottom).toBe(SHELL.tabBar + 24);
   });

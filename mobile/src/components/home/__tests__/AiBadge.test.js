@@ -8,7 +8,7 @@ let mockTheme;
 jest.mock('../../../theme/useTheme', () => ({
   useTheme: () => mockTheme,
 }));
-jest.mock('../../retro/ToastProvider', () => ({
+jest.mock('../../common/ToastProvider', () => ({
   useToast: () => ({ show: jest.fn() }),
 }));
 

@@ -113,19 +113,19 @@ describe('Header', () => {
   })
 
   it('프로필 이미지 크기와 무관하게 헤더 아이콘 및 계정 버튼 크기를 고정한다', () => {
-    expect(cssDeclarationsFor('.header-refined-icon-button')).toMatchObject({
+    expect(cssDeclarationsFor('.px-header-icon-button')).toMatchObject({
       width: 'max(44px, 2.75rem)',
       height: 'max(44px, 2.75rem)',
     })
-    expect(cssDeclarationsFor('.header-refined-account-button')).toMatchObject({
+    expect(cssDeclarationsFor('.px-header-account-button')).toMatchObject({
       width: 'max(44px, 2.75rem)',
       height: 'max(44px, 2.75rem)',
     })
   })
 
   it('머리줄 CSS는 360px에서 넘치지 않게 좁은 폭 간격을 줄인다', () => {
-    expect(cssDeclarationsFor('.header-refined-inner')).toMatchObject({ 'min-width': '0' })
-    expect(cssDeclarationsFor('.header-refined-actions')).toMatchObject({ 'min-width': '0' })
+    expect(cssDeclarationsFor('.px-header-inner')).toMatchObject({ 'min-width': '0' })
+    expect(cssDeclarationsFor('.px-header-actions')).toMatchObject({ 'min-width': '0' })
   })
 
   it.each([
@@ -247,7 +247,7 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /AI 사용량/ })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /보유 코인/ })).toHaveLength(1)
-    expect(cssDeclarationsFor('.header-refined-badge').background).toBe('var(--warn)')
+    expect(cssDeclarationsFor('.px-header-badge').background).toBe('var(--warn)')
   })
 
   it('마감 임박이 있으면 아바타에 네모 표시와 설명이 붙고 이름은 그대로다', () => {
@@ -255,7 +255,7 @@ describe('Header', () => {
     renderHeader()
 
     const button = screen.getByRole('button', { name: '계정 메뉴' })
-    const badge = button.querySelector('.header-refined-badge')
+    const badge = button.querySelector('.px-header-badge')
     expect(badge).toHaveAttribute('aria-hidden', 'true')
     expect(button).toHaveAccessibleDescription('마감 임박 2개')
   })
@@ -264,7 +264,7 @@ describe('Header', () => {
     renderHeader()
 
     const button = screen.getByRole('button', { name: '계정 메뉴' })
-    expect(button.querySelector('.header-refined-badge')).toBeNull()
+    expect(button.querySelector('.px-header-badge')).toBeNull()
     expect(button).not.toHaveAttribute('aria-describedby')
   })
 

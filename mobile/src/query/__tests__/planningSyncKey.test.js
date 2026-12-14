@@ -6,7 +6,7 @@ const mockCreateTask = jest.fn();
 
 jest.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ refresh: jest.fn() }) }));
 jest.mock('../../api/tasks', () => ({ createTask: (...args) => mockCreateTask(...args) }));
-jest.mock('../../components/retro/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: jest.fn() }) }));
+jest.mock('../../components/common/ToastProvider', () => ({ useToast: () => ({ show: jest.fn(), error: jest.fn() }) }));
 jest.mock('../../a11y/announce', () => ({ announce: jest.fn() }));
 
 const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');

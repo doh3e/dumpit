@@ -26,7 +26,6 @@ export default function AccountRestoredModal() {
     <Dialog
       onClose={() => setOpen(false)}
       title="계정을 복구했어요"
-      variant="pixel"
       showClose={false}
       initialFocusRef={okBtnRef}
       className="w-full max-w-md"

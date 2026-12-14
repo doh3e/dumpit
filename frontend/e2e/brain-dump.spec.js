@@ -114,12 +114,12 @@ test('1,501자는 정리하기가 막히고 1,500자가 되면 열린다', async
   expect(app.requests('POST', '/api/brain-dump/v2')).toHaveLength(0)
 })
 
-test('아이디어 화면의 "브레인덤프에서 쏟아내기" 링크가 브레인덤프 입력을 연다', async ({ page }) => {
+test('아이디어 화면의 "브레인덤프 — 여러 개를 한꺼번에 적기" 링크가 브레인덤프 입력을 연다', async ({ page }) => {
   await page.goto('/ideas')
   await expect(page.getByRole('heading', { level: 1, name: '아이디어' })).toBeVisible()
   await expect(page.getByRole('button', { name: '덤프', exact: true })).toHaveCount(0)
 
-  await page.getByRole('link', { name: '브레인덤프에서 쏟아내기' }).click()
+  await page.getByRole('link', { name: '브레인덤프 — 여러 개를 한꺼번에 적기' }).click()
   await expect(page).toHaveURL('/brain-dump')
   await expect(page.getByRole('textbox', { name: '쏟아내기' })).toBeVisible()
 })

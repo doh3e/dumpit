@@ -18,7 +18,7 @@ import { NowHeroCard } from '../../src/components/home/NowHeroCard';
 import { OrbitLine } from '../../src/components/home/OrbitLine';
 import { TaskListCard } from '../../src/components/home/TaskListCard';
 import { UndoToast } from '../../src/components/home/UndoToast';
-import { useToast } from '../../src/components/retro/ToastProvider';
+import { useToast } from '../../src/components/common/ToastProvider';
 import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
 import { HomeTourOverlay } from '../../src/components/tour/HomeTourOverlay';
 import { useReduceMotion } from '../../src/hooks/useAccessibilityFlag';

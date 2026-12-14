@@ -78,7 +78,7 @@ describe('공개 페이지', () => {
   ])('$title의 제목·홈 링크·문서 탭을 제공한다', ({ Page, path, title }) => {
     renderPage(<Page />, path)
 
-    expect(screen.getByRole('heading', { name: title, level: 1 })).toHaveClass('page-refined-heading')
+    expect(screen.getByRole('heading', { name: title, level: 1 })).toHaveClass('font-galmuri text-2xl font-bold text-dark')
     expect(screen.getByRole('link', { name: '← 홈으로' })).toHaveAttribute('href', '/')
     const tabs = screen.getByRole('navigation', { name: '정책 문서' })
     expect(within(tabs).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/terms', '/privacy', '/account-deletion'])

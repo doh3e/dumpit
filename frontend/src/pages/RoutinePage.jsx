@@ -175,7 +175,6 @@ function ActiveHoursDialog({ startHour, endHour, onClose, onSaved }) {
 
   return (
     <Dialog
-      variant="pixel"
       title="활동 시간"
       onClose={handleClose}
       closeOnBackdrop={!saving}
@@ -409,7 +408,6 @@ function RoutineFormModal({
   return (
     <>
       <Dialog
-        variant="pixel"
         title={editingRoutine ? '루틴 수정' : '새 루틴'}
         onClose={draftGuard.requestClose}
         closeOnBackdrop={!saving && !deleting}
@@ -734,7 +732,6 @@ function RoutineFormModal({
 
       {pendingCategoryChange && (
         <Dialog
-          variant="pixel"
           showClose={false}
           title="카테고리 변경"
           onClose={() => setPendingCategoryChange(null)}
@@ -800,12 +797,12 @@ function RoutineRow({ routine, onToggle, onEdit, dimmed = false }) {
         dimmed ? 'opacity-70' : ''
       }`}
     >
-      <span className="flex-none">
-        <PixelIcon name={category.icon} cat={category.icon} size={24} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-galmuri text-[0.9375rem] font-bold text-dark">{routine.name}</p>
-        <p className="mt-0.5 truncate text-xs text-sub">{metaParts.join(' · ')}</p>
+      <div className="flex w-full min-w-0 items-center gap-3 sm:flex-1">
+        <PixelIcon name={category.icon} cat={category.icon} size={24} className="flex-none" />
+        <div className="min-w-0">
+          <p className="break-words font-galmuri text-[0.9375rem] font-bold text-dark">{routine.name}</p>
+          <p className="mt-0.5 text-xs text-sub">{metaParts.join(' · ')}</p>
+        </div>
       </div>
       {routine.nextRunAt && routine.enabled && (
         <span className="font-dungeon text-xs text-dark whitespace-nowrap">

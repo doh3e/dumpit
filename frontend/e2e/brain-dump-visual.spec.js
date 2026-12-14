@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { test, expect, apiError, DUMP_SAMPLE } from './fixtures'
+import { test, expect, expectReadablePage, apiError, DUMP_SAMPLE } from './fixtures'
 
 // 브레인덤프 화면 캡처(최종 확인용). 상태별 · 폭별 · 모드별로 test-results/dump/<상태>-<폭>-<모드>.png를 남긴다.
 const NOW = '2026-12-10T09:00:00+09:00'
@@ -45,17 +45,8 @@ async function toResult(page) {
   await expect(page.getByText('항목 10개')).toBeVisible()
 }
 
-async function expectNoHorizontalOverflow(page) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }))
-  expect(scrollWidth, '가로 넘침').toBeLessThanOrEqual(clientWidth)
-}
-
 async function capture(page, testInfo, state, size, mode) {
-  await page.evaluate(() => document.fonts.ready)
-  await expectNoHorizontalOverflow(page)
+  await expectReadablePage(page)
   await page.screenshot({
     path: path.join(testInfo.project.outputDir, 'dump', `${state}-${size.name}-${mode.name}.png`),
     fullPage: true,
@@ -168,7 +159,7 @@ for (const size of WIDTHS) {
         { ideaId: 2, title: '포스터 문구 모으기', content: '', category: 'HOBBY', pinned: false, parentIdeaId: 1, convertedTaskId: null, stickerCode: null, updatedAt: '2026-12-09T10:00:00' },
       ])
       await open(page, '/ideas', mode, size)
-      await expect(page.getByRole('link', { name: '브레인덤프에서 쏟아내기' })).toBeVisible()
+      await expect(page.getByRole('link', { name: '브레인덤프 — 여러 개를 한꺼번에 적기' })).toBeVisible()
       await capture(page, testInfo, '아이디어입구', size, mode)
     })
   }

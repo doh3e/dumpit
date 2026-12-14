@@ -15,7 +15,7 @@ jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }),
 }));
-jest.mock('../../retro/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow }) }));
+jest.mock('../../common/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow }) }));
 jest.mock('react-native-reanimated', () => {
   const ReactNative = require('react-native');
   return {

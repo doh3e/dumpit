@@ -106,7 +106,7 @@ describe('OrbitLine', () => {
     const endLabel = textOf(tree, '22시');
     for (const label of [startLabel, endLabel]) {
       expect(flat(label)).toEqual(expect.objectContaining({
-        position: 'absolute', top: 26, fontFamily: fonts.chrome, fontSize: 11, lineHeight: 17, color: colors.sub, opacity: 1,
+        position: 'absolute', top: 26, fontFamily: fonts.chrome, fontSize: 12, lineHeight: 17, color: colors.sub, opacity: 1,
       }));
     }
     expect(flat(startLabel).left).toBe(-2);
@@ -166,7 +166,7 @@ describe('OrbitLine', () => {
       ...box, left: '69.2%', backgroundColor: colors.card, borderColor: colors.pxLine,
     }));
 
-    const time = { position: 'absolute', top: 58, width: 40, marginLeft: -20, fontFamily: fonts.chrome, fontSize: 11, lineHeight: 17 };
+    const time = { position: 'absolute', top: 58, width: 40, marginLeft: -20, fontFamily: fonts.chrome, fontSize: 12, lineHeight: 17 };
     expect(flat(textOf(tree, '12:00'))).toEqual(expect.objectContaining({ ...time, left: '23.1%', color: colors.warnText }));
     expect(flat(textOf(tree, '10:00'))).toEqual(expect.objectContaining({ ...time, color: colors.sub }));
     expect(flat(textOf(tree, '18:00'))).toEqual(expect.objectContaining({ ...time, color: colors.sub }));
@@ -190,11 +190,11 @@ describe('OrbitLine', () => {
 
   it('글자 크기를 키우면 시각 글자 숨김 간격과 상자도 커진다', async () => {
     mockWindow = { ...mockWindow, fontScale: 2 };
-    // 18:00(69.2%)·19:30(80.8%) — 기본 간격 9.7%면 둘 다 보이지만 글자 2배("00:00" 55dp + 4)면 18.2%라 19:30을 숨긴다
+    // 18:00(69.2%)·19:30(80.8%) — 기본 간격 10.5%면 둘 다 보이지만 글자 2배("00:00" 60dp + 4)면 19.8%라 19:30을 숨긴다
     const tree = await render({ items: [item('a', 18), item('b', 19, 30)] });
     expect(flat(textOf(tree, '19:30')).opacity).toBe(0);
-    expect(flat(textOf(tree, '18:00')).width).toBe(59);
-    expect(flat(textOf(tree, '18:00')).marginLeft).toBe(-29.5);
+    expect(flat(textOf(tree, '18:00')).width).toBe(64);
+    expect(flat(textOf(tree, '18:00')).marginLeft).toBe(-32);
     act(() => tree.unmount());
   });
 
@@ -207,8 +207,8 @@ describe('OrbitLine', () => {
       expect(center + textWidth / 2).toBeLessThanOrEqual(WIDTH + 18 + 1e-6);
     };
     const start = await render({ now: at(8, 30), items: [item('a', 8), item('b', 23)] });
-    inside(textOf(start, '08:00'), 55);
-    inside(textOf(start, '23:00'), 55);
+    inside(textOf(start, '08:00'), 60);
+    inside(textOf(start, '23:00'), 60);
     inside(textOf(start, '지금'), 48);
     act(() => start.unmount());
 

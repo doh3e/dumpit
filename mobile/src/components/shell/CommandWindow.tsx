@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, minHeight: 48 },
   text: { flex: 1 },
   title: { fontSize: 15, lineHeight: 20 },
-  desc: { fontSize: 11.5, lineHeight: 16 },
+  desc: { fontSize: 12, lineHeight: 16 },
   tail: { position: 'absolute' },
 });

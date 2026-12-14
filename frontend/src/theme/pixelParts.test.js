@@ -293,3 +293,24 @@ describe('도트 부품', () => {
     expect(count).toBe(1)
   })
 })
+
+describe('공통 도트 창과 입력', () => {
+  it('창의 제목은 남고 긴 본문만 스크롤된다', () => {
+    expect(declarationsFor('.px-dialog > .px-dlg')).toMatchObject({
+      margin: '0 auto', 'max-height': '90vh', display: 'flex', 'flex-direction': 'column',
+    })
+    expect(declarationsFor('.px-dlg-body')['overflow-y']).toBe('auto')
+  })
+
+  it('입력 포커스와 비활성 상태를 구분하고 마크다운 모서리를 둥글리지 않는다', () => {
+    expect(declarationsFor('.px-field:focus-visible').outline).toContain('var(--focus-w)')
+    expect(declarationsFor('.px-field:disabled').cursor).toBe('not-allowed')
+    for (const selector of ['.md-preview pre', '.md-preview code']) {
+      expect(declarationsFor(selector)).not.toHaveProperty('border-radius')
+    }
+  })
+
+  it('이전 세대의 CSS 클래스가 공통 스타일에 다시 들어오지 않는다', () => {
+    expect(css).not.toMatch(/\.[\w-]+-(?:retro|refined)\b/)
+  })
+})

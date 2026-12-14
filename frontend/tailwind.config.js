@@ -44,10 +44,6 @@ export default {
         // 디스플레이 층 (히어로 멘트·섹션 제목·태스크 제목·네비) — 400/700 두 굵기
         galmuri: ['Galmuri11', '"Pretendard Variable"', 'Pretendard', 'sans-serif'],
       },
-      boxShadow: {
-        retro:      '3px 3px 0 var(--shadow-sm)',
-        'retro-lg': '5px 5px 0 var(--shadow-hero)',
-      },
       borderWidth: {
         '3': '3px',
       },

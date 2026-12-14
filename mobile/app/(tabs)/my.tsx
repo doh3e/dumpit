@@ -32,7 +32,7 @@ import PixelMark from '../../src/components/common/PixelMark';
 import { TiledImage } from '../../src/components/common/TiledImage';
 import { AiBadge } from '../../src/components/home/AiBadge';
 import { CoinBadge } from '../../src/components/home/CoinBadge';
-import { useToast } from '../../src/components/retro/ToastProvider';
+import { useToast } from '../../src/components/common/ToastProvider';
 import { AiMemoryCard } from '../../src/components/settings/AiMemoryCard';
 import { contentFrame } from '../../src/layout/contentFrame';
 import { HOME } from '../../src/layout/homeMetrics';

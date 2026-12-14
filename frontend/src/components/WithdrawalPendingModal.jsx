@@ -30,7 +30,6 @@ export default function WithdrawalPendingModal() {
     <Dialog
       onClose={dismiss}
       title="탈퇴 처리가 진행 중인 계정이에요."
-      variant="pixel"
       showClose={false}
       initialFocusRef={cancelBtnRef}
       className="w-full max-w-md"

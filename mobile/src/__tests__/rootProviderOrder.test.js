@@ -64,7 +64,7 @@ jest.mock('../components/common/ConfirmDialogProvider', () => {
     useConfirm: () => jest.fn().mockResolvedValue(true),
   };
 });
-jest.mock('../components/retro/ToastProvider', () => {
+jest.mock('../components/common/ToastProvider', () => {
   const R = require('react');
   const { ToastCtx } = require('../__tests__/rootProviderOrder.contexts');
   return { ToastProvider: ({ children }) => R.createElement(ToastCtx.Provider, { value: 'toast' }, children) };

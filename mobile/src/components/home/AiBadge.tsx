@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AiUsage } from '../../api/types';
 import { useTheme } from '../../theme/useTheme';
 import PixelGlyph from '../common/PixelGlyph';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 
 /** 앱바 에너지 — 화면엔 남은 양 숫자만, "AI"는 접근성 이름에만 둔다 */
 export function AiBadge({ usage }: { usage: AiUsage | undefined }) {

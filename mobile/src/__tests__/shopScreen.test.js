@@ -63,7 +63,7 @@ jest.mock('@gorhom/bottom-sheet', () => {
   const Scroll = ({ children, ...props }) => <View {...props}>{children}</View>;
   return { BottomSheetModal: Modal, BottomSheetScrollView: Scroll };
 });
-jest.mock('../components/retro/ToastProvider', () => ({
+jest.mock('../components/common/ToastProvider', () => ({
   useToast: () => mockToast,
 }));
 jest.mock('../widget/mirror', () => ({ mirrorTheme: jest.fn() }));
@@ -80,7 +80,6 @@ jest.mock('../components/shop/PixelSprite', () => {
 });
 
 const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
-const { RetroCard } = require('../components/retro/RetroCard');
 const { ThemeProvider, useSkinPreview } = require('../theme/ThemeProvider');
 const { BG_SKINS, CHROME_SKINS } = require('../theme/skins');
 const { composeTheme } = require('../theme/compose');
@@ -292,9 +291,8 @@ afterEach(() => {
 });
 
 describe('상점 v2 레이아웃·상태·시트 미리보기', () => {
-  it('점선 행 목록(RetroCard 없음)과 탭 6종(배경·메뉴·뽀모도로·행성·축하·스티커)을 사용한다', async () => {
+  it('점선 행 목록과 탭 6종(배경·메뉴·뽀모도로·행성·축하·스티커)을 사용한다', async () => {
     const tree = await renderShop();
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
     for (const label of ['배경', '메뉴', '뽀모도로', '행성', '축하', '스티커']) {
       expect(StyleSheet.flatten(tab(tree, label).props.style)).toEqual(expect.objectContaining({ minHeight: 48 }));
     }

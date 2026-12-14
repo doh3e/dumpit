@@ -297,7 +297,7 @@ describe('할 일 목록', () => {
     expect(texts(meta)).toEqual(['학업', '·', '25분 소요', '+38']);
     for (const word of ['학업', '·', '25분 소요']) {
       expect(flat(textNode(meta, word))).toEqual(expect.objectContaining({
-        fontFamily: fonts.body, fontSize: 11.5, lineHeight: 17, color: colors.sub,
+        fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.sub,
       }));
     }
     const coin = byTestID(meta, 'task-coin');
@@ -375,7 +375,7 @@ describe('할 일 목록', () => {
     expect(texts(plainMeta)).toEqual(['업무', '·', '30분 소요', '·', '마감 지남', '+5']);
     // 둥근모는 ASCII 반각·그 밖 전각(chromeTextWidth와 같은 규칙). Pretendard는 한글 1em·그 밖 0.6em으로 넉넉히 잡는다
     const chromeW = (s, size) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) < 0x80 ? 0.5 : 1) * size, 0);
-    const bodyW = (s) => [...s].reduce((w, ch) => w + (/[가-힣]/.test(ch) ? 1 : 0.6) * 11.5, 0);
+    const bodyW = (s) => [...s].reduce((w, ch) => w + (/[가-힣]/.test(ch) ? 1 : 0.6) * 12, 0);
     const mainW = 360 - (row.paddingLeft + 18 + row.gap + 24 + row.gap)
       - bodyStyle.paddingRight - bodyStyle.gap - chromeW(rowDueText(plain, NOW), 14);
     const coinStyle = flat(byTestID(plainMeta, 'task-coin'));

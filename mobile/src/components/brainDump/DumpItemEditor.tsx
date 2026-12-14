@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tag: { flexShrink: 0, fontSize: 11, lineHeight: 16, paddingVertical: 1, paddingHorizontal: 5 },
+  tag: { flexShrink: 0, fontSize: 12, lineHeight: 16, paddingVertical: 1, paddingHorizontal: 5 },
   fields: { marginTop: EDITOR.top, gap: EDITOR.rowGap },
   toggle: { height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 2 },
   toggleBand: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - 32) / 2, height: 32 },

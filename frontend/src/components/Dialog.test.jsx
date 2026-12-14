@@ -21,17 +21,10 @@ describe('Dialog', () => {
     render(<Dialog onClose={() => {}} title="일정 추가"><p>내용</p></Dialog>)
     expect(screen.getByRole('dialog', { name: '일정 추가' })).toBeTruthy()
   })
-  it('기본 변형은 기존 레트로 패널을 유지한다', () => {
-    render(<Dialog title="설정"><p>기본 설정 내용</p></Dialog>)
-    const panel = screen.getByText('기본 설정 내용').parentElement
-    expect(panel.classList.contains('card-retro')).toBe(true)
-    expect(panel.classList.contains('surface-refined')).toBe(false)
-  })
-  it('refined 변형을 명시한 모달만 새 표면을 사용한다', () => {
-    render(<Dialog title="설정" variant="refined"><p>설정 내용</p></Dialog>)
-    const panel = screen.getByText('설정 내용').parentElement
-    expect(panel.classList.contains('surface-refined')).toBe(true)
-    expect(panel.classList.contains('card-retro')).toBe(false)
+  it('하단 배치와 본문 스타일을 각각 창과 본문에 적용한다', () => {
+    render(<Dialog title="설정" placement="bottom" bodyClassName="gap-4"><p>내용</p></Dialog>)
+    expect(screen.getByRole('dialog').classList.contains('px-dialog-bottom')).toBe(true)
+    expect(screen.getByText('내용').parentElement.matches('.px-dlg-body.gap-4')).toBe(true)
   })
   it('Esc(cancel)와 배경 클릭은 onClose, 패널 클릭은 무시', () => {
     const onClose = vi.fn()
@@ -78,10 +71,10 @@ describe('Dialog', () => {
     expect(innerClose).toHaveBeenCalledTimes(1)
     expect(outerClose).not.toHaveBeenCalled()
   })
-  it('pixel 변형은 ㉮ 창 제목 띠와 선택적 단일 닫기 버튼을 렌더링한다', async () => {
+  it('도트 창은 제목 띠와 선택적 단일 닫기 버튼을 렌더링한다', async () => {
     const onClose = vi.fn()
     const { rerender, baseElement } = render(
-      <Dialog onClose={onClose} title="태스크 추가" variant="pixel">
+      <Dialog onClose={onClose} title="태스크 추가">
         <label htmlFor="px-name">이름</label>
         <input id="px-name" />
       </Dialog>,
@@ -96,7 +89,7 @@ describe('Dialog', () => {
     expect(await axe(baseElement)).toHaveNoViolations()
 
     rerender(
-      <Dialog onClose={onClose} title="확인" variant="pixel" showClose={false}>
+      <Dialog onClose={onClose} title="확인" showClose={false}>
         <p>본문</p>
       </Dialog>,
     )

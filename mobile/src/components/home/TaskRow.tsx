@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   sticker: { width: 16, height: 16 },
   // 낱말 간격 4 + 가운뎃점 + 4 ≈ 시안 간격 10. 코인은 점 없이 10을 띄운다.
   meta: { height: HOME.rowMetaLine, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 11.5, lineHeight: 17 },
+  metaText: { fontSize: 12, lineHeight: 17 },
   word: { flexShrink: 1 },
   fixed: { flexShrink: 0 },
   coin: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 6, flexShrink: 0 },

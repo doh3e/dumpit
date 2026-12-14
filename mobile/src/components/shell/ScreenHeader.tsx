@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingBottom: 10,
     borderBottomWidth: 1.5, gap: 8,
   },
-  backButton: { minWidth: 48, minHeight: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  backButton: { minWidth: 48, minHeight: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   back: { fontSize: 22 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   title: { fontSize: 18, textAlign: 'center', flexShrink: 1 },

@@ -67,8 +67,3 @@ export const pomoDefaults = {
   light: { ring: '#E0D2B6', soft: '#F7EFDF' },
   dark: { ring: '#413966', soft: '#1F1B2E' },
 };
-
-/** 웹 .btn-retro/.card-retro의 오프셋 하드 섀도. RN 0.76+ boxShadow 사용. */
-export function retroShadow(size: 3 | 5, color: string): { boxShadow: string } {
-  return { boxShadow: `${size}px ${size}px 0px ${color}` };
-}

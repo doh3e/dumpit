@@ -148,6 +148,7 @@ describe('PixelButton', () => {
     const tree = render(<PixelButton label="저장" onPress={onPress} />);
     const btn = tree.root.findByProps({ accessibilityRole: 'button' });
     expect(touchExtent(btn).height).toBeGreaterThanOrEqual(48);
+    expect(touchExtent(btn).width).toBeGreaterThanOrEqual(48);
     expect(btn.props.hitSlop).toBeUndefined();
     expect(flat(bandOf(tree)).backgroundColor).toBe(colors.accentFill);
     expect(flat(tree.root.findByType(RN.Text))).toEqual(
@@ -156,6 +157,22 @@ describe('PixelButton', () => {
     act(() => btn.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
+  });
+
+  it.each([
+    ['secondary', colors.pxLine, colors.fg],
+    ['danger', colors.dangerText, colors.dangerText],
+  ])('%s 버튼은 누를 때 테두리만 바뀌고 글자와 바탕의 대비를 유지한다', (variant, line, ink) => {
+    const tree = render(<PixelButton {...{ [variant]: true }} label="조작" onPress={jest.fn()} />);
+    const btn = tree.root.findByProps({ accessibilityRole: 'button' });
+    expect(tree.root.findByType(PixelFrame).props.color).toBe(line);
+    const pressed = render(btn.props.children({ pressed: true }));
+    expect(pressed.root.findByType(PixelFrame).props.color).toBe(colors.fg);
+    for (const state of [tree, pressed]) {
+      expect(flat(bandOf(state)).backgroundColor).toBe(colors.card);
+      expect(flat(state.root.findByType(RN.Text)).color).toBe(ink);
+      act(() => state.unmount());
+    }
   });
 
   it('띠에 고정 height가 없어 글자 크기에 따라 자란다', () => {

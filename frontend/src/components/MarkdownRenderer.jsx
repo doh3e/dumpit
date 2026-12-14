@@ -11,7 +11,7 @@ function renderInline(raw) {
   let text = escapeHtml(raw)
   const code = []
   text = text.replace(/`([^`]+)`/g, (_, value) => {
-    code.push(`<code class="rounded bg-chip px-1 py-0.5 font-mono text-[0.9em]">${value}</code>`)
+    code.push(`<code class="bg-chip px-1 py-0.5 font-mono text-[0.9em]">${value}</code>`)
     return `@@CODE${code.length - 1}@@`
   })
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')

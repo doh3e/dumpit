@@ -14,7 +14,7 @@ import PixelDots from '../common/PixelDots';
 import { PixelIcon } from '../common/PixelIcon';
 import PixelMark from '../common/PixelMark';
 import { PixelSwitch } from '../common/PixelSwitch';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 
 function nextRunLabel(nextRunAt: string | null): string | null {
   const d = parseDate(nextRunAt);

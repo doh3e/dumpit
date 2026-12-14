@@ -31,7 +31,6 @@ export default function ConfirmDialog({
 
   return (
     <Dialog
-      variant="pixel"
       showClose={false}
       title={title}
       onClose={onCancel}

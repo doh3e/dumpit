@@ -51,7 +51,7 @@ const { SHELL } = require('../../../layout/homeMetrics');
 const { touchExtent } = require('../../../test/touch');
 const { default: PixelGlyph } = require('../../common/PixelGlyph');
 const { ConfirmDialogProvider } = require('../../common/ConfirmDialogProvider');
-const { ToastProvider, useToast } = require('../../retro/ToastProvider');
+const { ToastProvider, useToast } = require('../../common/ToastProvider');
 const { PomodoroStrip } = require('../PomodoroStrip');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -169,7 +169,7 @@ describe('하단 뽀모도로 줄', () => {
     expect(title.props.numberOfLines).toBe(1);
     expect(flat(title.props.style)).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 12.5, lineHeight: 19, color: colors.fg });
     expect(textOf(status)).toBe('집중 · 18:12 남음');
-    expect(flat(status.props.style)).toMatchObject({ fontFamily: fonts.chrome, fontSize: 11.5, lineHeight: 17, color: colors.accentText });
+    expect(flat(status.props.style)).toMatchObject({ fontFamily: fonts.chrome, fontSize: 12, lineHeight: 17, color: colors.accentText });
     for (const t of [title, status]) expect(flat(t.props.style).fontWeight).toBeUndefined();
 
     expect(body(tree).findByType(PixelGlyph).props).toMatchObject({ name: 'clock', size: 24 });

@@ -6,7 +6,7 @@ import PixelMark from './common/PixelMark'
 // 배경 클릭 판별은 이벤트 대상이 dialog 자신인지로 한다(::backdrop 클릭은 dialog가 target).
 export default function Dialog({
   onClose, title, children, className = '', bodyClassName = '', placement = 'center',
-  closeOnBackdrop = true, initialFocusRef, variant = 'retro', showClose = true,
+  closeOnBackdrop = true, initialFocusRef, showClose = true,
 }) {
   const ref = useRef(null)
   const downOnBackdrop = useRef(false)
@@ -41,32 +41,26 @@ export default function Dialog({
       onCancel={handleCancel}
       onMouseDown={handleMouseDown}
       onClick={handleClick}
-      className={['dialog-retro', placement === 'bottom' && 'dialog-retro-bottom'].filter(Boolean).join(' ')}
+      className={['px-dialog', placement === 'bottom' && 'px-dialog-bottom'].filter(Boolean).join(' ')}
     >
-      {variant === 'pixel' ? (
-        <div className={`px-dlg ${className}`.trim()}>
-          <div className="px-dlg-bar">
-            <h2 className="px-dlg-title">{title}</h2>
-            {showClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="닫기"
-                className="px-dlg-x"
-              >
-                <PixelMark name="close" size={12} />
-              </button>
-            )}
-          </div>
-          <div className={`px-dlg-body ${bodyClassName}`.trim()}>
-            {children}
-          </div>
+      <div className={`px-dlg ${className}`.trim()}>
+        <div className="px-dlg-bar">
+          <h2 className="px-dlg-title">{title}</h2>
+          {showClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="px-dlg-x"
+            >
+              <PixelMark name="close" size={12} />
+            </button>
+          )}
         </div>
-      ) : (
-        <div className={`${variant === 'refined' ? 'surface-refined' : 'card-retro'} ${className}`}>
+        <div className={`px-dlg-body ${bodyClassName}`.trim()}>
           {children}
         </div>
-      )}
+      </div>
     </dialog>,
     document.body,
   )

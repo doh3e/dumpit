@@ -21,7 +21,7 @@ jest.mock('../components/common/ConfirmDialogProvider', () => ({
 }));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (e, f) => f }));
 jest.mock('../a11y/announce', () => ({ announce: jest.fn() }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ error: jest.fn(), show: jest.fn() }) }));
+jest.mock('../components/common/ToastProvider', () => ({ useToast: () => ({ error: jest.fn(), show: jest.fn() }) }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), setParams: (...a) => mockSetParams(...a) },
   useFocusEffect: jest.fn(),
@@ -93,9 +93,15 @@ async function render() {
 }
 
 function button(tree, label) {
-  return tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label && typeof n.props.style === 'function');
+  return tree.root.findByProps({ accessibilityRole: 'button', accessibilityLabel: label });
 }
-const styleOf = (n) => StyleSheet.flatten(n.props.style({ pressed: false }));
+const { default: PixelFrame } = require('../components/common/PixelFrame');
+function bandColor(control) {
+  const frame = control.findByType(PixelFrame);
+  const fill = StyleSheet.flatten(frame.props.children.props.style).backgroundColor;
+  expect(frame.props.color).toBe(fill);
+  return fill;
+}
 const glyphNames = (tree) => tree.root.findAll((n) => n.type === 'Glyph').map((n) => n.props.name);
 const labelColor = (tree, label) => StyleSheet.flatten(
   tree.root.find((n) => n.type === Text && n.props.children === label).props.style,
@@ -124,16 +130,14 @@ beforeEach(() => {
 describe('뽀모도로 화면 색·아이콘', () => {
   it('스킨 없으면 집중 시작이 accentFill·onAccent, pomo.ocean이면 #2E7D8A·#F4FBF9', async () => {
     let tree = await render();
-    expect(styleOf(button(tree, '집중 시작')).backgroundColor).toBe(mockTheme.colors.accentFill);
+    expect(bandColor(button(tree, '집중 시작'))).toBe(mockTheme.colors.accentFill);
     expect(labelColor(tree, '집중 시작')).toBe(mockTheme.colors.onAccent);
     await act(async () => tree.unmount());
 
     setTheme({ POMODORO: 'pomo.ocean' });
     expect(mockTheme.pomo.focus).not.toBe(mockTheme.colors.accentFill);
     tree = await render();
-    const style = styleOf(button(tree, '집중 시작'));
-    expect(style.backgroundColor).toBe('#2E7D8A');
-    expect(style.borderColor).toBe('#2E7D8A');
+    expect(bandColor(button(tree, '집중 시작'))).toBe('#2E7D8A');
     expect(labelColor(tree, '집중 시작')).toBe('#F4FBF9');
     await act(async () => tree.unmount());
   });
@@ -144,7 +148,7 @@ describe('뽀모도로 화면 색·아이콘', () => {
     const tree = await render();
     expect(button(tree, '재개').props.accessibilityLabel).toBe('재개');
     expect(glyphNames(tree)).toEqual(['tomato', 'play']);
-    expect(styleOf(button(tree, '재개')).backgroundColor).toBe('#2E7D8A');
+    expect(bandColor(button(tree, '재개'))).toBe('#2E7D8A');
     expect(labelColor(tree, '재개')).toBe('#F4FBF9');
     expect(tree.root.findAll((n) => n.type === Text && String(n.props.children).includes('▶'))).toHaveLength(0);
     await act(async () => tree.unmount());

@@ -90,7 +90,7 @@ jest.mock('../query/routineHooks', () => ({
   useUserSettings: () => ({ data: { routineStartHour: 9, routineEndHour: 22, notificationsEnabled: true, notificationThresholds: [60], briefingEnabled: true } }),
   useSaveSettings: () => ({ mutate: (...args) => mockSaveSettings(...args), isPending: false }),
 }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow, error: mockToastError }) }));
+jest.mock('../components/common/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow, error: mockToastError }) }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn() },
   useFocusEffect: (effect) => effect(),
@@ -274,7 +274,7 @@ describe('일시 필드의 독립 조작과 취소', () => {
   });
 });
 
-describe('refined sheet의 제목·닫기·보조 조작', () => {
+describe('sheet의 제목·닫기·보조 조작', () => {
   it('태스크 추가 시트는 uncontrolled 제목 입력을 유지하고 닫기 확인 후 선택 상태를 초기화한다', async () => {
     const ref = React.createRef();
     const tree = await render(<AddTaskSheet ref={ref} />);
@@ -930,7 +930,7 @@ describe('활동·알림 묶음의 도트 시각 조작', () => {
 });
 
 describe('뽀모도로 일반 조작', () => {
-  it('실제 화면에서 태스크 선택과 집중 시작이 refined 48dp 조작으로 동작한다', async () => {
+  it('실제 화면에서 태스크 선택과 집중 시작이 48dp 조작으로 동작한다', async () => {
     const tree = await render(<PomodoroScreen />);
     const picker = control(tree, '집중할 태스크 고르기');
     const start = control(tree, '집중 시작');

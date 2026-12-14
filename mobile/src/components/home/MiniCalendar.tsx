@@ -10,7 +10,7 @@ import { useTheme } from '../../theme/useTheme';
 import { CalendarView, type ImportState } from '../calendar/CalendarView';
 import PixelButton from '../common/PixelButton';
 import PixelDots from '../common/PixelDots';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 
 const CALENDAR_PERMISSION_CODES = [
   'CALENDAR_PERMISSION_REQUIRED',

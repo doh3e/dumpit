@@ -21,7 +21,7 @@ jest.mock('../query/hooks', () => ({
   usePlanning: () => mockPlanningResult,
   useToggleTask: () => ({ mutate: mockMutate }),
 }));
-jest.mock('../components/retro/ToastProvider', () => ({
+jest.mock('../components/common/ToastProvider', () => ({
   useToast: () => ({ error: mockToastError }),
 }));
 jest.mock('expo-router', () => {

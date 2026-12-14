@@ -46,7 +46,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('../../../api/tasks', () => ({ createTask: (...args) => mockCreateTask(...args) }));
 jest.mock('../../../api/calendar', () => ({ fetchCalendarEvents: (...args) => mockFetchEvents(...args) }));
-jest.mock('../../retro/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow, error: mockToastError }) }));
+jest.mock('../../common/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow, error: mockToastError }) }));
 jest.mock('../../../a11y/announce', () => ({ announce: (...args) => mockAnnounce(...args) }));
 jest.mock('../../../hooks/useMinuteClock', () => ({ useMinuteClock: () => mockNow }));
 
@@ -184,7 +184,7 @@ describe('CalendarView', () => {
     const weekdays = byTestId(tree.root, 'cal-weekdays');
     expect(texts(weekdays)).toEqual(['일', '월', '화', '수', '목', '금', '토']);
     const weekdayText = weekdays.findAllByType(Text)[0];
-    expect(flat(weekdayText)).toMatchObject({ fontFamily: mockTheme.fonts.display, fontSize: 11.5, lineHeight: 17, color: mockTheme.colors.sub });
+    expect(flat(weekdayText)).toMatchObject({ fontFamily: mockTheme.fonts.display, fontSize: 12, lineHeight: 17, color: mockTheme.colors.sub });
     expect(flat(weekdays).marginBottom).toBe(4);
 
     const blanks = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'cal-blank');

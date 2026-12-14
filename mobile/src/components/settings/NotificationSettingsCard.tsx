@@ -7,7 +7,7 @@ import PixelButton from '../common/PixelButton';
 import { PixelCheckbox } from '../common/PixelCheckbox';
 import PixelDots from '../common/PixelDots';
 import { PixelSwitch } from '../common/PixelSwitch';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 import { NOTIFICATION_THRESHOLDS, toggleThreshold } from './notificationOptions';
 
 /** 알림 설정 묶음(settings_v2) — 점선 행, 도트 스위치(fg 채움), 3×2 도트 체크박스, 로딩/실패/꺼짐 상태 */

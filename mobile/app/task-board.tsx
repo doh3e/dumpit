@@ -4,8 +4,7 @@ import { Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'reac
 import { getApiErrorMessage } from '../src/api/client';
 import type { PlanningSections, TaskResponse, TaskStatus } from '../src/api/types';
 import { TaskRow } from '../src/components/home/TaskRow';
-import { RetroBadge } from '../src/components/retro/RetroBadge';
-import { useToast } from '../src/components/retro/ToastProvider';
+import { useToast } from '../src/components/common/ToastProvider';
 import { TaskDetailSheet, type TaskDetailSheetHandle } from '../src/components/task/TaskDetailSheet';
 import { usePlanning, useToggleTask } from '../src/query/hooks';
 import { useContentFrame } from '../src/layout/useContentFrame';
@@ -135,7 +134,9 @@ export default function TaskBoardScreen() {
             <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
               {section.title}
             </Text>
-            <RetroBadge text={String(section.data.length)} tone={section.data.length > 0 ? 'soft' : 'sub'} />
+            <Text style={[styles.sectionCount, { fontFamily: fonts.chrome, color: section.data.length ? colors.accentText : colors.sub }]}>
+              {section.data.length}
+            </Text>
           </View>
         )}
         renderSectionFooter={({ section }) =>
@@ -169,7 +170,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16,
   },
-  back: { minWidth: 48, minHeight: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  back: { minWidth: 48, minHeight: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 20 },
   title: { fontSize: 17, flex: 1, minWidth: 0 },
   sort: { gap: 4, paddingHorizontal: 16 },
@@ -182,14 +183,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    borderRadius: 8,
+    borderRadius: 0,
   },
   sortLabel: { fontSize: 12 },
   sortMarker: { width: 18, height: 2 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 4 },
   sectionTitle: { fontSize: 14 },
+  sectionCount: { fontSize: 12 },
   emptyBox: {
-    borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 8,
+    borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 0,
     paddingVertical: 14, alignItems: 'center',
   },
   emptyText: { fontSize: 12 },

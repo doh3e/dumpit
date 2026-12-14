@@ -51,7 +51,7 @@ jest.mock('../components/common/ConfirmDialogProvider', () => ({
   ConfirmDialogProvider: ({ children }) => children,
   useConfirm: () => jest.fn().mockResolvedValue(true),
 }));
-jest.mock('../components/retro/ToastProvider', () => ({ ToastProvider: ({ children }) => children }));
+jest.mock('../components/common/ToastProvider', () => ({ ToastProvider: ({ children }) => children }));
 jest.mock('../components/shell/AppBackground', () => ({
   AppBackground: () => {
     const { useQuery, useQueryClient } = require('@tanstack/react-query');

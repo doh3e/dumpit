@@ -75,7 +75,6 @@ const { readResultDraft, writeResultDraft } = require('../brainDump/resultDraft'
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { DUMP_SCREEN, SHELL } = require('../layout/homeMetrics');
-const { RetroBadge } = require('../components/retro/RetroBadge');
 const { default: SegmentBar } = require('../components/common/SegmentBar');
 const { default: PixelGlyph } = require('../components/common/PixelGlyph');
 const { default: FloatingPlanet, PLANET_STAGE, planetStage } = require('../components/brainDump/FloatingPlanet');
@@ -226,7 +225,6 @@ describe('머리줄', () => {
     expect(flat(header).height).toBe(SHELL.stackHeader);
     expect(texts(header)).toEqual(['←', '브레인덤프']);
     expect(texts(tree.root).some((value) => value.includes('브레인 덤프'))).toBe(false);
-    expect(tree.root.findAllByType(RetroBadge)).toHaveLength(0);
 
     const title = textNode(header, '브레인덤프');
     expect(flat(title)).toEqual(expect.objectContaining({

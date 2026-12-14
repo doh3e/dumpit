@@ -23,7 +23,6 @@ export default function NoticeModal({ notice, onClose }) {
     <Dialog
       onClose={onClose}
       title="공지사항"
-      variant="pixel"
       showClose={false}
       className="w-full max-w-lg"
     >

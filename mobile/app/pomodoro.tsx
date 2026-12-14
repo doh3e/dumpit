@@ -9,9 +9,9 @@ import { announce } from '../src/a11y/announce';
 import { PomodoroSettingsSheet } from '../src/components/pomodoro/PomodoroSettingsSheet';
 import { TaskPickerSheet, type PickedTask } from '../src/components/pomodoro/TaskPickerSheet';
 import { TimerRing } from '../src/components/pomodoro/TimerRing';
-import { RetroButton } from '../src/components/retro/RetroButton';
-import { RetroCard } from '../src/components/retro/RetroCard';
-import { useToast } from '../src/components/retro/ToastProvider';
+import PixelButton from '../src/components/common/PixelButton';
+import PixelFrame from '../src/components/common/PixelFrame';
+import { useToast } from '../src/components/common/ToastProvider';
 import { useConfirm } from '../src/components/common/ConfirmDialogProvider';
 import PixelGlyph from '../src/components/common/PixelGlyph';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
@@ -170,37 +170,35 @@ export default function PomodoroScreen() {
             </Text>
 
             {derived.phase === 'DONE' ? (
-              <RetroCard appearance="refined" style={styles.doneCard}>
+              <PixelFrame color={colors.pxLine} style={[styles.doneCard, { backgroundColor: colors.card }]}>
                 <View style={styles.iconLine}>
                   <PixelGlyph name="party" size={24} />
                   <Text style={[styles.doneText, { color: colors.fg, fontFamily: fonts.display }]}>
                     모든 세트를 마쳤어요. 정산이 안 됐다면 네트워크 연결 후 다시 열어주세요.
                   </Text>
                 </View>
-                <RetroButton appearance="refined" label="타이머 정리" onPress={() => { void resetPomodoro(toast); }} />
-              </RetroCard>
+                <PixelButton block label="타이머 정리" onPress={() => { void resetPomodoro(toast); }} />
+              </PixelFrame>
             ) : (
               <View style={styles.controls}>
                 {session.pausedAt != null ? (
-                  <RetroButton
-                    appearance="refined"
-                    variant="pomo"
+                  <PixelButton
+                    pomo
                     label="재개"
                     icon={<PixelGlyph name="play" size={24} tone="mono" color={pomo.onFocus} />}
                     onPress={() => resumeSession()}
                     style={styles.controlBtn}
                   />
                 ) : (
-                  <RetroButton
-                    appearance="refined"
+                  <PixelButton
                     label="일시정지"
-                    variant="ghost"
+                    secondary
                     icon={<PixelGlyph name="pause" size={24} tone="mono" color={colors.fg} />}
                     onPress={() => pauseSession()}
                     style={styles.controlBtn}
                   />
                 )}
-                <RetroButton appearance="refined" label="리셋" variant="danger" size="sm" onPress={onReset} />
+                <PixelButton label="리셋" danger onPress={onReset} />
               </View>
             )}
           </>
@@ -223,8 +221,8 @@ export default function PomodoroScreen() {
             <Text style={[styles.summary, { color: colors.sub, fontFamily: fonts.chrome }]}>
               집중 {settings.focusMin}분 · 휴식 {settings.breakMin}분 · {settings.setsTarget === 0 ? '∞' : settings.setsTarget}세트
             </Text>
-            <RetroButton appearance="refined" label="집중 시작" variant="pomo" onPress={onStart} busy={starting} style={styles.startBtn} />
-            <RetroButton appearance="refined" label="타이머 설정" variant="ghost" size="sm" onPress={() => settingsSheet.current?.present()} />
+            <PixelButton block label="집중 시작" pomo onPress={onStart} busy={starting} style={styles.startBtn} />
+            <PixelButton block label="타이머 설정" secondary onPress={() => settingsSheet.current?.present()} />
           </>
         )}
       </ScrollView>
@@ -245,11 +243,11 @@ const styles = StyleSheet.create({
   iconLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   taskLine: { fontSize: 14, textAlign: 'center', flexShrink: 1 },
   setLine: { fontSize: 12, textAlign: 'center' },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 },
+  controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 },
   controlBtn: { minWidth: 160 },
-  doneCard: { gap: 12, marginTop: 8 },
+  doneCard: { padding: 16, gap: 12, marginTop: 8 },
   doneText: { fontSize: 14, lineHeight: 22, flexShrink: 1 },
-  taskPickBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 },
+  taskPickBtn: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 },
   taskPickText: { fontSize: 14, flexShrink: 1 },
   summary: { fontSize: 12, textAlign: 'center' },
   startBtn: { marginTop: 4 },

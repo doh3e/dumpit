@@ -34,6 +34,7 @@ function createState() {
     planning: { tasks: [], focusRecommendations: [] },
     calendarEvents: [],
     ideas: [],
+    routines: [],
     dumps: new Map(),
     dumpByRequestId: new Map(),
     requests: [],
@@ -204,6 +205,9 @@ async function handleApi(route, state) {
   if (url.pathname === '/api/calendar/events' && request.method() === 'GET') {
     return fulfillJson(route, 200, state.calendarEvents)
   }
+  if (url.pathname === '/api/routines' && request.method() === 'GET') {
+    return fulfillJson(route, 200, state.routines)
+  }
   if (url.pathname === '/api/ideas' && request.method() === 'GET') {
     return fulfillJson(route, 200, state.ideas)
   }
@@ -324,5 +328,24 @@ export const test = base.extend({
     expect(state.externalRequests, 'origin 밖 네트워크 요청').toEqual([])
   }, { auto: true }],
 })
+
+export async function expectReadablePage(page) {
+  await page.evaluate(() => document.fonts.ready)
+  const { overflow, small } = await page.evaluate(() => {
+    const root = document.documentElement
+    const small = []
+    for (const el of document.body.querySelectorAll('*')) {
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const fontSize = parseFloat(getComputedStyle(el).fontSize)
+      if (fontSize >= 12) continue
+      const text = Array.from(el.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+      const label = text?.textContent || el.placeholder || el.value
+      if (label) small.push([String(label).slice(0, 40), fontSize])
+    }
+    return { overflow: root.scrollWidth - root.clientWidth, small }
+  })
+  expect(overflow, '가로 넘침').toBeLessThanOrEqual(0)
+  expect(small, '12px 미만 글자').toEqual([])
+}
 
 export { expect }

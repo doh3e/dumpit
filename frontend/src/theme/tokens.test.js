@@ -295,25 +295,18 @@ describe('실제 cascade 기반 버튼·마감 대비', () => {
   })
 
   it('중립 버튼 resting/hover/active/focus 글자가 기본·스킨 표면에서 4.5:1 이상', () => {
-    const hover = declarationsFor(
-      '.btn-refined:not(.btn-refined-primary):not(.btn-refined-danger):not(.btn-refined-selected):not(:disabled):hover',
-    )
-    const active = declarationsFor(
-      '.btn-refined:not(.btn-refined-primary):not(.btn-refined-danger):not(.btn-refined-selected):not(:disabled):active',
-    )
-    const interactiveForeground = hover.color === 'var(--fg)' && active.color === 'var(--fg)'
-      ? 'fg'
-      : 'sub'
+    expect(declarationsFor('.px-btn-sec')).toMatchObject({ color: 'var(--fg)', background: 'var(--card)' })
+    expect(declarationsFor('.px-btn-sec:hover:not(:disabled)')).toMatchObject({ background: 'var(--chip)' })
 
     for (const background of BACKGROUNDS) {
       for (const theme of THEMES) {
         for (const contrast of CONTRASTS) {
           const { resolve } = resolvePalette({ background, theme, contrast })
           const context = `${background}/${theme}/${contrast}`
-          expectText(resolve('sub'), resolve('card'), 4.5, `${context} resting`)
-          expectText(resolve(interactiveForeground), resolve('chip'), 4.5, `${context} hover`)
-          expectText(resolve(interactiveForeground), resolve('chip'), 4.5, `${context} active`)
-          expectText(resolve('sub'), resolve('card'), 4.5, `${context} focus`)
+          expectText(resolve('fg'), resolve('card'), 4.5, `${context} resting`)
+          expectText(resolve('fg'), resolve('chip'), 4.5, `${context} hover`)
+          expectText(resolve('fg'), resolve('chip'), 4.5, `${context} active`)
+          expectText(resolve('fg'), resolve('card'), 4.5, `${context} focus`)
         }
       }
     }

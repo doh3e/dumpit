@@ -17,15 +17,15 @@ export function MarkdownView({ children }: { children: string }) {
         ordered_list: { marginVertical: 4 },
         code_inline: {
           backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.chrome,
-          paddingHorizontal: 4, borderRadius: 4, fontSize: 13,
+          paddingHorizontal: 4, borderRadius: 0, fontSize: 13,
         },
         code_block: {
           backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.chrome,
-          padding: 10, borderRadius: 8, fontSize: 12, borderWidth: 1, borderColor: colors.line,
+          padding: 10, borderRadius: 0, fontSize: 12, borderWidth: 1, borderColor: colors.line,
         },
         fence: {
           backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.chrome,
-          padding: 10, borderRadius: 8, fontSize: 12, borderWidth: 1, borderColor: colors.line,
+          padding: 10, borderRadius: 0, fontSize: 12, borderWidth: 1, borderColor: colors.line,
         },
         blockquote: {
           backgroundColor: colors.chip, borderLeftWidth: 3, borderLeftColor: colors.line,

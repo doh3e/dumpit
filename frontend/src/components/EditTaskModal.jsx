@@ -260,7 +260,6 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
   return (
     <>
       <Dialog
-        variant="pixel"
         onClose={guard.requestClose}
         title="태스크 수정"
         className="w-full max-w-md"

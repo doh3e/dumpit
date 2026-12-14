@@ -26,7 +26,7 @@ jest.mock('../auth/AuthContext', () => ({
   useAuth: () => mockAuthState,
 }));
 jest.mock('../widget/mirror', () => ({ mirrorTheme: jest.fn(async () => {}) }));
-jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => mockToast }));
+jest.mock('../components/common/ToastProvider', () => ({ useToast: () => mockToast }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));

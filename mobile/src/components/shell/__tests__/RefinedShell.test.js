@@ -42,7 +42,7 @@ const { touchExtent } = require('../../../test/touch');
 const { default: PixelGlyph, crispDp } = require('../../common/PixelGlyph');
 const { default: PixelFrame } = require('../../common/PixelFrame');
 const { ScreenHeader } = require('../ScreenHeader');
-const { RetroTabBar } = require('../RetroTabBar');
+const { PixelTabBar } = require('../PixelTabBar');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,7 +66,7 @@ function tabState(index = 0) {
 
 function tabBarElement({ fabOpen = false, index = 0, fabRef } = {}) {
   return (
-    <RetroTabBar
+    <PixelTabBar
       state={tabState(index)}
       navigation={{ emit: mockEmit, navigate: mockNavigate }}
       onFabPress={mockFabPress}
@@ -164,7 +164,7 @@ describe('하단 탐색', () => {
       expect(glyph.props.accessibilityLabel).toBeUndefined();
       const text = tab.findByType(Text);
       expect(text.props.children).toBe(label);
-      expect(flat(text.props.style)).toMatchObject({ fontFamily: fonts.chrome, fontSize: 10, lineHeight: 13, color });
+      expect(flat(text.props.style)).toMatchObject({ fontFamily: fonts.chrome, fontSize: 12, lineHeight: 13, color });
       expect(flat(text.props.style).fontWeight).toBeUndefined();
       expect(styleOf(tab)).toMatchObject({ alignItems: 'center', justifyContent: 'center', gap: 2 });
 
@@ -313,7 +313,7 @@ describe('하단 탐색', () => {
   });
 });
 
-describe('공통 refined 탐색', () => {
+describe('공통 탐색', () => {
   it('창 크기 변경에도 같은 헤더에서 읽기 폭과 뒤로 탐색을 유지한다', async () => {
     mockInsets = { top: 12, right: 0, bottom: 10, left: 0 };
     const header = () => <ScreenHeader title="긴 제목을 가진 일반 화면" />;

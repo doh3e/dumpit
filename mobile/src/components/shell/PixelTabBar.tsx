@@ -41,7 +41,7 @@ type Props = TabBarProps & {
 };
 
 /** 4탭 + 가운데 ＋. 탭 순서: 홈 · 루틴 · ＋ · 아이디어 · MY (2:2 대칭) */
-export function RetroTabBar({ state, navigation, onFabPress, fabOpen, fabRef }: Props) {
+export function PixelTabBar({ state, navigation, onFabPress, fabOpen, fabRef }: Props) {
   const { colors, fonts, chromeDeco } = useTheme();
   const insets = useSafeAreaInsets();
   const contentFrameStyle = useContentFrame(4);
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: LINE },
   cell: { flex: 1, height: ROW, alignItems: 'center', justifyContent: 'center' },
   tab: { gap: 2 },
-  label: { fontSize: 10, lineHeight: 13 },
+  label: { fontSize: 12, lineHeight: 13 },
   // 시안 .fab margin-top:-14 — 가운데 정렬과 합쳐 상자 위가 탭바 위 선에 걸친다
   fab: { width: 44, height: 44, marginTop: -14, alignItems: 'center', justifyContent: 'center' },
 });

@@ -72,7 +72,7 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
   }
 
   return (
-    <Dialog variant="pixel" onClose={onClose} title="태스크 쪼개기" className="w-full max-w-lg">
+    <Dialog onClose={onClose} title="태스크 쪼개기" className="w-full max-w-lg">
       <div className="space-y-4">
         <p className="text-xs font-semibold text-sub truncate">
           원본: {task.title}

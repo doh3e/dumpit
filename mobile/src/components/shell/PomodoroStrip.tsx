@@ -9,7 +9,7 @@ import { useResetConfirm } from '../../pomodoro/useResetConfirm';
 import { usePomodoroClock } from '../../pomodoro/useSessionClock';
 import { useTheme } from '../../theme/useTheme';
 import PixelGlyph from '../common/PixelGlyph';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 
 const BAR = 3;
 const ROW = SHELL.strip - BAR;
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, height: ROW, flexDirection: 'row', alignItems: 'center', gap: 6 },
   text: { flex: 1 },
   title: { fontSize: 12.5, lineHeight: TITLE_LINE },
-  status: { fontSize: 11.5, lineHeight: STATUS_LINE },
+  status: { fontSize: 12, lineHeight: STATUS_LINE },
   // 44 가로는 시안 간격이 두 버튼을 나란히 강제해 허용된 예외(판정 3). 높이는 줄 전체 48
   button: { width: 44, height: ROW, alignItems: 'center', justifyContent: 'center' },
 });

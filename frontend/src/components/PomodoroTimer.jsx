@@ -453,7 +453,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="whitespace-nowrap font-galmuri text-[.8125rem] font-bold text-dark">뽀모도로</span>
         <span className="ml-auto flex items-center gap-1">
-          <span className="whitespace-nowrap font-dungeon text-[.6875rem] text-primary">{modeLabel}</span>
+          <span className="whitespace-nowrap font-dungeon text-xs text-primary">{modeLabel}</span>
           {isDesktop && (
             <button
               type="button"
@@ -470,7 +470,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
 
       <div className={`relative m-[2px] flex items-center justify-between gap-1 py-[6px] pr-[4px] pl-[8px] bg-card px-frame [--px-c:var(--line)] has-[:focus-visible]:[outline:var(--focus-w)_solid_var(--accent-text)] has-[:focus-visible]:[outline-offset:2px] ${hasTasks ? 'hover:[--px-c:var(--px-line)]' : ''}`}>
         <span aria-hidden="true" className="flex min-w-0 flex-col gap-px">
-          <span className="text-[.65625rem] text-sub">집중할 일</span>
+          <span className="text-xs text-sub">집중할 일</span>
           <span className={`font-galmuri text-[.8125rem] font-bold leading-[1.35] px-clamp2 ${selectedTask ? 'text-dark' : 'text-sub'}`}>
             {selectedTask?.title ?? emptyTaskLabel}
           </span>
@@ -507,7 +507,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
             style={{ left: fillPct, background: lineColor }}
           />
         </span>
-        <span className={`flex justify-between font-dungeon text-[.6875rem] text-sub ${blinking ? 'px-blink' : ''}`}>
+        <span className={`flex justify-between font-dungeon text-xs text-sub ${blinking ? 'px-blink' : ''}`}>
           <span data-testid="pomodoro-elapsed">{mmss(elapsedSec)}</span>
           <span>{mmss(total)}</span>
         </span>
@@ -555,7 +555,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
       {showSettings && (
         <div className="m-[2px] px-frame bg-card p-2 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={focusMinId} className="text-[0.625rem] font-bold text-sub">집중 (분)</label>
+            <label htmlFor={focusMinId} className="text-xs font-bold text-sub">집중 (분)</label>
             <input
               id={focusMinId}
               type="number"
@@ -567,7 +567,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
             />
           </div>
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={breakMinId} className="text-[0.625rem] font-bold text-sub">휴식 (분)</label>
+            <label htmlFor={breakMinId} className="text-xs font-bold text-sub">휴식 (분)</label>
             <input
               id={breakMinId}
               type="number"
@@ -579,7 +579,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
             />
           </div>
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor={setsTargetId} className="text-[0.625rem] font-bold text-sub">반복 세트</label>
+            <label htmlFor={setsTargetId} className="text-xs font-bold text-sub">반복 세트</label>
             <select
               id={setsTargetId}
               value={setsTarget}
@@ -596,7 +596,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
           {setsTarget !== 1 && (
             <>
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor={longBreakMinId} className="text-[0.625rem] font-bold text-sub">긴 휴식 (분)</label>
+                <label htmlFor={longBreakMinId} className="text-xs font-bold text-sub">긴 휴식 (분)</label>
                 <input
                   id={longBreakMinId}
                   type="number"
@@ -608,7 +608,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor={longBreakEveryId} className="text-[0.625rem] font-bold text-sub">긴 휴식 주기 (세트)</label>
+                <label htmlFor={longBreakEveryId} className="text-xs font-bold text-sub">긴 휴식 주기 (세트)</label>
                 <input
                   id={longBreakEveryId}
                   type="number"
@@ -638,7 +638,7 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
       )}
 
       {(setsDone != null || showCoin || completedCount > 0) && (
-        <div className="flex flex-col gap-[2px] font-dungeon text-[.6875rem]">
+        <div className="flex flex-col gap-[2px] font-dungeon text-xs">
           {setsDone != null && <p className="text-primary">{setsDone}세트 완료</p>}
           {showCoin && <p className="text-primary">+{coinToast} C 획득</p>}
           {completedCount > 0 && <p className="text-sub">오늘 집중 {completedCount}번</p>}

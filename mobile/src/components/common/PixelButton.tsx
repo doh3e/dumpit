@@ -18,6 +18,7 @@ type Props = {
   secondary?: boolean;
   /** 시안 .pxb.dgr: 카드 바탕 + 위험색 계단 테두리 + 위험색 글자 */
   danger?: boolean;
+  pomo?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -25,12 +26,12 @@ const LINE = 16;
 const PAD_V = 8;
 const BAND_MIN = LINE + PAD_V * 2;
 
-export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block, icon, secondary, danger, style }: Props) {
-  const { colors, fonts } = useTheme();
+export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block, icon, secondary, danger, pomo, style }: Props) {
+  const { colors, fonts, pomo: timer } = useTheme();
   const inactive = disabled || busy;
-  const fill = danger || secondary ? colors.card : colors.accentFill;
-  const ink = danger ? colors.dangerText : secondary ? colors.fg : colors.onAccent;
-  const frameColor = danger ? colors.dangerText : secondary ? colors.pxLine : colors.accentFill;
+  const fill = danger || secondary ? colors.card : pomo ? timer.focus : colors.accentFill;
+  const ink = danger ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent;
+  const frameColor = danger ? colors.dangerText : secondary ? colors.pxLine : fill;
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,25 +40,27 @@ export default function PixelButton({ label, onPress, disabled, busy, accessibil
       onPress={inactive ? undefined : onPress}
       style={[styles.target, block && styles.block, style]}
     >
-      <PixelFrame color={frameColor} style={{ opacity: disabled ? 0.5 : 1 }}>
-        <View style={[styles.band, icon ? styles.withIcon : null, { backgroundColor: fill }]}>
-          {busy ? (
-            <ActivityIndicator color={ink} />
-          ) : (
-            <>
-              <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: ink }}>{label}</Text>
-              {icon}
-            </>
-          )}
-        </View>
-      </PixelFrame>
+      {({ pressed }) => (
+        <PixelFrame color={pressed && !inactive ? colors.fg : frameColor} style={{ opacity: disabled ? 0.5 : 1 }}>
+          <View style={[styles.band, icon ? styles.withIcon : null, { backgroundColor: fill }]}>
+            {busy ? (
+              <ActivityIndicator color={ink} />
+            ) : (
+              <>
+                <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: ink }}>{label}</Text>
+                {icon}
+              </>
+            )}
+          </View>
+        </PixelFrame>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   // 터치 영역은 자기 박스가 48dp여야 한다(hitSlop은 부모 밖에서 안 먹는다). 띠는 글자 크기에 따라 자란다.
-  target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, justifyContent: 'center' },
+  target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center' },
   block: { alignSelf: 'stretch' },
   band: { minHeight: BAND_MIN, paddingVertical: PAD_V, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   withIcon: { flexDirection: 'row', gap: 6 },

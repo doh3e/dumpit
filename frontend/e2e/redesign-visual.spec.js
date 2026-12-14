@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { test, expect } from './fixtures'
+import { test, expect, expectReadablePage } from './fixtures'
 
 // 체험판(sandboxData)의 오늘·내일·언젠가와 같은 할 일이다. 시계는 체험판 demoNow(15:12)에 맞춘다
 const NOW = new Date('2026-12-08T15:12:00+09:00')
@@ -60,7 +60,7 @@ async function expectNoHorizontalOverflow(page) {
 }
 
 async function capture(page, testInfo, name) {
-  await page.evaluate(() => document.fonts.ready)
+  await expectReadablePage(page)
   await page.screenshot({
     path: path.join(testInfo.project.outputDir, 'redesign', `${name}.png`),
     fullPage: true,
@@ -178,7 +178,7 @@ for (const mode of MODES) {
       app.allowConsole('error', /status of 401/, 2, /\/api\/auth\/me$/)
       await page.setViewportSize({ width: 1280, height: 900 })
       await openAt(page, '/', mode)
-      await expect(page.getByRole('heading', { level: 1, name: '생각을 쏟아내면, AI가 정리해드려요' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: '머릿속 일을 적으면, 할 일로 정리해 줘요' })).toBeVisible()
       await expect(page.getByRole('button', { name: '1단계 쏟아내기' })).toHaveAttribute('aria-pressed', 'true')
       await expectNoHorizontalOverflow(page)
       await capture(page, testInfo, `landing-1280-${mode.name}`)
@@ -191,5 +191,81 @@ for (const mode of MODES) {
       await expectNoHorizontalOverflow(page)
       await capture(page, testInfo, `landing-sandbox3-1280-${mode.name}`)
     })
+  })
+}
+
+const SCREENS = [
+  ['/routines', '아침 스트레칭'],
+  ['/ideas', '동아리 홍보 아이디어'],
+  ['/settings', '마감 임박 알림'],
+  ['/shop', '캔디 배경'],
+  ['/mypage', '첫 할 일 완료'],
+  ['/mypage/stats', '완료한 할 일'],
+  ['/notices', '달력 업데이트'],
+  ['/help', '화면 둘러보기 다시 보기'],
+  ['/admin', '달력 중복 문의'],
+  ['/terms', '서비스 이용약관'],
+]
+
+const responses = {
+  '/api/shop/catalog': {
+    coinBalance: 30,
+    items: [{ code: 'bg.candy', name: '캔디 배경', type: 'THEME', slot: 'BACKGROUND', tier: 'COLOR', price: 90, owned: true, equipped: false }],
+  },
+  '/api/me/profile': { nickname: '계피', email: 'a@example.test', bio: '아침형 인간이 되는 중.' },
+  '/api/tasks/overdue': [],
+  '/api/me/achievements': {
+    achievedCount: 1, totalCount: 12, newlyAchieved: [],
+    items: [
+      { code: 'task.first', title: '첫 할 일 완료', icon: 'sprout', current: 1, target: 1, achieved: true, achievedAt: '2026-12-02T09:00:00', rewardItemName: '새싹 배지', rewardSlot: 'STICKER', rewardItemCode: 'sticker.ach.sprout' },
+      { code: 'streak.30', title: '30일 연속 완료', icon: 'calendar', current: 12, target: 30, achieved: false, rewardItemName: '혜성 행성', rewardSlot: 'PLANET', rewardItemCode: 'planet.ach.comet' },
+    ],
+  },
+  '/api/me/stats': {
+    totalDone: 142, pomodoroTotalSessions: 7, pomodoroTotalMinutes: 185, streak: 12,
+    coinBalance: 30, brainDumpCount: 34, ideaCount: 27, categoryBreakdown: { WORK: 80, STUDY: 62 },
+    heatmap: { '2026-12-01': 1, '2026-12-02': 3 },
+  },
+  '/api/me/routine-stats': {
+    totalCompleted: 12, periodSuccessRate: 0.75,
+    routines: [{ routineId: 1, name: '아침 스트레칭', category: 'HEALTH', enabled: true, succeeded: 12, counted: 16, successRate: 0.75 }],
+  },
+  '/api/notices': {
+    pinned: [{ noticeId: 1, title: '달력 업데이트', content: '## 달력\n일정을 눌러서 확인해 보세요.', pinned: true, publishAt: '2026-12-02T10:00:00' }],
+    notices: [], totalPages: 1,
+  },
+  '/api/admin/inquiries': [{ inquiryId: 1, subject: '달력 중복 문의', message: '일정이 두 번 보여요.', userEmail: 'a@example.test', status: 'PENDING', createdAt: '2026-12-03T10:00:00' }],
+  '/api/admin/users': [],
+  '/api/admin/notices': [],
+  '/api/admin/stats/today': { joinedUsers: 2, createdTasks: 34, createdRoutines: 3, brainDumps: 10, aiUsageLogs: 8, aiUsed: 40 },
+}
+
+for (const mode of MODES) {
+  test('주요 화면의 가로 넘침과 최소 글자 크기 ' + mode.name, async ({ page, app }, testInfo) => {
+    test.setTimeout(90_000)
+    app.state.user.isAdmin = true
+    app.state.routines = [{
+      routineId: 1, name: '아침 스트레칭', enabled: true, repeatType: 'WEEKLY', daysOfWeek: [1],
+      routineStartTime: '06:30:00', routineEndTime: '07:00:00', startDate: '2026-12-01',
+      nextRunAt: '2026-12-14T06:30:00', category: 'HEALTH',
+    }]
+    app.setIdeas([{ ideaId: 1, title: '동아리 홍보 아이디어', content: '포스터 문구 모으기', category: 'HOBBY', updatedAt: '2026-12-03T10:00:00' }])
+    await page.route('http://127.0.0.1:5184/api/**', (route) => {
+      const data = responses[new URL(route.request().url()).pathname]
+      return data ? route.fulfill({ json: data }) : route.fallback()
+    })
+
+    for (const [url, ready] of SCREENS) {
+      await test.step(url, async () => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        if (url === SCREENS[0][0]) await openAt(page, url, mode)
+        else await page.goto(url)
+        await expect(page.getByRole('main').getByText(ready, { exact: true }).first()).toBeVisible()
+        for (const width of [1280, 360, 320]) {
+          await page.setViewportSize({ width, height: 900 })
+          await capture(page, testInfo, [url.slice(1).replace('/', '-'), width, mode.name].join('-'))
+        }
+      })
+    }
   })
 }

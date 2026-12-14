@@ -15,7 +15,7 @@ import PixelDots from '../src/components/common/PixelDots';
 import { PixelSheet } from '../src/components/common/PixelSheet';
 import TabStrip from '../src/components/common/TabStrip';
 import { CelebrationOverlay } from '../src/components/fx/CelebrationOverlay';
-import { useToast } from '../src/components/retro/ToastProvider';
+import { useToast } from '../src/components/common/ToastProvider';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { ShopItemBigPreview, ShopItemThumb } from '../src/components/shop/ShopPreview';
 import { useReduceMotion } from '../src/hooks/useAccessibilityFlag';

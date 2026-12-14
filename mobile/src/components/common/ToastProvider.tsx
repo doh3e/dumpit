@@ -6,8 +6,8 @@ import { announce } from '../../a11y/announce';
 import { SHELL } from '../../layout/homeMetrics';
 import { usePomodoroStripVisible } from '../../pomodoro/useSessionClock';
 import { useTheme } from '../../theme/useTheme';
-import PixelFrame from '../common/PixelFrame';
-import { MIN_TOUCH_TIGHT } from '../common/hit';
+import PixelFrame from './PixelFrame';
+import { MIN_TOUCH_TIGHT } from './hit';
 
 type ToastState = { id: number; message: string; sticky: boolean } | null;
 type ShowOptions = { sticky?: boolean };

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Dialog from '../components/Dialog'
 import api from '../services/api'
 import { applySkins, clearSkins } from '../shop/applySkins.js'
 import { clearDraft, pruneExpiredDrafts } from '../services/brainDumpDraft'
@@ -12,6 +13,7 @@ const INACTIVE_LOGOUT_MS = 60 * 60 * 1000
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [draftCleanupFailed, setDraftCleanupFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const mountedRef = useRef(true)
   const requestGenerationRef = useRef(0)
@@ -141,7 +143,10 @@ export function AuthProvider({ children }) {
     return fetchUser()
   }
 
+  const goHome = () => { window.location.href = '/' }
+
   const logout = async () => {
+    let failed = false
     const accountKey = activeAccountRef.current
     requestGenerationRef.current += 1
     try {
@@ -154,7 +159,6 @@ export function AuthProvider({ children }) {
       resetUserSettings()
       if (accountKey) {
         // 하나가 실패해도 나머지는 지운다
-        let failed = false
         for (const clear of [clearPendingDump, clearDraft, clearResultDraft]) {
           try {
             clear(accountKey)
@@ -165,15 +169,23 @@ export function AuthProvider({ children }) {
         try {
           clearAllFormDrafts(accountKey)
         } catch {}
-        if (failed) window.alert('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
       }
-      window.location.href = '/'
+      if (failed) setDraftCleanupFailed(true)
+      else goHome()
     }
   }
 
   return (
     <AuthContext.Provider value={{ user, loading, logout, refreshCoins }}>
       {children}
+      {draftCleanupFailed && (
+        <Dialog title="초안 삭제 실패" onClose={goHome} showClose={false} closeOnBackdrop={false} className="w-full max-w-sm">
+          <p>로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.</p>
+          <div className="px-dlg-foot">
+            <button type="button" className="px-btn flex-1" onClick={goHome}>확인</button>
+          </div>
+        </Dialog>
+      )}
     </AuthContext.Provider>
   )
 }

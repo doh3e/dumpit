@@ -275,7 +275,6 @@ function UserManageModal({ user, accountKey, working, onClose, onUserUpdated, on
       <Dialog
         onClose={draftGuard.requestClose}
         title="회원 관리"
-        variant="pixel"
         className="w-full max-w-xl"
       >
         {draftGuard.restored && (
@@ -556,7 +555,6 @@ function NoticeEditorModal({ editingNotice, accountKey, onClose, onSaved }) {
       <Dialog
         onClose={draftGuard.requestClose}
         title={editingNotice ? '공지 수정' : '새 공지'}
-        variant="pixel"
         className="w-full max-w-[900px]"
       >
         {draftGuard.restored && (
@@ -992,7 +990,7 @@ export default function AdminPage() {
             <section aria-label="문의 상세" className="px-frame min-w-0 bg-card p-5">
               {!selectedInquiry ? (
                 <div className="py-12 text-center">
-                  <p className="text-sm text-sub">왼쪽에서 문의를 선택해 주세요.</p>
+                  <p className="text-sm text-sub">목록에서 문의를 선택해 주세요.</p>
                 </div>
               ) : (
                 <div className="space-y-4">

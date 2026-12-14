@@ -64,14 +64,14 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
   }, [isDrawerOpen])
 
   const menuClass = (full) => ({ isActive }) =>
-    `sidebar-refined-menu-item ${full ? 'w-full ' : ''}flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] ${
+    `px-sidebar-menu-item ${full ? 'w-full ' : ''}flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] ${
       isActive
         ? 'px-frame bg-primary-soft text-on-primary-soft font-bold [--px-c:var(--accent-soft)]'
         : 'text-dark hover:bg-chip'
     }`
 
   const appLinkClass =
-    'sidebar-refined-menu-item flex items-center gap-2 text-sub hover:text-dark text-[.78125rem]'
+    'px-sidebar-menu-item flex items-center gap-2 text-sub hover:text-dark text-[.78125rem]'
 
   const renderSidebarContent = () => (
     <>
@@ -169,7 +169,7 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
           상단바(z-50)를 못 덮는다 */}
       {isDrawerOpen && createPortal(
         <div className="lg:hidden fixed inset-0 z-[60]" role="presentation" onClick={onCloseDrawer}>
-          <div className="absolute inset-0 overlay-retro" />
+          <div className="absolute inset-0 px-overlay" />
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 이 onClick은 stopPropagation 가드일 뿐이며 닫기의 키보드 동등 경로는 Escape 리스너다 */}
           <aside
             ref={drawerRef}
@@ -186,7 +186,7 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
               <button
                 type="button"
                 onClick={onCloseDrawer}
-                className="sidebar-refined-menu-item w-11 h-11 flex items-center justify-center font-galmuri text-sub text-base hover:bg-chrome-line hover:text-dark"
+                className="px-sidebar-menu-item w-11 h-11 flex items-center justify-center font-galmuri text-sub text-base hover:bg-chrome-line hover:text-dark"
                 aria-label="메뉴 닫기"
               >
                 ×

@@ -12,7 +12,7 @@ import PixelDots from '../src/components/common/PixelDots';
 import { PixelField } from '../src/components/common/PixelField';
 import { PixelSwitch } from '../src/components/common/PixelSwitch';
 import TabStrip from '../src/components/common/TabStrip';
-import { useToast } from '../src/components/retro/ToastProvider';
+import { useToast } from '../src/components/common/ToastProvider';
 import { NotificationSettingsCard } from '../src/components/settings/NotificationSettingsCard';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { useContentFrame } from '../src/layout/useContentFrame';

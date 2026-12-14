@@ -8,7 +8,7 @@ import Animated, {
 import { useAuth } from '../../auth/AuthContext';
 import { celebrationFor, type CelebrationSprite } from '../../celebration/registry';
 import { buildParticles, TOTAL_MS, type Particle } from '../../celebration/motions';
-import { retroShadow } from '../../theme/tokens';
+import PixelFrame from '../common/PixelFrame';
 import { useTheme } from '../../theme/useTheme';
 
 /**
@@ -56,7 +56,7 @@ export function CelebrationOverlay({ onDone, codeOverride }: { onDone: () => voi
           <ParticleView key={p.key} p={p} progress={progress} height={stageHeight} />
         ))}
       </View>
-      <View style={[styles.banner, { backgroundColor: colors.card, borderColor: colors.edge }, retroShadow(5, colors.shadowHero)]}>
+      <PixelFrame color={colors.pxLine} style={[styles.banner, { backgroundColor: colors.card }]}>
         {reduceMotion && (
           <View style={styles.staticRow}>
             {[0, 1, 2].map((i) => (
@@ -65,7 +65,7 @@ export function CelebrationOverlay({ onDone, codeOverride }: { onDone: () => voi
           </View>
         )}
         <Text style={[styles.bannerText, { color: colors.fg, fontFamily: fonts.chrome }]}>오늘 할 일을 다 끝냈어요</Text>
-      </View>
+      </PixelFrame>
     </View>
   );
 }
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   overlay: { alignItems: 'center', justifyContent: 'center', zIndex: 80, overflow: 'hidden' },
   part: { position: 'absolute' },
   banner: {
-    borderWidth: 2, borderRadius: 12, paddingHorizontal: 22, paddingVertical: 16,
+    paddingHorizontal: 22, paddingVertical: 16,
     alignItems: 'center', gap: 8,
   },
   bannerText: { fontSize: 22, textAlign: 'center' },

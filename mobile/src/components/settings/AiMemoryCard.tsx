@@ -6,7 +6,7 @@ import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
 import PixelButton from '../common/PixelButton';
 import { PixelField } from '../common/PixelField';
-import { useToast } from '../retro/ToastProvider';
+import { useToast } from '../common/ToastProvider';
 
 const MAX_LENGTH = 500;
 

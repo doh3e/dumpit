@@ -1,4 +1,4 @@
-import { highContrast, palettes, retroShadow, type BasePalette } from '../tokens';
+import { highContrast, palettes, type BasePalette } from '../tokens';
 import { BG_SKINS, type SkinKey } from '../skins';
 import { composeTheme } from '../compose';
 import { contrastRatio } from '../contrast';
@@ -61,12 +61,6 @@ describe('palettes', () => {
         expectMin(p.accentText, p.bg, 4.5, `${label} accentText/bg`);
       }
     }
-  });
-});
-
-describe('retroShadow', () => {
-  it('오프셋 하드 섀도 boxShadow 문자열을 만든다', () => {
-    expect(retroShadow(3, '#DCC5A0')).toEqual({ boxShadow: '3px 3px 0px #DCC5A0' });
   });
 });
 

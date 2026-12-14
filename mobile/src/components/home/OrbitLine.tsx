@@ -71,11 +71,11 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   const [tipSize, setTipSize] = useState<{ id: string; width: number } | null>(null);
 
   const { start, end } = activeHours(startHour, endHour);
-  const dots = layoutOrbitDots(items, start, end, orbitLabelGap(width, 11 * fontScale));
+  const dots = layoutOrbitDots(items, start, end, orbitLabelGap(width, 12 * fontScale));
   const nowPos = orbitPos(now, start, end);
   const planetDp = crispDp(32, 32, PixelRatio.get());
   // 큰 글자에서 시각·"지금"이 상자보다 넓어져 줄바꿈되지 않게 상자를 넓힌다(기본 크기에서는 40)
-  const timeText = chromeTextWidth('00:00', 11 * fontScale);
+  const timeText = chromeTextWidth('00:00', 12 * fontScale);
   const nowText = chromeTextWidth('지금', 12 * fontScale);
   const timeBox = Math.max(LABEL_BOX, Math.ceil(timeText) + 4);
   const nowBox = Math.max(LABEL_BOX, Math.ceil(nowText) + 4);
@@ -89,8 +89,8 @@ export function OrbitLine({ startHour, endHour, now, items, planet, hotId }: Pro
   // 행성은 옮기지 않는다 — 줄 끝 글자를 덮으면 그 글자만 숨긴다(장식 글자, 시각은 그룹 이름이 전한다)
   const startLabel = `${start}시`;
   const endLabel = `${end}시`;
-  const startWidth = chromeTextWidth(startLabel, 11 * fontScale);
-  const endWidth = chromeTextWidth(endLabel, 11 * fontScale);
+  const startWidth = chromeTextWidth(startLabel, 12 * fontScale);
+  const endWidth = chromeTextWidth(endLabel, 12 * fontScale);
   const hideStart = width > 0 && planetCoversLabel(nowPos, planetDp, width, { left: -SIDE, width: startWidth });
   const hideEnd = width > 0 && planetCoversLabel(nowPos, planetDp, width, { left: width + SIDE - endWidth, width: endWidth });
 
@@ -282,10 +282,10 @@ const styles = StyleSheet.create({
   },
   rail: { position: 'absolute', top: LINE_TOP, left: 0, right: 0 },
   passed: { position: 'absolute', top: LINE_TOP, left: 0, height: 2 },
-  end: { position: 'absolute', top: END_TOP, fontSize: 11, lineHeight: 17 },
+  end: { position: 'absolute', top: END_TOP, fontSize: 12, lineHeight: 17 },
   ring: { position: 'absolute', top: DOT_TOP - (RING - DOT) / 2, width: RING, height: RING, marginLeft: -RING / 2 },
   dot: { position: 'absolute', top: DOT_TOP, width: DOT, height: DOT, marginLeft: -DOT / 2, borderWidth: 2 },
-  time: { position: 'absolute', top: TIME_TOP, fontSize: 11, lineHeight: 17, textAlign: 'center' },
+  time: { position: 'absolute', top: TIME_TOP, fontSize: 12, lineHeight: 17, textAlign: 'center' },
   planet: { position: 'absolute', top: PLANET_TOP },
   now: { position: 'absolute', top: NOW_TOP, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   hit: { position: 'absolute', top: HIT_TOP, height: MIN_TOUCH },

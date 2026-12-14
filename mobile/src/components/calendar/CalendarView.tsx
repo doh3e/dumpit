@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   navGlyph: { fontSize: 14, lineHeight: 18 },
   grid: { marginHorizontal: -GRID_BLEED },
   weekdays: { flexDirection: 'row', marginBottom: 4 },
-  weekday: { width: COLUMN, textAlign: 'center', fontSize: 11.5, lineHeight: 17 },
+  weekday: { width: COLUMN, textAlign: 'center', fontSize: 12, lineHeight: 17 },
   cells: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: COLUMN, height: CELL, alignItems: 'center', justifyContent: 'center' },
   // 테두리는 모든 상자에 두고 색만 바꾼다 — 오늘만 안쪽이 2dp 줄어 숫자·점이 흔들리지 않게

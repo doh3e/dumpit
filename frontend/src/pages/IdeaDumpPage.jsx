@@ -241,7 +241,6 @@ function IdeaFormModal({
   return (
     <>
       <Dialog
-        variant="pixel"
         title={editingIdea ? '아이디어 수정' : '새 아이디어'}
         onClose={draftGuard.requestClose}
         closeOnBackdrop={!saving}

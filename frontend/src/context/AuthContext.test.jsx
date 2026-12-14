@@ -76,7 +76,8 @@ describe('AuthProvider 계정 수명', () => {
     mocks.pruneExpiredDrafts.mockReset()
     mocks.resetUserSettings.mockReset()
     mocks.startUserSettingsSession.mockReset()
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute('open', '') }
+    HTMLDialogElement.prototype.close ??= function () { this.removeAttribute('open') }
   })
 
   afterEach(() => {
@@ -201,7 +202,7 @@ describe('AuthProvider 계정 수명', () => {
     expect(readPendingDump('b@example.com')).toMatchObject({ requestId: 'r2' })
     expect(readFormDraft('b@example.com', 'task:new')).toEqual({ title: '남의 초안' })
     expect(mocks.clearDraft).toHaveBeenCalledWith('a@example.com')
-    expect(window.alert).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('로그아웃 초안 삭제 실패를 인증 실패로 바꾸지 않고 reload 전에 알린다', async () => {
@@ -215,8 +216,10 @@ describe('AuthProvider 계정 수명', () => {
     expect(readPendingDump('a@example.com')).toBeNull()
 
     expect(screen.getByText('anonymous')).toBeInTheDocument()
-    expect(window.alert).toHaveBeenCalledWith('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
-    expect(window.alert.mock.calls.flat().join(' ')).not.toContain('민감한 저장 오류')
+    const dialog = screen.getByRole('dialog', { name: '초안 삭제 실패' })
+    expect(dialog).toHaveTextContent('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
+    expect(dialog).not.toHaveTextContent('민감한 저장 오류')
+    expect(screen.getByRole('button', { name: '확인' })).toBeVisible()
   })
 
   it('원문 초안 삭제가 실패해도 결과 초안은 지운다', async () => {
@@ -228,6 +231,6 @@ describe('AuthProvider 계정 수명', () => {
     await act(async () => { await auth.logout() })
 
     expect(readResultDraft('a@example.com')).toBeNull()
-    expect(window.alert).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog', { name: '초안 삭제 실패' })).toBeVisible()
   })
 })

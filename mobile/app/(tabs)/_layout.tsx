@@ -9,7 +9,7 @@ import { NoticePopup } from '../../src/components/notice/NoticePopup';
 import { AddTaskSheet } from '../../src/components/task/AddTaskSheet';
 import { CommandWindow, type CommandItem } from '../../src/components/shell/CommandWindow';
 import { PomodoroStrip } from '../../src/components/shell/PomodoroStrip';
-import { RetroTabBar } from '../../src/components/shell/RetroTabBar';
+import { PixelTabBar } from '../../src/components/shell/PixelTabBar';
 import { SHELL } from '../../src/layout/homeMetrics';
 import { initPomodoro, reconcile } from '../../src/pomodoro/store';
 import { usePomodoroStripVisible } from '../../src/pomodoro/useSessionClock';
@@ -124,7 +124,7 @@ export default function TabsLayout() {
           tabBar={(props) => (
             <View>
               <PomodoroStrip />
-              <RetroTabBar {...props} fabOpen={menuOpen} onFabPress={toggleMenu} fabRef={fabRef} />
+              <PixelTabBar {...props} fabOpen={menuOpen} onFabPress={toggleMenu} fabRef={fabRef} />
             </View>
           )}
         >

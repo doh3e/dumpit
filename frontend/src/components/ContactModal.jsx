@@ -70,7 +70,6 @@ export default function ContactModal({ onClose }) {
       <Dialog
         onClose={submitted ? onClose : draftGuard.requestClose}
         title="문의하기"
-        variant="pixel"
         showClose={!submitted}
         className="w-full max-w-md"
         initialFocusRef={subjectRef}

@@ -446,7 +446,6 @@ function PurchaseConfirmModal({ item, theme, coinBalance, submitting, error, onC
 
   return (
     <Dialog
-      variant="pixel"
       showClose={false}
       title="상품 구매"
       onClose={() => !submitting && onCancel()}

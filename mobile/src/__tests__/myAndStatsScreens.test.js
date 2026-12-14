@@ -59,7 +59,7 @@ jest.mock('../auth/AuthContext', () => ({
 
 jest.mock('../widget/mirror', () => ({ mirrorTheme: jest.fn() }));
 
-jest.mock('../components/retro/ToastProvider', () => ({
+jest.mock('../components/common/ToastProvider', () => ({
   useToast: () => mockToast,
 }));
 
@@ -116,8 +116,6 @@ jest.mock('@tanstack/react-query', () => ({
 
 const { ThemeProvider } = require('../theme/ThemeProvider');
 const { palettes } = require('../theme/tokens');
-const { RetroCard } = require('../components/retro/RetroCard');
-const { RetroButton } = require('../components/retro/RetroButton');
 const { StickerPicker } = require('../components/task/StickerPicker');
 const { STICKER_SPRITES } = require('../tasks/stickers');
 const { STICKER_NAMES } = require('../tasks/constants');
@@ -299,8 +297,6 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     const openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const tree = await renderWithTheme(<MyScreen />);
 
-    expect(tree.root.findAllByType(RetroCard)).toHaveLength(0);
-    expect(tree.root.findAllByType(RetroButton)).toHaveLength(0);
 
     // 설정 톱니 -> /settings
     act(() => { findButton(tree, '설정').props.onPress(); });
