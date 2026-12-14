@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Dialog from './Dialog'
 
 /**
@@ -7,6 +7,7 @@ import Dialog from './Dialog'
  */
 export default function AccountRestoredModal() {
   const [open, setOpen] = useState(false)
+  const okBtnRef = useRef(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -22,18 +23,28 @@ export default function AccountRestoredModal() {
   if (!open) return null
 
   return (
-    <Dialog onClose={() => setOpen(false)} title="계정을 복구했어요" variant="refined" className="w-full max-w-md p-5">
-      <h2 className="page-refined-heading text-xl">계정을 복구했어요</h2>
-      <p className="mt-3 text-sm font-semibold leading-relaxed text-sub">
+    <Dialog
+      onClose={() => setOpen(false)}
+      title="계정을 복구했어요"
+      variant="pixel"
+      showClose={false}
+      initialFocusRef={okBtnRef}
+      className="w-full max-w-md"
+    >
+      <p className="text-[0.9375rem] leading-relaxed text-dark">
         탈퇴 신청을 취소했어요. 할 일과 아이디어, 루틴까지 예전 기록을 그대로 돌려놓았어요.
       </p>
-      <button
-        type="button"
-        onClick={() => setOpen(false)}
-        className="btn-refined btn-refined-primary mt-5 w-full text-sm"
-      >
-        확인
-      </button>
+      <div className="px-dlg-foot">
+        <span className="flex-1" />
+        <button
+          ref={okBtnRef}
+          type="button"
+          onClick={() => setOpen(false)}
+          className="px-btn"
+        >
+          확인
+        </button>
+      </div>
     </Dialog>
   )
 }

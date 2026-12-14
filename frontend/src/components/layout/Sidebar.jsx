@@ -16,7 +16,7 @@ const MENU = [
   { label: '마이페이지', path: '/mypage' },
 ]
 
-export default function Sidebar({ onOpenHelp, tasks, focusRecommendation, isDrawerOpen, onCloseDrawer }) {
+export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCloseDrawer }) {
   const { user } = useAuth()
   const scrollRef = useRef(null)
   const contentRef = useRef(null)
@@ -103,13 +103,9 @@ export default function Sidebar({ onOpenHelp, tasks, focusRecommendation, isDraw
         <NavLink to="/notices" onClick={handleNavClick} className={menuClass(true)}>
           공지사항
         </NavLink>
-        <button
-          type="button"
-          onClick={() => { handleNavClick(); onOpenHelp?.() }}
-          className="sidebar-refined-menu-item w-full flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] text-dark hover:bg-chip"
-        >
+        <NavLink to="/help" onClick={handleNavClick} className={menuClass(true)}>
           도움말
-        </button>
+        </NavLink>
         <NavLink to="/settings" onClick={handleNavClick} className={menuClass(true)}>
           설정
         </NavLink>
@@ -140,7 +136,10 @@ export default function Sidebar({ onOpenHelp, tasks, focusRecommendation, isDraw
   return (
     <>
       {/* sticky: 본문이 길어져도 사이드바(설정·공지 포함)가 화면에 고정, 넘치면 내부 스크롤 */}
-      <div className="hidden lg:block relative w-[204px] shrink-0 sticky top-20 self-start h-[calc(100vh-5rem)]">
+      <div
+        data-tour="sidebar"
+        className="hidden lg:block relative w-[204px] shrink-0 sticky top-20 self-start h-[calc(100vh-5rem)]"
+      >
         <aside
           ref={scrollRef}
           className="app-sidebar flex flex-col h-full overflow-y-auto scrollbar-none bg-chrome border-r-2 border-dotted border-[color:var(--px-dot)] pt-[22px] pb-5 pl-6 pr-[22px]"

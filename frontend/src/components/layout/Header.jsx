@@ -125,6 +125,7 @@ export default function Header({ onOpenDrawer }) {
         <div className="header-refined-brand">
           <button
             type="button"
+            data-tour="menu-button"
             onClick={onOpenDrawer}
             className="header-refined-icon-button px-hit text-dark lg:hidden"
             aria-label="메뉴 열기"

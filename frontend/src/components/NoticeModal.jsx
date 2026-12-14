@@ -8,46 +8,53 @@ function formatDate(value) {
     ? new Date(value[0], (value[1] || 1) - 1, value[2] || 1, value[3] || 0, value[4] || 0)
     : new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+  const yy = String(date.getFullYear()).slice(2)
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  const dd = String(date.getDate()).padStart(2, '0')
+  return `${yy}.${mm}.${dd}`
 }
 
 export default function NoticeModal({ notice, onClose }) {
   if (!notice) return null
 
-  return (
-    <Dialog onClose={onClose} title={notice.title} variant="refined" className="w-full max-w-lg p-5">
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[0.625rem] font-black uppercase text-primary">Notice</p>
-          <h2 className="page-refined-heading mt-1 text-xl leading-tight">{notice.title}</h2>
-          <p className="mt-2 text-xs font-semibold text-sub">{formatDate(notice.publishAt)}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="닫기"
-          className="btn-refined btn-refined-text !h-11 !w-11 flex-shrink-0 !p-0 text-sm text-dark"
-        >
-          X
-        </button>
-      </div>
+  const publishDate = formatDate(notice.publishAt)
 
-      <div className="surface-refined border border-line p-4">
+  return (
+    <Dialog
+      onClose={onClose}
+      title="공지사항"
+      variant="pixel"
+      showClose={false}
+      className="w-full max-w-lg"
+    >
+      {publishDate && (
+        <p className="font-dungeon text-xs text-sub">{publishDate}</p>
+      )}
+      <h3 className="mt-1 break-words font-galmuri text-base font-bold leading-snug text-dark">
+        {notice.title}
+      </h3>
+
+      <div className="px-dots my-4" aria-hidden="true" />
+
+      <div className="max-h-[50vh] overflow-y-auto pr-1">
         <MarkdownRenderer content={notice.content} />
       </div>
 
-      <div className="mt-4 flex gap-3">
+      <div className="px-dots mt-4" aria-hidden="true" />
+
+      <div className="px-dlg-foot">
         <Link
           to="/notices"
           onClick={onClose}
-          className="btn-refined flex-1 text-center text-sm"
+          className="px-tbtn"
         >
           지난 공지
         </Link>
+        <span className="flex-1" />
         <button
           type="button"
           onClick={onClose}
-          className="btn-refined btn-refined-primary flex-1 text-sm"
+          className="px-btn"
         >
           확인
         </button>

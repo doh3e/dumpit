@@ -16,6 +16,9 @@ const mockPresentSettings = jest.fn();
 const mockPresentPicker = jest.fn();
 
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
+jest.mock('../components/common/ConfirmDialogProvider', () => ({
+  useConfirm: () => jest.fn().mockResolvedValue(false),
+}));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (e, f) => f }));
 jest.mock('../a11y/announce', () => ({ announce: jest.fn() }));
 jest.mock('../components/retro/ToastProvider', () => ({ useToast: () => ({ error: jest.fn(), show: jest.fn() }) }));

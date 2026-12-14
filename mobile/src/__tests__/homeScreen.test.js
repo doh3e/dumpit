@@ -33,10 +33,11 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 28, right: 0, bottom: mockBottomInset, left: 0 }),
 }));
 // 마운트가 곧 focus, mockFocus.blur()가 blur(탭 이동)다 — expo-router useFocusEffect는 blur·언마운트에 정리를 부른다
+const mockSetParams = jest.fn();
 jest.mock('expo-router', () => {
   const React = require('react');
   return {
-    router: { push: jest.fn() },
+    router: { push: jest.fn(), setParams: (...args) => mockSetParams(...args) },
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (effect) => {
       React.useEffect(() => {
@@ -122,6 +123,14 @@ const { default: PixelFrame } = require('../components/common/PixelFrame');
 const { NowHeroCard } = require('../components/home/NowHeroCard');
 const { OrbitLine } = require('../components/home/OrbitLine');
 const { TaskListCard } = require('../components/home/TaskListCard');
+const {
+  getTourState,
+  HELP_SEEN_KEY,
+  resetTourStoreForTest,
+  resolveFirstVisitTourCheck,
+} = require('../tour/tourStore');
+const asyncStorageModule = require('@react-native-async-storage/async-storage');
+const AsyncStorage = asyncStorageModule.default ?? asyncStorageModule;
 const HomeScreen = require('../../app/(tabs)/index').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -248,6 +257,8 @@ beforeEach(() => {
   mockParams = {};
   mockCalendarProps = null;
   mockFocus.blur = null;
+  mockSetParams.mockReset();
+  resetTourStoreForTest();
   setServer(seedTasks());
   for (const fn of [mockMutateAsync, mockRefetch, mockAiUsageRefetch, mockRefreshAuth, mockUnsubscribe, mockAnnounce,
     mockPresentCalendar, mockPresentDetail, mockUseCalendarImport, mockToast.error, mockToast.show]) fn.mockReset();
@@ -775,5 +786,53 @@ describe('홈 — tab 파라미터', () => {
     mockParams = { tab: 'nonsense', at: '1' };
     const tree = await renderHome();
     expect(selectedTab(tree)).toEqual(['오늘']);
+  });
+});
+
+describe('홈 — 5단계 화면 둘러보기(tour_v1)', () => {
+  it('첫 방문 빈 홈에서 메모리 예시 할 일 3개를 보여 주고 건너뛰기 시 즉시 제거하며 dumpit_help_seen을 기록한다', async () => {
+    setServer([]);
+    resolveFirstVisitTourCheck(true);
+    const setItemSpy = jest.spyOn(AsyncStorage, 'setItem').mockResolvedValue(undefined);
+    const tree = await renderHome();
+
+    expect(getTourState().active).toBe(true);
+    expect(hosts(tree, 'home-tour-overlay')).toHaveLength(1);
+    expect(allTexts(tree)).toContain('지금 할 일');
+    expect(allTexts(tree)).toContain('발표 자료 만들기');
+    expect(allTexts(tree)).toContain('헬스장 가기');
+    expect(allTexts(tree)).toContain('도서관 책 반납');
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+
+    await act(async () => { byLabel(tree, '건너뛰기').props.onPress(); });
+    await flush();
+    expect(getTourState().active).toBe(false);
+    expect(hosts(tree, 'home-tour-overlay')).toHaveLength(0);
+    expect(allTexts(tree)).not.toContain('발표 자료 만들기');
+    expect(setItemSpy).toHaveBeenCalledWith(HELP_SEEN_KEY, '1');
+  });
+
+  it('tour=1 파라미터로 다시 보기를 실행하고 tour 파라미터를 비운다', async () => {
+    mockParams = { tour: '1' };
+    const tree = await renderHome();
+    expect(getTourState().active).toBe(true);
+    expect(hosts(tree, 'home-tour-overlay')).toHaveLength(1);
+    expect(mockSetParams).toHaveBeenCalledWith({ tour: undefined });
+  });
+
+  it('로딩 중이거나 오류가 난 상태에서는 둘러보기를 열지 않는다', async () => {
+    resolveFirstVisitTourCheck(true);
+    mockPlanning = { data: undefined, error: null, isError: false, isLoading: true, dataUpdatedAt: 0, refetch: mockRefetch };
+    let tree = await renderHome();
+    expect(getTourState().active).toBe(false);
+    expect(hosts(tree, 'home-tour-overlay')).toHaveLength(0);
+    await act(async () => tree.unmount());
+    trees = [];
+
+    resolveFirstVisitTourCheck(true);
+    mockPlanning = { data: undefined, error: new Error('fail'), isError: true, isLoading: false, dataUpdatedAt: 0, refetch: mockRefetch };
+    tree = await renderHome();
+    expect(getTourState().active).toBe(false);
+    expect(hosts(tree, 'home-tour-overlay')).toHaveLength(0);
   });
 });

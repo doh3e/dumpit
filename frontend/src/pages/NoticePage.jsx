@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../services/api'
 import MarkdownRenderer from '../components/MarkdownRenderer'
-import { iconProps } from '../assets/icons'
+import PixelIcon from '../components/common/PixelIcon'
+import PixelMark from '../components/common/PixelMark'
 
 function parseDate(value) {
   if (!value) return null
@@ -28,44 +29,64 @@ function editedDate(notice) {
   return updated.getTime() - created.getTime() >= 60_000 ? updated : null
 }
 
-const GRID_COLS = 'grid-cols-[minmax(0,1fr)_4.75rem] sm:grid-cols-[minmax(0,1fr)_4.75rem_4.75rem]'
-const PAGE_BTN =
-  'btn-refined !h-11 !min-w-[max(44px,2.75rem)] !px-2 text-xs'
 const PAGE_WINDOW = 5
 
-function NoticeRow({ notice, isPinned, expanded, onToggle }) {
-  const edited = editedDate(notice)
+function NoticeListSkeleton() {
   return (
-    <div className="border-t border-line first:border-t-0">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
+      <section aria-label="공지 목록">
+        <div className="mb-3 flex min-h-[40px] items-center justify-between gap-2">
+          <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
+          <p role="status" className="font-dungeon text-xs text-sub">불러오는 중</p>
+        </div>
+        <div aria-hidden="true">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className={`flex items-center justify-between gap-3 py-3.5 ${i > 0 ? 'px-dots' : ''}`}>
+              <span className="block h-4 w-3/4 bg-chip" />
+              <span className="block h-3.5 w-14 shrink-0 bg-chip" />
+            </div>
+          ))}
+        </div>
+      </section>
+      <div aria-hidden="true" className="px-frame bg-card p-6 space-y-4">
+        <span className="block h-3.5 w-28 bg-chip" />
+        <span className="block h-5 w-3/4 bg-chip" />
+        <div className="px-dots" />
+        <div className="space-y-2.5">
+          <span className="block h-4 w-full bg-chip" />
+          <span className="block h-4 w-5/6 bg-chip" />
+          <span className="block h-4 w-2/3 bg-chip" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function NoticeRow({ notice, isPinned, selected, onSelect, showDivider }) {
+  return (
+    <div className={showDivider ? 'px-dots' : ''}>
       <button
         type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className={`btn-refined !grid min-w-0 !w-full ${GRID_COLS} items-start gap-2 !rounded-none !border-0 !px-4 !py-3 text-left focus-visible:[outline-offset:-4px] ${isPinned ? 'btn-refined-selected' : 'btn-refined-text'}`}
+        onClick={onSelect}
+        aria-current={selected ? 'true' : undefined}
+        className={`flex min-h-[44px] w-full min-w-0 items-start justify-between gap-3 px-3 py-3 text-left transition-colors ${
+          selected
+            ? 'bg-primary-soft text-on-primary-soft font-bold'
+            : 'text-dark hover:bg-chip'
+        }`}
       >
-        <span className="flex min-w-0 items-start gap-1.5">
-          {isPinned && (
-            <span aria-label="고정 공지" className="flex-shrink-0">
-              <img {...iconProps('pin', 14)} alt="" className="w-3.5 h-3.5 object-contain" />
-            </span>
-          )}
-          <span className={`min-w-0 flex-1 break-words whitespace-normal font-sans text-sm text-dark ${expanded ? 'font-black' : 'font-bold'}`}>{notice.title}</span>
-          <span
-            aria-hidden
-            className={`flex-shrink-0 text-[0.625rem] text-sub transition-transform ${expanded ? 'rotate-180' : ''}`}
-          >
-            ▼
-          </span>
+        <span className="min-w-0 flex-1 break-words whitespace-normal font-galmuri text-sm leading-snug">
+          {notice.title}
         </span>
-        <time className="text-center font-sans text-xs font-bold text-sub">{formatDay(notice.publishAt)}</time>
-        <span className="hidden text-center font-sans text-xs font-bold text-sub sm:block">{edited ? formatDay(edited) : '-'}</span>
+        <span className="flex shrink-0 items-center gap-2 pt-0.5">
+          {isPinned && (
+            <span className="px-tag font-dungeon">고정</span>
+          )}
+          <time className={`font-dungeon text-xs ${selected ? 'text-on-primary-soft' : 'text-sub'}`}>
+            {formatDay(notice.publishAt)}
+          </time>
+        </span>
       </button>
-      {expanded && (
-        <div className="border-t border-dashed border-line px-4 py-4">
-          <MarkdownRenderer content={notice.content} />
-          {edited && <p className="mt-3 text-right text-[0.625rem] font-bold text-sub">마지막 수정 {formatDay(edited)}</p>}
-        </div>
-      )}
     </div>
   )
 }
@@ -76,123 +97,218 @@ export default function NoticePage() {
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [expandedId, setExpandedId] = useState(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [selectedId, setSelectedId] = useState(null)
+
+  const loadPage = useCallback((targetPage) => {
+    setLoading(true)
+    setLoadFailed(false)
+    return api
+      .get('/notices', { params: { page: targetPage } })
+      .then((res) => {
+        const data = res.data || {}
+        const nextPinned = Array.isArray(data.pinned) ? data.pinned : []
+        const nextNotices = Array.isArray(data.notices) ? data.notices : []
+        setPinned(nextPinned)
+        setNotices(nextNotices)
+        setTotalPages(Number.isInteger(data.totalPages) ? data.totalPages : 0)
+        setSelectedId((prev) => {
+          const all = [...nextPinned, ...nextNotices]
+          if (prev != null && all.some((item) => item.noticeId === prev)) return prev
+          const preferred = targetPage > 0 ? (nextNotices[0] || nextPinned[0]) : (nextPinned[0] || nextNotices[0])
+          return preferred?.noticeId ?? null
+        })
+      })
+      .catch(() => {
+        setLoadFailed(true)
+      })
+      .finally(() => {
+        setLoading(false)
+      })
+  }, [])
 
   useEffect(() => {
-    let cancelled = false
+    let active = true
     setLoading(true)
+    setLoadFailed(false)
     api
       .get('/notices', { params: { page } })
       .then((res) => {
-        if (cancelled) return
+        if (!active) return
         const data = res.data || {}
-        setPinned(Array.isArray(data.pinned) ? data.pinned : [])
-        setNotices(Array.isArray(data.notices) ? data.notices : [])
+        const nextPinned = Array.isArray(data.pinned) ? data.pinned : []
+        const nextNotices = Array.isArray(data.notices) ? data.notices : []
+        setPinned(nextPinned)
+        setNotices(nextNotices)
         setTotalPages(Number.isInteger(data.totalPages) ? data.totalPages : 0)
+        setSelectedId((prev) => {
+          const all = [...nextPinned, ...nextNotices]
+          if (prev != null && all.some((item) => item.noticeId === prev)) return prev
+          const preferred = page > 0 ? (nextNotices[0] || nextPinned[0]) : (nextPinned[0] || nextNotices[0])
+          return preferred?.noticeId ?? null
+        })
       })
       .catch(() => {
-        if (cancelled) return
-        setPinned([])
-        setNotices([])
-        setTotalPages(0)
+        if (!active) return
+        setLoadFailed(true)
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (active) setLoading(false)
       })
     return () => {
-      cancelled = true
+      active = false
     }
   }, [page])
 
   const goPage = (next) => {
     setPage(next)
-    setExpandedId(null)
+    setSelectedId(null)
   }
 
-  const toggleRow = (noticeId) => {
-    setExpandedId((prev) => (prev === noticeId ? null : noticeId))
-  }
+  const allNotices = useMemo(
+    () => [
+      ...pinned.map((notice) => ({ notice, isPinned: true })),
+      ...notices.map((notice) => ({ notice, isPinned: false })),
+    ],
+    [pinned, notices],
+  )
+
+  const selectedEntry = useMemo(
+    () => allNotices.find((item) => item.notice.noticeId === selectedId) || allNotices[0] || null,
+    [allNotices, selectedId],
+  )
 
   const windowStart = Math.max(0, Math.min(page - Math.floor(PAGE_WINDOW / 2), totalPages - PAGE_WINDOW))
   const pageNumbers = Array.from({ length: Math.min(PAGE_WINDOW, totalPages) }, (_, i) => windowStart + i)
-  const isEmpty = pinned.length === 0 && notices.length === 0
+  const isEmpty = allNotices.length === 0
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="page-refined-heading">공지사항</h1>
-        <p className="mt-2 text-sm font-semibold text-sub">업데이트와 운영 안내를 모아볼 수 있어요.</p>
-      </div>
+    <div className="mx-auto max-w-5xl">
+      <h1 className="sr-only">공지사항</h1>
 
       {loading ? (
-        <div className="surface-refined py-12 text-center">
-          <p className="font-bold text-sub">불러오는 중...</p>
+        <NoticeListSkeleton />
+      ) : loadFailed ? (
+        <div>
+          <div className="mb-3 flex min-h-[40px] items-center">
+            <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
+          </div>
+          <div role="alert" className="px-dots py-14 text-center">
+            <p className="font-galmuri text-base font-bold text-dark">공지를 불러오지 못했어요.</p>
+            <p className="mt-1.5 text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
+            <button
+              type="button"
+              onClick={() => loadPage(page)}
+              className="px-tbtn mt-3"
+            >
+              다시 시도
+            </button>
+          </div>
         </div>
       ) : isEmpty ? (
-        <div className="surface-refined py-12 text-center">
-          <p className="font-black text-dark">아직 공지가 없어요.</p>
+        <div>
+          <div className="mb-3 flex min-h-[40px] items-center">
+            <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
+          </div>
+          <div role="status" className="px-dots py-14 text-center">
+            <PixelIcon name="megaphone" size={48} className="mx-auto mb-3" />
+            <p className="font-galmuri text-base font-bold text-dark">아직 공지가 없어요.</p>
+            <p className="mt-1.5 text-sm text-sub">업데이트와 운영 안내를 모아볼 수 있어요.</p>
+          </div>
         </div>
       ) : (
-        <>
-          <div className="surface-refined overflow-hidden border border-line">
-            <div className={`grid ${GRID_COLS} gap-2 border-b-2 border-line bg-accent px-4 py-2.5`}>
-              <span className="label-retro">제목</span>
-              <span className="label-retro text-center">등록일</span>
-              <span className="label-retro hidden text-center sm:block">수정일</span>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
+          <section aria-label="공지 목록" className="min-w-0">
+            <div className="mb-3 flex min-h-[40px] items-center">
+              <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
             </div>
-            {pinned.map((notice) => (
-              <NoticeRow
-                key={notice.noticeId}
-                notice={notice}
-                isPinned
-                expanded={expandedId === notice.noticeId}
-                onToggle={() => toggleRow(notice.noticeId)}
-              />
-            ))}
-            {notices.map((notice) => (
-              <NoticeRow
-                key={notice.noticeId}
-                notice={notice}
-                isPinned={false}
-                expanded={expandedId === notice.noticeId}
-                onToggle={() => toggleRow(notice.noticeId)}
-              />
-            ))}
-            {notices.length === 0 && (
-              <p className="border-t border-line px-4 py-6 text-center text-xs font-bold text-sub">
-                이 페이지에는 공지가 없어요.
-              </p>
-            )}
-          </div>
 
-          {totalPages > 1 && (
-            <nav aria-label="공지 페이지" className="flex flex-wrap items-center justify-center gap-1.5">
-              <button type="button" aria-label="이전 페이지" onClick={() => goPage(page - 1)} disabled={page === 0} className={PAGE_BTN}>
-                ◀
-              </button>
-              {pageNumbers.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => goPage(n)}
-                  aria-current={n === page ? 'page' : undefined}
-                  className={`${PAGE_BTN} ${n === page ? 'btn-refined-selected' : ''}`}
-                >
-                  {n + 1}
-                </button>
+            <div className="px-dots">
+              {allNotices.map(({ notice, isPinned }, index) => (
+                <NoticeRow
+                  key={notice.noticeId}
+                  notice={notice}
+                  isPinned={isPinned}
+                  selected={selectedEntry?.notice.noticeId === notice.noticeId}
+                  onSelect={() => setSelectedId(notice.noticeId)}
+                  showDivider={index > 0}
+                />
               ))}
-              <button
-                type="button"
-                aria-label="다음 페이지"
-                onClick={() => goPage(page + 1)}
-                disabled={page >= totalPages - 1}
-                className={PAGE_BTN}
-              >
-                ▶
-              </button>
-            </nav>
-          )}
-        </>
+              {notices.length === 0 && (
+                <p className="px-dots px-3 py-6 text-center text-xs text-sub">
+                  이 페이지에는 일반 공지가 없어요.
+                </p>
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <nav aria-label="공지 페이지" className="mt-4 flex flex-wrap items-center justify-center gap-1">
+                <button
+                  type="button"
+                  aria-label="이전 페이지"
+                  onClick={() => goPage(page - 1)}
+                  disabled={page === 0}
+                  className="inline-flex h-11 min-w-[44px] items-center justify-center font-dungeon text-sm text-dark hover:bg-chip disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <PixelMark name="chevron" size={12} className="rotate-90" />
+                </button>
+                {pageNumbers.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => goPage(n)}
+                    aria-current={n === page ? 'page' : undefined}
+                    className={`inline-flex h-11 min-w-[44px] items-center justify-center px-2 font-dungeon text-sm ${
+                      n === page
+                        ? 'bg-primary-soft text-on-primary-soft font-bold'
+                        : 'text-dark hover:bg-chip'
+                    }`}
+                  >
+                    {n + 1}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-label="다음 페이지"
+                  onClick={() => goPage(page + 1)}
+                  disabled={page >= totalPages - 1}
+                  className="inline-flex h-11 min-w-[44px] items-center justify-center font-dungeon text-sm text-dark hover:bg-chip disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <PixelMark name="chevron" size={12} className="-rotate-90" />
+                </button>
+              </nav>
+            )}
+          </section>
+
+          {selectedEntry && (() => {
+            const { notice, isPinned } = selectedEntry
+            const edited = editedDate(notice)
+            return (
+              <article aria-label="공지 읽기" className="px-frame min-w-0 bg-card p-6">
+                <p className="flex flex-wrap items-center gap-2 text-xs text-sub">
+                  {isPinned && (
+                    <>
+                      <span className="px-tag font-dungeon">고정</span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
+                  <time className="font-dungeon">{formatDay(notice.publishAt)} 등록</time>
+                  {edited && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-dungeon">{formatDay(edited)} 수정</span>
+                    </>
+                  )}
+                </p>
+                <h3 className="mt-2 break-words font-galmuri text-lg font-bold leading-snug text-dark">
+                  {notice.title}
+                </h3>
+                <div className="px-dots my-4" aria-hidden="true" />
+                <MarkdownRenderer content={notice.content} />
+              </article>
+            )
+          })()}
+        </div>
       )}
     </div>
   )

@@ -15,8 +15,12 @@ const mockDismissTo = jest.fn();
 const mockAnnounce = jest.fn();
 const mockInvalidateQueries = jest.fn();
 const mockDismiss = jest.fn();
+const mockConfirm = jest.fn();
 
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme }));
+jest.mock('../../../components/common/ConfirmDialogProvider', () => ({
+  useConfirm: () => (...args) => mockConfirm(...args),
+}));
 jest.mock('../../../api/client', () => ({ api: { post: jest.fn(), get: jest.fn() } }));
 jest.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ me: mockUser }) }));
 jest.mock('../../../query/hooks', () => ({
@@ -792,9 +796,11 @@ describe('만들기와 완료', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
 
     // 완료 화면의 새로 쏟아내기는 묻지 않고 입력으로 간다
+    mockConfirm.mockClear();
     const alert = jest.spyOn(Alert, 'alert');
     await press(button(done, '새로 쏟아내기'));
     expect(alert).not.toHaveBeenCalled();
+    expect(mockConfirm).not.toHaveBeenCalled();
     expect(tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '쏟아내기')).toHaveLength(1);
   });
 
@@ -807,21 +813,24 @@ describe('만들기와 완료', () => {
 
   it('결과의_새로_쏟아내기는_확인_창', async () => {
     const tree = await renderResult();
+    let resolveConfirm;
+    mockConfirm.mockReset().mockImplementationOnce(() => new Promise((resolve) => { resolveConfirm = resolve; }));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const header = one(tree.root, 'dump-header');
     expect(texts(header)).toEqual(['←', '브레인덤프', '새로 쏟아내기']);
     await press(button(header, '새로 쏟아내기'));
-    expect(alert).toHaveBeenCalledTimes(1);
-    const [title, body, actions] = alert.mock.calls[0];
-    expect(title).toBe('새로 쏟아내기');
-    expect(body).toBe('정리한 항목은 저장되지 않아요.');
-    expect(actions.map(({ text, style }) => ({ text, style }))).toEqual([
-      { text: '닫기', style: 'cancel' },
-      { text: '새로 쏟아내기', style: 'destructive' },
-    ]);
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockConfirm).toHaveBeenCalledTimes(1);
+    expect(mockConfirm).toHaveBeenCalledWith({
+      title: '새로 쏟아내기',
+      body: '정리한 항목은 저장되지 않아요.',
+      cancelLabel: '닫기',
+      confirmLabel: '새로 쏟아내기',
+      danger: true,
+    });
     expect(has(tree.root, 'dump-make-bar')).toBe(true);
 
-    await act(async () => actions[1].onPress());
+    await act(async () => { resolveConfirm(true); });
     await flush();
     expect(has(tree.root, 'dump-make-bar')).toBe(false);
     expect(await readResultDraft(ACCOUNT)).toBeNull();

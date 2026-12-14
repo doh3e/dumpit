@@ -54,7 +54,10 @@ jest.mock('react-native-reanimated', () => {
 });
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
-  default: { getItem: () => Promise.resolve('1'), setItem: () => Promise.resolve() },
+  default: { getItem: jest.fn(() => Promise.resolve('1')), setItem: jest.fn(() => Promise.resolve()) },
+}));
+jest.mock('../../common/ConfirmDialogProvider', () => ({
+  useConfirm: () => jest.fn().mockResolvedValue(true),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }));
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme }));
@@ -86,6 +89,8 @@ jest.mock('../../notice/NoticePopup', () => ({ NoticePopup: () => null }));
 const { composeTheme } = require('../../../theme/compose');
 const { resolveFonts } = require('../../../theme/typography');
 const { SHELL } = require('../../../layout/homeMetrics');
+const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+const { getTourState, HELP_SEEN_KEY, resetTourStoreForTest } = require('../../../tour/tourStore');
 const { RetroTabBar } = require('../RetroTabBar');
 const { PomodoroStrip } = require('../PomodoroStrip');
 const TabsLayout = require('../../../../app/(tabs)/_layout').default;
@@ -129,6 +134,9 @@ beforeEach(() => {
   mockSession = null;
   mockListeners.clear();
   mockScreenListeners = null;
+  AsyncStorage.getItem.mockReset().mockResolvedValue('1');
+  AsyncStorage.setItem.mockReset().mockResolvedValue(undefined);
+  resetTourStoreForTest();
   jest.useFakeTimers();
   // 명령창이 열리면 50ms 뒤 첫 줄로 포커스를 옮긴다. jest의 View는 네이티브 태그가 없어 태그를 꾸며 준다.
   jest.spyOn(ReactNative, 'findNodeHandle', 'get').mockReturnValue(
@@ -356,5 +364,18 @@ describe('탭 레이아웃 ＋ 명령창', () => {
     mockMe = null;
     const tree = render();
     expect(tree.toJSON()).toBeNull();
+  });
+
+  it('첫 방문(dumpit_help_seen 없음)에는 /help로 보내지 않고 홈 둘러보기 대기를 켠다', async () => {
+    AsyncStorage.getItem.mockResolvedValueOnce(null);
+    render();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(AsyncStorage.getItem).toHaveBeenCalledWith(HELP_SEEN_KEY);
+    expect(mockPush).not.toHaveBeenCalledWith('/help');
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    expect(getTourState().firstVisitPending).toBe(true);
   });
 });

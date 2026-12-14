@@ -1,7 +1,6 @@
 import { Stack, router, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   BackHandler,
   Keyboard,
   KeyboardAvoidingView,
@@ -20,6 +19,7 @@ import { clearDraft, readDraft, writeDraft } from '../src/brainDump/draft';
 import { doneMessage, type FlowPhase } from '../src/brainDump/flow';
 import { counts, insertRescued, rescueItem, type ClientItem } from '../src/brainDump/items';
 import { isFreeResend, useDumpFlow, type DumpFlow, type FlowCore, type FlowError } from '../src/brainDump/useDumpFlow';
+import { useConfirm } from '../src/components/common/ConfirmDialogProvider';
 import DumpDone, { TextButton } from '../src/components/brainDump/DumpDone';
 import DumpInput from '../src/components/brainDump/DumpInput';
 import DumpItemList from '../src/components/brainDump/DumpItemList';
@@ -222,6 +222,7 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
   const edge = useContentFrame(0);
   const frame = useContentFrame(DUMP_SCREEN.bodyX);
   const reduceMotion = useReduceMotion();
+  const confirmDialog = useConfirm();
   const aiUsage = useAiUsage();
   const { state, start, retry, restartFresh, setItems, confirm, reset, clock } = useDumpFlow({ accountKey, announceDetail });
   const { phase } = state;
@@ -294,11 +295,16 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
   }, [accountKey, reset]);
 
   const askStartOver = useCallback(() => {
-    Alert.alert('새로 쏟아내기', '정리한 항목은 저장되지 않아요.', [
-      { text: '닫기', style: 'cancel' },
-      { text: '새로 쏟아내기', style: 'destructive', onPress: startOver },
-    ]);
-  }, [startOver]);
+    void confirmDialog({
+      title: '새로 쏟아내기',
+      body: '정리한 항목은 저장되지 않아요.',
+      cancelLabel: '닫기',
+      confirmLabel: '새로 쏟아내기',
+      danger: true,
+    }).then((ok) => {
+      if (ok) startOver();
+    });
+  }, [confirmDialog, startOver]);
 
   const handleTextChange = useCallback((next: string) => {
     // 로그아웃으로 화면이 내려간 뒤 남은 입력 콜백이 지운 초안을 되살리지 않게 한다.

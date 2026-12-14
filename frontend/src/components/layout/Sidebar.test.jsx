@@ -49,7 +49,6 @@ function renderSidebar({ initialEntry = '/dashboard', user = { isAdmin: false },
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Sidebar
-        onOpenHelp={vi.fn()}
         tasks={[]}
         focusRecommendation={null}
         isDrawerOpen={false}
@@ -108,18 +107,24 @@ describe('Sidebar', () => {
     expect(nav.textContent).not.toMatch(/[▶▼]/)
   })
 
-  it('보조 메뉴 nav에 공지사항·도움말·설정이 있고 설정은 /settings 링크로 선택 표시된다', () => {
-    const onOpenHelp = vi.fn()
-    renderSidebar({ initialEntry: '/settings', onOpenHelp })
+  it('보조 메뉴 nav에 공지사항·도움말·설정이 있고 도움말·설정 모두 NavLink 선택 표시된다', () => {
+    const { unmount } = renderSidebar({ initialEntry: '/settings' })
 
     const sub = screen.getByRole('navigation', { name: '보조 메뉴' })
     expect(within(sub).getByRole('link', { name: '공지사항' })).toHaveAttribute('href', '/notices')
+    const helpLink = within(sub).getByRole('link', { name: '도움말' })
+    expect(helpLink).toHaveAttribute('href', '/help')
     const settingsLink = within(sub).getByRole('link', { name: '설정' })
     expect(settingsLink).toHaveAttribute('href', '/settings')
     expect(settingsLink).toHaveAttribute('aria-current', 'page')
     expect(settingsLink).toHaveClass('bg-primary-soft', 'text-on-primary-soft', 'font-bold')
-    fireEvent.click(within(sub).getByRole('button', { name: '도움말' }))
-    expect(onOpenHelp).toHaveBeenCalledOnce()
+
+    unmount()
+    renderSidebar({ initialEntry: '/help' })
+    const helpSub = screen.getByRole('navigation', { name: '보조 메뉴' })
+    const activeHelp = within(helpSub).getByRole('link', { name: '도움말' })
+    expect(activeHelp).toHaveAttribute('aria-current', 'page')
+    expect(activeHelp).toHaveClass('bg-primary-soft', 'text-on-primary-soft', 'font-bold')
   })
 
   it('데스크톱 앱에서는 데스크톱 앱 받기를 숨기고 안드로이드 링크는 계속 보인다', () => {
@@ -184,16 +189,14 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: /관리자 페이지/ })).toHaveAttribute('href', '/admin')
   })
 
-  it('도움말·설정·닫기 콜백과 Escape 탈출구를 유지한다', () => {
-    const onOpenHelp = vi.fn()
+  it('도움말·설정 링크 클릭과 닫기 버튼·Escape 탈출구가 드로어를 닫는다', () => {
     const onCloseDrawer = vi.fn()
-    renderSidebar({ isDrawerOpen: true, onOpenHelp, onCloseDrawer })
+    renderSidebar({ isDrawerOpen: true, onCloseDrawer })
 
     const drawer = screen.getByRole('dialog', { name: '메뉴' })
     expect(drawer).toHaveFocus()
 
-    fireEvent.click(within(drawer).getByRole('button', { name: /도움말/ }))
-    expect(onOpenHelp).toHaveBeenCalledOnce()
+    fireEvent.click(within(drawer).getByRole('link', { name: '도움말' }))
     expect(onCloseDrawer).toHaveBeenCalledTimes(1)
 
     fireEvent.click(within(drawer).getByRole('link', { name: '설정' }))

@@ -59,6 +59,7 @@
   --px-line:var(--edge);
   --px-bar-fg:#FFFDF6;
   --px-dot:color-mix(in srgb, var(--line) 80%, var(--px-line));
+  --tour-scrim:rgba(58,44,33,.55);
 }
 
 [data-theme="dark"] {
@@ -77,6 +78,7 @@
   /* 다크 --edge는 그림자용 거의 검정이라 계단 테두리는 이 토큰을 쓴다 — var(--card)가 스킨별로 풀린다 */
   --px-line:color-mix(in srgb, #F2E9D8 50%, var(--card));
   --px-bar-fg:#1F1B2E;
+  --tour-scrim:rgba(10,8,20,.75);
 }
 
 /* ---- 사용자 선택: 고대비 — 글자 7:1, 경계선 3:1, 포커스 3px. 라이트 스킨 블록(0,1,0)보다 특이도가 높아 순서와 무관하게 이기고, 같은 특이도인 다크 스킨 블록은 아래 스킨+고대비 블록이 다시 덮는다 ---- */
@@ -1155,6 +1157,65 @@ body {
   .px-nudge-row + .px-nudge-row { border-top: 2px dotted var(--px-dot); }
   .px-nudge-row-ico { grid-row: 1 / 3; }
   .px-nudge-row-due { grid-column: 2 / 4; }
+
+  /* 화면 둘러보기 안내층 (tour_v1) */
+  .px-tour-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: transparent;
+  }
+  .px-tour-backdrop-dim {
+    background: var(--tour-scrim);
+  }
+  .px-tour-spot {
+    position: fixed;
+    z-index: 121;
+    pointer-events: none;
+    box-shadow:
+      0 -2px 0 0 var(--px-line),
+      0 2px 0 0 var(--px-line),
+      -2px 0 0 0 var(--px-line),
+      2px 0 0 0 var(--px-line),
+      0 0 0 4000px var(--tour-scrim);
+  }
+  .px-tour-bubble {
+    position: fixed;
+    z-index: 122;
+    margin: 0;
+    width: min(352px, calc(100vw - 24px));
+    padding: 14px 18px 16px;
+  }
+  .px-tour-tail {
+    position: absolute;
+    display: block;
+    background: var(--px-line);
+    pointer-events: none;
+  }
+  .px-tour-tail-up {
+    top: -8px;
+    width: 12px;
+    height: 6px;
+    clip-path: polygon(3px 0, 9px 0, 9px 4px, 12px 4px, 12px 6px, 0 6px, 0 4px, 3px 4px);
+  }
+  .px-tour-tail-down {
+    bottom: -8px;
+    width: 12px;
+    height: 6px;
+    clip-path: polygon(0 0, 12px 0, 12px 2px, 9px 2px, 9px 6px, 3px 6px, 3px 2px, 0 2px);
+  }
+  .px-tour-tail-left {
+    left: -8px;
+    width: 6px;
+    height: 12px;
+    clip-path: polygon(0 3px, 4px 3px, 4px 0, 6px 0, 6px 12px, 4px 12px, 4px 9px, 0 9px);
+  }
+  .px-tour-tail-right {
+    right: -8px;
+    width: 6px;
+    height: 12px;
+    clip-path: polygon(0 0, 2px 0, 2px 3px, 6px 3px, 6px 9px, 2px 9px, 2px 12px, 0 12px);
+  }
 
   /* 특이도 0(:where) — 부품이 정한 position(absolute 궤도 점·핫스팟 등)이 항상 이긴다.
      ::before를 쓰므로 ::before가 있는 부품(.px-highlight)이나 overflow: hidden 요소에는 붙이지 않는다 */

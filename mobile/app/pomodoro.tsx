@@ -2,7 +2,7 @@ import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../src/api/client';
 import { announce } from '../src/a11y/announce';
@@ -12,6 +12,7 @@ import { TimerRing } from '../src/components/pomodoro/TimerRing';
 import { RetroButton } from '../src/components/retro/RetroButton';
 import { RetroCard } from '../src/components/retro/RetroCard';
 import { useToast } from '../src/components/retro/ToastProvider';
+import { useConfirm } from '../src/components/common/ConfirmDialogProvider';
 import PixelGlyph from '../src/components/common/PixelGlyph';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { useContentFrame } from '../src/layout/useContentFrame';
@@ -40,6 +41,7 @@ export default function PomodoroScreen() {
   const insets = useSafeAreaInsets();
   const frame = useContentFrame(24);
   const toast = useToast();
+  const confirmDialog = useConfirm();
   const qc = useQueryClient();
   const { session, now } = usePomodoroClock();
   const loaded = useSyncExternalStore(subscribe, isPomodoroLoaded);
@@ -113,18 +115,21 @@ export default function PomodoroScreen() {
     if (!notifOk) toast.show('알림 권한이 없어 타이머 알림이 오지 않아요.');
     const exact = await checkExactAlarm();
     if (!exact) {
-      Alert.alert(
-        '정확한 알람 권한',
-        '허용하지 않으면 집중·휴식 전환 알림이 몇 분 늦을 수 있어요.\n설정의 "알람 및 리마인더"에서 허용할 수 있어요.',
-        [
-          { text: '설정 열기', onPress: () => openAlarmSettings() },
-          { text: '그냥 시작', onPress: () => doStart() },
-        ],
-      );
+      const openSettings = await confirmDialog({
+        title: '정확한 알람 권한',
+        body: '허용하지 않으면 집중·휴식 전환 알림이 몇 분 늦을 수 있어요.\n설정의 "알람 및 리마인더"에서 허용할 수 있어요.',
+        cancelLabel: '그냥 시작',
+        confirmLabel: '설정 열기',
+      });
+      if (openSettings) {
+        openAlarmSettings();
+      } else {
+        await doStart();
+      }
       return;
     }
     await doStart();
-  }, [doStart, toast]);
+  }, [confirmDialog, doStart, toast]);
 
   const onReset = useResetConfirm(toast);
 

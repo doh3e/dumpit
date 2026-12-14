@@ -15,6 +15,9 @@ const mockInvalidateAfterAi = jest.fn();
 const mockAnim = { repeats: 0 };
 
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
+jest.mock('../components/common/ConfirmDialogProvider', () => ({
+  useConfirm: () => jest.fn().mockResolvedValue(true),
+}));
 jest.mock('../api/client', () => ({ api: { post: jest.fn(), get: jest.fn() } }));
 jest.mock('../auth/AuthContext', () => ({ useAuth: () => ({ me: mockUser }) }));
 jest.mock('../query/hooks', () => ({

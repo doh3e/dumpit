@@ -4,7 +4,6 @@ import Header from './Header'
 import Sidebar from './Sidebar'
 import Footer from './Footer'
 import StarField from '../StarField'
-import HelpModal from '../HelpModal'
 import NoticeModal from '../NoticeModal'
 import api from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
@@ -12,8 +11,8 @@ import { watchSystemTheme } from '../../utils/theme'
 import { watchSystemContrast } from '../../utils/a11y'
 import useLiveRefresh from '../../hooks/useLiveRefresh'
 import useDocumentTitle, { titleFor } from '../../hooks/useDocumentTitle'
+import { isTourBlocking, subscribeTourState } from '../tour/tourState'
 
-const HELP_SEEN_KEY = 'dumpit_help_seen'
 // 로그인 후 도트 화면에서는 다크 별 배경이 본문 사이로 흩어진 점처럼 보인다(확정 다크 시안엔 별이 없다).
 const NO_STARFIELD = /^\/(dashboard|brain-dump|routines|ideas|shop|mypage|notices|help|settings|admin)(\/|$)/
 
@@ -21,12 +20,14 @@ export default function Layout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   useDocumentTitle(titleFor(pathname))
-  const [showHelp, setShowHelp] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [tasks, setTasks] = useState([])
   const [focusRecommendation, setFocusRecommendation] = useState(null)
   const [unreadNotices, setUnreadNotices] = useState([])
+  const [tourBlocking, setTourBlocking] = useState(isTourBlocking)
   const drawerOpenerRef = useRef(null)
+
+  useEffect(() => subscribeTourState(({ blocking }) => setTourBlocking(blocking)), [])
 
   const fetchTasks = useCallback(() => {
     if (!user) {
@@ -77,12 +78,6 @@ export default function Layout() {
 
   useLiveRefresh(refreshQuietly, { enabled: !!user })
 
-  useEffect(() => {
-    if (!localStorage.getItem(HELP_SEEN_KEY)) {
-      setShowHelp(true)
-    }
-  }, [])
-
   useEffect(() => watchSystemTheme(), [])
   useEffect(() => watchSystemContrast(), [])
 
@@ -95,11 +90,6 @@ export default function Layout() {
     setDrawerOpen(false)
     // inert가 풀린 다음 프레임에 복귀해야 포커스가 body로 튕기지 않는다
     setTimeout(() => drawerOpenerRef.current?.focus?.(), 0)
-  }
-
-  const handleCloseHelp = () => {
-    localStorage.setItem(HELP_SEEN_KEY, '1')
-    setShowHelp(false)
   }
 
   const handleCloseNotice = async () => {
@@ -129,7 +119,6 @@ export default function Layout() {
       <Header onOpenDrawer={openDrawer} />
       <div className="relative z-10 flex flex-1">
         <Sidebar
-          onOpenHelp={() => setShowHelp(true)}
           tasks={tasks}
           focusRecommendation={focusRecommendation}
           isDrawerOpen={drawerOpen}
@@ -142,8 +131,9 @@ export default function Layout() {
 
       <Footer />
 
-      {showHelp && <HelpModal onClose={handleCloseHelp} />}
-      {unreadNotices[0] && <NoticeModal notice={unreadNotices[0]} onClose={handleCloseNotice} />}
+      {!tourBlocking && unreadNotices[0] && (
+        <NoticeModal notice={unreadNotices[0]} onClose={handleCloseNotice} />
+      )}
     </div>
   )
 }

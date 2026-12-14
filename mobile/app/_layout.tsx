@@ -44,7 +44,7 @@ function RestoredAccountDialog() {
     if (!pendingRestoreConfirm || showingRestorePromptRef.current) return;
     showingRestorePromptRef.current = true;
     void confirm({
-      title: '탈퇴 처리 중인 계정이에요',
+      title: '탈퇴 처리가 진행 중인 계정이에요.',
       body: '계정을 복구할까요?\n복구하면 탈퇴 신청이 취소되고 예전 기록이 그대로 돌아와요.',
       cancelLabel: '아니요',
       confirmLabel: '복구하기',

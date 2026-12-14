@@ -34,7 +34,7 @@ describe('Footer', () => {
     expect(screen.getByRole('contentinfo').firstElementChild).not.toHaveClass('pb-28')
   })
 
-  it('문의 모달에 초기 초점을 보내고 취소하면 트리거로 돌려보낸다', () => {
+  it('문의 모달에 초기 초점을 보내고 닫으면 트리거로 돌려보낸다', () => {
     render(<MemoryRouter><Footer /></MemoryRouter>)
     const trigger = screen.getByRole('button', { name: '문의하기' })
     trigger.focus()
@@ -42,9 +42,9 @@ describe('Footer', () => {
     fireEvent.click(trigger)
 
     expect(screen.getByRole('dialog', { name: '문의하기' })).toBeInTheDocument()
-    expect(screen.getByLabelText('제목 *')).toHaveFocus()
+    expect(screen.getByLabelText('제목')).toHaveFocus()
 
-    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
     expect(screen.queryByRole('dialog', { name: '문의하기' })).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
   })

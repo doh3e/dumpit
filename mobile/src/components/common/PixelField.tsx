@@ -102,7 +102,7 @@ export function PixelField({
           ) : <View />}
           {showCount && maxLength != null ? (
             <Text style={[styles.count, { color: colors.sub, fontFamily: fonts.chrome }]}>
-              {count} / {maxLength}
+              {count.toLocaleString()} / {maxLength.toLocaleString()}
             </Text>
           ) : null}
         </View>

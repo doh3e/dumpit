@@ -44,7 +44,7 @@ export default function Footer() {
             <button
               type="button"
               onClick={() => setShowContact(true)}
-              className="btn-refined btn-refined-text !px-2 text-xs text-sub"
+              className="inline-flex min-h-[max(44px,2.75rem)] items-center px-2 text-xs font-bold text-sub transition-colors hover:text-primary"
             >
               문의하기
             </button>

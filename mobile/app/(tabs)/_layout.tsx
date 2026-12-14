@@ -13,8 +13,11 @@ import { RetroTabBar } from '../../src/components/shell/RetroTabBar';
 import { SHELL } from '../../src/layout/homeMetrics';
 import { initPomodoro, reconcile } from '../../src/pomodoro/store';
 import { usePomodoroStripVisible } from '../../src/pomodoro/useSessionClock';
-
-const HELP_SEEN_KEY = 'dumpit_help_seen';
+import {
+  beginFirstVisitTourCheck,
+  HELP_SEEN_KEY,
+  resolveFirstVisitTourCheck,
+} from '../../src/tour/tourStore';
 
 export default function TabsLayout() {
   const { me } = useAuth();
@@ -81,15 +84,25 @@ export default function TabsLayout() {
     return () => sub.remove();
   }, []);
 
-  // 최초 실행 1회 도움말 자동 노출 (웹 HELP_SEEN 패리티)
+  // 최초 실행 1회 홈 화면 둘러보기 트리거(tour_v1 · 기존 dumpit_help_seen 키 재사용).
+  // 기존 /help 자동 이동을 대체하며, 완료·건너뛰기 시점에만 seen을 기록한다.
   useEffect(() => {
-    AsyncStorage.getItem(HELP_SEEN_KEY).then((seen) => {
-      if (!seen) {
-        AsyncStorage.setItem(HELP_SEEN_KEY, '1').catch(() => {});
-        router.push('/help' as Href);
-      }
-    }).catch(() => {});
-  }, []);
+    if (!me) return;
+    let alive = true;
+    beginFirstVisitTourCheck();
+    AsyncStorage.getItem(HELP_SEEN_KEY)
+      .then((seen) => {
+        if (!alive) return;
+        resolveFirstVisitTourCheck(!seen);
+      })
+      .catch(() => {
+        if (!alive) return;
+        resolveFirstVisitTourCheck(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [me]);
 
   // 렌더 중 Redirect를 반환하면 replace가 맨 위 화면만 갈아끼워 이 레이아웃이 살아남고,
   // 다시 렌더 → 또 replace로 무한 루프가 된다. 실제 이동은 루트의 AuthRouteGate가 맡는다.

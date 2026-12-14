@@ -247,6 +247,7 @@ export type NoticeResponse = {
   popup: boolean;
   publishAt: string | null;
   createdAt: string;
+  updatedAt?: string | null;
 };
 
 export type NoticePage = {

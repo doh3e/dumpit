@@ -50,6 +50,7 @@ const { resolveFonts } = require('../../../theme/typography');
 const { SHELL } = require('../../../layout/homeMetrics');
 const { touchExtent } = require('../../../test/touch');
 const { default: PixelGlyph } = require('../../common/PixelGlyph');
+const { ConfirmDialogProvider } = require('../../common/ConfirmDialogProvider');
 const { ToastProvider, useToast } = require('../../retro/ToastProvider');
 const { PomodoroStrip } = require('../PomodoroStrip');
 
@@ -85,8 +86,10 @@ function render() {
   act(() => {
     tree = create(
       <ToastProvider>
-        <PomodoroStrip />
-        <ToastProbe />
+        <ConfirmDialogProvider>
+          <PomodoroStrip />
+          <ToastProbe />
+        </ConfirmDialogProvider>
       </ToastProvider>,
     );
   });
@@ -308,15 +311,17 @@ describe('하단 뽀모도로 줄', () => {
     expect(mockAnnounce.mock.calls).toEqual([['일시정지했어요'], ['다시 시작했어요']]);
 
     act(() => control(tree, '그만하기').props.onPress());
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
-    const [title, message, buttons] = Alert.alert.mock.calls[0];
-    expect([title, message]).toEqual(['타이머 리셋', '지금까지 완료한 세트는 정산돼요.']);
-    expect(buttons.map((b) => [b.text, b.style])).toEqual([['취소', 'cancel'], ['리셋', 'destructive']]);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    const dialog = tree.root.findByProps({ testID: 'confirm-dialog' });
+    const dialogTexts = dialog.findAllByType(Text).map(textOf);
+    expect(dialogTexts).toContain('타이머 리셋');
+    expect(dialogTexts).toContain('지금까지 완료한 세트는 정산돼요.');
     expect(mockReset).not.toHaveBeenCalled();
 
     // 정산 실패(오프라인)면 세션을 남기고 오류 토스트
     mockReset.mockResolvedValueOnce(false);
-    await act(async () => { buttons[1].onPress(); });
+    const confirmBtn = dialog.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '리셋');
+    await act(async () => { confirmBtn.props.onPress(); });
     expect(mockReset).toHaveBeenCalledTimes(1);
     expect(tree.root.findAll((n) => n.type === Text).map(textOf))
       .toContain('오프라인이라 완료 세트를 정산하지 못했어요. 연결 후 다시 리셋해주세요.');
@@ -324,7 +329,9 @@ describe('하단 뽀모도로 줄', () => {
     // 성공이면 토스트 없이 세션이 사라지고 줄도 사라진다
     mockReset.mockImplementationOnce(async () => { mockSession = null; mockListeners.forEach((fn) => fn()); return true; });
     act(() => control(tree, '그만하기').props.onPress());
-    await act(async () => { Alert.alert.mock.calls[1][2][1].onPress(); });
+    const dialog2 = tree.root.findByProps({ testID: 'confirm-dialog' });
+    const confirmBtn2 = dialog2.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '리셋');
+    await act(async () => { confirmBtn2.props.onPress(); });
     expect(stripOf(tree)).toBeNull();
   });
 

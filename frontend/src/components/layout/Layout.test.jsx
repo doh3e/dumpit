@@ -2,8 +2,9 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import Layout from './Layout'
+import { setTourState } from '../tour/tourState'
 
 vi.mock('./Header', () => ({ default: () => null }))
 vi.mock('./Sidebar', () => ({ default: ({ tasks }) => { mocks.sidebarTasks = tasks; return null } }))
@@ -24,15 +25,24 @@ function renderAt(path) {
   )
 }
 
+beforeAll(() => {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+  }
+})
+
 beforeEach(() => {
   mocks.user = null
   mocks.get.mockReset()
+  setTourState(false, false)
   localStorage.setItem('dumpit_help_seen', '1')
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 
 afterEach(() => {
   cleanup()
+  setTourState(false, false)
   localStorage.clear()
   vi.unstubAllGlobals()
 })
@@ -93,5 +103,35 @@ describe('Layout 사이드바 목록 갱신', () => {
     renderAt('/mypage')
     await act(async () => { window.dispatchEvent(new Event('focus')) })
     expect(mocks.get).not.toHaveBeenCalled()
+  })
+})
+
+describe('Layout 공지 팝업과 화면 둘러보기 조율', () => {
+  it('둘러보기가 진행 중이면 공지 팝업을 열지 않고, 둘러보기가 끝나면 바로 연다', async () => {
+    mocks.user = { id: 1 }
+    mocks.get.mockImplementation((url) => {
+      if (url === '/notices/unread') {
+        return Promise.resolve({
+          data: [{ noticeId: 5, title: '새 업데이트 안내', content: '변경 내용입니다.', publishAt: '2026-12-10T09:00:00' }],
+        })
+      }
+      return Promise.resolve({ data: { tasks: [], focusRecommendations: [] } })
+    })
+    setTourState(true, false)
+
+    renderAt('/dashboard')
+    await act(async () => {})
+    expect(screen.queryByRole('dialog', { name: '공지사항' })).not.toBeInTheDocument()
+
+    await act(async () => { setTourState(false, false) })
+    expect(screen.getByRole('dialog', { name: '공지사항' })).toBeInTheDocument()
+    expect(screen.getByText('새 업데이트 안내')).toBeInTheDocument()
+  })
+
+  it('첫 방문에도 옛 도움말 모달을 자동으로 열지 않는다', async () => {
+    localStorage.removeItem('dumpit_help_seen')
+    renderAt('/mypage')
+    await act(async () => {})
+    expect(screen.queryByRole('dialog', { name: /도움말/ })).not.toBeInTheDocument()
   })
 })

@@ -120,6 +120,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 9, 10, 0, 0))
+  localStorage.setItem('dumpit_help_seen', '1')
   mocks.get.mockReset().mockImplementation(handleGet)
   mocks.post.mockReset().mockResolvedValue({ data: {} })
   mocks.patch.mockReset()
@@ -134,6 +135,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   window.removeEventListener(TOAST_EVENT, collectToast)
   document.getElementById('a11y-announcer')?.remove()
   vi.useRealTimers()
@@ -623,5 +625,39 @@ describe('DashboardPage', () => {
     await act(async () => { window.dispatchEvent(new CustomEvent('dumpit:tasks-updated')) })
     await waitFor(() => expect(button()).toHaveTextContent(/^태스크로 가져왔어요$/))
     expect(mocks.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('첫 방문 빈 대시보드에서는 둘러보기가 자동 실행되고 예시 할 일 3개를 메모리에만 표시했다가 종료 시 즉시 지운다', async () => {
+    localStorage.removeItem('dumpit_help_seen')
+    renderPage(planningOf({ today: [], tomorrow: [], recentDone: [], nowTask: null }))
+
+    const tourDialog = await screen.findByRole('dialog', { name: '화면 둘러보기 1 / 4' })
+    expect(tourDialog).toBeInTheDocument()
+    // 예시 할 일 3개가 화면에만 표시되며 서버 쓰기 요청 없음
+    expect(within(screen.getByTestId('dashboard-hero')).getByText('발표 자료 만들기')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '헬스장 가기 완료' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '도서관 책 반납 완료' })).toBeInTheDocument()
+    expect(mocks.post).not.toHaveBeenCalled()
+
+    // 건너뛰기 후 즉시 예시 할 일 제거 + localStorage 기록
+    fireEvent.click(within(tourDialog).getByRole('button', { name: '건너뛰기' }))
+    expect(screen.queryByRole('dialog', { name: /화면 둘러보기/ })).not.toBeInTheDocument()
+    expect(localStorage.getItem('dumpit_help_seen')).toBe('1')
+    expect(within(screen.getByTestId('dashboard-hero')).getByText('지금 할 일이 없어요')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: '헬스장 가기 완료' })).not.toBeInTheDocument()
+  })
+
+  it('/dashboard?tour=1로 진입하면 이미 본 사용자도 둘러보기를 다시 시작한다', async () => {
+    renderPageAt('/dashboard?tour=1', planningOf())
+    expect(await screen.findByRole('dialog', { name: '화면 둘러보기 1 / 4' })).toBeInTheDocument()
+  })
+
+  it('대시보드 불러오기에 실패하면 첫 방문이라도 둘러보기를 열지 않는다', async () => {
+    localStorage.removeItem('dumpit_help_seen')
+    mocks.get.mockImplementation((url) => (url === '/dashboard/planning' ? Promise.reject(new Error('down')) : handleGet(url)))
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+
+    await screen.findByText('할 일을 불러오지 못했어요')
+    expect(screen.queryByRole('dialog', { name: /화면 둘러보기/ })).not.toBeInTheDocument()
   })
 })

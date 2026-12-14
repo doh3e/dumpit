@@ -1,5 +1,5 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { announce } from '../../src/a11y/announce';
@@ -20,6 +20,7 @@ import { TaskListCard } from '../../src/components/home/TaskListCard';
 import { UndoToast } from '../../src/components/home/UndoToast';
 import { useToast } from '../../src/components/retro/ToastProvider';
 import { TaskDetailSheet, type TaskDetailSheetHandle } from '../../src/components/task/TaskDetailSheet';
+import { HomeTourOverlay } from '../../src/components/tour/HomeTourOverlay';
 import { useReduceMotion } from '../../src/hooks/useAccessibilityFlag';
 import { useMinuteClock } from '../../src/hooks/useMinuteClock';
 import { HOME } from '../../src/layout/homeMetrics';
@@ -34,6 +35,14 @@ import { completesToday, heroModel, todayGroup } from '../../src/tasks/heroModel
 import { toOrbitItem } from '../../src/tasks/orbit';
 import { calcCompletionCoins } from '../../src/tasks/rewards';
 import { useTheme } from '../../src/theme/useTheme';
+import { buildTourDemoPlanning } from '../../src/tour/demoPlanning';
+import {
+  advanceHomeTour,
+  deferFirstVisitTour,
+  finishHomeTour,
+  startHomeTour,
+  useTourState,
+} from '../../src/tour/tourStore';
 
 const MAX_EFFECTS = 3;
 const FINISHED_DAY = '오늘 할 일을 다 끝냈어요';
@@ -46,7 +55,7 @@ type Undo = { key: number; message: string; task: TaskResponse };
 /** 홈 — 설계 §4.1 고정 순서: 앱바 → 하루 제목 → 히어로 → 궤도선 → 해야 할 일(달력) → 탭 → 목록 → 오늘 끝낸 일 */
 export default function HomeScreen() {
   const { colors, fonts } = useTheme();
-  const { tab, at } = useLocalSearchParams<{ tab?: string; at?: string }>();
+  const { tab, at, tour } = useLocalSearchParams<{ tab?: string; at?: string; tour?: string }>();
   const frame = useContentFrame();
   const { me, refresh } = useAuth();
   const toast = useToast();
@@ -57,6 +66,9 @@ export default function HomeScreen() {
   const syncKey = usePlanningSyncKey();
   const reduceMotion = useReduceMotion();
   const now = useMinuteClock();
+  const tourState = useTourState();
+  const scrollRef = useRef<ScrollView>(null);
+  const tourParamHandled = useRef<string | null>(null);
 
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [coinPops, setCoinPops] = useState<Pop[]>([]);
@@ -70,7 +82,41 @@ export default function HomeScreen() {
   const detailRef = useRef<TaskDetailSheetHandle>(null);
 
   const { refetch: refetchPlanning } = planning;
-  const tasks = planning.data?.tasks;
+  const homeReady = Boolean(planning.data) && !planning.isLoading && !planning.isError;
+
+  // 화면 둘러보기(tour_v1): 홈 로드 완료 후에만 자동/다시 보기 실행. 로딩·오류 중에는 열지 않는다.
+  useEffect(() => {
+    if (planning.isError) {
+      deferFirstVisitTour();
+      return;
+    }
+    if (!homeReady) return;
+    const replayKey = tour === '1' ? `tour:${at ?? ''}` : null;
+    if (replayKey && tourParamHandled.current !== replayKey) {
+      tourParamHandled.current = replayKey;
+      scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      startHomeTour();
+      if (typeof router.setParams === 'function') {
+        router.setParams({ tour: undefined });
+      }
+      return;
+    }
+    if (tourState.firstVisitPending && !tourState.active) {
+      scrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      startHomeTour();
+    }
+  }, [homeReady, planning.isError, tour, at, tourState.firstVisitPending, tourState.active]);
+
+  // 결정 16: 첫 로그인 빈 화면에서는 둘러보기 동안만 메모리 예시 할 일 3개를 표시(서버 저장 없음)
+  const displayPlanning = useMemo(() => {
+    if (!planning.data) return undefined;
+    if (tourState.active && planning.data.tasks.length === 0) {
+      return buildTourDemoPlanning(planning.data, now);
+    }
+    return planning.data;
+  }, [planning.data, tourState.active, now]);
+
+  const tasks = displayPlanning?.tasks;
   const today = useMemo(() => todayGroup(tasks, now), [tasks, now]);
   const orbitItems = useMemo(() => today.map(toOrbitItem), [today]);
   const allDone = today.length > 0 && today.every((t) => t.status === 'DONE');
@@ -156,12 +202,12 @@ export default function HomeScreen() {
   // 오늘 전부 완료 → 로켓 (false→true 전환에만, 초기 로드는 기록만)
   const prevAllDone = useRef<boolean | null>(null);
   useEffect(() => {
-    if (planning.isLoading || !planning.data) return;
+    if (planning.isLoading || !planning.data || tourState.active) return;
     if (prevAllDone.current !== null && !prevAllDone.current && allDone && !reduceMotion) {
       setShowRocket(true);
     }
     prevAllDone.current = allDone;
-  }, [allDone, planning.isLoading, planning.data, reduceMotion]);
+  }, [allDone, planning.isLoading, planning.data, reduceMotion, tourState.active]);
 
   // 뽀모도로 집중 중이면 히어로가 그 태스크를 표시 (웹 pomodoroFocus 패리티).
   // 콜드스타트·백그라운드 복귀 정산 결과도 여기서 소비 — 홈은 탭 셸 아래 상시 마운트라 놓치지 않는다.
@@ -216,7 +262,7 @@ export default function HomeScreen() {
       .finally(() => setPulling(false));
   }, [refetchPlanning, refetchAiUsage, toast]);
 
-  const hero = planning.data ? heroModel(planning.data, focusTaskId, now) : null;
+  const hero = displayPlanning ? heroModel(displayPlanning, focusTaskId, now) : null;
   const undoFromHero = undo
     ? () => {
       undoComplete(undo.task, null);
@@ -228,6 +274,7 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <HomeAppBar me={me} aiUsage={aiUsage.data} />
       <ScrollView
+        ref={scrollRef}
         refreshControl={
           <RefreshControl
             refreshing={pulling}
@@ -238,12 +285,12 @@ export default function HomeScreen() {
         }
         contentContainerStyle={[styles.content, frame]}
       >
-        {planning.data && hero ? (
+        {displayPlanning && hero ? (
           <>
             <View style={styles.dayTitle}>
               <Highlighter
                 testID="home-day-title"
-                text={dayTitle(planning.data.tasks, now)}
+                text={dayTitle(displayPlanning.tasks, now)}
                 fontFamily={fonts.dayTitle}
                 fontSize={16}
                 lineHeight={HOME.dayTitleLine}
@@ -268,7 +315,7 @@ export default function HomeScreen() {
               hotId={hero.state === 'task' && hero.task ? hero.task.taskId : null}
             />
             <TaskListCard
-              sections={planning.data.sections}
+              sections={displayPlanning.sections}
               onToggle={toggleTask}
               onPressTask={editTask}
               onOpenCalendar={openCalendar}
@@ -322,11 +369,17 @@ export default function HomeScreen() {
       {/* 가져오기 잠금이 시트 본문에 산다 — 불러오기 상태와 무관하게 늘 붙여 둔다(언마운트되면 중복 방지가 풀린다) */}
       <CalendarSheet
         ref={calendarRef}
-        tasks={tasks ?? NO_TASKS}
+        tasks={planning.data?.tasks ?? NO_TASKS}
         onTaskAdded={async () => (await refetchPlanning()).isSuccess}
         syncKey={syncKey}
       />
       <TaskDetailSheet ref={detailRef} />
+      <HomeTourOverlay
+        visible={tourState.active}
+        step={tourState.step}
+        onNext={advanceHomeTour}
+        onSkip={finishHomeTour}
+      />
     </View>
   );
 }

@@ -20,6 +20,10 @@ import TaskListCard from '../components/dashboard/TaskListCard'
 import { heroFallbackTask, nextTaskText } from '../components/dashboard/taskTabs'
 import { centerOf, originOf, returnFocusToHero } from '../components/dashboard/completionEffects'
 import AccountRestoredModal from '../components/AccountRestoredModal'
+import DashboardTour from '../components/tour/DashboardTour'
+import { hasTourBeenSeen, markTourSeen, setTourPending, setTourState } from '../components/tour/tourState'
+import { DEMO_TASKS } from '../components/landing/sandboxData'
+import { demoSections, toDemoTask } from '../components/landing/sandboxAdapter'
 import PixelBurst from '../components/PixelBurst'
 import RocketLaunch from '../components/RocketLaunch'
 import { announce } from '../utils/announce'
@@ -78,12 +82,13 @@ function useMinuteClock() {
 
 export default function DashboardPage() {
   const { user, refreshCoins } = useAuth()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [tasks, setTasks] = useState([])
   const [planning, setPlanning] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingTask, setEditingTask] = useState(null)
+  const [tourOpen, setTourOpen] = useState(false)
   const [bursts, setBursts] = useState([])
   const [coinPops, setCoinPops] = useState([])
   const [undo, setUndo] = useState(null)
@@ -94,13 +99,58 @@ export default function DashboardPage() {
   const now = useMinuteClock()
   const heroRef = useRef(null)
   const loadedRef = useRef(false)
+  const autoTourCheckedRef = useRef(false)
   const effectSeq = useRef(0)
   const togglingIds = useRef(new Set())
   const stickerSeq = useRef(new Map())
   const calendarHeadingId = useId()
   const [guard] = useState(createMutationGuard)
   const modalOpenRef = useRef(false)
-  useEffect(() => { modalOpenRef.current = showAddModal || editingTask != null }, [showAddModal, editingTask])
+  useEffect(() => { modalOpenRef.current = showAddModal || editingTask != null || tourOpen }, [showAddModal, editingTask, tourOpen])
+
+  const tourRequested = searchParams.get('tour') === '1'
+
+  useEffect(() => {
+    if (loading && (tourRequested || !hasTourBeenSeen())) {
+      setTourPending(true)
+    }
+  }, [loading, tourRequested])
+
+  useEffect(() => () => setTourState(false, false), [])
+
+  useEffect(() => {
+    if (loading) return
+    if (!planning) {
+      setTourState(false, false)
+      return
+    }
+    if (tourRequested) {
+      autoTourCheckedRef.current = true
+      setTourOpen(true)
+      setTourState(true, false)
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('tour')
+        return next
+      }, { replace: true })
+      return
+    }
+    if (!autoTourCheckedRef.current) {
+      autoTourCheckedRef.current = true
+      if (!hasTourBeenSeen()) {
+        setTourOpen(true)
+        setTourState(true, false)
+        return
+      }
+    }
+    setTourPending(false)
+  }, [loading, planning, tourRequested, setSearchParams])
+
+  const handleCloseTour = useCallback(() => {
+    markTourSeen()
+    setTourOpen(false)
+    setTourState(false, false)
+  }, [])
 
   useEffect(() => subscribeUserSettings(setSettings), [])
 
@@ -285,28 +335,48 @@ export default function DashboardPage() {
   const taskList = useMemo(() => (Array.isArray(tasks) ? tasks : []), [tasks])
   const sections = planning?.sections || null
 
-  const focusTask = useMemo(() => {
-    if (!pomodoroFocus) return null
-    return taskList.find((t) => String(t.taskId) === String(pomodoroFocus.taskId) && isOpen(t)) || null
-  }, [pomodoroFocus, taskList])
+  // 첫 로그인 빈 대시보드에서는 둘러보기 실행 동안만 예시 할 일 3개를 메모리 상태로 보여 준다(서버 저장 없음)
+  const tourDemoTasks = useMemo(() => {
+    if (!tourOpen || taskList.length > 0) return null
+    return DEMO_TASKS.slice(0, 3).map((seed, index) => toDemoTask(seed, index, now))
+  }, [tourOpen, taskList.length, now])
 
-  const todayTasks = useMemo(() => taskList.filter((t) => {
+  const displayTasks = tourDemoTasks ?? taskList
+  const displaySections = useMemo(
+    () => (tourDemoTasks ? demoSections(tourDemoTasks, now) : sections),
+    [tourDemoTasks, sections, now],
+  )
+
+  const focusTask = useMemo(() => {
+    if (!pomodoroFocus || tourDemoTasks) return null
+    return taskList.find((t) => String(t.taskId) === String(pomodoroFocus.taskId) && isOpen(t)) || null
+  }, [pomodoroFocus, taskList, tourDemoTasks])
+
+  const realTodayTasks = useMemo(() => taskList.filter((t) => {
     if (t.status === 'CANCELLED') return false
     const d = parseDate(t.deadline)
     return d && isSameLocalDate(d, now)
   }), [taskList, now])
-  const allDoneToday = todayTasks.length > 0 && todayTasks.every((t) => t.status === 'DONE')
-  const heroAllDone = allDoneToday && !focusTask
 
-  const suggested = planning?.nowSuggestion?.task
-  const heroTask = focusTask ?? (isOpen(suggested) ? suggested : null) ?? heroFallbackTask(sections)
+  const displayTodayTasks = useMemo(() => displayTasks.filter((t) => {
+    if (t.status === 'CANCELLED') return false
+    const d = parseDate(t.deadline)
+    return d && isSameLocalDate(d, now)
+  }), [displayTasks, now])
+
+  const allDoneToday = realTodayTasks.length > 0 && realTodayTasks.every((t) => t.status === 'DONE')
+  const displayAllDone = displayTodayTasks.length > 0 && displayTodayTasks.every((t) => t.status === 'DONE')
+  const heroAllDone = displayAllDone && !focusTask
+
+  const suggested = tourDemoTasks ? tourDemoTasks[0] : planning?.nowSuggestion?.task
+  const heroTask = focusTask ?? (isOpen(suggested) ? suggested : null) ?? heroFallbackTask(displaySections)
   const heroState = heroAllDone ? 'done' : heroTask ? 'task' : 'empty'
   const heroDeadline = parseDate(heroTask?.deadline)
   const heroDueText = heroDeadline
     ? (isSameLocalDate(heroDeadline, now) ? formatTime(heroDeadline) : formatDueLabel(heroDeadline, now))
     : null
 
-  const orbitItems = useMemo(() => todayTasks.map(toOrbitItem), [todayTasks])
+  const orbitItems = useMemo(() => displayTodayTasks.map(toOrbitItem), [displayTodayTasks])
 
   // 하루 전체 완료 → 로켓 발사 (거짓→참 전환마다 매번, 페이지 로드 시 이미 전체 완료 상태면 재생 안 함)
   const prevAllDone = useRef(null)
@@ -333,18 +403,20 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
-          <DayTitle text={dayTitle(taskList, now)} />
+          <div data-tour="hero-area">
+            <DayTitle text={dayTitle(displayTasks, now)} />
 
-          <div ref={heroRef} data-testid="dashboard-hero">
-            <NowHeroCard
-              state={heroState}
-              task={heroTask}
-              dueText={heroDueText}
-              overdue={heroDeadline != null && heroDeadline < now}
-              description={heroTask?.description}
-              nextText={nextTaskText(sections, now, heroState === 'task' ? heroTask : null)}
-              onComplete={handleHeroComplete}
-            />
+            <div ref={heroRef} data-testid="dashboard-hero">
+              <NowHeroCard
+                state={heroState}
+                task={heroTask}
+                dueText={heroDueText}
+                overdue={heroDeadline != null && heroDeadline < now}
+                description={heroTask?.description}
+                nextText={nextTaskText(displaySections, now, heroState === 'task' ? heroTask : null)}
+                onComplete={tourDemoTasks ? undefined : handleHeroComplete}
+              />
+            </div>
           </div>
 
           {/* 키보드 순서상 히어로 바로 뒤 — 끝낸 직후 Tab 한 번으로 되돌리기에 닿는다. 보이는 자리는 화면 아래(fixed)다 */}
@@ -371,14 +443,21 @@ export default function DashboardPage() {
             />
           </div>
 
-          <div className="mt-[34px] grid grid-cols-1 gap-[32px] lg:grid-cols-[minmax(0,1fr)_196px]">
+          <div
+            data-tour="tasks-calendar"
+            className="mt-[34px] grid grid-cols-1 gap-[32px] lg:grid-cols-[minmax(0,1fr)_196px]"
+          >
             <div data-testid="dashboard-tasks" className="min-w-0">
               <TaskListCard
                 initialTab={searchParams.get('tab')}
-                sections={sections}
+                sections={displaySections}
                 now={now}
-                onToggle={handleListToggle}
-                onEdit={(task) => { guard.bump(); setEditingTask(task) }}
+                onToggle={tourDemoTasks ? () => {} : handleListToggle}
+                onEdit={(task) => {
+                  if (tourDemoTasks) return
+                  guard.bump()
+                  setEditingTask(task)
+                }}
                 actions={(
                   <button type="button" onClick={() => { guard.bump(); setShowAddModal(true) }} className="px-btn px-hit shrink-0">
                     <span aria-hidden="true">+</span> 태스크 추가
@@ -398,7 +477,15 @@ export default function DashboardPage() {
               {/* 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 — TaskListCard의 mt-[6px] + TabStrip 스크롤러 h-11(2.75rem)
                   가운데 36px 띠와 같은 식이다(기본 글자 크기에서 10px). 둘 중 하나를 바꾸면 여기도 바꾼다 */}
               <div className="mt-[calc(6px_+_(2.75rem_-_36px)_/_2)]">
-                <MiniCalendar tasks={taskList} syncKey={syncKey} onTaskAdded={() => { guard.bump(); return fetchTasks() }} />
+                <MiniCalendar
+                  tasks={displayTasks}
+                  syncKey={syncKey}
+                  onTaskAdded={() => {
+                    if (tourDemoTasks) return Promise.resolve(false)
+                    guard.bump()
+                    return fetchTasks()
+                  }}
+                />
               </div>
             </section>
           </div>
@@ -443,6 +530,12 @@ export default function DashboardPage() {
       {showRocket && <RocketLaunch onDone={() => setShowRocket(false)} />}
 
       <AccountRestoredModal />
+
+      <DashboardTour
+        open={tourOpen}
+        onFinish={handleCloseTour}
+        onSkip={handleCloseTour}
+      />
     </div>
   )
 }
