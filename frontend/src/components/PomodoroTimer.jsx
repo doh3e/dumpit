@@ -39,7 +39,7 @@ function notifyDesktopPomodoroComplete(mode, { autoContinue = false } = {}) {
     title: mode === MODE.BREAK ? 'Dumpit! 휴식이 끝났어요' : 'Dumpit! 집중 완료',
     body: mode === MODE.BREAK
       ? (autoContinue ? '다음 집중을 시작할게요.' : '다시 집중할 준비가 됐어요.')
-      : '좋아요. 잠깐 쉬어갈 시간이에요.',
+      : '잠깐 쉬는 시간이에요.',
   }).catch(() => {})
 }
 

@@ -27,7 +27,7 @@ export default function RocketLaunch({ onDone, codeOverride }) {
         particles.map((p, i) => (
           <img key={i} src={p.src} alt="" aria-hidden="true" className={p.className} style={p.style} />
         ))}
-      <div className="celebration-banner card-retro font-dungeon text-xl md:text-2xl" role="status">
+      <div className="celebration-banner px-frame bg-card font-dungeon text-xl md:text-2xl" role="status">
         {reducedMotion && (
           <div className="flex justify-center gap-3 mb-2" aria-hidden="true">
             {[0, 1, 2].map((i) => (
@@ -40,7 +40,7 @@ export default function RocketLaunch({ onDone, codeOverride }) {
             ))}
           </div>
         )}
-        오늘 할 일 완주!
+        오늘 할 일을 다 끝냈어요
       </div>
     </div>,
     document.body

@@ -21,6 +21,7 @@ TITLE AND CONTENT RULES:
 - category must be one of: WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER
 - Children inherit the parent's category unless clearly different.
 - Always include "children" field, using an empty array [] when there are no children.
+- Do NOT use emojis, exclamation marks (!), cheerleading, or coaching phrasing. Write concise, factual Korean.
 - All title and content fields MUST be written in Korean (한국어).
 
 EXAMPLE:

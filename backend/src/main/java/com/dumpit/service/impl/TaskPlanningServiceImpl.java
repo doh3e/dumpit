@@ -108,7 +108,7 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "CURRENT_EVENT",
                     "지금은 " + currentTimedTask.getTitle() + " 중이에요.",
-                    "해야할 일에 열심히 집중해봐요!",
+                    "지금 진행할 할 일이에요.",
                     TaskResponse.from(currentTimedTask),
                     null
             );
@@ -118,8 +118,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if (!activeHours.contains(hour)) {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "SLEEP",
-                    "아직 안 주무시는 거 아니죠?",
-                    "내일을 위해 숙면을 취해봐요.",
+                    "활동 시간이 지났어요.",
+                    "남은 일은 내일 이어서 처리할 수 있어요.",
                     null,
                     null
             );
@@ -127,8 +127,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if ((hour >= 11 && hour < 13) || (hour >= 17 && hour < 19)) {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "MEAL",
-                    "식사는 챙기셨나요?",
-                    "집중하는 것도 좋지만 끼니는 잊지마세요!",
+                    hour < 13 ? "점심 시간대예요." : "저녁 시간대예요.",
+                    "짧은 할 일부터 처리하거나 잠시 쉬어가요.",
                     recommendations.isEmpty() ? null : TaskResponse.from(recommendations.getFirst().task()),
                     recommendations.isEmpty() ? null : availableFocusMinutes
             );
@@ -137,8 +137,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if (activeHours.inFirstHours(hour, 2)) {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "DAY_START",
-                    "오늘 흐름을 잡기 좋은 시간이에요.",
-                    "짧은 일부터 하나 시작해볼까요?",
+                    "활동 시작 시간대예요.",
+                    "짧은 할 일부터 처리할 수 있어요.",
                     recommendations.isEmpty() ? null : TaskResponse.from(recommendations.getFirst().task()),
                     recommendations.isEmpty() ? null : availableFocusMinutes
             );
@@ -146,8 +146,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if (activeHours.inLastHours(hour, 2)) {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "DAY_END",
-                    "하루를 마무리 할 시간이에요.",
-                    "급한 일만 가볍게 정리해볼까요?",
+                    "활동 마감 시간대예요.",
+                    "마감이 가까운 일부터 정리해요.",
                     recommendations.isEmpty() ? null : TaskResponse.from(recommendations.getFirst().task()),
                     recommendations.isEmpty() ? null : availableFocusMinutes
             );
@@ -155,8 +155,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if (!recommendations.isEmpty()) {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "OPEN_SLOT",
-                    "지금은 비어 있는 시간이에요.",
-                    availableFocusMinutes + "분 정도 집중하기 좋은 일을 골라봤어요.",
+                    "지금은 일정이 비어 있어요.",
+                    availableFocusMinutes + "분 안에 끝낼 수 있는 할 일이에요.",
                     TaskResponse.from(recommendations.getFirst().task()),
                     availableFocusMinutes
             );
@@ -170,8 +170,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         if (studyTask != null) {
             return new TaskPlanningResponse.NowSuggestionResponse(
                     "STUDY_NUDGE",
-                    "지금은 비어 있는 시간이에요.",
-                    "틈새 공부를 조금 해보는 건 어때요?",
+                    "지금은 일정이 비어 있어요.",
+                    "짧게 끝낼 수 있는 공부 항목이에요.",
                     TaskResponse.from(studyTask),
                     availableFocusMinutes
             );
@@ -179,8 +179,8 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
 
         return new TaskPlanningResponse.NowSuggestionResponse(
                 "OPEN_SLOT",
-                "지금은 비어 있는 시간이에요.",
-                "스트레칭이나 책상 정리처럼 가벼운 것부터 해봐도 좋아요.",
+                "지금은 일정이 비어 있어요.",
+                "가볍게 끝낼 수 있는 할 일부터 시작할 수 있어요.",
                 null,
                 null
         );
@@ -212,36 +212,36 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
         switch (bucket) {
             case OVERDUE -> {
                 score += 45;
-                reasons.add("마감 시간이 이미 지나서 먼저 정리하는 게 좋아요.");
+                reasons.add("마감이 지났어요.");
             }
             case TODAY -> {
                 score += 40;
-                reasons.add("오늘 마감이라 시간 압박이 커요.");
+                reasons.add("오늘 마감이에요.");
             }
             case TOMORROW -> {
                 score += 28;
-                reasons.add("내일 마감이라 미리 시작하기 좋아요.");
+                reasons.add("내일 마감이에요.");
             }
             case NEXT_7_DAYS -> {
                 score += 16;
                 reasons.add("일주일 안에 마감되는 일이에요.");
             }
             case LATER -> { }
-            case SOMEDAY -> reasons.add("마감은 없지만 중요도를 기준으로 후보에 올렸어요.");
+            case SOMEDAY -> reasons.add("마감은 없지만 우선순위가 높아요.");
         }
 
         if (effectivePriority(task) >= 0.75) {
-            reasons.add("중요도가 높은 편이에요.");
+            reasons.add("중요도가 높아요.");
         }
 
         Integer estimatedMinutes = task.getEstimatedMinutes();
         if (estimatedMinutes != null) {
             if (estimatedMinutes <= Math.max(availableFocusMinutes, DEFAULT_FOCUS_MINUTES)) {
                 score += 15;
-                reasons.add(estimatedMinutes + "분 정도라 지금 한 번 집중하기 좋아요.");
+                reasons.add(estimatedMinutes + "분 안에 끝낼 수 있어요.");
             } else if (estimatedMinutes >= 90 && availableFocusMinutes < estimatedMinutes) {
                 score -= 10;
-                reasons.add("예상 시간이 길어서 작게 쪼개서 시작하는 게 좋아요.");
+                reasons.add("예상 시간이 길어 나눠 진행할 수 있어요.");
             }
         } else {
             score += 4;
@@ -249,11 +249,11 @@ public class TaskPlanningServiceImpl implements TaskPlanningService {
 
         if (task.getStatus() == Task.Status.IN_PROGRESS) {
             score += 12;
-            reasons.add("이미 진행 중이라 이어서 하기 좋아요.");
+            reasons.add("이미 진행 중인 할 일이에요.");
         }
 
         if (reasons.isEmpty()) {
-            reasons.add("마감과 중요도를 같이 봤을 때 지금 후보로 좋아요.");
+            reasons.add("마감과 중요도를 기준으로 선정했어요.");
         }
 
         return new TaskRecommendation(task, Math.max(0, score), bucket, reasons.stream().limit(3).toList());

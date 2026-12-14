@@ -149,7 +149,7 @@ class ShopApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"code\":\"bg.ocean\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("구매 완료!"))
+                .andExpect(jsonPath("$.message").value("구매했어요."))
                 .andExpect(jsonPath("$.remainingCoins").value(300))
                 .andExpect(jsonPath("$.equipped").value(true));
     }
@@ -294,7 +294,7 @@ class ShopApiTest extends ApiIntegrationTestBase {
     void 해제_잘못된_slot_문자열이면_400_한글() throws Exception {
         MvcResult result = mockMvc.perform(delete("/shop/equip/NOPE").with(asUser(USER_A)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("요청값이 올바르지 않습니다."))
+                .andExpect(jsonPath("$.error").value("요청값이 올바르지 않아요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -305,7 +305,7 @@ class ShopApiTest extends ApiIntegrationTestBase {
     void 회귀_다른도메인_UUID_경로파라미터_오형식도_400_한글() throws Exception {
         MvcResult result = mockMvc.perform(delete("/tasks/not-a-uuid").with(asUser(USER_A)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("요청값이 올바르지 않습니다."))
+                .andExpect(jsonPath("$.error").value("요청값이 올바르지 않아요."))
                 .andReturn();
         assertKoreanError(result);
     }

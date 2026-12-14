@@ -336,7 +336,7 @@ public class RoutineServiceImpl implements RoutineService {
 
     private void validateDateRange(LocalDate startDate, LocalDate endDate) {
         if (endDate != null && endDate.isBefore(startDate)) {
-            throw new BadRequestException("종료일은 시작일보다 빠를 수 없습니다.");
+            throw new BadRequestException("종료일은 시작일보다 빠를 수 없어요.");
         }
     }
 
@@ -353,23 +353,23 @@ public class RoutineServiceImpl implements RoutineService {
         if (request.repeatType() == Routine.RepeatType.WEEKLY) {
             Set<Integer> days = request.daysOfWeek() == null ? Set.of() : request.daysOfWeek();
             if (days.isEmpty() || days.stream().anyMatch((day) -> day < 1 || day > 7)) {
-                throw new BadRequestException("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 합니다.");
+                throw new BadRequestException("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 해요.");
             }
         }
 
         if (request.repeatType() == Routine.RepeatType.MONTHLY) {
             Set<Integer> days = request.daysOfMonth() == null ? Set.of() : request.daysOfMonth();
             if (days.isEmpty() || days.stream().anyMatch((day) -> day < 1 || day > 31)) {
-                throw new BadRequestException("월간 루틴은 1~31 사이의 날짜를 하나 이상 선택해야 합니다.");
+                throw new BadRequestException("월간 루틴은 1~31 사이의 날짜를 하나 이상 선택해야 해요.");
             }
         }
 
         if (request.repeatType() == Routine.RepeatType.MONTHLY_WEEKDAY) {
             if (request.monthlyWeekOrdinal() == null || request.monthlyWeekOrdinal() < 1 || request.monthlyWeekOrdinal() > 5) {
-                throw new BadRequestException("월간 요일 루틴은 1~5 사이의 주차를 선택해야 합니다.");
+                throw new BadRequestException("월간 요일 루틴은 1~5 사이의 주차를 선택해야 해요.");
             }
             if (request.monthlyWeekDay() == null || request.monthlyWeekDay() < 1 || request.monthlyWeekDay() > 7) {
-                throw new BadRequestException("월간 요일 루틴은 1~7 사이의 요일을 선택해야 합니다.");
+                throw new BadRequestException("월간 요일 루틴은 1~7 사이의 요일을 선택해야 해요.");
             }
         }
     }

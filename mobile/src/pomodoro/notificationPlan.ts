@@ -34,23 +34,23 @@ function fmtClock(ms: number): string {
 function liveContent(phase: Phase, session: Session): { title: string; body: string } {
   if (phase.kind === 'FOCUS') {
     return {
-      title: `🍅 집중 중${session.taskTitle ? ` · ${session.taskTitle}` : ''}`,
-      body: `${fmtClock(phase.endsAt)}까지 집중 — 끝나면 알려드릴게요`,
+      title: `집중 중${session.taskTitle ? ` · ${session.taskTitle}` : ''}`,
+      body: `${fmtClock(phase.endsAt)}까지 집중해요.`,
     };
   }
   return {
-    title: `☕ ${phase.long ? '긴 ' : ''}휴식 중`,
-    body: `${fmtClock(phase.endsAt)}까지 쉬어요`,
+    title: `${phase.long ? '긴 ' : ''}휴식 중`,
+    body: `${fmtClock(phase.endsAt)}까지 쉬어요.`,
   };
 }
 
 function boundaryAlert(phase: Phase, next: Phase | null, session: Session): { title: string; body: string } {
   if (phase.kind === 'FOCUS') {
-    if (!next) return { title: '🎉 뽀모도로 완료', body: '모든 세트 완료! 수고했어요' };
+    if (!next) return { title: '뽀모도로를 마쳤어요', body: '예정된 세트를 모두 끝냈어요.' };
     const breakMin = next.long ? session.settings.longBreakMin : session.settings.breakMin;
-    return { title: '🍅 집중 끝!', body: `${breakMin}분 ${next.long ? '긴 ' : ''}휴식 시작` };
+    return { title: '집중이 끝났어요', body: `${breakMin}분 ${next.long ? '긴 ' : ''}휴식을 시작해요.` };
   }
-  return { title: '☕ 휴식 끝!', body: '다시 집중할 시간이에요' };
+  return { title: '휴식이 끝났어요', body: '다음 집중을 시작할 수 있어요.' };
 }
 
 /**
@@ -61,8 +61,8 @@ export function buildNotificationPlan(session: Session, now: number): PlannedNot
   if (session.pausedAt != null) {
     return [{
       id: `${LIVE_PREFIX}-paused`, at: null, channel: 'pomodoro-ongoing',
-      title: '⏸️ 뽀모도로 일시정지됨',
-      body: session.taskTitle ? `${session.taskTitle} — 앱에서 재개하세요` : '앱에서 재개하세요',
+      title: '뽀모도로 일시정지',
+      body: session.taskTitle ? `${session.taskTitle} — 앱에서 이어서 진행할 수 있어요.` : '앱에서 이어서 진행할 수 있어요.',
       ongoing: true, countdownTo: null, timeoutAfterMs: null,
     }];
   }
@@ -92,8 +92,8 @@ export function buildNotificationPlan(session: Session, now: number): PlannedNot
       plan.push({
         id: `pomodoro-alert-${phase.kind}-${phase.index}`,
         at: phase.endsAt, channel: 'pomodoro-alert',
-        title: isFinalBoundary ? '🎉 뽀모도로 완료' : alert.title,
-        body: isFinalBoundary ? '모든 세트 완료! 수고했어요' : alert.body,
+        title: isFinalBoundary ? '뽀모도로를 마쳤어요' : alert.title,
+        body: isFinalBoundary ? '예정된 세트를 모두 끝냈어요.' : alert.body,
         ongoing: false, countdownTo: null, timeoutAfterMs: null,
       });
     }
@@ -108,7 +108,7 @@ export function buildNotificationPlan(session: Session, now: number): PlannedNot
       // 마지막 live 소멸 후 해제 가능한 완료 알림으로 마무리
       plan.push({
         id: `${LIVE_PREFIX}-done`, at: phase.endsAt, channel: 'pomodoro-ongoing',
-        title: '🎉 뽀모도로 완료', body: '모든 세트를 끝냈어요',
+        title: '뽀모도로를 마쳤어요', body: '예정된 세트를 모두 끝냈어요.',
         ongoing: false, countdownTo: null, timeoutAfterMs: null,
       });
     }

@@ -212,17 +212,17 @@ describe('NowHeroCard', () => {
     rerender(<NowHeroCard state="done" nextText="남은 할 일이 없어요" onComplete={onComplete} />)
     await act(() => vi.advanceTimersByTimeAsync(550))
 
-    const title = screen.getByText('오늘 할 일을 완주했어요')
+    const title = screen.getByText('오늘 할 일을 다 끝냈어요')
     expect(title).toHaveFocus()
     expect(title).toHaveAttribute('tabindex', '-1')
   })
 
-  it('done 상태: 완주 그림·"오늘 할 일을 완주했어요"·다음 할 일 줄', () => {
+  it('done 상태: 완주 그림·"오늘 할 일을 다 끝냈어요"·다음 할 일 줄', () => {
     const { container } = render(
       <NowHeroCard state="done" nextText="다음은 내일 09:00 빨래 널기" onComplete={vi.fn()} />,
     )
     expect(screen.getByText('지금 할 일', { selector: 'p' })).toBeInTheDocument()
-    expect(screen.getByText('오늘 할 일을 완주했어요')).toHaveClass('font-galmuri', 'font-bold')
+    expect(screen.getByText('오늘 할 일을 다 끝냈어요')).toHaveClass('font-galmuri', 'font-bold')
     expect(screen.getByText('다음은 내일 09:00 빨래 널기')).toHaveClass('truncate', 'text-sub')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
 

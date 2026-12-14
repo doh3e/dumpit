@@ -49,20 +49,16 @@ describe('체험판 색', () => {
     expect(contrastRatio(land[`--land-${fg}`], land[`--land-${bg}`])).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('번호 칸 깜빡임은 px- 이름 keyframes이고 reduced motion에서 멈춘다', () => {
+  it('번호 칸(.sbx-hot)에는 무한 깜빡임 애니메이션이 없다', () => {
     const names = []
     stylesheet.walkAtRules('keyframes', (rule) => { names.push(rule.params) })
-    expect(names).toContain('px-hot-blink')
+    expect(names).not.toContain('px-hot-blink')
     let animation
-    let stopped = false
     stylesheet.walkRules('.sbx-hot', (rule) => {
       const decl = rule.nodes.find((node) => node.type === 'decl' && node.prop === 'animation')
-      if (!decl) return
-      if (rule.parent.type === 'atrule' && rule.parent.params === '(prefers-reduced-motion: reduce)') stopped = decl.value === 'none'
-      else animation = decl.value
+      if (decl) animation = decl.value
     })
-    expect(animation).toBe('px-hot-blink 1.4s steps(2) infinite')
-    expect(stopped).toBe(true)
+    expect(animation).toBeUndefined()
   })
 })
 

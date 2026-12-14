@@ -111,7 +111,7 @@ export function NowHeroCard({
     else timerRef.current = setTimeout(release, CHECK_HOLD_MS);
   }
 
-  const title = shown ? shown.title : viewState === 'done' ? '오늘 할 일을 완주했어요' : '지금 할 일이 없어요';
+  const title = shown ? shown.title : viewState === 'done' ? '오늘 할 일을 다 끝냈어요' : '지금 할 일이 없어요';
   const dueLine = shown && view.dueText ? (view.overdue ? `${view.dueText} 마감 지남` : `${view.dueText} 마감`) : null;
   const subLine = shown ? view.description : nextText || null;
   const groupLabel = ['지금 할 일', title, dueLine, subLine].filter(Boolean).join(', ');

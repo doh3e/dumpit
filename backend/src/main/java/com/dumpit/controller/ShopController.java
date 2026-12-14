@@ -27,7 +27,7 @@ public class ShopController {
                                       @RequestBody CodeRequest req) {
         ShopService.PurchaseResult result = shopService.purchase(principal.getAttribute("email"), req.code());
         return ResponseEntity.ok(Map.of(
-                "message", "구매 완료!",
+                "message", "구매했어요.",
                 "remainingCoins", result.remainingCoins(),
                 "equipped", result.equipped()));
     }

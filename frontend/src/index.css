@@ -1683,8 +1683,8 @@ body {
 .land-sub { margin: 0; color: var(--land-sub); font-size: .9375rem; line-height: 1.6; }
 .land-big { margin: 0; color: var(--land-big); font-size: 2.125rem; line-height: 1.2; }
 .land-big span {
-  padding: 0 6px;
-  background: linear-gradient(transparent 55%, var(--land-hl) 55%, var(--land-hl) 92%, transparent 92%);
+  padding: 0 4px 2px;
+  border-bottom: 3px solid var(--land-gold);
 }
 .land-err { margin: 0; color: var(--land-err); font-size: .9375rem; font-weight: 600; }
 .land-gbtn {
@@ -1825,9 +1825,7 @@ body {
   background: var(--land-hot); color: var(--land-big);
   font-size: .75rem; font-weight: 400; line-height: 1;
   cursor: pointer;
-  animation: px-hot-blink 1.4s steps(2) infinite;
 }
-@keyframes px-hot-blink { 50% { box-shadow: 0 0 0 2px var(--land-gold); } }
 /* HotSpot.jsx GAP(8px)과 같아야 한다 — 옆에 들어가는지 재는 값이다 */
 .sbx-tip {
   position: absolute; z-index: 6; top: -14px;
@@ -1858,11 +1856,8 @@ body {
 .sbx-title-row { display: flex; align-items: flex-start; gap: 10px; }
 .sbx-title-row > .sbx-hot-wrap { flex: none; margin-top: 2px; }
 /* DashboardPage 궤도선 감싸개와 같은 이유 — 줄 끝 행성·시각 글자·점 44px 영역을 창 안(.sbx-pane 패딩 끝)에서 가로로만 자른다.
-   좌우 값은 .sbx-pane 좌우 패딩(26px, 479px 이하 14px)과 같아야 한다. 번호 칸 4·5는 히어로와 궤도선 사이 24px 틈에 둔다 */
+   좌우 값은 .sbx-pane 좌우 패딩(26px, 479px 이하 14px)과 같아야 한다 */
 .sbx-orbit { position: relative; margin: 0 -26px; padding: 0 26px; overflow-x: clip; }
-.sbx-orbit > .sbx-hot-wrap { position: absolute; top: 2px; }
-.sbx-hot-check { right: 26px; }
-.sbx-hot-orbit { left: 26px; }
 /* 2열/1열은 화면 폭이 아니라 체험판 창 폭을 따른다. 목록 칸이 28rem(행이 접히는 폭)을 넘을 만큼 넓을 때 2열이다.
    되돌리기 알림(fixed)이 이 container 안에 들면 container가 기준 상자가 되므로 알림은 이 밖에 둔다 */
 .sbx-grid-wrap { container: sbx-today / inline-size; margin-top: 34px; }
@@ -1880,10 +1875,7 @@ body {
   .sbx-step { padding: 7px 10px; }
   .sbx-pane { padding: 18px 14px 20px; }
   .sbx-orbit { margin: 0 -14px; padding: 0 14px; }
-  .sbx-hot-check { right: 14px; }
-  .sbx-hot-orbit { left: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sbx-tr { transition: none; }
-  .sbx-hot { animation: none; }
 }

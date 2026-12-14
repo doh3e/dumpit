@@ -304,6 +304,18 @@ describe('AuthProvider 인증 경계', () => {
     expect(mockRegisterPushDevice).toHaveBeenCalledTimes(1);
   });
 
+  it('탈퇴 유예 복구 로그인 시 안내 알림을 해요체로 표시한다', async () => {
+    mockFetchMe.mockRejectedValue(authError(401));
+    mockLoginWithRestoreConfirm.mockResolvedValue({ ...ME_A, restored: true });
+    await renderProvider();
+
+    await act(async () => authRef.current.signInWithGoogle());
+    expect(Alert.alert).toHaveBeenCalledWith(
+      '계정을 복구했어요',
+      '탈퇴 신청을 취소했어요.\n할 일과 아이디어, 루틴까지 예전 기록을 그대로 돌려놓았어요.',
+    );
+  });
+
   it('로그아웃 시작은 이전 refresh를 무효화해 늦은 사용자가 되살아나지 않게 한다', async () => {
     const startup = deferred();
     mockFetchMe.mockReturnValue(startup.promise);

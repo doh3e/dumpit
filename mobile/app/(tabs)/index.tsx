@@ -36,7 +36,7 @@ import { calcCompletionCoins } from '../../src/tasks/rewards';
 import { useTheme } from '../../src/theme/useTheme';
 
 const MAX_EFFECTS = 3;
-const FINISHED_DAY = '오늘 할 일을 완주했어요';
+const FINISHED_DAY = '오늘 할 일을 다 끝냈어요';
 const TOGGLE_FAILED = '상태 변경에 실패했어요.';
 
 type Burst = { id: number; x: number; y: number };

@@ -629,7 +629,7 @@ export default function SettingsModal({ onClose }) {
             <div className="surface-refined border border-line px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-black text-dark">덤핏 데스크탑</p>
+                  <p className="text-sm font-black text-dark">덤핏 데스크톱</p>
                   <p className="mt-0.5 text-xs font-semibold text-sub">
                     v{appInfo?.version || '-'}
                   </p>

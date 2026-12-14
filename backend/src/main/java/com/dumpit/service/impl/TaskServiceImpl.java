@@ -109,10 +109,10 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public Task updateTask(String email, UUID taskId, TaskUpdateFields fields) {
         Task task = taskRepository.findActiveById(taskId)
-                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없어요."));
 
         if (!task.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 태스크에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 태스크에 접근할 권한이 없어요.");
         }
 
         if (fields.noDeadline() && fields.hasDeadline() && fields.deadline() != null) {
@@ -183,10 +183,10 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public Task updateSticker(String email, UUID taskId, String code) {
         Task task = taskRepository.findActiveById(taskId)
-                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없어요."));
 
         if (!task.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 태스크에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 태스크에 접근할 권한이 없어요.");
         }
 
         if (code != null) {
@@ -203,10 +203,10 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public Task reanalyzePriority(String email, UUID taskId) {
         Task task = taskRepository.findActiveById(taskId)
-                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없어요."));
 
         if (!task.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 태스크에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 태스크에 접근할 권한이 없어요.");
         }
 
         Map<String, Object> before = snapshot(task);
@@ -227,10 +227,10 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(readOnly = true)
     public OpenAiService.SubtaskResult proposeSubtasks(String email, UUID taskId) {
         Task task = taskRepository.findActiveById(taskId)
-                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없어요."));
 
         if (!task.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 태스크에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 태스크에 접근할 권한이 없어요.");
         }
 
         aiUsageService.consume(email, AiUsageService.UsageType.SUBTASK_PROPOSAL);
@@ -242,10 +242,10 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public List<Task> createSubtasks(String email, UUID parentTaskId, List<SubtaskInput> subtasks) {
         Task parent = taskRepository.findActiveById(parentTaskId)
-                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없어요."));
 
         if (!parent.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 태스크에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 태스크에 접근할 권한이 없어요.");
         }
 
         User user = parent.getUser();
@@ -272,10 +272,10 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     public void deleteTask(String email, UUID taskId) {
         Task task = taskRepository.findActiveById(taskId)
-                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("태스크를 찾을 수 없어요."));
 
         if (!task.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 태스크에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 태스크에 접근할 권한이 없어요.");
         }
 
         Map<String, Object> before = snapshot(task);
@@ -382,7 +382,7 @@ public class TaskServiceImpl implements TaskService {
 
     private void validateFutureDeadline(LocalDateTime deadline) {
         if (deadline != null && !deadline.isAfter(LocalDateTime.now())) {
-            throw new BadRequestException("마감일시는 현재 시간 이후로 설정해야 합니다.");
+            throw new BadRequestException("마감일시는 현재 시간 이후로 설정해야 해요.");
         }
     }
 
@@ -405,7 +405,7 @@ public class TaskServiceImpl implements TaskService {
 
     private User findUser(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없어요."));
     }
 
     private Map<String, Object> snapshot(Task task) {

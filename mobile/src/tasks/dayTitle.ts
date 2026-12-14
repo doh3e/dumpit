@@ -14,13 +14,13 @@ const GROUP_BY_CATEGORY: Record<string, Group> = {
   ROUTINE: 'self',
 };
 
-const WORDS: Record<Group, { noun: string; modifier: string }> = {
-  work: { noun: '일', modifier: '일하는' },
-  study: { noun: '공부', modifier: '공부하는' },
-  meet: { noun: '약속', modifier: '사람을 만나는' },
-  chore: { noun: '집안일', modifier: '집안일 하는' },
-  self: { noun: '내 시간', modifier: '나를 챙기는' },
-  misc: { noun: '이것저것', modifier: '이것저것 챙기는' },
+const WORDS: Record<Group, { noun: string; single: string; day: string; evening: string }> = {
+  work: { noun: '업무', single: '업무가 중심인 하루', day: '낮에 업무가 있는 하루', evening: '저녁에 업무가 있는 하루' },
+  study: { noun: '학업', single: '공부할 일이 많은 하루', day: '낮에 공부할 일이 있는 하루', evening: '저녁에 공부할 일이 있는 하루' },
+  meet: { noun: '약속', single: '약속이 있는 하루', day: '낮에 약속이 있는 하루', evening: '저녁에 약속이 있는 하루' },
+  chore: { noun: '집안일', single: '집안일이 있는 하루', day: '낮에 집안일이 있는 하루', evening: '저녁에 집안일이 있는 하루' },
+  self: { noun: '개인 일정', single: '개인 일정이 중심인 하루', day: '낮에 개인 일정이 있는 하루', evening: '저녁에 개인 일정이 있는 하루' },
+  misc: { noun: '할 일', single: '여러 할 일이 있는 하루', day: '낮에 할 일이 있는 하루', evening: '저녁에 할 일이 있는 하루' },
 };
 
 const EVENING_AFTER_MINUTES = 18 * 60;
@@ -48,16 +48,16 @@ export function dayTitle(tasks: TaskResponse[] | null | undefined, now: Date = n
     const entry: Entry = { group: GROUP_BY_CATEGORY[task.category] ?? 'misc', minutes };
     (minutes <= EVENING_AFTER_MINUTES ? day : evening).push(entry);
   }
-  if (!day.length && !evening.length) return '아직 비어 있는 하루';
+  if (!day.length && !evening.length) return '오늘 할 일이 아직 없어요';
 
   const dayGroup = day.length ? representative(day) : null;
   const eveningGroup = evening.length ? representative(evening) : null;
   if (dayGroup && eveningGroup) {
     return dayGroup === eveningGroup
-      ? `종일 ${WORDS[dayGroup].modifier} 하루`
-      : `낮엔 ${WORDS[dayGroup].noun}, 저녁엔 ${WORDS[eveningGroup].modifier} 하루`;
+      ? WORDS[dayGroup].single
+      : `낮엔 ${WORDS[dayGroup].noun}, 저녁엔 ${WORDS[eveningGroup].noun}`;
   }
   return dayGroup
-    ? `낮에 ${WORDS[dayGroup].modifier} 하루`
-    : `저녁에 ${WORDS[eveningGroup as Group].modifier} 하루`;
+    ? WORDS[dayGroup].day
+    : WORDS[eveningGroup as Group].evening;
 }

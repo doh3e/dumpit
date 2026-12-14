@@ -40,7 +40,16 @@ class ShopCatalogTest {
     void 하트_축하는_기존_구매코드와_가격을_사용한다() {
         ShopItem hearts = catalog.findByCode("celeb.shooting-star").orElseThrow();
         assertThat(hearts.name()).isEqualTo("하트 축하");
-        assertThat(hearts.description()).isEqualTo("완주의 기쁨을 하트로 전해요.");
+        assertThat(hearts.description()).isEqualTo("오늘 할 일을 다 마치면 하트가 떠올라요.");
         assertThat(hearts.price()).isEqualTo(600);
+    }
+
+    @Test
+    void 모든_아이템은_감탄사_없이_마침표로_끝난다() {
+        assertThat(catalog.getAll()).allSatisfy(item -> {
+            assertThat(item.name()).doesNotContain("!");
+            assertThat(item.description()).doesNotContain("!").endsWith(".");
+        });
+        assertThat(catalog.findByCode("sticker.important").orElseThrow().name()).isEqualTo("중요");
     }
 }

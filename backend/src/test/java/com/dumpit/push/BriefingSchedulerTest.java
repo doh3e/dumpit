@@ -52,6 +52,7 @@ class BriefingSchedulerTest {
 
         verify(dispatch).sendToUserDevices(any(), argThat(m ->
                 m.channelId().equals("push-briefing")
+                        && m.title().equals("오늘 할 일 안내")
                         && m.body().contains("오늘 할 일 1개")
                         && m.body().contains("밤사이 알림 2건")));
     }

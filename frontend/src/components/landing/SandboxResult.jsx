@@ -52,10 +52,7 @@ export default function SandboxResult({ tasks, picked, now, onToggle, onAdd }) {
         </div>
         <div>
           <p className="sbx-lbl sbx-lbl-row font-galmuri font-bold">
-            <span>
-              {`찾아낸 할 일 ${tasks.length}개`}
-              <span className="font-sans text-[.8125rem] font-normal text-sub"> — 추가할 것만 골라요</span>
-            </span>
+            <span>{`찾아낸 할 일 ${tasks.length}개`}</span>
             <HotSpot n={2} title="AI 정리" side="end">
               문장에서 할 일만 골라 종류·마감·걸리는 시간을 붙이고, 급한 순서로 줄 세워요.
             </HotSpot>
@@ -98,7 +95,7 @@ export default function SandboxResult({ tasks, picked, now, onToggle, onAdd }) {
         </div>
       </div>
       <div className="sbx-foot">
-        <p className="sbx-hint">할 일에 마우스를 올리면 원문의 어느 부분에서 나왔는지 같은 색으로 보여요.</p>
+        <p className="sbx-hint">항목에 올리면 원문의 근거 부분이 표시돼요.</p>
         <button type="button" onClick={onAdd} disabled={pickedCount === 0} className="sbx-go px-btn">
           {`태스크에 추가 (${pickedCount})`}
           <PixelIcon name="play" size={24} />

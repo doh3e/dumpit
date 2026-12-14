@@ -320,7 +320,7 @@ export default function ShopPage() {
   const fetchCatalog = useCallback(() => {
     return api.get('/shop/catalog')
       .then((res) => { setCatalog(res.data); setLoadError(null) })
-      .catch((err) => setLoadError(getApiErrorMessage(err, '코인샵을 불러오지 못했어요.')))
+      .catch((err) => setLoadError(getApiErrorMessage(err, '상점을 불러오지 못했어요.')))
   }, [])
 
   useEffect(() => {
@@ -432,7 +432,7 @@ export default function ShopPage() {
     return (
       <div className="mx-auto max-w-2xl">
         <div className="surface-refined p-5 text-center">
-          <p className="font-black text-dark">코인샵을 불러오지 못했어요</p>
+          <p className="font-black text-dark">상점을 불러오지 못했어요</p>
           <p className="mt-2 text-xs font-semibold text-sub">{loadError}</p>
           <button
             type="button"
@@ -475,7 +475,7 @@ export default function ShopPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="page-refined-heading">코인샵</h1>
+        <h1 className="page-refined-heading">상점</h1>
         <div className="flex items-center gap-1.5 bg-chip border border-line rounded-full px-3 py-1.5">
           <img {...iconProps('coin', 20)} alt="" className="w-5 h-5 object-contain" />
           <span className="font-dungeon text-lg text-dark">{coinBalance}</span>

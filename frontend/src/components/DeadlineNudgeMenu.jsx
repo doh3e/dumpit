@@ -85,7 +85,6 @@ export default function DeadlineNudgeMenu({ variant = 'pill', nudges = [] }) {
             {urgentCount === 0 ? (
               <div className="py-6 text-center">
                 <p className="text-sm font-extrabold text-dark">급한 마감이 없어요</p>
-                <p className="mt-1 text-xs font-semibold text-sub">오늘은 조금 숨 돌려도 됩니다.</p>
               </div>
             ) : (
               <div className="mt-3 space-y-2 max-h-80 overflow-y-auto pr-1">

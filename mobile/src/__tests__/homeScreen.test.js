@@ -695,8 +695,8 @@ describe('홈 — 완주 알림과 초점(인계 a)', () => {
     await act(async () => { jest.advanceTimersByTime(550); });
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][1]).toBe('focus');
-    expect(send.mock.calls[0][0].props.accessibilityLabel).toMatch(/^지금 할 일, 오늘 할 일을 완주했어요/);
-    expect(mockAnnounce.mock.calls).toEqual([['"발표 자료 초안 정리하기" 완료. 오늘 할 일을 완주했어요']]);
+    expect(send.mock.calls[0][0].props.accessibilityLabel).toMatch(/^지금 할 일, 오늘 할 일을 다 끝냈어요/);
+    expect(mockAnnounce.mock.calls).toEqual([['"발표 자료 초안 정리하기" 완료. 오늘 할 일을 다 끝냈어요']]);
     expect(send.mock.invocationCallOrder[0]).toBeLessThan(mockAnnounce.mock.invocationCallOrder[0]);
     // 토스트 글자는 그대로 짧게
     expect(textOf(host(tree, 'undo-toast').findAllByType(Text)[0])).toBe('"발표 자료 초안 정리하기" 완료');
@@ -712,9 +712,9 @@ describe('홈 — 완주 알림과 초점(인계 a)', () => {
     setPlanning(mockServer);
     await act(async () => tree.update(<HomeScreen />));
     await act(async () => { jest.advanceTimersByTime(1000); });
-    expect(heroText(tree).props.accessibilityLabel).toMatch(/^지금 할 일, 오늘 할 일을 완주했어요/);
+    expect(heroText(tree).props.accessibilityLabel).toMatch(/^지금 할 일, 오늘 할 일을 다 끝냈어요/);
     expect(send).not.toHaveBeenCalled();
-    expect(mockAnnounce.mock.calls).toEqual([['오늘 할 일을 완주했어요']]);
+    expect(mockAnnounce.mock.calls).toEqual([['오늘 할 일을 다 끝냈어요']]);
   });
 });
 

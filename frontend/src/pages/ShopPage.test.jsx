@@ -123,7 +123,7 @@ describe('ShopPage', () => {
   it('refined 상점 표현에서 긴 상품 정보를 감싸고 배경 미리보기를 적용·취소한다', async () => {
     render(<ShopPage />)
 
-    const heading = await screen.findByRole('heading', { level: 1, name: '코인샵' })
+    const heading = await screen.findByRole('heading', { level: 1, name: '상점' })
     expect(heading).toHaveClass('page-refined-heading')
     expect(heading.parentElement.parentElement).not.toHaveClass('px-4', 'py-8')
     const preview = screen.getAllByRole('button', { name: '미리보기' })[0]
@@ -142,7 +142,7 @@ describe('ShopPage', () => {
 
   it('색상 스와치는 CSS 스킨 토큰을 사용하고 현재 테마 변경에 반응한다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '코인샵' })
+    await screen.findByRole('heading', { name: '상점' })
 
     const card = screen.getByText('캔디 배경').closest('.surface-refined')
     const preview = card.querySelector('[data-skin-bg="candy"]')
@@ -165,7 +165,7 @@ describe('ShopPage', () => {
 
   it('PLANET 미리보기는 refined Dialog로 열고 실제 THEME 장착 API를 유지한다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '코인샵' })
+    await screen.findByRole('heading', { name: '상점' })
     fireEvent.click(screen.getByRole('button', { name: '행성' }))
     fireEvent.click(screen.getByRole('button', { name: '미리보기' }))
 
@@ -183,7 +183,7 @@ describe('ShopPage', () => {
   it('코인 가격과 구매 실패 재시도 정책을 보존한다', async () => {
     mocks.post.mockRejectedValue({ response: { data: { message: '잔액 처리 중 오류가 발생했어요.' } } })
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '코인샵' })
+    await screen.findByRole('heading', { name: '상점' })
 
     expect(screen.getByText('120')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '구매' }))
@@ -203,7 +203,7 @@ describe('ShopPage', () => {
   it('코인이 부족하면 기존 가격을 유지하고 구매를 막는다', async () => {
     mocks.get.mockResolvedValue(catalog(100))
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '코인샵' })
+    await screen.findByRole('heading', { name: '상점' })
 
     expect(screen.getByText('120')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '코인 부족' })).toBeDisabled()
@@ -213,13 +213,13 @@ describe('ShopPage', () => {
 
   it('슬롯 탭에 우주정거장이 없다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '코인샵' })
+    await screen.findByRole('heading', { name: '상점' })
     expect(screen.queryByRole('button', { name: '우주정거장' })).toBeNull()
   })
 
   it('아이콘 출처 링크가 번들에 포함한 라이선스 고지를 연다', async () => {
     render(<ShopPage />)
-    await screen.findByRole('heading', { name: '코인샵' })
+    await screen.findByRole('heading', { name: '상점' })
     const links = screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.includes('licenses/'))
     expect(links.map((a) => a.getAttribute('href').replace(/^.*licenses\//, 'licenses/'))).toEqual([
       'licenses/pixel-icons.txt',

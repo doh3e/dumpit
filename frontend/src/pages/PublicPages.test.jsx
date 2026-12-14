@@ -24,9 +24,9 @@ describe('공개 페이지', () => {
   it('로그인 화면의 카피·기능 줄·정책 링크 목적지를 제공한다', () => {
     renderPage(<HomePage />)
 
-    expect(screen.getByRole('heading', { level: 1, name: '생각을 쏟아내면, AI가 정리해드려요' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '머릿속 일을 적으면, 할 일로 정리해 줘요' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '덤핏' })).toBeInTheDocument()
-    expect(screen.getByText('그냥 다 쏟아내세요!')).toBeInTheDocument()
+    expect(screen.getByText('그냥 적어 두기만 하세요')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Google로 시작하기' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: '서비스 이용약관' })).toEqual(
       expect.arrayContaining([expect.objectContaining({ pathname: '/terms' })]),
@@ -40,7 +40,7 @@ describe('공개 페이지', () => {
     ])
     expect(screen.queryByText(/브레인 덤프/)).toBeNull()
     expect(screen.getByRole('region', { name: '체험판' })).toHaveAttribute('id', 'sandbox')
-    expect(screen.getByRole('heading', { name: '로그인 전에 미리 체험해보세요' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '로그인 전 미리 보기' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '문의하기' })).toHaveAttribute('href', 'mailto:dumpitadmin@gmail.com')
   })
 

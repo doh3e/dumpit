@@ -152,7 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void registerPushDevice();
     // 탈퇴 유예 중 복구에 동의하고 들어온 경우 — 서버가 계정과 기록을 되살렸다
     if (restored) {
-      Alert.alert('다시 오셨네요!', '탈퇴 신청이 취소되었어요.\n할 일과 아이디어, 루틴까지 예전 기록이 모두 그대로 돌아왔습니다.');
+      Alert.alert('계정을 복구했어요', '탈퇴 신청을 취소했어요.\n할 일과 아이디어, 루틴까지 예전 기록을 그대로 돌려놓았어요.');
     }
   }, [invalidateRefreshes]);
 

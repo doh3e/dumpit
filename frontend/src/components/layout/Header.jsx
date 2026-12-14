@@ -200,7 +200,7 @@ export default function Header({ onOpenDrawer }) {
 
             {openResource === 'coin' && (
               <div id={coinPopoverId} className="px-pop header-refined-popover px-3 py-3 text-left text-xs font-bold text-sub">
-                코인샵에서 각종 테마와 꾸미기 용품, 스티커로 교환할 수 있어요.
+                상점에서 각종 테마와 꾸미기 용품, 스티커로 교환할 수 있어요.
               </div>
             )}
           </div>

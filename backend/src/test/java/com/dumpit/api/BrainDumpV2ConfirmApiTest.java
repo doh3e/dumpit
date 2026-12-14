@@ -47,7 +47,7 @@ class BrainDumpV2ConfirmApiTest extends ApiIntegrationTestBase {
 
     private static final String TEXT = "보고서 내일까지 내기\n보드게임 모임 열면 좋겠다\n공지 초안 쓰고 모임도 열자";
 
-    private static final String PAST_DEADLINE_MESSAGE = "마감일시는 현재 시간 이후로 설정해야 합니다.";
+    private static final String PAST_DEADLINE_MESSAGE = "마감일시는 현재 시간 이후로 설정해야 해요.";
 
     private final LocalDateTime future = LocalDateTime.now().plusDays(2).truncatedTo(ChronoUnit.SECONDS);
 
@@ -486,7 +486,7 @@ class BrainDumpV2ConfirmApiTest extends ApiIntegrationTestBase {
         MvcResult result = confirm(USER_B, dumpId, List.of(item("i1", "TASK", task("보고서 내기"), null)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
-                .andExpect(jsonPath("$.error").value("이 브레인덤프에 접근할 권한이 없습니다."))
+                .andExpect(jsonPath("$.error").value("이 브레인덤프에 접근할 권한이 없어요."))
                 .andReturn();
         assertKoreanError(result);
         assertNothingCreated(dumpId);
@@ -499,7 +499,7 @@ class BrainDumpV2ConfirmApiTest extends ApiIntegrationTestBase {
         MvcResult result = confirm(USER_A, legacy.getDumpId(), List.of(item("i1", "TASK", task("보고서 내기"), null)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                .andExpect(jsonPath("$.error").value("브레인덤프를 찾을 수 없습니다."))
+                .andExpect(jsonPath("$.error").value("브레인덤프를 찾을 수 없어요."))
                 .andReturn();
         assertKoreanError(result);
         assertThat(count("tasks")).isZero();

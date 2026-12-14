@@ -312,7 +312,7 @@ describe('하트 축하 렌더링', () => {
     expect(hearts).toHaveLength(3);
     hearts.forEach(heart => expect(heart.props.source).toBe(require('../../../../assets/shop/sticker_heart.png')));
     // 히어로 완주 문구와 같고 느낌표가 없다(설계 §2-5)
-    expect(tree.root.findByType(Text).props.children).toBe('오늘 할 일을 완주했어요');
+    expect(tree.root.findByType(Text).props.children).toBe('오늘 할 일을 다 끝냈어요');
     act(() => tree.unmount());
     expect(jest.getTimerCount()).toBe(0);
     act(() => { jest.advanceTimersByTime(TOTAL_MS); });

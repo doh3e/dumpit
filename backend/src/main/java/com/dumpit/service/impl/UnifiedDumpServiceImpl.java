@@ -99,7 +99,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
     // OpenAiServiceImpl의 분류 호출 제한(연결 5초 + 읽기 openai.timeout.dump-classify-read 20초)보다 길어야 첫 요청의 결말을 기다려 받는다
     static final Duration IN_FLIGHT_WAIT = Duration.ofSeconds(45);
 
-    private static final String DUMP_NOT_FOUND = "브레인덤프를 찾을 수 없습니다.";
+    private static final String DUMP_NOT_FOUND = "브레인덤프를 찾을 수 없어요.";
 
     // 확정 항목 칸 한도. 웹·앱 편집 칸과 구 TaskRequest·IdeaRequest 한도와 같다.
     static final int MAX_ITEM_KEY_LENGTH = 20;
@@ -148,7 +148,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             throw new BadRequestException("쏟아낼 내용을 입력해주세요.");
         }
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없어요."));
 
         InFlightKey key = new InFlightKey(user.getUserId(), requestId);
         CompletableFuture<Created> mine = new CompletableFuture<>();
@@ -332,7 +332,7 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
                 .filter(found -> found.getStage() != null)
                 .orElseThrow(() -> new NotFoundException(DUMP_NOT_FOUND));
         if (!dump.getUser().getEmail().equals(email)) {
-            throw new ForbiddenException("이 브레인덤프에 접근할 권한이 없습니다.");
+            throw new ForbiddenException("이 브레인덤프에 접근할 권한이 없어요.");
         }
         return dump;
     }
@@ -573,10 +573,10 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         for (Item item : items) {
             String key = item.key() == null ? "" : item.key();
             if (key.isBlank() || key.length() > MAX_ITEM_KEY_LENGTH) {
-                throw itemInvalid(key, "key", "항목 키가 올바르지 않습니다.");
+                throw itemInvalid(key, "key", "항목 키가 올바르지 않아요.");
             }
             if (!keys.add(key)) {
-                throw itemInvalid(key, "key", "항목 키가 중복되었습니다.");
+                throw itemInvalid(key, "key", "항목 키가 중복되었어요.");
             }
             if (item.kind() == null) {
                 throw itemInvalid(key, "kind", "항목 종류를 선택해주세요.");
@@ -602,13 +602,13 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
         }
         if (task.estimatedMinutes() != null
                 && (task.estimatedMinutes() < 1 || task.estimatedMinutes() > MAX_ESTIMATED_MINUTES)) {
-            throw itemInvalid(key, "task.estimatedMinutes", "예상 시간은 1분부터 1,440분까지 입력할 수 있습니다.");
+            throw itemInvalid(key, "task.estimatedMinutes", "예상 시간은 1분부터 1,440분까지 입력할 수 있어요.");
         }
         if (task.category() != null && task.category().length() > MAX_CATEGORY_LENGTH) {
-            throw itemInvalid(key, "task.category", "카테고리 값이 올바르지 않습니다.");
+            throw itemInvalid(key, "task.category", "카테고리 값이 올바르지 않아요.");
         }
         if (task.deadline() != null && !task.deadline().isAfter(now)) {
-            throw itemInvalid(key, "task.deadline", "마감일시는 현재 시간 이후로 설정해야 합니다.");
+            throw itemInvalid(key, "task.deadline", "마감일시는 현재 시간 이후로 설정해야 해요.");
         }
     }
 
@@ -623,10 +623,10 @@ public class UnifiedDumpServiceImpl implements UnifiedDumpService {
             throw itemInvalid(key, "idea.content", "아이디어 내용은 5,000자 이하로 입력해주세요.");
         }
         if (idea.category() != null && idea.category().length() > MAX_CATEGORY_LENGTH) {
-            throw itemInvalid(key, "idea.category", "카테고리 값이 올바르지 않습니다.");
+            throw itemInvalid(key, "idea.category", "카테고리 값이 올바르지 않아요.");
         }
         if (idea.parentKey() != null && idea.parentKey().length() > MAX_ITEM_KEY_LENGTH) {
-            throw itemInvalid(key, "idea.parentKey", "머리글 값이 올바르지 않습니다.");
+            throw itemInvalid(key, "idea.parentKey", "머리글 값이 올바르지 않아요.");
         }
     }
 

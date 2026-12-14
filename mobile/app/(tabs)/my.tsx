@@ -267,7 +267,7 @@ export default function MyScreen() {
         {(overdue.data?.length ?? 0) > 0 && (
           <RetroCard appearance="refined" style={styles.card}>
             <Text style={[styles.sectionTitle, { color: colors.warnText, fontFamily: fonts.displayBold }]}>
-              ⏰ 기한 지난 태스크 {overdue.data!.length}
+              기한 지난 태스크 {overdue.data!.length}
             </Text>
             {overdue.data!.map((t) => (
               <View key={t.taskId} style={[styles.overdueRow, { borderTopColor: colors.line }]}>

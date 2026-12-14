@@ -290,7 +290,7 @@ class IdeaApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(Map.of("parentIdeaId", idea.getIdeaId()))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("아이디어는 자기 자신을 상위 아이디어로 둘 수 없습니다."))
+                .andExpect(jsonPath("$.error").value("아이디어는 자기 자신을 상위 아이디어로 둘 수 없어요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -335,7 +335,7 @@ class IdeaApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(Map.of("parentIdeaId", child.getIdeaId()))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("하위 아이디어를 상위 아이디어로 지정할 수 없습니다."))
+                .andExpect(jsonPath("$.error").value("하위 아이디어를 상위 아이디어로 지정할 수 없어요."))
                 .andReturn();
         assertKoreanError(result);
     }

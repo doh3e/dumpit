@@ -33,7 +33,7 @@ export const QUEUE_BUCKET_LABEL: Record<RecommendationBucket, string> = {
 
 /** 웹 shop/registry.js STICKER_SPRITES의 코드→이름. 이미지 require는 tasks/stickers.ts(Task 15)에서 */
 export const STICKER_NAMES: Record<string, string> = {
-  'sticker.heart': '하트', 'sticker.important': '중요!', 'sticker.star': '별',
+  'sticker.heart': '하트', 'sticker.important': '중요', 'sticker.star': '별',
   'sticker.fire': '불꽃', 'sticker.check': '체크', 'sticker.circle': '동그라미',
   'sticker.cross': '엑스', 'sticker.clover': '네잎클로버',
 };

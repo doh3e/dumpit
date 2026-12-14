@@ -31,7 +31,8 @@ describe('ProcessLog', () => {
     render(<ProcessLog steps={steps} filled={1} />)
     const li = screen.getAllByRole('listitem')[0]
     expect(li.className).toContain('before:text-primary')
-    expect(li.className).toContain("before:content-['>_']")
+    expect(li.className).toContain("before:content-['·_']")
+    expect(li.className).not.toContain('>_')
     expect(li.textContent).toBe(steps[0])
   })
 

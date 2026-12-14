@@ -40,10 +40,10 @@ describe('API 응답 interceptor', () => {
     window.addEventListener(TEST_TOAST_EVENT, handler, { once: true })
 
     await expect(rejectWithServerError()).rejects.toMatchObject({
-      userMessage: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
+      userMessage: '서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
     })
     expect(handler.mock.calls[0][0].detail).toEqual({
-      message: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
+      message: '서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
       type: 'error',
     })
   })

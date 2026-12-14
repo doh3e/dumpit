@@ -22,7 +22,7 @@ export function StickerPicker({ current, onSelect, disabled }: Props) {
   if (codes.length === 0) {
     return (
       <Text style={[styles.empty, { color: colors.sub, fontFamily: fonts.body }]}>
-        코인샵(웹)에서 스티커를 구해보세요
+        상점에서 스티커를 구매할 수 있어요
       </Text>
     );
   }

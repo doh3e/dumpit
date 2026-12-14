@@ -172,7 +172,7 @@ describe('DashboardPage', () => {
     const h1 = screen.getByRole('heading', { level: 1, name: '대시보드' })
     expect(h1).toHaveClass('sr-only')
     const dayTitle = container.querySelector('.day-title')
-    expect(dayTitle).toHaveTextContent('종일 집안일 하는 하루')
+    expect(dayTitle).toHaveTextContent('집안일이 있는 하루')
     const orbit = screen.getByRole('group', { name: '활동 시간 9시부터 22시까지' })
     const listHeading = screen.getByRole('heading', { level: 2, name: /^해야 할 일/ })
     const add = screen.getByRole('button', { name: '태스크 추가' })
@@ -216,7 +216,7 @@ describe('DashboardPage', () => {
     const done = (task) => ({ ...task, status: 'DONE', completedAt: at(0, 9, 40) })
     renderPage(planningOf({ today: [done(REPORT), done(GROCERY)], nowTask: null }))
     const hero = await heroRegion()
-    expect(within(hero).getByText('오늘 할 일을 완주했어요')).toBeInTheDocument()
+    expect(within(hero).getByText('오늘 할 일을 다 끝냈어요')).toBeInTheDocument()
     expect(within(hero).getByText('다음은 내일 09:00 치과 예약')).toBeInTheDocument()
     expect(within(hero).queryByRole('button')).not.toBeInTheDocument()
   })
@@ -262,7 +262,7 @@ describe('DashboardPage', () => {
     const older = { ...REPORT, taskId: 8, title: '서류 제출', deadline: at(-1, 18) }
     renderPage(planningOf({ overdue: [older], today: [done(REPORT), done(GROCERY)], recentDone: [], suggestion: SLEEP }))
     const hero = await heroRegion()
-    expect(within(hero).getByText('오늘 할 일을 완주했어요')).toBeInTheDocument()
+    expect(within(hero).getByText('오늘 할 일을 다 끝냈어요')).toBeInTheDocument()
     expect(within(hero).getByText('다음은 12/8(화) 18:00 서류 제출')).toBeInTheDocument()
   })
 

@@ -94,10 +94,10 @@ public class IdeaServiceImpl implements IdeaService {
         }
         Idea parent = findParentIdea(idea.getUser(), parentIdeaId);
         if (parent != null && parent.getIdeaId().equals(idea.getIdeaId())) {
-            throw new BadRequestException("아이디어는 자기 자신을 상위 아이디어로 둘 수 없습니다.");
+            throw new BadRequestException("아이디어는 자기 자신을 상위 아이디어로 둘 수 없어요.");
         }
         if (parent != null && isDescendant(parent, idea)) {
-            throw new BadRequestException("하위 아이디어를 상위 아이디어로 지정할 수 없습니다.");
+            throw new BadRequestException("하위 아이디어를 상위 아이디어로 지정할 수 없어요.");
         }
 
         Map<String, Object> before = snapshot(idea);

@@ -138,7 +138,7 @@ export default function SandboxToday({ picked, now: nowProp }) {
         <div className="min-w-0">
           <DayTitle text={dayTitle(tasks, now)} />
         </div>
-        <HotSpot n={3} title="하루 제목">오늘 할 일들의 모양을 한 줄로 요약해요.</HotSpot>
+        <HotSpot n={3} title="오늘 하루">오늘 할 일과 궤도, 달력 일정을 한 화면에서 보고 바로 완료할 수 있어요.</HotSpot>
       </div>
 
       <div ref={heroRef}>
@@ -165,12 +165,6 @@ export default function SandboxToday({ picked, now: nowProp }) {
       )}
 
       <div className="sbx-orbit">
-        <HotSpot n={4} title="완료 체크" side="end" className="sbx-hot-check">
-          누르면 끝나요. 코인이 쌓이고 다음 할 일이 올라와요. 아래 목록 체크도 똑같아요.
-        </HotSpot>
-        <HotSpot n={5} title="오늘의 궤도" className="sbx-hot-orbit">
-          행성이 지금 시각에 떠 있고, 오늘 할 일은 마감 시각에 점으로 찍혀요.
-        </HotSpot>
         <OrbitLine now={now} items={orbitItems} />
       </div>
 
@@ -182,20 +176,12 @@ export default function SandboxToday({ picked, now: nowProp }) {
               onToggle={handleListToggle}
               now={now}
               rowProps={demoRowProps}
-              actions={(
-                <HotSpot n={6} title="탭" side="end">
-                  오늘·내일·일주일·언젠가로 나눠 봐요. 마감 없는 일은 언젠가에.
-                </HotSpot>
-              )}
             />
           </div>
 
           <section aria-labelledby={calendarHeadingId} className="sbx-cal">
             <div className="flex min-h-[40px] items-center justify-between gap-3">
               <h2 id={calendarHeadingId} className="font-galmuri text-[1.125rem] font-bold text-dark">달력</h2>
-              <HotSpot n={7} title="달력" side="end">
-                구글 캘린더 일정이 파란 점으로 보여요. 날짜를 눌러 일정을 태스크로 가져올 수 있어요.
-              </HotSpot>
             </div>
             {/* DashboardPage 달력 칸과 같은 식 — 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 */}
             <div className="mt-[calc(6px_+_(2.75rem_-_36px)_/_2)]">

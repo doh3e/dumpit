@@ -713,7 +713,7 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
         MvcResult result = extract(USER_B, dumpId)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
-                .andExpect(jsonPath("$.error").value("이 브레인덤프에 접근할 권한이 없습니다."))
+                .andExpect(jsonPath("$.error").value("이 브레인덤프에 접근할 권한이 없어요."))
                 .andReturn();
         assertKoreanError(result);
         assertThat(attempts(dumpId)).isZero();
@@ -727,7 +727,7 @@ class BrainDumpV2ExtractApiTest extends ApiIntegrationTestBase {
         MvcResult result = extract(USER_A, legacy.getDumpId())
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-                .andExpect(jsonPath("$.error").value("브레인덤프를 찾을 수 없습니다."))
+                .andExpect(jsonPath("$.error").value("브레인덤프를 찾을 수 없어요."))
                 .andReturn();
         assertKoreanError(result);
     }

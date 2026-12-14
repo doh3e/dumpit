@@ -103,7 +103,7 @@ export const CELEBRATION_SPRITES = {
 
 export const STICKER_SPRITES = {
   'sticker.heart': { name: '하트', img: stickerHeart },
-  'sticker.important': { name: '중요!', img: stickerImportant },
+  'sticker.important': { name: '중요', img: stickerImportant },
   'sticker.star': { name: '별', img: stickerStar },
   'sticker.fire': { name: '불꽃', img: stickerFire },
   'sticker.check': { name: '체크', img: stickerCheck },

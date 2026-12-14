@@ -35,7 +35,7 @@ const { mock } = cases
 const ACCOUNT = 'a@example.com'
 const TEXT = mock.text
 const NOW = new Date(mock.now)
-const HINT = '할 일은 대시보드 목록에, 아이디어는 아이디어 화면에 들어가요. 무엇으로 만들지는 정리한 뒤 항목마다 바꿀 수 있어요.'
+const HINT = '할 일과 아이디어로 나뉘어 정리되며, 결과 화면에서 항목마다 바꿀 수 있어요.'
 const OVER_NOTICE = '1,500자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.'
 
 const classified = (over = {}) => ({
@@ -554,9 +554,9 @@ describe('결과', () => {
     const { container } = await toResult()
 
     expect(screen.getByText('항목 10개')).toBeInTheDocument()
-    expect(screen.getByText('— 만들 것만 골라요', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('만들 항목 선택')).toBeInTheDocument()
     expect(screen.getByText('적은 글')).toBeInTheDocument()
-    expect(screen.getByText('흐린 문장은 잡담으로 뺀 문장이에요.')).toBeInTheDocument()
+    expect(screen.getByText('할 일·아이디어에 넣지 않은 문장이에요.')).toBeInTheDocument()
     expect(container.querySelector('.dump-res > .dump-ocol')).toBeInTheDocument()
     expect(screen.getByText('할 일 5 · 아이디어 6')).toHaveClass('font-dungeon')
     expect(makeButton()).toHaveTextContent('만들기 (10)')

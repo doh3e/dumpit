@@ -17,11 +17,11 @@ class SandboxBoundary extends Component {
 }
 
 const FEATURES = [
-  { icon: 'home', title: '대시보드', desc: '오늘 할 일과 궤도를 한눈에' },
-  { icon: 'dump', title: '브레인덤프', desc: '줄글로 쏟아내면 할 일로 정리' },
-  { icon: 'idea', title: '아이디어', desc: '떠오른 생각을 모으고 다듬기' },
-  { icon: 'routine', title: '루틴', desc: '반복하는 일을 알아서 챙기기' },
-  { icon: 'user', title: '마이페이지', desc: '내 하루가 어떻게 쌓였는지' },
+  { icon: 'home', title: '대시보드', desc: '오늘 할 일과 진행 흐름' },
+  { icon: 'dump', title: '브레인덤프', desc: '줄글을 할 일과 아이디어로 분류' },
+  { icon: 'idea', title: '아이디어', desc: '떠오른 생각을 계층으로 정리' },
+  { icon: 'routine', title: '루틴', desc: '정한 주기에 맞춰 할 일 자동 생성' },
+  { icon: 'user', title: '마이페이지', desc: '완료 기록과 업적 확인' },
 ]
 
 // 행성 로고는 정수배(×3 = 336px)로만 그린다. 336px이 들어가지 않는 좁은 폭에서는 ×2로 내린다.
@@ -56,9 +56,9 @@ export default function HomePage() {
           {showLoginError && (
             <p role="alert" data-land-solid className="land-err">로그인에 실패했어요. 다시 시도해주세요.</p>
           )}
-          <h1 data-land-solid className="font-galmuri">생각을 쏟아내면, AI가 정리해드려요</h1>
-          <p data-land-solid className="land-sub">해야 할 일들이 우주먼지처럼 뒤엉켜 있나요?</p>
-          <p data-land-solid className="land-big font-dungeon"><span>그냥 다 쏟아내세요!</span></p>
+          <h1 data-land-solid className="font-galmuri">머릿속 일을 적으면, 할 일로 정리해 줘요</h1>
+          <p data-land-solid className="land-sub">순서 없이 적은 메모도 마감과 우선순위로 나눠요.</p>
+          <p data-land-solid className="land-big font-dungeon"><span>그냥 적어 두기만 하세요</span></p>
           <button type="button" data-land-solid onClick={handleGoogleLogin} className="land-gbtn font-galmuri">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -71,7 +71,7 @@ export default function HomePage() {
           <p data-land-solid className="land-terms">
             로그인하면{' '}
             <Link to="/terms">서비스 이용약관</Link>과{' '}
-            <Link to="/privacy">개인정보처리방침</Link>에 동의하는 것으로 봐요.
+            <Link to="/privacy">개인정보처리방침</Link>에 동의하게 돼요.
           </p>
         </section>
 
@@ -86,8 +86,8 @@ export default function HomePage() {
         </ul>
 
         <section aria-label="체험판" id="sandbox" data-land-solid className="land-sbx">
-          <h2 className="font-galmuri">로그인 전에 미리 체험해보세요</h2>
-          <p className="land-note">미리보기이므로 가상의 데이터를 사용합니다.</p>
+          <h2 className="font-galmuri">로그인 전 미리 보기</h2>
+          <p className="land-note">가상 데이터로 동작해요.</p>
           <SandboxBoundary>
             {/* 자리 높이 = 불러온 ① 쏟아내기 화면 높이(기본 글자 크기, 390~1280px 폭 실측) — ①을 바꾸면 다시 잰다 */}
             <Suspense fallback={<div aria-hidden="true" className="min-h-[461px]" />}>

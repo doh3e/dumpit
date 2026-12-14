@@ -146,7 +146,7 @@ class AdminApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("관리자 계정은 정지할 수 없습니다."))
+                .andExpect(jsonPath("$.error").value("관리자 계정은 정지할 수 없어요."))
                 .andReturn();
         assertKoreanError(result);
     }

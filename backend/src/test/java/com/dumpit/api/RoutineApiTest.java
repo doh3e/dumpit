@@ -348,7 +348,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 합니다."))
+                .andExpect(jsonPath("$.error").value("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 해요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -364,7 +364,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("월간 루틴은 1~31 사이의 날짜를 하나 이상 선택해야 합니다."))
+                .andExpect(jsonPath("$.error").value("월간 루틴은 1~31 사이의 날짜를 하나 이상 선택해야 해요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -382,7 +382,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("월간 요일 루틴은 1~5 사이의 주차를 선택해야 합니다."))
+                .andExpect(jsonPath("$.error").value("월간 요일 루틴은 1~5 사이의 주차를 선택해야 해요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -400,7 +400,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("월간 요일 루틴은 1~5 사이의 주차를 선택해야 합니다."))
+                .andExpect(jsonPath("$.error").value("월간 요일 루틴은 1~5 사이의 주차를 선택해야 해요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -418,7 +418,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("월간 요일 루틴은 1~7 사이의 요일을 선택해야 합니다."))
+                .andExpect(jsonPath("$.error").value("월간 요일 루틴은 1~7 사이의 요일을 선택해야 해요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -435,7 +435,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("종료일은 시작일보다 빠를 수 없습니다."))
+                .andExpect(jsonPath("$.error").value("종료일은 시작일보다 빠를 수 없어요."))
                 .andReturn();
         assertKoreanError(result);
     }
@@ -511,7 +511,7 @@ class RoutineApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsBytes(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 합니다."))
+                .andExpect(jsonPath("$.error").value("주간 루틴은 1~7 사이의 요일을 하나 이상 선택해야 해요."))
                 .andReturn();
         assertKoreanError(result);
     }

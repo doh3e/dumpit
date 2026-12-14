@@ -1,6 +1,6 @@
 import SegmentBar from './SegmentBar'
 
-const BASE = "my-[3px] before:content-['>_']"
+const BASE = "my-[3px] before:content-['·_']"
 const TONE_CLASS = {
   run: `${BASE} log-run text-sub before:text-primary`,
   err: `${BASE} log-err text-[color:var(--warn-text)] before:text-[color:var(--warn-text)]`,

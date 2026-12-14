@@ -36,7 +36,7 @@ class OpenAiRealSmokeTest {
         OpenAiService.PriorityResult r = service.scorePriority("보고서 작성", "분기 보고서", null, 60, null);
         assertThat(r).isNotNull();
         assertThat(r.score()).isBetween(0.0, 1.0);
-        assertThat(r.reason()).doesNotContain("Fallback used");
+        assertThat(r.reason()).doesNotContain("기본 규칙으로");
     }
 
     @Test
@@ -44,7 +44,7 @@ class OpenAiRealSmokeTest {
         OpenAiService.ScheduleInferenceResult r = service.inferSchedule(
                 "내일까지 보고서 제출", null, null, null, null, ActiveHours.DEFAULT, null);
         assertThat(r).isNotNull();
-        assertThat(r.reason()).doesNotContain("Fallback used");
+        assertThat(r.reason()).doesNotContain("기본 규칙으로");
         assertThat(r.deadline()).isNotNull();
     }
 

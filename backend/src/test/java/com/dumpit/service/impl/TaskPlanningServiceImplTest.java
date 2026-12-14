@@ -269,4 +269,27 @@ class TaskPlanningServiceImplTest {
 
         assertThat(titles).contains("일반 약속").doesNotContain("루틴 약속");
     }
+
+    @Test
+    void 제안_문구와_추천_이유에는_감탄사나_코칭_말투가_없다() {
+        Task t = task("보고서 쓰기", Task.Category.WORK);
+        t.setDeadline(LocalDateTime.of(2026, 7, 8, 22, 0));
+        t.setEstimatedMinutes(20);
+        t.setAiPriorityScore(0.85);
+        givenTasks(t);
+
+        TaskPlanningResponse sleep = planningService.getPlanning(EMAIL, LocalDateTime.of(2026, 7, 8, 23, 30));
+        assertThat(sleep.nowSuggestion().title()).isEqualTo("활동 시간이 지났어요.");
+        assertThat(sleep.nowSuggestion().message()).isEqualTo("남은 일은 내일 이어서 처리할 수 있어요.");
+
+        TaskPlanningResponse lunch = planningService.getPlanning(EMAIL, LocalDateTime.of(2026, 7, 8, 12, 0));
+        assertThat(lunch.nowSuggestion().title()).isEqualTo("점심 시간대예요.");
+        assertThat(lunch.nowSuggestion().message()).isEqualTo("짧은 할 일부터 처리하거나 잠시 쉬어가요.");
+
+        TaskPlanningResponse open = planningService.getPlanning(EMAIL, LocalDateTime.of(2026, 7, 8, 15, 0));
+        assertThat(open.nowSuggestion().title()).isEqualTo("지금은 일정이 비어 있어요.");
+        assertThat(open.nowSuggestion().message()).doesNotContain("!");
+        assertThat(open.focusRecommendations().getFirst().reasons())
+                .allSatisfy(r -> assertThat(r).doesNotContain("!").doesNotContain("좋아요"));
+    }
 }

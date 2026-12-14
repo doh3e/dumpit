@@ -190,11 +190,11 @@ describe('Header', () => {
     expect(ai).toHaveAttribute('aria-expanded', 'false')
     expect(coin).toHaveAttribute('aria-expanded', 'true')
     expect(screen.queryByText('브레인덤프 분석')).not.toBeInTheDocument()
-    expect(screen.getByText(/코인샵에서/)).toBeInTheDocument()
+    expect(screen.getByText(/상점에서/)).toBeInTheDocument()
 
     fireEvent.mouseDown(document.body)
     expect(coin).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText(/코인샵에서/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/상점에서/)).not.toBeInTheDocument()
   })
 
   it.each([

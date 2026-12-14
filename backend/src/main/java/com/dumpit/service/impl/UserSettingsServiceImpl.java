@@ -41,7 +41,7 @@ public class UserSettingsServiceImpl implements UserSettingsService {
     @Transactional
     public UserSettingsResponse updateSettings(String email, UserSettingsUpdateRequest request) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없어요."));
         UserSettings settings = userSettingsRepository.findById(user.getUserId())
                 .orElseGet(() -> UserSettings.of(user));
 

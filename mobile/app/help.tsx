@@ -26,7 +26,7 @@ const FEATURES: { icon: PixelIconName; title: string; desc: string }[] = [
   { icon: 'bubble', title: '브레인 덤프', desc: '머릿속의 생각을 그대로 쏟아내면 AI가 각각의 독립된 태스크로 변환해줘요.' },
   { icon: 'bulb', title: '아이디어 덤프', desc: '자유롭게 쏟아낸 생각을 AI가 계층 구조의 아이디어로 정리해줘요. 아이디어는 태스크로 전환할 수 있어요.' },
   { icon: 'loop', title: '루틴', desc: '반복 일정을 설정하면 매일 자동으로 태스크가 생성돼요.' },
-  { icon: 'tomato', title: '포모도로 타이머', desc: '정해둔 시간만큼 집중 후 휴식! 완료 시 코인을 획득해요.' },
+  { icon: 'tomato', title: '뽀모도로 타이머', desc: '정해둔 시간만큼 집중 후 휴식해요. 완료 시 코인을 획득해요.' },
 ];
 
 export default function HelpScreen() {

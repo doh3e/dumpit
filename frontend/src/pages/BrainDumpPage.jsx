@@ -117,7 +117,7 @@ function DumpResult({ state, setItems, confirm, clock }) {
           <section className="dump-lcol">
             <div className="dump-lhead">
               <p className="dump-lbl font-galmuri font-bold">
-                {`항목 ${items.length}개`}<span className="dump-lsub"> — 만들 것만 골라요</span>
+                {`항목 ${items.length}개`}<span className="dump-lsub ml-2">만들 항목 선택</span>
               </p>
               <button type="button" onClick={() => selectAll(!allSelected)} className="dump-tbtn px-hit font-galmuri">
                 {allSelected ? '전체 해제' : '전체 선택'}

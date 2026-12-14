@@ -31,13 +31,13 @@ public final class DeadlinePushPlanner {
             long minutesLeft = Duration.between(now, task.deadline()).toMinutes();
             if (minutesLeft <= 0 || minutesLeft > DAY_MIN) continue;
 
-            out.add(new Candidate(key(task, "first"), "Dumpit! 마감 알림",
+            out.add(new Candidate(key(task, "first"), "마감 알림",
                     task.title() + " · " + remainingLabel(minutesLeft) + " 마감"));
 
             for (Integer threshold : thresholds) {
                 long diff = minutesLeft - threshold;
                 if (diff <= 0 && diff >= -WINDOW_MIN) {
-                    out.add(new Candidate(key(task, String.valueOf(threshold)), "Dumpit! 마감 알림",
+                    out.add(new Candidate(key(task, String.valueOf(threshold)), "마감 알림",
                             task.title() + " · " + THRESHOLD_LABELS.getOrDefault(threshold, threshold + "분 전") + " 마감 예정"));
                 }
             }

@@ -235,7 +235,7 @@ export default function SettingsScreen() {
         </RetroCard>
 
         <Text style={[styles.version, { color: colors.sub, fontFamily: fonts.chrome }]}>
-          DumpIt! v{Constants.expoConfig?.version ?? '?'}
+          Dumpit! v{Constants.expoConfig?.version ?? '?'}
         </Text>
       </ScrollView>
     </View>

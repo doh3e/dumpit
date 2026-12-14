@@ -17,9 +17,9 @@ async function renderHome() {
 async function expectLandingSurvives() {
   const region = screen.getByRole('region', { name: '체험판' })
   await waitFor(() => expect(region.querySelector('[aria-hidden="true"]')).toBeNull())
-  expect(screen.getByRole('heading', { level: 1, name: '생각을 쏟아내면, AI가 정리해드려요' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: '머릿속 일을 적으면, 할 일로 정리해 줘요' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Google로 시작하기' })).toBeInTheDocument()
-  expect(within(region).getByRole('heading', { name: '로그인 전에 미리 체험해보세요' })).toBeInTheDocument()
+  expect(within(region).getByRole('heading', { name: '로그인 전 미리 보기' })).toBeInTheDocument()
   expect(within(region).queryByText('덤핏 체험')).toBeNull()
 }
 

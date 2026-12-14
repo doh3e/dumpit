@@ -15,11 +15,11 @@ export function getApiErrorMessage(error, fallback = '요청을 처리하지 못
   if (typeof data?.error === 'string' && data.error.trim()) return data.error
   if (typeof data?.message === 'string' && data.message.trim()) return data.message
 
-  if (error?.response?.status === 401) return '로그인이 필요합니다.'
-  if (error?.response?.status === 403) return '접근 권한이 없습니다.'
-  if (error?.response?.status === 404) return '요청한 대상을 찾을 수 없습니다.'
+  if (error?.response?.status === 401) return '로그인이 필요해요.'
+  if (error?.response?.status === 403) return '접근 권한이 없어요.'
+  if (error?.response?.status === 404) return '요청한 대상을 찾을 수 없어요.'
   if (error?.response?.status === 429) return '사용 가능 횟수를 모두 사용했어요.'
-  if (error?.response?.status >= 500) return '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.'
+  if (error?.response?.status >= 500) return '서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.'
   return fallback
 }
 

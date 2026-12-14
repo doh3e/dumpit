@@ -158,7 +158,7 @@ public class OpenAiServiceImpl implements OpenAiService {
             );
         } catch (Exception e) {
             log.error("Priority analysis failed: {}", e.getMessage());
-            return new PriorityResult(0.5, "OTHER", "Fallback used because AI analysis failed.");
+            return new PriorityResult(0.5, "OTHER", "기본 규칙으로 우선순위를 계산했어요.");
         }
     }
 
@@ -224,7 +224,7 @@ public class OpenAiServiceImpl implements OpenAiService {
             );
         } catch (Exception e) {
             log.error("Schedule inference failed: {}", e.getMessage());
-            return new ScheduleInferenceResult(null, null, null, "Fallback used because AI schedule inference failed.");
+            return new ScheduleInferenceResult(null, null, null, "기본 규칙으로 일정을 처리했어요.");
         }
     }
 
@@ -243,6 +243,7 @@ public class OpenAiServiceImpl implements OpenAiService {
             - Keep descriptions brief. Use an empty string if not needed.
             - Distribute total time realistically based on the parent task.
             - All title and description fields MUST be written in Korean (한국어).
+            - Do NOT use emojis, exclamation marks (!), cheerleading, or coaching phrasing. Write concise, factual Korean.
 
             %s<user_input>
             Parent title: %s

@@ -73,13 +73,13 @@ export default function DumpOriginal({ text, segments, items, activeKey, selecte
   return (
     <section ref={columnRef} className="dump-ocol">
       <p id={labelId} className="dump-lbl font-galmuri font-bold">
-        적은 글<span className="dump-lsub"> — 고른 항목의 근거를 칠해요</span>
+        적은 글
       </p>
       <div role="group" aria-labelledby={labelId} className="dump-orig px-frame">
         {parts}
         {text.slice(cursor)}
       </div>
-      <p className="dump-note dump-ohint">흐린 문장은 잡담으로 뺀 문장이에요.</p>
+      <p className="dump-note dump-ohint">할 일·아이디어에 넣지 않은 문장이에요.</p>
     </section>
   )
 }

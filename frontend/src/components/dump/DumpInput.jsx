@@ -6,7 +6,7 @@ const DUMP_TEXT_LIMIT = 1500
 export const DUMP_COST = 5
 export const NO_USAGE_NOTICE = '사용 가능 횟수를 모두 사용했어요.'
 
-const HINT = '할 일은 대시보드 목록에, 아이디어는 아이디어 화면에 들어가요. 무엇으로 만들지는 정리한 뒤 항목마다 바꿀 수 있어요.'
+const HINT = '할 일과 아이디어로 나뉘어 정리되며, 결과 화면에서 항목마다 바꿀 수 있어요.'
 const OVER_NOTICE = `${DUMP_TEXT_LIMIT.toLocaleString('en-US')}자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.`
 
 const count = (n) => n.toLocaleString('en-US')

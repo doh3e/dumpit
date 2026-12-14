@@ -25,25 +25,36 @@ describe('buildNotificationPlan', () => {
       id: 'pomodoro-live-FOCUS-1', at: null, ongoing: true,
       countdownTo: at(25), timeoutAfterMs: 15 * MIN,
     });
-    expect(immediate.title).toContain('집중');
-    expect(immediate.title).toContain('그림 연습');
+    expect(immediate.title).toBe('집중 중 · 그림 연습');
 
     const focusEndAlert = plan.find((n) => n.channel === 'pomodoro-alert' && n.at === at(25));
+    expect(focusEndAlert?.title).toBe('집중이 끝났어요');
     expect(focusEndAlert?.body).toContain('5분 휴식');
+
+    const breakEndAlert = plan.find((n) => n.channel === 'pomodoro-alert' && n.at === at(30));
+    expect(breakEndAlert?.title).toBe('휴식이 끝났어요');
+    expect(breakEndAlert?.body).toBe('다음 집중을 시작할 수 있어요.');
 
     // live는 페이즈별 유니크 id — 같은 id 트리거가 AlarmManager에서 덮어써지는 문제 방지
     const breakLive = plan.find((n) => n.id === 'pomodoro-live-BREAK-1');
     expect(breakLive).toMatchObject({ at: at(25), ongoing: true, countdownTo: at(30), timeoutAfterMs: 5 * MIN });
-    expect(breakLive?.title).toContain('휴식');
+    expect(breakLive?.title).toBe('휴식 중');
 
     const liveIds = lives(plan).map((n) => n.id);
     expect(new Set(liveIds).size).toBe(liveIds.length);
 
     const doneAlert = plan.find((n) => n.channel === 'pomodoro-alert' && n.at === at(55));
-    expect(doneAlert?.body).toContain('모든 세트 완료');
+    expect(doneAlert?.title).toBe('뽀모도로를 마쳤어요');
+    expect(doneAlert?.body).toBe('예정된 세트를 모두 끝냈어요.');
 
     const doneLive = plan.find((n) => n.id === `${LIVE_PREFIX}-done`);
-    expect(doneLive).toMatchObject({ at: at(55), ongoing: false, countdownTo: null });
+    expect(doneLive).toMatchObject({
+      at: at(55), ongoing: false, countdownTo: null,
+      title: '뽀모도로를 마쳤어요', body: '예정된 세트를 모두 끝냈어요.',
+    });
+
+    const allText = plan.map((n) => `${n.title} ${n.body}`).join(' ');
+    expect(allText).not.toMatch(/[🍅☕🎉⏸!]/u);
   });
 
   it('무한 세트는 6페이즈 롤링 — 잘린 창의 마지막 경계는 alert·live 생략', () => {
@@ -59,7 +70,7 @@ describe('buildNotificationPlan', () => {
     expect(plan[0]).toMatchObject({
       id: `${LIVE_PREFIX}-paused`, at: null, ongoing: true, countdownTo: null, timeoutAfterMs: null,
     });
-    expect(plan[0].title).toContain('일시정지');
+    expect(plan[0].title).toBe('뽀모도로 일시정지');
   });
 
   it('DONE: 빈 계획', () => {
@@ -69,6 +80,6 @@ describe('buildNotificationPlan', () => {
   it('긴휴식 라벨', () => {
     const s = { ...base, settings: { ...base.settings, setsTarget: 0, longBreakEvery: 1 } };
     const plan = buildNotificationPlan(s, at(26)); // 긴휴식 진행 중
-    expect(plan[0].title).toContain('긴 휴식');
+    expect(plan[0].title).toBe('긴 휴식 중');
   });
 });

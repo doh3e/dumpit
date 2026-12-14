@@ -56,6 +56,7 @@ final class DumpPrompts {
             - priorityScore must be between 0.0 and 1.0.
             - category must be one of WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER.
             - Focus on tasks that a user can actually execute.
+            - Do NOT use emojis, exclamation marks (!), cheerleading, or coaching phrasing. Write concise, factual Korean.
             - All title and description fields MUST be written in Korean (한국어).
             """;
 
@@ -112,6 +113,7 @@ final class DumpPrompts {
             - category must be one of: WORK, STUDY, APPOINTMENT, CHORE, HEALTH, HOBBY, OTHER
             - Children inherit the parent's category unless clearly different.
             - Always include "children" field, using an empty array [] when there are no children.
+            - Do NOT use emojis, exclamation marks (!), cheerleading, or coaching phrasing. Write concise, factual Korean.
             - All title and content fields MUST be written in Korean (한국어).
             """;
 

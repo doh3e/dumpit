@@ -283,8 +283,8 @@ describe('NowHeroCard', () => {
     const art = tree.root.findByType('Svg');
     expect(art.props.accessibilityElementsHidden).toBe(true);
     expect(art.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(textsOf(tree)).toEqual(['지금 할 일', '오늘 할 일을 완주했어요', '다음은 18:00 운동']);
-    expect(group(tree).props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 완주했어요, 다음은 18:00 운동');
+    expect(textsOf(tree)).toEqual(['지금 할 일', '오늘 할 일을 다 끝냈어요', '다음은 18:00 운동']);
+    expect(group(tree).props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 다 끝냈어요, 다음은 18:00 운동');
     await act(async () => tree.unmount());
 
     tree = await render(
@@ -316,7 +316,7 @@ describe('NowHeroCard', () => {
     expect(eventType).toBe('focus');
     // jest의 View 목은 클래스 인스턴스를 ref로 준다 — 그 props로 글자 묶음인지 확인한다.
     expect(target.props.accessible).toBe(true);
-    expect(target.props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 완주했어요, 다음은 18:00 운동');
+    expect(target.props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 다 끝냈어요, 다음은 18:00 운동');
     await act(async () => tree.unmount());
   });
 
@@ -379,7 +379,7 @@ describe('NowHeroCard', () => {
     const done = heroProps({ state: 'done', task: null, dueText: null, description: null });
     await act(async () => { tree.update(<NowHeroCard {...done} focusRequest={2} />); });
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[1][0].props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 완주했어요, 다음은 18:00 운동');
+    expect(send.mock.calls[1][0].props.accessibilityLabel).toBe('지금 할 일, 오늘 할 일을 다 끝냈어요, 다음은 18:00 운동');
     await act(async () => tree.unmount());
   });
 

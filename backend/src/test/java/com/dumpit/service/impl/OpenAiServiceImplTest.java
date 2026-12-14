@@ -495,6 +495,35 @@ class OpenAiServiceImplTest {
                 OpenAiServiceImpl.Purpose.DUMP_EXTRACT, OpenAiServiceImpl.Purpose.DUMP_EXTRACT);
     }
 
+    @Test
+    void AI_실패시_우선순위와_일정_폴백_사유는_담백한_한국어다() {
+        OpenAiServiceImpl failing = new OpenAiServiceImpl("", "gpt-6.1-terra", "none", OM) {
+            @Override
+            String callChatApi(Map<String, Object> body, Purpose purpose) {
+                throw new RuntimeException("boom");
+            }
+        };
+
+        var priority = failing.scorePriority("보고서", null, null, 30, null);
+        assertThat(priority.reason()).isEqualTo("기본 규칙으로 우선순위를 계산했어요.");
+
+        var schedule = failing.inferSchedule("보고서", null, null, null, null, ActiveHours.DEFAULT, null);
+        assertThat(schedule.reason()).isEqualTo("기본 규칙으로 일정을 처리했어요.");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void 하위작업_프롬프트에는_이모지_감탄사_응원_금지_규칙이_포함된다() {
+        List<Map<String, Object>> sent = new ArrayList<>();
+        OpenAiServiceImpl service = stubbedService(sent, "{\"subtasks\":[]}");
+
+        service.proposeSubtasks("이사 준비", null, 120, null);
+
+        List<Map<String, Object>> messages = (List<Map<String, Object>>) sent.get(0).get("messages");
+        String userPrompt = (String) messages.get(1).get("content");
+        assertThat(userPrompt).contains("Do NOT use emojis, exclamation marks (!), cheerleading, or coaching phrasing.");
+    }
+
     private static OpenAiServiceImpl stubbedService(List<Map<String, Object>> sent, String modelJson) {
         return new OpenAiServiceImpl("", "gpt-6.1-terra", "none", OM) {
             @Override

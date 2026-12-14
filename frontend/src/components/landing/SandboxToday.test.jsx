@@ -62,7 +62,7 @@ describe('③ 오늘 하루 — 윗줄·하루 제목', () => {
 
   it('하루 제목은 dayTitle(데모 태스크, now)다', () => {
     renderToday()
-    expect(screen.getByText('낮엔 일, 저녁엔 나를 챙기는 하루')).toHaveClass('px-highlight')
+    expect(screen.getByText('낮엔 업무, 저녁엔 개인 일정')).toHaveClass('px-highlight')
   })
 
   it('뽀모도로는 본문에 없다', () => {
@@ -127,7 +127,7 @@ describe('③ 히어로', () => {
     await completeHero()
     await completeHero()
     await completeHero()
-    expect(within(hero()).getByText('오늘 할 일을 완주했어요')).toBeInTheDocument()
+    expect(within(hero()).getByText('오늘 할 일을 다 끝냈어요')).toBeInTheDocument()
     expect(within(hero()).getByText('다음은 내일 10:00 팀 회의')).toBeInTheDocument()
     expect(within(hero()).queryByRole('button', { name: '완료하기 지금 할 일' })).toBeNull()
     expect(coins()).toHaveTextContent(/^534$/)
@@ -266,21 +266,14 @@ describe('③ 달력', () => {
   })
 })
 
-describe('③ 번호 칸 3~7', () => {
-  const COPY = [
-    [3, '하루 제목', '오늘 할 일들의 모양을 한 줄로 요약해요.'],
-    [4, '완료 체크', '누르면 끝나요. 코인이 쌓이고 다음 할 일이 올라와요. 아래 목록 체크도 똑같아요.'],
-    [5, '오늘의 궤도', '행성이 지금 시각에 떠 있고, 오늘 할 일은 마감 시각에 점으로 찍혀요.'],
-    [6, '탭', '오늘·내일·일주일·언젠가로 나눠 봐요. 마감 없는 일은 언젠가에.'],
-    [7, '달력', '구글 캘린더 일정이 파란 점으로 보여요. 날짜를 눌러 일정을 태스크로 가져올 수 있어요.'],
-  ]
-
-  it.each(COPY)('번호 %i(%s) 말풍선은 시안 문구다', (n, title, text) => {
+describe('③ 번호 칸 3', () => {
+  it('번호 3(오늘 하루) 말풍선만 두고 감탄사를 쓰지 않는다', () => {
     renderToday()
-    const hot = screen.getByRole('button', { name: `설명 ${n}: ${title}` })
+    expect(screen.getAllByRole('button', { name: /^설명 \d+:/ })).toHaveLength(1)
+    const hot = screen.getByRole('button', { name: '설명 3: 오늘 하루' })
     fireEvent.click(hot)
     const tip = document.getElementById(hot.getAttribute('aria-controls'))
-    expect(tip).toHaveTextContent(text)
+    expect(tip).toHaveTextContent('오늘 할 일과 궤도, 달력 일정을 한 화면에서 보고 바로 완료할 수 있어요.')
     expect(tip.textContent).not.toContain('!')
   })
 })

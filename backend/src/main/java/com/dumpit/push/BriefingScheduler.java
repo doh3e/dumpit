@@ -68,7 +68,7 @@ public class BriefingScheduler {
         String body = "오늘 할 일 " + today + "개 · 24시간 내 마감 " + dueSoon + "개"
                 + (held > 0 ? " · 밤사이 알림 " + held + "건" : "");
         pushDispatchService.sendToUserDevices(user,
-                new PushSender.PushMessage("좋은 아침이에요!", body, CHANNEL_BRIEFING, "home"));
+                new PushSender.PushMessage("오늘 할 일 안내", body, CHANNEL_BRIEFING, "home"));
     }
 
     private boolean tryMarkSentToday(User user, LocalDateTime now) {

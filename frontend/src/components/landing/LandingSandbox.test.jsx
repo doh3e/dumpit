@@ -62,9 +62,8 @@ describe('① 쏟아내기', () => {
     render(<LandingSandbox now={NOW} />)
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getByText(DEMO_DUMP_TEXT)).toHaveClass('select-none')
-    expect(screen.getByText('예시')).toBeInTheDocument()
-    expect(screen.getByText('이런 식으로 적으면 돼요', { exact: false })).toBeInTheDocument()
-    expect(screen.getByText('순서도, 문장도 상관없어요. 실제 서비스에선 여기에 직접 적어요.')).toBeInTheDocument()
+    expect(screen.getByText('입력 예시', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('순서나 형식을 맞추지 않고 적어도 돼요.')).toBeInTheDocument()
   })
 
   it('번호 1 설명을 열고 Escape로 닫는다', () => {
@@ -178,7 +177,7 @@ describe('② AI 정리', () => {
     expect(rows.slice(1).every((r) => r.classList.contains('px-dots'))).toBe(true)
     expect(rows[0]).not.toHaveClass('px-dots')
     expect(screen.getByText('적은 글')).toBeInTheDocument()
-    expect(screen.getByText('할 일에 마우스를 올리면 원문의 어느 부분에서 나왔는지 같은 색으로 보여요.')).toBeInTheDocument()
+    expect(screen.getByText('항목에 올리면 원문의 근거 부분이 표시돼요.')).toBeInTheDocument()
   })
 
   it('체크를 풀면 개수가 줄고 0개면 추가 버튼이 꺼진다', () => {
@@ -283,21 +282,20 @@ describe('③ 오늘 하루 연결', () => {
     render(<LandingSandbox now={NOW} />)
     fireEvent.click(stepButton(3))
     expect(within(hero()).getByText('발표 자료 만들기')).toBeInTheDocument()
-    expect(screen.getByText('낮엔 일, 저녁엔 나를 챙기는 하루')).toBeInTheDocument()
+    expect(screen.getByText('낮엔 업무, 저녁엔 개인 일정')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '9월 14일, 할 일 3개' })).toHaveAttribute('aria-current', 'date')
     // 달력 상자는 체험판 창 안에 머문다(CalendarView가 [data-pop-bound] 안으로 민다)
     expect(screen.getByRole('button', { name: '9월 14일, 할 일 3개' }).closest('[data-pop-bound]')).toHaveClass('px-window')
   })
 
-  it('③의 번호 칸도 체험판 묶음 안이라 하나만 열린다', () => {
+  it('③의 번호 칸 3 설명을 열고 Escape로 닫는다', () => {
     render(<LandingSandbox now={NOW} />)
     fireEvent.click(stepButton(3))
-    const three = screen.getByRole('button', { name: '설명 3: 하루 제목' })
-    const seven = screen.getByRole('button', { name: '설명 7: 달력' })
+    const three = screen.getByRole('button', { name: '설명 3: 오늘 하루' })
     fireEvent.click(three)
-    fireEvent.click(seven)
+    expect(three).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(document, { key: 'Escape' })
     expect(three).toHaveAttribute('aria-expanded', 'false')
-    expect(seven).toHaveAttribute('aria-expanded', 'true')
   })
 })
 

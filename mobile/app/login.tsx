@@ -44,17 +44,13 @@ export default function LoginScreen() {
           <PixelLogo variant="planet" scale={2} title="덤핏 로고" />
         </View>
         <Text style={[styles.headline, { color: colors.fg, fontFamily: fonts.bodyBold }]}>
-          생각을 쏟아내면, AI가 정리해드려요
+          머릿속 일을 적으면, 할 일로 정리해 줘요
         </Text>
         <Text style={[styles.body, { color: colors.sub, fontFamily: fonts.body }]}>
-          해야 할 일들이 우주먼지처럼 뒤엉켜 있나요?
+          순서 없이 적은 메모도 마감과 우선순위로 나눠요.
         </Text>
         <Text style={[styles.shout, { color: colors.accentText, fontFamily: fonts.chrome }]}>
-          그냥 다 쏟아내세요!
-        </Text>
-        <Text style={[styles.body, { color: colors.sub, fontFamily: fonts.body }]}>
-          덤핏이 <Text style={styles.underline}>AI</Text>를 통해 우선순위를 정하고{'\n'}
-          할 일을 알기 쉽게 정리해드려요.
+          그냥 적어 두기만 하세요
         </Text>
 
         <Pressable
@@ -115,7 +111,6 @@ const styles = StyleSheet.create({
   headline: { fontSize: 19, letterSpacing: 0.3, textAlign: 'center', marginBottom: 20 },
   body: { fontSize: 15, lineHeight: 23, textAlign: 'center' },
   shout: { fontSize: 28, lineHeight: 36, textAlign: 'center', marginVertical: 12 },
-  underline: { textDecorationLine: 'underline' },
   button: {
     marginTop: 32,
     borderWidth: 1,

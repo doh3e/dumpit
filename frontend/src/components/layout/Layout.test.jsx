@@ -38,13 +38,26 @@ afterEach(() => {
 })
 
 describe('Layout 별 배경', () => {
-  it.each(['/dashboard', '/dashboard/'])('대시보드(%s)에는 별 배경을 그리지 않는다', (path) => {
+  it.each([
+    '/dashboard',
+    '/dashboard/',
+    '/brain-dump',
+    '/routines',
+    '/ideas',
+    '/shop',
+    '/mypage',
+    '/mypage/stats',
+    '/notices',
+    '/help',
+    '/settings',
+    '/admin',
+  ])('로그인 후 도트 화면(%s)에는 별 배경을 그리지 않는다', (path) => {
     const { container } = renderAt(path)
     expect(screen.getByText('본문')).toBeInTheDocument()
     expect(container.querySelector('.starfield')).toBeNull()
   })
 
-  it.each(['/brain-dump', '/routines', '/mypage', '/dashboards'])('다른 화면(%s)은 별 배경을 그대로 둔다', (path) => {
+  it.each(['/dashboards', '/unknown'])('그 외 경로(%s)는 별 배경을 그대로 둔다', (path) => {
     const { container } = renderAt(path)
     expect(container.querySelector('.starfield')).toBeInTheDocument()
   })

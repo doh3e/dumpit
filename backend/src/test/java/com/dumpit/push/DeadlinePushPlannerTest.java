@@ -46,6 +46,7 @@ class DeadlinePushPlannerTest {
     void 본문에_임계값_라벨이_들어간다() {
         var out = DeadlinePushPlanner.plan(List.of(task("t1", NOW.plusMinutes(59))), List.of(60), NOW);
         var threshold = out.stream().filter(c -> c.dedupKey().endsWith(":60")).findFirst().orElseThrow();
+        assertThat(threshold.title()).isEqualTo("마감 알림");
         assertThat(threshold.body()).contains("리포트 쓰기").contains("1시간 전");
     }
 

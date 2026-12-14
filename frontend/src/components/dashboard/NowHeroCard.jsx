@@ -69,7 +69,7 @@ export default function NowHeroCard({ state, task, dueText, overdue, description
 
   const title = viewState === 'task'
     ? view.task.title
-    : viewState === 'done' ? '오늘 할 일을 완주했어요' : '지금 할 일이 없어요'
+    : viewState === 'done' ? '오늘 할 일을 다 끝냈어요' : '지금 할 일이 없어요'
   const subLine = viewState === 'task' ? firstLine(view.description) : nextText
 
   return (

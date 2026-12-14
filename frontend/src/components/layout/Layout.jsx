@@ -15,9 +15,8 @@ import useLiveRefresh from '../../hooks/useLiveRefresh'
 import useDocumentTitle, { titleFor } from '../../hooks/useDocumentTitle'
 
 const HELP_SEEN_KEY = 'dumpit_help_seen'
-// 상자 없는 리디자인 화면에서는 다크 별 배경이 본문 사이로 흩어진 점처럼 보인다(확정 다크 시안엔 별이 없다).
-// 아직 상자가 남은 화면은 별을 유지하고, 화면을 리디자인할 때마다 여기에 더할지 정한다(6단계).
-const NO_STARFIELD = /^\/dashboard\/?$/
+// 로그인 후 도트 화면에서는 다크 별 배경이 본문 사이로 흩어진 점처럼 보인다(확정 다크 시안엔 별이 없다).
+const NO_STARFIELD = /^\/(dashboard|brain-dump|routines|ideas|shop|mypage|notices|help|settings|admin)(\/|$)/
 
 export default function Layout() {
   const { user } = useAuth()
