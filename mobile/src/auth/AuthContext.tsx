@@ -1,7 +1,7 @@
 import { GoogleSignin, isErrorWithCode } from '@react-native-google-signin/google-signin';
 import { isAxiosError } from 'axios';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { AccountKeyContext } from './accountKey';
 import {
   fetchMe,
   loginWithGoogleIdToken,
@@ -15,6 +15,7 @@ import { bypassReauth, installSilentReauth } from '../api/reauth';
 import { clearDraft, pruneExpiredDrafts } from '../brainDump/draft';
 import { clearPendingDump, pruneExpiredPendingDumps } from '../brainDump/pending';
 import { clearResultDraft, pruneExpiredResultDrafts } from '../brainDump/resultDraft';
+import { clearAllFormDrafts } from '../draft/formDraft';
 import { registerPushDevice, unregisterPushDevice } from '../push/fcm';
 import { clearWidgetMirrors } from '../widget/mirror';
 
@@ -44,24 +45,18 @@ async function silentReauth(): Promise<boolean> {
 // 모듈 로드 시 1회 설치 (Provider 리렌더와 무관)
 installSilentReauth(api, silentReauth);
 
-/** 유예 중 탈퇴 계정 — 복구 의사를 묻는다. 다이얼로그 밖 터치·아니요 모두 거절로 본다. */
-function confirmRestore(): Promise<boolean> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      '탈퇴처리가 진행중인 계정입니다',
-      '복구하시겠습니까?\n복구하면 탈퇴 신청이 취소되고 예전 기록이 모두 그대로 돌아옵니다.',
-      [
-        { text: '아니요', style: 'cancel', onPress: () => resolve(false) },
-        { text: '복구하기', onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
-}
-
 type AuthState = {
   me: MeResponse | null;
   loading: boolean;
+  /** 탈퇴 유예 복구 동의 확인창 표시 여부 — RootLayout의 도트 확인창이 구독 */
+  pendingRestoreConfirm: boolean;
+  resolveRestoreConfirm(confirmed: boolean): void;
+  /** 계정 복구 완료 안내 표시 여부 — RootLayout의 도트 확인창이 구독 */
+  restoredNotice: boolean;
+  dismissRestoredNotice(): void;
+  /** 로그아웃 시 기기 원문 초안 삭제 실패 안내 표시 여부 — RootLayout의 도트 확인창이 구독 */
+  draftClearFailedNotice: boolean;
+  dismissDraftClearFailedNotice(): void;
   signInWithGoogle(): Promise<void>;
   signOut(opts?: { afterWithdrawal?: boolean }): Promise<void>;
   refresh(): Promise<void>;
@@ -72,6 +67,10 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pendingRestoreConfirm, setPendingRestoreConfirm] = useState(false);
+  const [restoredNotice, setRestoredNotice] = useState(false);
+  const [draftClearFailedNotice, setDraftClearFailedNotice] = useState(false);
+  const restoreResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
   const refreshGenerationRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -124,8 +123,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       mountedRef.current = false;
       invalidateRefreshes();
+      const pending = restoreResolverRef.current;
+      restoreResolverRef.current = null;
+      if (pending) pending(false);
     };
   }, [commitRefreshComplete, commitRefreshFailure, commitRefreshSuccess, invalidateRefreshes]);
+
+  /** 유예 중 탈퇴 계정 — 도트 확인창으로 복구 의사를 묻는다. */
+  const confirmRestore = useCallback((): Promise<boolean> => {
+    if (!mountedRef.current) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      if (restoreResolverRef.current) {
+        restoreResolverRef.current(false);
+      }
+      restoreResolverRef.current = resolve;
+      setPendingRestoreConfirm(true);
+    });
+  }, []);
+
+  const resolveRestoreConfirm = useCallback((confirmed: boolean) => {
+    const resolve = restoreResolverRef.current;
+    restoreResolverRef.current = null;
+    setPendingRestoreConfirm(false);
+    if (resolve) resolve(confirmed);
+  }, []);
+
+  const dismissRestoredNotice = useCallback(() => {
+    setRestoredNotice(false);
+  }, []);
+
+  const dismissDraftClearFailedNotice = useCallback(() => {
+    setDraftClearFailedNotice(false);
+  }, []);
 
   const signInWithGoogle = useCallback(async () => {
     let result: Awaited<ReturnType<typeof GoogleSignin.signIn>>;
@@ -141,20 +170,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const idToken = result.data?.idToken;
     if (!idToken) throw new AppError('NO_ID_TOKEN', '구글에서 ID 토큰을 받지 못했어요. 다시 시도해주세요.');
     // 로그인 버튼만으로는 복구 의사로 보지 않는다 — 유예 중 계정이면 서버 신호를 받아
-    // "복구하시겠습니까?"를 묻고, 동의한 재시도에서만 탈퇴가 철회된다
+    // 도트 확인창으로 복구 의사를 묻고, 동의한 재시도에서만 탈퇴가 철회된다
     const login = await loginWithRestoreConfirm(idToken, confirmRestore);
     if (!login) return; // 복구 거절 — 로그아웃 상태 그대로
-    const { restored, ...me } = login;
+    const { restored, ...nextMe } = login;
     if (!mountedRef.current) return;
     invalidateRefreshes();
-    setMe(me);
+    setMe(nextMe);
     setLoading(false);
     void registerPushDevice();
     // 탈퇴 유예 중 복구에 동의하고 들어온 경우 — 서버가 계정과 기록을 되살렸다
     if (restored) {
-      Alert.alert('계정을 복구했어요', '탈퇴 신청을 취소했어요.\n할 일과 아이디어, 루틴까지 예전 기록을 그대로 돌려놓았어요.');
+      setRestoredNotice(true);
     }
-  }, [invalidateRefreshes]);
+  }, [confirmRestore, invalidateRefreshes]);
 
   /**
    * @param afterWithdrawal 탈퇴 직후 호출 — 서버가 탈퇴 처리에서 이미 기기 토큰을 지웠고 계정도
@@ -174,23 +203,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
     if (accountKey) {
+      try {
+        clearAllFormDrafts(accountKey);
+      } catch {
+        // 메모리 임시저장 정리 실패가 로그아웃과 다른 초안 정리를 막지 않도록 분리
+      }
       // v2 결과 초안·보내는 중 표식은 저장소 예외를 스스로 삼킨다.
       await Promise.all([clearResultDraft(accountKey), clearPendingDump(accountKey)]).catch(() => undefined);
       try {
         await clearDraft(accountKey);
       } catch {
         if (mountedRef.current) {
-          Alert.alert('초안 삭제 실패', '로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.');
+          setDraftClearFailedNotice(true);
         }
       }
     }
   }, [invalidateRefreshes, me?.email]);
 
   const value = useMemo(
-    () => ({ me, loading, signInWithGoogle, signOut, refresh }),
-    [me, loading, signInWithGoogle, signOut, refresh],
+    () => ({
+      me,
+      loading,
+      pendingRestoreConfirm,
+      resolveRestoreConfirm,
+      restoredNotice,
+      dismissRestoredNotice,
+      draftClearFailedNotice,
+      dismissDraftClearFailedNotice,
+      signInWithGoogle,
+      signOut,
+      refresh,
+    }),
+    [
+      me,
+      loading,
+      pendingRestoreConfirm,
+      resolveRestoreConfirm,
+      restoredNotice,
+      dismissRestoredNotice,
+      draftClearFailedNotice,
+      dismissDraftClearFailedNotice,
+      signInWithGoogle,
+      signOut,
+      refresh,
+    ],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AccountKeyContext.Provider value={me?.email ?? null}>
+      <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+    </AccountKeyContext.Provider>
+  );
 }
 
 export function useAuth(): AuthState {
@@ -198,3 +260,5 @@ export function useAuth(): AuthState {
   if (!ctx) throw new Error('useAuth는 AuthProvider 안에서만 사용');
   return ctx;
 }
+
+export { useOptionalAccountKey } from './accountKey';

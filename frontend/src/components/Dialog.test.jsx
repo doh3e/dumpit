@@ -78,6 +78,30 @@ describe('Dialog', () => {
     expect(innerClose).toHaveBeenCalledTimes(1)
     expect(outerClose).not.toHaveBeenCalled()
   })
+  it('pixel 변형은 ㉮ 창 제목 띠와 선택적 단일 닫기 버튼을 렌더링한다', async () => {
+    const onClose = vi.fn()
+    const { rerender, baseElement } = render(
+      <Dialog onClose={onClose} title="태스크 추가" variant="pixel">
+        <label htmlFor="px-name">이름</label>
+        <input id="px-name" />
+      </Dialog>,
+    )
+    const dlg = screen.getByRole('dialog', { name: '태스크 추가' })
+    expect(dlg.firstElementChild.classList.contains('px-dlg')).toBe(true)
+    expect(dlg.querySelector('.px-dlg-bar')).toBeTruthy()
+    expect(dlg.querySelector('.px-dlg-title').textContent).toBe('태스크 추가')
+    const closeBtn = screen.getByRole('button', { name: '닫기' })
+    fireEvent.click(closeBtn)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(await axe(baseElement)).toHaveNoViolations()
+
+    rerender(
+      <Dialog onClose={onClose} title="확인" variant="pixel" showClose={false}>
+        <p>본문</p>
+      </Dialog>,
+    )
+    expect(screen.queryByRole('button', { name: '닫기' })).toBeNull()
+  })
   it('axe 위반이 없다', async () => {
     const { baseElement } = render(<Dialog onClose={() => {}} title="t"><label htmlFor="x">이름</label><input id="x" /></Dialog>)
     expect(await axe(baseElement)).toHaveNoViolations()

@@ -149,6 +149,25 @@ describe('계단 테두리·점선 토큰', () => {
       }
     }
   })
+
+  it('㉮ 창 제목 띠 글자(--px-bar-fg)가 라이트·다크·고대비에서 --px-line 위 4.7:1 이상', () => {
+    const lightBarFg = resolveToken('px-bar-fg', { theme: 'light', contrast: 'normal' })
+    const lightLine = resolveToken('px-line', { theme: 'light', contrast: 'normal' })
+    expect(contrastRatio(lightBarFg, lightLine)).toBeGreaterThanOrEqual(4.7)
+
+    const lightHcBarFg = resolveToken('px-bar-fg', { theme: 'light', contrast: 'high' })
+    const lightHcLine = resolveToken('px-line', { theme: 'light', contrast: 'high' })
+    expect(contrastRatio(lightHcBarFg, lightHcLine)).toBeGreaterThanOrEqual(7)
+
+    const darkCard = blocks.get('[data-theme="dark"]').card
+    const darkLine = mix('#F2E9D8', darkCard, 0.5)
+    const darkBarFg = resolveToken('px-bar-fg', { theme: 'dark', contrast: 'normal' })
+    expect(contrastRatio(darkBarFg, darkLine)).toBeGreaterThanOrEqual(4.7)
+
+    const darkHcLine = mix('#F2E9D8', darkCard, 0.78)
+    const darkHcBarFg = resolveToken('px-bar-fg', { theme: 'dark', contrast: 'high' })
+    expect(contrastRatio(darkHcBarFg, darkHcLine)).toBeGreaterThanOrEqual(7)
+  })
 })
 
 describe('도트 부품', () => {

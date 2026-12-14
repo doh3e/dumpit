@@ -1,14 +1,13 @@
-import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { forwardRef, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSheetFocus } from '../../a11y/useSheetFocus';
-import { useSheetHandle } from '../../hooks/useSheetHandle';
+import { type BottomSheetModal } from '@gorhom/bottom-sheet';
+import { Fragment, forwardRef, useMemo } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import type { TaskResponse, TaskStatus } from '../../api/types';
-import { useContentFrame } from '../../layout/useContentFrame';
 import { usePlanning } from '../../query/hooks';
 import { useTheme } from '../../theme/useTheme';
+import { MIN_TOUCH } from '../common/hit';
+import PixelDots from '../common/PixelDots';
 import { PixelIcon } from '../common/PixelIcon';
+import { PixelSheet } from '../common/PixelSheet';
 
 export type PickedTask = { taskId: string; title: string; status: TaskStatus };
 
@@ -20,14 +19,7 @@ type Props = {
 export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
   function TaskPickerSheet({ onPick }, ref) {
     const { colors, fonts } = useTheme();
-    const insets = useSafeAreaInsets();
-    const frame = useContentFrame(20);
-    const { height: windowHeight } = useWindowDimensions();
-    const topInset = insets.top + 12;
-    const maxContentHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
     const planning = usePlanning();
-    const sheetRef = useSheetHandle(ref);
-    const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
 
     const candidates = useMemo(() => {
       const tasks = planning.data?.tasks ?? [];
@@ -38,43 +30,38 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
     }, [planning.data]);
 
     return (
-      <BottomSheetModal
-        ref={sheetRef}
-        enableDynamicSizing
-        topInset={topInset}
-        maxDynamicContentSize={Math.min(Math.round(windowHeight * 0.62), maxContentHeight)}
-        onChange={onChange}
-        backgroundStyle={{ backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.line }}
-        handleIndicatorStyle={{ backgroundColor: colors.line }}
+      <PixelSheet
+        ref={ref}
+        title="무엇에 집중할까요?"
+        closeLabel="태스크 선택 닫기"
+        maxHeightRatio={0.62}
+        contentPad={20}
+        contentStyle={styles.body}
       >
-        {/* 일반 ScrollView는 시트 팬 제스처에 먹혀 스크롤 불가 — 시트 전용 스크롤러.
-            하단 인셋 — 고정 paddingBottom만 두면 edge-to-edge에서 마지막 행이 OS 내비 바에 가려진다 */}
-        <BottomSheetScrollView
-          accessibilityViewIsModal
-          contentContainerStyle={StyleSheet.flatten([styles.body, frame, { paddingBottom: insets.bottom + 24 }])}
-          keyboardShouldPersistTaps="handled"
+        <Pressable
+          onPress={() => onPick(null)}
+          accessibilityRole="button"
+          accessibilityLabel="태스크 없이 집중"
+          style={({ pressed }) => [
+            styles.row,
+            { backgroundColor: pressed ? colors.chip : 'transparent' },
+          ]}
         >
-          <View style={styles.headingRow}>
-            <Text ref={headingRef} accessibilityRole="header" style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>무엇에 집중할까요?</Text>
-            <Pressable onPress={() => sheetRef.current?.dismiss()} accessibilityRole="button" accessibilityLabel="태스크 선택 닫기" style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.chip : 'transparent' }]}>
-              <Text style={{ color: colors.fg, fontFamily: fonts.chrome }}>✕</Text>
-            </Pressable>
-          </View>
-          <Pressable
-            onPress={() => onPick(null)}
-            accessibilityRole="button" accessibilityLabel="태스크 없이 집중"
-            style={({ pressed }) => [styles.row, { borderColor: pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : colors.card }]}
-          >
-            <Text style={[styles.rowText, { color: colors.sub, fontFamily: fonts.body }]}>
-              <PixelIcon name="ban" size={12} /> 태스크 없이 집중
-            </Text>
-          </Pressable>
-          {candidates.map((t) => (
+          <Text style={[styles.rowText, { color: colors.sub, fontFamily: fonts.body }]}>
+            <PixelIcon name="ban" size={12} /> 태스크 없이 집중
+          </Text>
+        </Pressable>
+        {candidates.map((t) => (
+          <Fragment key={t.taskId}>
+            <PixelDots />
             <Pressable
-              key={t.taskId}
               onPress={() => onPick({ taskId: t.taskId, title: t.title, status: t.status })}
-              accessibilityRole="button" accessibilityLabel={`${t.title} 선택`}
-              style={({ pressed }) => [styles.row, { borderColor: pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : colors.card }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${t.title} 선택`}
+              style={({ pressed }) => [
+                styles.row,
+                { backgroundColor: pressed ? colors.chip : 'transparent' },
+              ]}
             >
               <Text numberOfLines={1} style={[styles.rowText, { color: colors.fg, fontFamily: fonts.body }]}>
                 {t.title}
@@ -83,22 +70,25 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
                 {Math.round(t.effectivePriority * 100)}점
               </Text>
             </Pressable>
-          ))}
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+          </Fragment>
+        ))}
+      </PixelSheet>
     );
   },
 );
 
 const styles = StyleSheet.create({
-  body: { padding: 20 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  title: { fontSize: 16 },
-  close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  body: { padding: 20, gap: 0 },
   row: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    minHeight: MIN_TOUCH,
+    borderRadius: 0,
   },
   rowText: { fontSize: 14, flex: 1 },
-  score: { fontSize: 11 },
+  score: { fontSize: 12 },
 });

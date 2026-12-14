@@ -1,7 +1,7 @@
 const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Alert, Keyboard, Platform, StyleSheet, Text, View } = require('react-native');
+const { Alert, Keyboard, Platform, StyleSheet, Text, TextInput, View } = require('react-native');
 
 Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
 
@@ -119,6 +119,8 @@ const { composeTheme } = require('../theme/compose');
 const { contrastRatio } = require('../theme/contrast');
 const { BG_SKINS } = require('../theme/skins');
 const { resolveFonts } = require('../theme/typography');
+const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
+const { resetAllFormDraftsForTest } = require('../draft/formDraft');
 const { DateTimeField } = require('../components/task/DateTimeField');
 const { TimeField } = require('../components/task/TimeField');
 const { TaskPickerSheet } = require('../components/pomodoro/TaskPickerSheet');
@@ -138,14 +140,41 @@ function setTheme(scheme = 'light', equipments = null, highContrast = false) {
   mockTheme = { ...composeTheme(scheme, equipments, { highContrast }), fonts: resolveFonts(false), scheme };
 }
 
+function wrap(element) {
+  return <ConfirmDialogProvider>{element}</ConfirmDialogProvider>;
+}
+
 async function render(element) {
   let tree;
-  await act(async () => { tree = create(element); });
+  await act(async () => { tree = create(wrap(element)); });
   return tree;
 }
 
 function control(tree, label) {
   return tree.root.find((node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label);
+}
+
+function tab(tree, label) {
+  const hit = (node) => node.props.accessibilityRole === 'tab'
+    && node.findAll((child) => child.type === Text && child.props.children === label).length > 0;
+  return tree.root.find((node) => hit(node) && !(node.parent && hit(node.parent)));
+}
+
+function checkbox(tree, label) {
+  return tree.root.find((node) => node.props.accessibilityRole === 'checkbox' && node.props.accessibilityLabel === label);
+}
+
+function input(tree, label) {
+  return tree.root.find((node) => node.type === TextInput && node.props.accessibilityLabel === label);
+}
+
+function inputs(tree, label) {
+  return tree.root.findAll((node) => node.type === TextInput && node.props.accessibilityLabel === label);
+}
+
+function dialogButton(tree, label) {
+  const dialog = tree.root.find((node) => typeof node.type === 'string' && node.props.testID === 'confirm-dialog');
+  return dialog.find((node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === label);
 }
 
 function style(node, pressed = false) {
@@ -168,6 +197,8 @@ async function emitKeyboard(eventName, metrics = null) {
 }
 
 beforeEach(() => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+  resetAllFormDraftsForTest();
   setTheme();
   mockOnChange.mockReset();
   mockDismiss.mockReset();
@@ -217,8 +248,9 @@ describe('일시 필드의 독립 조작과 취소', () => {
     expect(mockOnChange).toHaveBeenCalledWith(null);
     expect(tree.root.findAllByType('DateTimePicker')).toHaveLength(0);
 
-    const choose = control(tree, '일시 선택, 현재 9/13 09:30');
-    await act(async () => choose.props.onPress());
+    const chooseDate = control(tree, '날짜 선택, 현재 9/13 (일)');
+    expect(control(tree, '시각 선택, 현재 09:30')).toBeTruthy();
+    await act(async () => chooseDate.props.onPress());
     const picker = tree.root.findByType('DateTimePicker');
     await act(async () => picker.props.onChange({ type: 'dismissed' }));
     expect(mockOnChange).toHaveBeenCalledTimes(1);
@@ -227,7 +259,7 @@ describe('일시 필드의 독립 조작과 취소', () => {
 
   it('날짜를 고른 뒤 시간 취소는 값 변경 없이 닫고, 시간 단독 필드도 48dp다', async () => {
     const tree = await render(<DateTimeField value={null} onChange={mockOnChange} />);
-    await act(async () => control(tree, '일시 선택, 현재 선택 안 함').props.onPress());
+    await act(async () => control(tree, '날짜 선택, 현재 선택 안 함').props.onPress());
     await act(async () => tree.root.findByType('DateTimePicker').props.onChange({ type: 'set' }, new Date(2026, 8, 13, 0, 0)));
     await act(async () => tree.root.findByType('DateTimePicker').props.onChange({ type: 'dismissed' }));
     expect(mockOnChange).not.toHaveBeenCalled();
@@ -243,28 +275,25 @@ describe('일시 필드의 독립 조작과 취소', () => {
 });
 
 describe('refined sheet의 제목·닫기·보조 조작', () => {
-  it('태스크 추가 시트는 uncontrolled 제목 입력을 유지하고 취소가 선택 상태를 바꾸지 않는다', async () => {
+  it('태스크 추가 시트는 uncontrolled 제목 입력을 유지하고 닫기 확인 후 선택 상태를 초기화한다', async () => {
     const ref = React.createRef();
     const tree = await render(<AddTaskSheet ref={ref} />);
     await act(async () => ref.current.present());
-    const title = tree.root.find((node) => node.props.accessibilityLabel === '할 일 제목');
+    const title = input(tree, '할 일 제목');
     expect(title.props.value).toBeUndefined();
     expect(title.props.defaultValue).toBe('');
     await act(async () => title.props.onChangeText('한글 조합 중인 태스크'));
-    await act(async () => control(tree, '오늘까지').props.onPress());
-    const deadline = control(tree, '오늘까지');
-    const deadlineSurface = deadline.find(
-      (node) => node.type === View && StyleSheet.flatten(node.props.style)?.borderWidth === 1.5 && node.props.accessible !== true,
-    );
-    expect(style(deadline).minHeight).toBeGreaterThanOrEqual(48);
-    expect(style(deadline).flexBasis).toBe('48%');
-    expect(deadlineSurface).toBeTruthy();
+    await act(async () => tab(tree, '오늘까지').props.onPress());
+    expect(tab(tree, '오늘까지').props.accessibilityState.selected).toBe(true);
+    expect(style(tab(tree, '오늘까지')).minHeight).toBeGreaterThanOrEqual(48);
     const more = control(tree, '옵션 더보기 ▼');
     expect(style(more).borderWidth).toBeUndefined();
-    await act(async () => control(tree, '취소').props.onPress());
+    await act(async () => control(tree, '태스크 추가 닫기').props.onPress());
+    expect(tree.root.find((node) => node.type === Text && node.props.children === '저장하지 않은 내용')).toBeTruthy();
+    await act(async () => dialogButton(tree, '닫기').props.onPress());
     expect(mockDismiss).toHaveBeenCalledTimes(1);
-    expect(control(tree, 'AI가 알아서').props.accessibilityState.selected).toBe(true);
-    expect(control(tree, '오늘까지').props.accessibilityState.selected).toBe(false);
+    expect(tab(tree, 'AI가 알아서').props.accessibilityState.selected).toBe(true);
+    expect(tab(tree, '오늘까지').props.accessibilityState.selected).toBe(false);
     const modal = tree.root.find((node) => node.props.testID === 'bottom-sheet-modal');
     const scroll = tree.root.find((node) => node.props.testID === 'bottom-sheet-scroll-content');
     expect(modal.props.keyboardBehavior).toBe('interactive');
@@ -283,13 +312,13 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     const screen = () => <AddTaskSheet ref={ref} />;
     const tree = await render(screen());
     await act(async () => ref.current.present());
-    const title = tree.root.find((node) => node.props.accessibilityLabel === '할 일 제목');
+    const title = input(tree, '할 일 제목');
     await act(async () => title.props.onChangeText('  회전해도 남을 제목  '));
 
     mockWindowWidth = 1200;
     mockWindowHeight = 400;
-    await act(async () => tree.update(screen()));
-    const resizedTitle = tree.root.find((node) => node.props.accessibilityLabel === '할 일 제목');
+    await act(async () => tree.update(wrap(screen())));
+    const resizedTitle = input(tree, '할 일 제목');
     const modal = tree.root.findByProps({ testID: 'bottom-sheet-modal' });
     const scroll = tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' });
     expect(resizedTitle).toBe(title);
@@ -310,18 +339,18 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     const ref = React.createRef();
     const tree = await render(<AddTaskSheet ref={ref} />);
     await act(async () => ref.current.present());
-    const title = tree.root.find((node) => node.props.accessibilityLabel === '할 일 제목');
+    const title = input(tree, '할 일 제목');
     await act(async () => title.props.onChangeText('추가 원본'));
     await act(async () => control(tree, '옵션 더보기 ▼').props.onPress());
-    await act(async () => control(tree, '예상 시간(분)').props.onPress());
+    await act(async () => checkbox(tree, '예상 시간(분)').props.onPress());
 
-    const estimate = tree.root.find((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad');
+    const estimate = input(tree, '예상 시간(분)');
     expect(estimate.props.keyboardType).toBe('number-pad');
     expect(estimate.props.maxLength).toBe(4);
     await act(async () => estimate.props.onChangeText('45'));
     await act(async () => estimate.props.onChangeText(''));
 
-    const emptyEstimate = tree.root.find((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad');
+    const emptyEstimate = input(tree, '예상 시간(분)');
     expect(emptyEstimate).toBe(estimate);
     expect(emptyEstimate.props.value).toBe('');
     await act(async () => emptyEstimate.props.onChangeText('60'));
@@ -339,35 +368,35 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     const ref = React.createRef();
     const tree = await render(<AddTaskSheet ref={ref} />);
     await act(async () => ref.current.present());
-    await act(async () => tree.root.findByProps({ accessibilityLabel: '할 일 제목' }).props.onChangeText('빈 예상시간'));
+    await act(async () => input(tree, '할 일 제목').props.onChangeText('빈 예상시간'));
     await act(async () => control(tree, '옵션 더보기 ▼').props.onPress());
-    const estimateChip = () => control(tree, '예상 시간(분)');
+    const estimateCheck = () => checkbox(tree, '예상 시간(분)');
 
-    await act(async () => estimateChip().props.onPress());
-    expect(tree.root.find((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad').props.value).toBe('30');
-    await act(async () => estimateChip().props.onPress());
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad')).toHaveLength(0);
-    expect(estimateChip().props.accessibilityState.selected).toBe(false);
-    await act(async () => estimateChip().props.onPress());
-    const estimate = tree.root.find((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad');
+    await act(async () => estimateCheck().props.onPress());
+    expect(input(tree, '예상 시간(분)').props.value).toBe('30');
+    await act(async () => estimateCheck().props.onPress());
+    expect(inputs(tree, '예상 시간(분)')).toHaveLength(0);
+    expect(estimateCheck().props.accessibilityState.checked).toBe(false);
+    await act(async () => estimateCheck().props.onPress());
+    const estimate = input(tree, '예상 시간(분)');
     expect(estimate.props.value).toBe('30');
     await act(async () => estimate.props.onChangeText(''));
-    expect(estimateChip().props.accessibilityState.selected).toBe(true);
+    expect(estimateCheck().props.accessibilityState.checked).toBe(true);
     await act(async () => control(tree, '추가').props.onPress());
 
     expect(mockCreateTask).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: null }));
     await act(async () => ref.current.present());
     expect(control(tree, '옵션 더보기 ▼').props.accessibilityState.expanded).toBe(false);
     await act(async () => control(tree, '옵션 더보기 ▼').props.onPress());
-    expect(control(tree, '예상 시간(분)').props.accessibilityState.selected).toBe(false);
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad')).toHaveLength(0);
-    await act(async () => control(tree, '예상 시간(분)').props.onPress());
-    await act(async () => control(tree, '취소').props.onPress());
+    expect(checkbox(tree, '예상 시간(분)').props.accessibilityState.checked).toBe(false);
+    expect(inputs(tree, '예상 시간(분)')).toHaveLength(0);
+    await act(async () => checkbox(tree, '예상 시간(분)').props.onPress());
+    await act(async () => control(tree, '태스크 추가 닫기').props.onPress());
     await act(async () => ref.current.present());
     expect(control(tree, '옵션 더보기 ▼').props.accessibilityState.expanded).toBe(false);
     await act(async () => control(tree, '옵션 더보기 ▼').props.onPress());
-    expect(control(tree, '예상 시간(분)').props.accessibilityState.selected).toBe(false);
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '예상 시간(분)' && node.props.keyboardType === 'number-pad')).toHaveLength(0);
+    expect(checkbox(tree, '예상 시간(분)').props.accessibilityState.checked).toBe(false);
+    expect(inputs(tree, '예상 시간(분)')).toHaveLength(0);
     await act(async () => tree.unmount());
   });
 
@@ -376,14 +405,14 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     const screen = () => <AddTaskSheet ref={ref} />;
     const tree = await render(screen());
     await act(async () => ref.current.present());
-    const title = tree.root.find((node) => node.props.accessibilityLabel === '할 일 제목');
+    const title = input(tree, '할 일 제목');
     await act(async () => title.props.onChangeText('  키보드 회전 제목  '));
     const basePadding = style(tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' })).paddingBottom;
 
     await emitKeyboard('keyboardDidShow', { screenX: 0, screenY: 500, width: 320, height: 300 });
     let scroll = tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' });
     expect(style(scroll).paddingBottom).toBe(basePadding + 300);
-    expect(tree.root.find((node) => node.props.accessibilityLabel === '할 일 제목')).toBe(title);
+    expect(input(tree, '할 일 제목')).toBe(title);
     expect(mockCreateTask).not.toHaveBeenCalled();
 
     // Native adjustResize가 viewport를 이미 IME 위로 줄이면 실제 겹침은 0이다.
@@ -399,14 +428,14 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     mockSheetViewportFrame = { x: 0, y: 0, width: 800, height: 600 };
     mockWindowWidth = 800;
     mockWindowHeight = 600;
-    await act(async () => tree.update(screen()));
+    await act(async () => tree.update(wrap(screen())));
     expect(style(tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' })).paddingBottom).toBe(basePadding + 300);
 
     // 반대 순서에서는 새 폭의 event 좌표를 그대로 쓰고 이중 이동하지 않는다.
     await emitKeyboard('keyboardDidShow', { screenX: 0, screenY: 340, width: 600, height: 260 });
     mockSheetViewportFrame = { x: 0, y: 20, width: 600, height: 420 };
     mockWindowWidth = 600;
-    await act(async () => tree.update(screen()));
+    await act(async () => tree.update(wrap(screen())));
     await act(async () => scroll.props.onLayout?.({ nativeEvent: { layout: mockSheetViewportFrame } }));
     expect(style(tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' })).paddingBottom).toBe(basePadding + 100);
 
@@ -414,7 +443,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     await emitKeyboard('keyboardDidShow', { screenX: 0, screenY: 565, width: 600, height: 62.5 });
     mockSheetViewportFrame = { x: 0, y: 48.25, width: 600, height: 426.75 };
     mockWindowHeight = 475;
-    await act(async () => tree.update(screen()));
+    await act(async () => tree.update(wrap(screen())));
     expect(style(tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' })).paddingBottom).toBe(basePadding + 62.5);
 
     // Native viewport가 local keyboard top까지 이미 줄어든 경우에는 이중 보정하지 않는다.
@@ -425,7 +454,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     // 같은 폭의 height-only resize도 새 window height로 원점을 다시 계산한다.
     mockSheetViewportFrame = { x: 0, y: 0, width: 600, height: 400 };
     mockWindowHeight = 400;
-    await act(async () => tree.update(screen()));
+    await act(async () => tree.update(wrap(screen())));
     expect(style(tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' })).paddingBottom).toBe(basePadding + 62.5);
 
     // IME 전환 중 음수 height는 겹침으로 사용하지 않는다.
@@ -502,9 +531,10 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
       estimatedMinutes: null, category: 'OTHER', userPriorityScore: null, aiPriorityScore: 0.5,
       isLocked: false, stickerCode: null, parentTaskId: null,
     }));
-    const title = tree.root.find((node) => node.props.accessibilityLabel === '제목');
+    const title = input(tree, '제목');
     expect(title.props.value).toBeUndefined();
     expect(title.props.defaultValue).toBe('수정할 태스크');
+    expect(tree.root.findByProps({ testID: 'pixel-meter-bar' }).props.accessibilityRole).toBe('adjustable');
     const modal = tree.root.find((node) => node.props.testID === 'bottom-sheet-modal'
       && node.props.snapPoints?.[0] === '72%');
     const scroll = modal.findByProps({ testID: 'bottom-sheet-scroll-content' });
@@ -517,9 +547,10 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     expect(mockPatchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ title: '수정할 태스크' }));
     expect(mockToastError).toHaveBeenCalledWith(expect.stringContaining('저장에 실패했어요.'));
     await act(async () => control(tree, '삭제').props.onPress());
-    expect(Alert.alert).toHaveBeenCalledWith('삭제', '이 할 일을 삭제할까요?', expect.any(Array));
-    const deleteAction = Alert.alert.mock.calls[0][2].find((action) => action.style === 'destructive');
-    await act(async () => deleteAction.onPress());
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(tree.root.find((node) => node.type === Text && node.props.children === '할 일 삭제')).toBeTruthy();
+    expect(tree.root.find((node) => node.type === Text && node.props.children === '이 할 일을 삭제할까요?')).toBeTruthy();
+    await act(async () => dialogButton(tree, '삭제').props.onPress());
     expect(mockDeleteTask).toHaveBeenCalledWith('task-1');
     const savedBeforeClose = mockPatchTask.mock.calls.length;
     await act(async () => control(tree, '태스크 상세 닫기').props.onPress());
@@ -537,7 +568,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
       estimatedMinutes: null, category: 'OTHER', userPriorityScore: null, aiPriorityScore: 0.5,
       isLocked: false, stickerCode: null, parentTaskId: 'parent-1',
     }));
-    const title = tree.root.find((node) => node.props.accessibilityLabel === '제목');
+    const title = input(tree, '제목');
     await act(async () => title.props.onChangeText('상세 회전 제목'));
     const detailScroll = () => tree.root.find(
       (node) => node.props.testID === 'bottom-sheet-modal' && node.props.snapPoints?.[0] === '72%',
@@ -551,8 +582,8 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     mockSheetViewportFrame = { x: 0, y: 40, width: 800, height: 560 };
     mockWindowWidth = 800;
     mockWindowHeight = 600;
-    await act(async () => tree.update(screen()));
-    expect(tree.root.find((node) => node.props.accessibilityLabel === '제목')).toBe(title);
+    await act(async () => tree.update(wrap(screen())));
+    expect(input(tree, '제목')).toBe(title);
     expect(style(detailScroll()).paddingBottom).toBe(basePadding + 300);
     expect(mockPatchTask).not.toHaveBeenCalled();
 
@@ -571,15 +602,15 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
       estimatedMinutes: 45, category: 'OTHER', userPriorityScore: null, aiPriorityScore: 0.5,
       isLocked: false, stickerCode: null, parentTaskId: null,
     }));
-    const title = tree.root.findByProps({ accessibilityLabel: '제목' });
-    const estimate = tree.root.find((node) => node.props.accessibilityLabel === '예상 시간(분)');
+    const title = input(tree, '제목');
+    const estimate = input(tree, '예상 시간(분)');
     expect(title.props.value).toBeUndefined();
     expect(title.props.defaultValue).toBe('상세 원본');
     expect(estimate.props.keyboardType).toBe('number-pad');
     expect(estimate.props.maxLength).toBe(4);
     await act(async () => estimate.props.onChangeText(''));
 
-    const emptyEstimate = tree.root.find((node) => node.props.accessibilityLabel === '예상 시간(분)');
+    const emptyEstimate = input(tree, '예상 시간(분)');
     expect(emptyEstimate).toBe(estimate);
     expect(emptyEstimate.props.value).toBe('');
     await act(async () => emptyEstimate.props.onChangeText('60'));
@@ -602,25 +633,25 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
       isLocked: false, stickerCode: null, parentTaskId: null,
     });
     await act(async () => ref.current.present(target('first', 45)));
-    const estimateChip = () => control(tree, '예상(분)');
+    const estimateCheck = () => checkbox(tree, '예상(분)');
 
-    await act(async () => estimateChip().props.onPress());
-    expect(estimateChip().props.accessibilityState.selected).toBe(false);
-    expect(tree.root.findAllByProps({ accessibilityLabel: '예상 시간(분)' })).toHaveLength(0);
-    await act(async () => estimateChip().props.onPress());
-    const estimate = tree.root.findByProps({ accessibilityLabel: '예상 시간(분)' });
+    await act(async () => estimateCheck().props.onPress());
+    expect(estimateCheck().props.accessibilityState.checked).toBe(false);
+    expect(inputs(tree, '예상 시간(분)')).toHaveLength(0);
+    await act(async () => estimateCheck().props.onPress());
+    const estimate = input(tree, '예상 시간(분)');
     expect(estimate.props.value).toBe('30');
     await act(async () => estimate.props.onChangeText(''));
-    expect(estimateChip().props.accessibilityState.selected).toBe(true);
+    expect(estimateCheck().props.accessibilityState.checked).toBe(true);
     await act(async () => control(tree, '저장').props.onPress());
     expect(mockPatchTask).toHaveBeenCalledWith('first', expect.objectContaining({ estimatedMinutes: null }));
 
     await act(async () => ref.current.present(target('second', null)));
-    expect(estimateChip().props.accessibilityState.selected).toBe(false);
-    expect(tree.root.findAllByProps({ accessibilityLabel: '예상 시간(분)' })).toHaveLength(0);
+    expect(estimateCheck().props.accessibilityState.checked).toBe(false);
+    expect(inputs(tree, '예상 시간(분)')).toHaveLength(0);
     await act(async () => ref.current.present(target('third', 25)));
-    expect(estimateChip().props.accessibilityState.selected).toBe(true);
-    expect(tree.root.findByProps({ accessibilityLabel: '예상 시간(분)' }).props.value).toBe('25');
+    expect(estimateCheck().props.accessibilityState.checked).toBe(true);
+    expect(input(tree, '예상 시간(분)').props.value).toBe('25');
     await act(async () => tree.unmount());
   });
 
@@ -647,11 +678,11 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     expect(modal.props.android_keyboardInputMode).toBe('adjustResize');
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(Array.isArray(scroll.props.contentContainerStyle)).toBe(false);
-    const firstTitle = tree.root.findAll((node) => node.props.accessibilityLabel === '서브태스크 제목')[0];
+    const firstTitle = inputs(tree, '서브태스크 제목')[0];
     expect(firstTitle.props.value).toBeUndefined();
     expect(firstTitle.props.defaultValue).toBe('첫 단계');
     await act(async () => firstTitle.props.onChangeText('첫 단계 한글'));
-    const second = tree.root.find((node) => node.props.accessibilityLabel === '둘째 단계 포함');
+    const second = checkbox(tree, '둘째 단계 포함');
     await act(async () => second.props.onPress());
     expect(second.props.accessibilityState.checked).toBe(false);
     expect(control(tree, '1개 만들기')).toBeTruthy();
@@ -661,14 +692,14 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
 
     mockWindowWidth = 960;
     mockWindowHeight = 600;
-    await act(async () => tree.update(screen()));
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '서브태스크 제목')[0]).toBe(firstTitle);
+    await act(async () => tree.update(wrap(screen())));
+    expect(inputs(tree, '서브태스크 제목')[0]).toBe(firstTitle);
     expect(firstTitle.props.value).toBeUndefined();
 
     mockWindowWidth = 600;
     mockWindowHeight = 960;
-    await act(async () => tree.update(screen()));
-    expect(tree.root.findAll((node) => node.props.accessibilityLabel === '서브태스크 제목')[0]).toBe(firstTitle);
+    await act(async () => tree.update(wrap(screen())));
+    expect(inputs(tree, '서브태스크 제목')[0]).toBe(firstTitle);
     expect(firstTitle.props.value).toBeUndefined();
     expect(second.props.accessibilityState.checked).toBe(false);
     expect(control(tree, '1개 만들기')).toBeTruthy();
@@ -762,7 +793,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     const onPick = jest.fn();
     const ref = React.createRef();
     const tree = await render(<TaskPickerSheet ref={ref} onPick={onPick} />);
-    expect(tree.root.find((node) => node.type === Text && node.props.accessibilityRole === 'header' && node.props.children === '무엇에 집중할까요?')).toBeTruthy();
+    expect(tree.root.find((node) => node.type === Text && node.props.accessibilityRole === 'header' && [].concat(node.props.children).join('') === '무엇에 집중할까요?')).toBeTruthy();
     await act(async () => control(tree, '태스크 선택 닫기').props.onPress());
     expect(mockDismiss).toHaveBeenCalledTimes(1);
     await act(async () => control(tree, '태스크 없이 집중').props.onPress());
@@ -775,18 +806,18 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(Array.isArray(scroll.props.contentContainerStyle)).toBe(false);
     mockWindowHeight = 100;
-    await act(async () => tree.update(<TaskPickerSheet ref={ref} onPick={onPick} />));
+    await act(async () => tree.update(wrap(<TaskPickerSheet ref={ref} onPick={onPick} />)));
     expect(tree.root.findByProps({ testID: 'bottom-sheet-modal' }).props.maxDynamicContentSize).toBe(44);
     await act(async () => tree.unmount());
   });
 
-  it('타이머 설정의 증감·취소·적용은 실제 draft와 핸들러를 사용한다', async () => {
+  it('타이머 설정의 증감·닫기·적용은 실제 draft와 핸들러를 사용한다', async () => {
     const onApply = jest.fn();
     const ref = React.createRef();
     const tree = await render(<PomodoroSettingsSheet ref={ref} initial={{ focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, setsTarget: 4 }} onApply={onApply} />);
     await act(async () => control(tree, '집중 (분) 늘리기').props.onPress());
     expect(tree.root.find((node) => node.type === Text && node.props.children === 30)).toBeTruthy();
-    await act(async () => control(tree, '타이머 설정 취소').props.onPress());
+    await act(async () => control(tree, '타이머 설정 닫기').props.onPress());
     expect(mockDismiss).toHaveBeenCalledTimes(1);
     await act(async () => ref.current.present());
     await act(async () => control(tree, '적용').props.onPress());
@@ -800,7 +831,7 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     await act(async () => tree.unmount());
   });
 
-  it('타이머 draft는 폭·높이 변경에 유지되고 적용 뒤 취소·재진입은 저장 baseline을 복원한다', async () => {
+  it('타이머 draft는 폭·높이 변경에 유지되고 적용 뒤 닫기·재진입은 저장 baseline을 복원한다', async () => {
     const initial = { focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, setsTarget: 4 };
     const onApply = jest.fn();
     const ref = React.createRef();
@@ -811,14 +842,14 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
 
     mockWindowWidth = 1200;
     mockWindowHeight = 400;
-    await act(async () => tree.update(screen()));
+    await act(async () => tree.update(wrap(screen())));
     expect(tree.root.find((node) => node.type === Text && node.props.children === 30)).toBeTruthy();
     expect(tree.root.findByProps({ testID: 'bottom-sheet-modal' }).props.maxDynamicContentSize).toBe(344);
     await act(async () => control(tree, '적용').props.onPress());
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ focusMin: 30 }));
 
-    await act(async () => control(tree, '타이머 설정 취소').props.onPress());
+    await act(async () => control(tree, '타이머 설정 닫기').props.onPress());
     await act(async () => ref.current.present());
     await act(async () => control(tree, '적용').props.onPress());
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ focusMin: 25 }));
@@ -853,14 +884,14 @@ describe('refined sheet의 제목·닫기·보조 조작', () => {
     const tree = await render(<PomodoroSettingsSheet ref={ref} initial={initial} onApply={onApply} />);
 
     await act(async () => {
-      tree.update(<PomodoroSettingsSheet ref={ref} initial={loaded} onApply={onApply} />);
+      tree.update(wrap(<PomodoroSettingsSheet ref={ref} initial={loaded} onApply={onApply} />));
     });
     expect(tree.root.find((node) => node.type === Text && node.props.children === 45)).toBeTruthy();
 
     await act(async () => control(tree, '집중 (분) 늘리기').props.onPress());
     expect(tree.root.find((node) => node.type === Text && node.props.children === 50)).toBeTruthy();
     await act(async () => {
-      tree.update(<PomodoroSettingsSheet ref={ref} initial={{ ...loaded }} onApply={onApply} />);
+      tree.update(wrap(<PomodoroSettingsSheet ref={ref} initial={{ ...loaded }} onApply={onApply} />));
     });
     expect(tree.root.find((node) => node.type === Text && node.props.children === 50)).toBeTruthy();
 

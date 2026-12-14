@@ -1,13 +1,13 @@
-import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { type BottomSheetModal } from '@gorhom/bottom-sheet';
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSheetFocus } from '../../a11y/useSheetFocus';
-import { useSheetHandle } from '../../hooks/useSheetHandle';
-import { useContentFrame } from '../../layout/useContentFrame';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { clampSettings, type PomodoroSettings } from '../../pomodoro/engine';
 import { useTheme } from '../../theme/useTheme';
-import { RetroButton } from '../retro/RetroButton';
+import { MIN_TOUCH } from '../common/hit';
+import PixelButton from '../common/PixelButton';
+import PixelDots from '../common/PixelDots';
+import PixelFrame from '../common/PixelFrame';
+import { PixelSheet } from '../common/PixelSheet';
 
 type Props = {
   initial: PomodoroSettings;
@@ -35,31 +35,47 @@ function StepperRow({ label, value, display, onDelta }: RowProps) {
     <View style={styles.row}>
       <Text style={[styles.rowLabel, { color: colors.fg, fontFamily: fonts.body }]}>{label}</Text>
       <View style={styles.stepper}>
-        <Pressable onPress={() => onDelta(-1)} accessibilityRole="button" accessibilityLabel={`${label} 줄이기`}
-          style={({ pressed }) => [styles.stepBtn, { borderColor: pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : colors.card }]}>
-          <Text style={[styles.stepText, { color: colors.fg, fontFamily: fonts.chrome }]}>−</Text>
+        <Pressable
+          onPress={() => onDelta(-1)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} 줄이기`}
+          style={styles.stepTarget}
+        >
+          {({ pressed }) => (
+            <PixelFrame
+              color={colors.pxLine}
+              style={[styles.stepBox, { backgroundColor: pressed ? colors.chip : colors.card }]}
+            >
+              <Text style={[styles.stepText, { color: colors.fg, fontFamily: fonts.chrome }]}>−</Text>
+            </PixelFrame>
+          )}
         </Pressable>
-        <Text style={[styles.value, { color: colors.fg, fontFamily: fonts.chrome }]}>{display ?? value}</Text>
-        <Pressable onPress={() => onDelta(1)} accessibilityRole="button" accessibilityLabel={`${label} 늘리기`}
-          style={({ pressed }) => [styles.stepBtn, { borderColor: pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : colors.card }]}>
-          <Text style={[styles.stepText, { color: colors.fg, fontFamily: fonts.chrome }]}>＋</Text>
+        <View style={[styles.valueField, { backgroundColor: colors.bg, borderBottomColor: colors.sub }]}>
+          <Text style={[styles.value, { color: colors.fg, fontFamily: fonts.chrome }]}>{display ?? value}</Text>
+        </View>
+        <Pressable
+          onPress={() => onDelta(1)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} 늘리기`}
+          style={styles.stepTarget}
+        >
+          {({ pressed }) => (
+            <PixelFrame
+              color={colors.pxLine}
+              style={[styles.stepBox, { backgroundColor: pressed ? colors.chip : colors.card }]}
+            >
+              <Text style={[styles.stepText, { color: colors.fg, fontFamily: fonts.chrome }]}>＋</Text>
+            </PixelFrame>
+          )}
         </Pressable>
       </View>
     </View>
   );
 }
 
-/** 뽀모도로 설정 시트 — 실행 중에는 열지 않는다(설정 변경 = 리셋 후 재시작 정책) */
+/** 뽀모도로 설정 도트 시트 — 실행 중에는 열지 않는다(설정 변경 = 리셋 후 재시작 정책) */
 export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
   function PomodoroSettingsSheet({ initial, onApply }, ref) {
-    const { colors, fonts } = useTheme();
-    const insets = useSafeAreaInsets();
-    const frame = useContentFrame(20);
-    const { height: windowHeight } = useWindowDimensions();
-    const topInset = insets.top + 12;
-    const maxContentHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
-    const sheetRef = useSheetHandle(ref);
-    const { headingRef, onChange } = useSheetFocus(() => sheetRef.current?.dismiss());
     const [draftState, setDraftState] = useState(() => ({ initial, draft: initial }));
     if (!sameSettings(draftState.initial, initial)) {
       setDraftState({ initial, draft: initial });
@@ -78,55 +94,55 @@ export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
       direction > 0 ? (Math.floor(value / 5) + 1) * 5 : (Math.ceil(value / 5) - 1) * 5;
 
     return (
-      <BottomSheetModal
-        ref={sheetRef}
-        enableDynamicSizing
-        topInset={topInset}
-        maxDynamicContentSize={maxContentHeight}
+      <PixelSheet
+        ref={ref}
+        title="타이머 설정"
+        closeLabel="타이머 설정 닫기"
+        contentPad={20}
+        contentStyle={styles.body}
         onDismiss={() => setDraftState({ initial, draft: initial })}
-        onChange={onChange}
-        backgroundStyle={{ backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.line }}
-        handleIndicatorStyle={{ backgroundColor: colors.line }}
       >
-        {/* 하단 인셋 — 고정 paddingBottom만 두면 edge-to-edge에서 적용 버튼이 OS 내비 바에 가려진다 */}
-        <BottomSheetScrollView
-          accessibilityViewIsModal
-          contentContainerStyle={StyleSheet.flatten([styles.body, frame, { paddingBottom: insets.bottom + 24 }])}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.headingRow}>
-            <Text ref={headingRef} accessibilityRole="header" style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>타이머 설정</Text>
-            <Pressable onPress={() => sheetRef.current?.dismiss()} accessibilityRole="button" accessibilityLabel="타이머 설정 취소" style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.chip : 'transparent' }]}>
-              <Text style={{ color: colors.fg, fontFamily: fonts.chrome }}>취소</Text>
-            </Pressable>
-          </View>
-          <StepperRow label="집중 (분)" value={draft.focusMin} onDelta={(d) => patch({ focusMin: step5(draft.focusMin, d) })} />
-          <StepperRow label="휴식 (분)" value={draft.breakMin} onDelta={(d) => patch({ breakMin: draft.breakMin + d })} />
-          <StepperRow label="세트 수" value={draft.setsTarget} display={draft.setsTarget === 0 ? '∞' : String(draft.setsTarget)}
-            onDelta={(d) => patch({ setsTarget: draft.setsTarget + d })} />
-          {draft.setsTarget !== 1 && (
-            <>
-              <StepperRow label="긴 휴식 (분)" value={draft.longBreakMin} onDelta={(d) => patch({ longBreakMin: step5(draft.longBreakMin, d) })} />
-              <StepperRow label="긴 휴식 주기 (세트)" value={draft.longBreakEvery} onDelta={(d) => patch({ longBreakEvery: draft.longBreakEvery + d })} />
-            </>
-          )}
-          <RetroButton appearance="refined" label="적용" onPress={() => onApply(draft)} style={styles.apply} />
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+        <StepperRow label="집중 (분)" value={draft.focusMin} onDelta={(d) => patch({ focusMin: step5(draft.focusMin, d) })} />
+        <PixelDots />
+        <StepperRow label="휴식 (분)" value={draft.breakMin} onDelta={(d) => patch({ breakMin: draft.breakMin + d })} />
+        <PixelDots />
+        <StepperRow
+          label="세트 수"
+          value={draft.setsTarget}
+          display={draft.setsTarget === 0 ? '∞' : String(draft.setsTarget)}
+          onDelta={(d) => patch({ setsTarget: draft.setsTarget + d })}
+        />
+        {draft.setsTarget !== 1 && (
+          <>
+            <PixelDots />
+            <StepperRow label="긴 휴식 (분)" value={draft.longBreakMin} onDelta={(d) => patch({ longBreakMin: step5(draft.longBreakMin, d) })} />
+            <PixelDots />
+            <StepperRow label="긴 휴식 주기 (세트)" value={draft.longBreakEvery} onDelta={(d) => patch({ longBreakEvery: draft.longBreakEvery + d })} />
+          </>
+        )}
+        <PixelButton label="적용" block onPress={() => onApply(draft)} style={styles.apply} />
+      </PixelSheet>
     );
   },
 );
 
 const styles = StyleSheet.create({
-  body: { padding: 20, paddingBottom: 32, gap: 12 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 16, marginBottom: 4 },
-  close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  body: { padding: 20, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TOUCH },
   rowLabel: { fontSize: 14 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepBtn: { width: 48, height: 48, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepTarget: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  stepBox: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 0 },
   stepText: { fontSize: 16 },
-  value: { fontSize: 14, minWidth: 32, textAlign: 'center' },
-  apply: { marginTop: 8 },
+  valueField: {
+    minWidth: 48,
+    minHeight: 36,
+    borderBottomWidth: 2,
+    borderRadius: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  value: { fontSize: 14, textAlign: 'center' },
+  apply: { marginTop: 10 },
 });

@@ -1,7 +1,7 @@
 const { afterEach, beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Alert, Text } = require('react-native');
+const { Text } = require('react-native');
 const { useQuery, useQueryClient } = require('@tanstack/react-query');
 
 const mockFetchMe = jest.fn();
@@ -15,6 +15,7 @@ const mockGoogleSignOut = jest.fn();
 const mockClearDraft = jest.fn();
 const mockClearResultDraft = jest.fn();
 const mockClearPendingDump = jest.fn();
+const mockClearAllFormDrafts = jest.fn();
 const mockPruneExpiredDrafts = jest.fn();
 
 jest.mock('../../api/auth', () => ({
@@ -46,6 +47,9 @@ jest.mock('../../brainDump/resultDraft', () => ({
 jest.mock('../../brainDump/pending', () => ({
   clearPendingDump: (...args) => mockClearPendingDump(...args),
   pruneExpiredPendingDumps: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock('../../draft/formDraft', () => ({
+  clearAllFormDrafts: (...args) => mockClearAllFormDrafts(...args),
 }));
 jest.mock('@react-native-google-signin/google-signin', () => ({
   GoogleSignin: {
@@ -182,8 +186,8 @@ beforeEach(() => {
   mockClearDraft.mockReset().mockResolvedValue(undefined);
   mockClearResultDraft.mockReset().mockResolvedValue(undefined);
   mockClearPendingDump.mockReset().mockResolvedValue(undefined);
+  mockClearAllFormDrafts.mockReset();
   mockPruneExpiredDrafts.mockReset().mockResolvedValue(undefined);
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 
 afterEach(async () => {
@@ -304,16 +308,42 @@ describe('AuthProvider 인증 경계', () => {
     expect(mockRegisterPushDevice).toHaveBeenCalledTimes(1);
   });
 
-  it('탈퇴 유예 복구 로그인 시 안내 알림을 해요체로 표시한다', async () => {
+  it('탈퇴 유예 복구 로그인 시 도트 확인창용 restoredNotice 상태를 켜고 닫을 수 있다', async () => {
     mockFetchMe.mockRejectedValue(authError(401));
     mockLoginWithRestoreConfirm.mockResolvedValue({ ...ME_A, restored: true });
     await renderProvider();
 
     await act(async () => authRef.current.signInWithGoogle());
-    expect(Alert.alert).toHaveBeenCalledWith(
-      '계정을 복구했어요',
-      '탈퇴 신청을 취소했어요.\n할 일과 아이디어, 루틴까지 예전 기록을 그대로 돌려놓았어요.',
-    );
+    expect(authRef.current.restoredNotice).toBe(true);
+    await act(async () => authRef.current.dismissRestoredNotice());
+    expect(authRef.current.restoredNotice).toBe(false);
+  });
+
+  it('탈퇴 유예 복구 확인 콜백은 pendingRestoreConfirm 상태를 통해 응답을 받는다', async () => {
+    mockFetchMe.mockRejectedValue(authError(401));
+    let confirmPromise;
+    mockLoginWithRestoreConfirm.mockImplementationOnce(async (_token, askRestore) => {
+      confirmPromise = askRestore();
+      const confirmed = await confirmPromise;
+      return confirmed ? { ...ME_A, restored: true } : null;
+    });
+    await renderProvider();
+
+    let signInTask;
+    await act(async () => {
+      signInTask = authRef.current.signInWithGoogle();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(authRef.current.pendingRestoreConfirm).toBe(true);
+
+    await act(async () => {
+      authRef.current.resolveRestoreConfirm(true);
+      await signInTask;
+    });
+    expect(authRef.current.pendingRestoreConfirm).toBe(false);
+    expect(authState().me).toEqual(ME_A);
+    expect(authRef.current.restoredNotice).toBe(true);
   });
 
   it('로그아웃 시작은 이전 refresh를 무효화해 늦은 사용자가 되살아나지 않게 한다', async () => {
@@ -340,14 +370,16 @@ describe('AuthProvider 인증 경계', () => {
     await act(async () => authRef.current.signOut({ afterWithdrawal: true }));
 
     expect(mockUnregisterPushDevice).not.toHaveBeenCalled();
+    expect(mockClearAllFormDrafts).toHaveBeenCalledWith(ME_A.email);
     expect(mockClearDraft).toHaveBeenCalledWith(ME_A.email);
     expect(mockClearResultDraft).toHaveBeenCalledWith(ME_A.email);
     expect(mockClearPendingDump).toHaveBeenCalledWith(ME_A.email);
     expect(authState()).toEqual({ me: null, loading: false });
   });
 
-  it('초안 삭제 실패는 로그아웃을 실패시키지 않고 정제된 안내만 표시한다', async () => {
+  it('초안 삭제 실패는 로그아웃을 실패시키지 않고 도트 안내 상태만 켠다', async () => {
     mockFetchMe.mockResolvedValueOnce(ME_A);
+    mockClearAllFormDrafts.mockImplementationOnce(() => { throw new Error('memory error'); });
     mockClearDraft.mockRejectedValueOnce(new Error(`민감한 오류 ${ME_A.email}`));
     await renderProvider();
 
@@ -356,11 +388,10 @@ describe('AuthProvider 인증 경계', () => {
     });
 
     expect(authState()).toEqual({ me: null, loading: false });
-    expect(Alert.alert).toHaveBeenCalledWith(
-      '초안 삭제 실패',
-      '로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.',
-    );
-    expect(Alert.alert.mock.calls.flat().join(' ')).not.toContain(ME_A.email);
+    expect(mockClearAllFormDrafts).toHaveBeenCalledWith(ME_A.email);
+    expect(authRef.current.draftClearFailedNotice).toBe(true);
+    await act(async () => authRef.current.dismissDraftClearFailedNotice());
+    expect(authRef.current.draftClearFailedNotice).toBe(false);
   });
 
   it('A 로그아웃의 늦은 초안 삭제 완료가 그사이 로그인한 B를 바꾸지 않는다', async () => {

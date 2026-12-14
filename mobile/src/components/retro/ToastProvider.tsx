@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { announce } from '../../a11y/announce';
 import { SHELL } from '../../layout/homeMetrics';
 import { usePomodoroStripVisible } from '../../pomodoro/useSessionClock';
-import { retroShadow } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
+import PixelFrame from '../common/PixelFrame';
+import { MIN_TOUCH_TIGHT } from '../common/hit';
 
 type ToastState = { id: number; message: string; sticky: boolean } | null;
 type ShowOptions = { sticky?: boolean };
@@ -15,7 +16,11 @@ const ToastContext = createContext<ToastApi | null>(null);
 
 const TOAST_MS = 2500;
 
-/** 하단 공용 토스트 — 안내는 2.5초 뒤 소멸, 오류(sticky)는 닫을 때까지 유지(스펙 5.1). 새 토스트가 오면 교체 */
+/**
+ * 하단 공용 도트 토스트(설계 §4 · parts_v1 기준).
+ * 일반 안내는 UndoToast와 같은 fg 바탕 + bg 글자 0px 띠(2.5초 소멸),
+ * 오류(sticky)는 card 바탕 + dangerText 계단 테두리 + dangerText 글자 + 0px × 버튼(닫을 때까지 유지).
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
@@ -46,29 +51,47 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             pointerEvents={toast.sticky ? 'box-none' : 'none'}
             style={[styles.wrap, { bottom: insets.bottom + 84 + (stripVisible ? SHELL.strip : 0) }]}
           >
-            <View
-              accessibilityRole={toast.sticky ? 'alert' : undefined}
-              style={[
-                styles.toast,
-                { backgroundColor: colors.card, borderColor: toast.sticky ? colors.accent : colors.edge },
-                retroShadow(3, colors.shadowSm),
-              ]}
-            >
-              <Text style={[styles.text, { color: colors.fg, fontFamily: fonts.body }]} numberOfLines={3}>
-                {toast.message}
-              </Text>
-              {toast.sticky && (
-                <Pressable
-                  onPress={() => setToast(null)}
-                  accessibilityRole="button"
-                  accessibilityLabel="닫기"
-                  hitSlop={8}
-                  style={[styles.close, { borderColor: colors.edge }]}
+            {toast.sticky ? (
+              <PixelFrame
+                testID="toast-error-frame"
+                color={colors.dangerText}
+                thickness={2}
+                drop={{ color: colors.pxLine, height: 6, opacity: 0.25 }}
+                style={[styles.errorToast, { backgroundColor: colors.card }]}
+              >
+                <View accessibilityRole="alert" style={styles.errorInner}>
+                  <Text
+                    style={[styles.text, styles.errorText, { color: colors.dangerText, fontFamily: fonts.body }]}
+                    numberOfLines={3}
+                  >
+                    {toast.message}
+                  </Text>
+                  <Pressable
+                    onPress={() => setToast(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel="닫기"
+                    style={({ pressed }) => [
+                      styles.close,
+                      { backgroundColor: pressed ? colors.chip : 'transparent' },
+                    ]}
+                  >
+                    <Text style={[styles.closeGlyph, { color: colors.dangerText, fontFamily: fonts.chrome }]}>×</Text>
+                  </Pressable>
+                </View>
+              </PixelFrame>
+            ) : (
+              <View
+                testID="toast-normal-bar"
+                style={[styles.normalToast, { backgroundColor: colors.fg }]}
+              >
+                <Text
+                  style={[styles.text, { color: colors.bg, fontFamily: fonts.display }]}
+                  numberOfLines={3}
                 >
-                  <Text style={{ color: colors.fg, fontFamily: fonts.chrome, fontSize: 12 }}>×</Text>
-                </Pressable>
-              )}
-            </View>
+                  {toast.message}
+                </Text>
+              </View>
+            )}
           </Animated.View>
         )}
       </View>
@@ -84,7 +107,34 @@ export function useToast(): ToastApi {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, maxWidth: 420 },
-  text: { fontSize: 13, textAlign: 'center', flexShrink: 1 },
-  close: { width: 28, height: 28, borderWidth: 1.5, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  normalToast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    maxWidth: 420,
+  },
+  errorToast: {
+    borderRadius: 0,
+    maxWidth: 420,
+  },
+  errorInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 16,
+    paddingRight: 4,
+    paddingVertical: 4,
+  },
+  text: { fontSize: 13, lineHeight: 19, textAlign: 'center', flexShrink: 1 },
+  errorText: { textAlign: 'left', paddingVertical: 6 },
+  close: {
+    minWidth: MIN_TOUCH_TIGHT,
+    minHeight: MIN_TOUCH_TIGHT,
+    borderRadius: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeGlyph: { fontSize: 16, lineHeight: 18 },
 });

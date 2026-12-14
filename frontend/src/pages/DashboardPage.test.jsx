@@ -415,13 +415,13 @@ describe('DashboardPage', () => {
     const planningCalls = () => mocks.get.mock.calls.filter(([url]) => url === '/dashboard/planning').length
     const row = screen.getByRole('checkbox', { name: '보고서 마감 완료' }).closest('.task-row')
     fireEvent.click(within(row).getByRole('button', { name: '수정' }))
-    const dialog = screen.getByRole('dialog', { name: '일정 수정' })
+    const dialog = screen.getByRole('dialog', { name: '태스크 수정' })
 
     await act(async () => { window.dispatchEvent(new Event('focus')) })
     expect(planningCalls()).toBe(1)
     expect(screen.queryByRole('checkbox', { name: '새로 생긴 일 완료' })).not.toBeInTheDocument()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
     expect(await screen.findByRole('checkbox', { name: '새로 생긴 일 완료' })).toBeInTheDocument()
     expect(planningCalls()).toBe(2)
   })
@@ -452,7 +452,7 @@ describe('DashboardPage', () => {
 
     const row = screen.getByRole('checkbox', { name: '보고서 마감 완료' }).closest('.task-row')
     fireEvent.click(within(row).getByRole('button', { name: '수정' }))
-    const dialog = screen.getByRole('dialog', { name: '일정 수정' })
+    const dialog = screen.getByRole('dialog', { name: '태스크 수정' })
 
     // 모달이 열린 동안 목록이 새로 불러와져 제목이 바뀐다
     await act(async () => { window.dispatchEvent(new CustomEvent('dumpit:tasks-updated')) })

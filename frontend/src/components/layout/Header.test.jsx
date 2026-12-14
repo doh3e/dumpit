@@ -40,8 +40,14 @@ vi.mock('../../hooks/useDeadlineNudges', () => ({
 }))
 
 vi.mock('../DeadlineNudgeMenu', () => ({
-  default: ({ variant = 'pill' }) => (
-    <button type="button" data-testid={`deadline-${variant}`}>마감 알림</button>
+  default: ({ nudges = [], onSelect }) => (
+    <div data-testid="deadline-nudge-section">
+      {nudges.length > 0 ? (
+        <a href="/dashboard" onClick={onSelect}>마감 알림</a>
+      ) : (
+        <p>급한 마감이 없어요</p>
+      )}
+    </div>
   ),
 }))
 
@@ -231,16 +237,17 @@ describe('Header', () => {
     expect(onOpenDrawer).toHaveBeenCalledOnce()
   })
 
-  it('계정 메뉴에 마감 알림 카드가 있다', () => {
+  it('계정 메뉴에 24시간 마감 임박 목록이 바로 펼쳐진다', () => {
     renderHeader()
 
     fireEvent.click(screen.getByRole('button', { name: '계정 메뉴' }))
     expect(screen.getByText('local@example.test')).toBeInTheDocument()
-    expect(screen.getByTestId('deadline-mobile-card')).toBeInTheDocument()
+    expect(screen.getByTestId('deadline-nudge-section')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '마이페이지' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '로그아웃' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /AI 사용량/ })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /보유 코인/ })).toHaveLength(1)
+    expect(cssDeclarationsFor('.header-refined-badge').background).toBe('var(--warn)')
   })
 
   it('마감 임박이 있으면 아바타에 네모 표시와 설명이 붙고 이름은 그대로다', () => {
@@ -262,6 +269,7 @@ describe('Header', () => {
   })
 
   it('계정 메뉴를 열면 첫 항목으로 포커스가 가고 Tab 순서는 마감, 마이페이지, 로그아웃이다', () => {
+    nudgesValue = { nudges: [{ taskId: 1, title: '보고서' }], urgentCount: 1 }
     renderHeader()
     const trigger = screen.getByRole('button', { name: '계정 메뉴' })
     fireEvent.click(trigger)

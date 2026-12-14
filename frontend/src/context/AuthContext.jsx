@@ -4,6 +4,7 @@ import { applySkins, clearSkins } from '../shop/applySkins.js'
 import { clearDraft, pruneExpiredDrafts } from '../services/brainDumpDraft'
 import { clearPendingDump, pruneExpiredPendingDumps } from '../services/brainDumpPending'
 import { clearResultDraft, pruneExpiredResultDrafts } from '../services/brainDumpResultDraft'
+import { clearAllFormDrafts } from '../services/formDraft'
 import { loadUserSettings, resetUserSettings, startUserSettingsSession } from '../services/userSettings'
 import { AuthContext } from './authState'
 
@@ -79,6 +80,7 @@ export function AuthProvider({ children }) {
     const logoutForInactivity = async () => {
       if (loggingOut) return
       loggingOut = true
+      const accountKey = activeAccountRef.current
       clearLogoutTimer()
       try {
         await api.post('/auth/logout')
@@ -88,6 +90,9 @@ export function AuthProvider({ children }) {
         setUser(null)
         clearSkins()
         resetUserSettings()
+        if (accountKey) {
+          try { clearAllFormDrafts(accountKey) } catch {}
+        }
         window.location.href = '/'
       }
     }
@@ -157,6 +162,9 @@ export function AuthProvider({ children }) {
             failed = true
           }
         }
+        try {
+          clearAllFormDrafts(accountKey)
+        } catch {}
         if (failed) window.alert('로그아웃했지만 이 기기의 원문 초안을 지우지 못했어요.')
       }
       window.location.href = '/'

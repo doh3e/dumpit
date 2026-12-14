@@ -1,5 +1,4 @@
-import { TaskDateTimeField } from './TaskTimeInputs'
-import { iconProps } from '../assets/icons'
+import { PixelDateTimeSplit } from './common/PixelControls'
 import { applyDefaultTime, DEADLINE_MODES } from '../utils/deadlineMode'
 
 const ALL_MODES = DEADLINE_MODES.map((m) => m.value)
@@ -10,7 +9,7 @@ const HELP_WITHOUT_AI = { NONE: '기한 없는 일로 만들어요.' }
 // variant="strip": 브레인덤프 결과 편집 칸(시안 dump_v1 A3). 칸 이름은 부르는 쪽 격자가 보이므로 그리지 않고,
 // 모드 띠 옆 한 줄에 도움말이나 마감 칸을 둔다.
 export default function DeadlineModeField({
-  mode, onModeChange, deadline, onDeadlineChange, minDeadline, modes = ALL_MODES, variant = 'stack',
+  mode, onModeChange, deadline, onDeadlineChange, minDeadline, modes = ALL_MODES, variant = 'stack', error,
 }) {
   const shown = modes.map((value) => DEADLINE_MODES.find((m) => m.value === value)).filter(Boolean)
   const selected = shown.find((m) => m.value === mode)
@@ -54,35 +53,33 @@ export default function DeadlineModeField({
   return (
     <div className="space-y-2">
       <span className="block text-xs font-bold text-sub">마감</span>
-      <div className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="마감" className="px-strip gap-0.5">
         {shown.map((m) => (
           <button
             key={m.value}
             type="button"
             onClick={() => onModeChange(m.value)}
             aria-pressed={mode === m.value}
-            className={`btn-refined !rounded-full !px-3 text-xs ${mode === m.value ? 'btn-refined-selected' : ''}`}
+            className="px-tab px-hit flex-1 text-center whitespace-nowrap"
           >
-            {m.icon ? (
-              <span className="inline-flex items-center gap-1">
-                <img {...iconProps(m.icon, 14)} alt="" className="w-3.5 h-3.5 object-contain" />
-                {m.label}
-              </span>
-            ) : (
-              m.label
-            )}
+            {m.label}
           </button>
         ))}
       </div>
-      <p className="text-[0.6875rem] font-semibold text-sub">{help}</p>
+      {help && <p className="px-field-help">{help}</p>}
       {mode === 'CUSTOM' && (
-        <TaskDateTimeField
-          label="마감 시간"
+        <PixelDateTimeSplit
+          dateLabel="마감 날짜"
+          timeLabel="마감 시각"
           value={deadline}
           min={minDeadline}
           defaultTimeWhenEmpty="23:59"
-          onChange={onDeadlineChange}
+          error={error}
+          onChange={(nextValue) => onDeadlineChange?.({ target: { value: nextValue } })}
         />
+      )}
+      {mode !== 'CUSTOM' && error && (
+        <p role="alert" className="px-field-err">{error}</p>
       )}
     </div>
   )

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import PixelMark from './common/PixelMark'
 
 // 네이티브 <dialog>.showModal(): 포커스 트랩·배경 inert·Esc(cancel)·닫힘 후 포커스 복귀를 브라우저가 처리한다.
 // 배경 클릭 판별은 이벤트 대상이 dialog 자신인지로 한다(::backdrop 클릭은 dialog가 target).
 export default function Dialog({
-  onClose, title, children, className = '', placement = 'center', closeOnBackdrop = true, initialFocusRef,
-  variant = 'retro',
+  onClose, title, children, className = '', bodyClassName = '', placement = 'center',
+  closeOnBackdrop = true, initialFocusRef, variant = 'retro', showClose = true,
 }) {
   const ref = useRef(null)
   const downOnBackdrop = useRef(false)
@@ -42,9 +43,30 @@ export default function Dialog({
       onClick={handleClick}
       className={['dialog-retro', placement === 'bottom' && 'dialog-retro-bottom'].filter(Boolean).join(' ')}
     >
-      <div className={`${variant === 'refined' ? 'surface-refined' : 'card-retro'} ${className}`}>
-        {children}
-      </div>
+      {variant === 'pixel' ? (
+        <div className={`px-dlg ${className}`.trim()}>
+          <div className="px-dlg-bar">
+            <h2 className="px-dlg-title">{title}</h2>
+            {showClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="닫기"
+                className="px-dlg-x"
+              >
+                <PixelMark name="close" size={12} />
+              </button>
+            )}
+          </div>
+          <div className={`px-dlg-body ${bodyClassName}`.trim()}>
+            {children}
+          </div>
+        </div>
+      ) : (
+        <div className={`${variant === 'refined' ? 'surface-refined' : 'card-retro'} ${className}`}>
+          {children}
+        </div>
+      )}
     </dialog>,
     document.body,
   )

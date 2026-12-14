@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TOAST_EVENT } from '../services/notifyToast'
 import { ToastContext } from './toastState'
+import PixelMark from '../components/common/PixelMark'
 
 const SUCCESS_MS = 3200
 
@@ -43,23 +44,22 @@ export function ToastProvider({ children }) {
         <div
           ref={layerRef}
           popover="manual"
-          className="fixed left-1/2 top-4 z-[100] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 m-0 border-0 p-0 bg-transparent text-inherit overflow-visible right-auto bottom-auto"
+          className="fixed left-1/2 top-4 z-[100] flex justify-center w-[calc(100%-2rem)] max-w-md -translate-x-1/2 m-0 border-0 p-0 bg-transparent text-inherit overflow-visible right-auto bottom-auto"
         >
           <div
             key={toast.id}
             role={isError ? 'alert' : 'status'}
-            className={`surface-refined flex items-center gap-3 px-4 py-3 ${isError ? 'text-primary' : 'text-dark'}`}
-            style={{ border: `1.5px solid ${isError ? 'var(--accent)' : 'var(--edge)'}` }}
+            className={isError ? 'px-toast-err' : 'px-toast'}
           >
-            <p className="text-sm font-bold flex-1">{toast.message}</p>
+            <p className="flex-1 min-w-0 font-bold">{toast.message}</p>
             {isError && (
               <button
                 type="button"
                 onClick={() => setToast(null)}
                 aria-label="닫기"
-                className="btn-refined btn-refined-text !h-11 !w-11 shrink-0 !p-0 text-sm text-dark"
+                className="px-toast-x px-hit"
               >
-                ×
+                <PixelMark name="close" size={12} />
               </button>
             )}
           </div>

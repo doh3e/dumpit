@@ -135,7 +135,7 @@ function pressables(root, match) {
   return root.findAll((n) => hit(n) && !(n.parent && hit(n.parent)));
 }
 const byRole = (root, role) => pressables(root, (n) => n.props.accessibilityRole === role);
-const byLabel = (root, label) => pressables(root, (n) => n.props.accessibilityLabel === label)[0];
+const byLabel = (root, label) => pressables(root, (n) => Boolean(n.props.accessibilityRole) && n.props.accessibilityLabel === label)[0];
 const cells = (tree) => byTestId(tree.root, 'segment');
 const colorOf = (cell) => flat(cell).backgroundColor;
 
@@ -565,18 +565,22 @@ describe('DeadlineModeRow', () => {
     expect(tree.root.findAllByType('DateTimePicker')).toHaveLength(0);
   });
 
-  it('직접 입력이면 기존 DateTimeField, 고른 시각은 항목 형식(초까지)으로 알린다', () => {
+  it('직접 입력이면 날짜·시각 2칸 DateTimeField, 고른 시각은 항목 형식(초까지)으로 알린다', () => {
     const onDeadlineChange = jest.fn();
     const tree = render(
       <DeadlineModeRow mode="CUSTOM" onModeChange={jest.fn()} deadline="2026-12-12T18:00:00" onDeadlineChange={onDeadlineChange} />,
     );
-    const field = byLabel(tree.root, '일시 선택, 현재 12/12 18:00');
-    expect(field).toBeDefined();
+    const dateField = byLabel(tree.root, '날짜 선택, 현재 12/12 (토)');
+    const timeField = byLabel(tree.root, '시각 선택, 현재 18:00');
+    expect(dateField).toBeDefined();
+    expect(timeField).toBeDefined();
     expect(texts(tree.root)).not.toContain('기한 없는 일로 만들어요.');
-    act(() => field.props.onPress());
+    act(() => dateField.props.onPress());
     act(() => tree.root.findByType('DateTimePicker').props.onChange({ type: 'set' }, new Date(2026, 11, 13)));
+    expect(onDeadlineChange).toHaveBeenCalledWith('2026-12-13T18:00:00');
+    act(() => timeField.props.onPress());
     act(() => tree.root.findByType('DateTimePicker').props.onChange({ type: 'set' }, new Date(2026, 11, 13, 9, 30)));
-    expect(onDeadlineChange).toHaveBeenCalledWith('2026-12-13T09:30:00');
+    expect(onDeadlineChange).toHaveBeenCalledWith('2026-12-12T09:30:00');
     act(() => byLabel(tree.root, '일시 지우기').props.onPress());
     expect(onDeadlineChange).toHaveBeenLastCalledWith(null);
   });
@@ -590,7 +594,7 @@ describe('DeadlineModeRow', () => {
       expect(chip.props.onPress).toBeUndefined();
       expect(chip.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
     }
-    for (const label of ['일시 선택, 현재 12/12 18:00', '일시 지우기']) {
+    for (const label of ['날짜 선택, 현재 12/12 (토)', '시각 선택, 현재 18:00', '일시 지우기']) {
       const control = byLabel(tree.root, label);
       expect(control.props.onPress).toBeUndefined();
       expect(control.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));

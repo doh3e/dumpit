@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Dialog from '../components/Dialog'
+import ConfirmDialog from '../components/common/ConfirmDialog'
 import DumpDone from '../components/dump/DumpDone'
 import DumpInput, { DUMP_COST } from '../components/dump/DumpInput'
 import DumpItemList from '../components/dump/DumpItemList'
@@ -151,7 +151,6 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
   const [quietError, setQuietError] = useState(null)
   const [askReset, setAskReset] = useState(false)
   const headingRef = useRef(null)
-  const closeRef = useRef(null)
   const lastPhaseRef = useRef(state.phase)
   const { phase } = state
   const sendText = phase === 'refunded' || phase === 'expired' ? state.view?.text ?? '' : text
@@ -231,22 +230,14 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
       {RESULT_PHASES.has(phase) && <DumpResult state={state} setItems={setItems} confirm={confirm} clock={clock} />}
       {phase === 'done' && state.done && <DumpDone done={state.done} onReset={startOver} />}
       {askReset && (
-        <Dialog
-          onClose={() => setAskReset(false)}
+        <ConfirmDialog
           title="새로 쏟아내기"
-          variant="refined"
-          className="w-full max-w-sm p-5"
-          initialFocusRef={closeRef}
-        >
-          <h2 className="dump-dlg-title font-galmuri font-bold">새로 쏟아내기</h2>
-          <p className="dump-note">정리한 항목은 저장되지 않아요.</p>
-          <div className="dump-dlg-acts">
-            <button type="button" onClick={startOver} className="dump-btn px-btn">새로 쏟아내기</button>
-            <button ref={closeRef} type="button" onClick={() => setAskReset(false)} className="dump-btn dump-act-sec px-btn">
-              닫기
-            </button>
-          </div>
-        </Dialog>
+          body="정리한 항목은 저장되지 않아요."
+          cancelLabel="닫기"
+          confirmLabel="새로 쏟아내기"
+          onCancel={() => setAskReset(false)}
+          onConfirm={startOver}
+        />
       )}
     </div>
   )

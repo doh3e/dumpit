@@ -1,13 +1,14 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { useTheme } from '../../theme/useTheme';
-import { PixelIcon } from '../common/PixelIcon';
+import { PixelPickerField, type PixelFieldSurface } from '../common/PixelField';
 
 type Props = {
   value: string;                     // "HH:mm"
   onChange: (v: string) => void;
   accessibilityLabel?: string;
+  label?: string;
+  disabled?: boolean;
+  surface?: PixelFieldSurface;
 };
 
 function toDate(value: string): Date {
@@ -17,9 +18,8 @@ function toDate(value: string): Date {
   return d;
 }
 
-/** 시간 단독 픽커 — DateTimeField의 시간 단계만 (루틴 시각용) */
-export function TimeField({ value, onChange, accessibilityLabel }: Props) {
-  const { colors, fonts } = useTheme();
+/** 시간 단독 ㉯ 픽커 — 안드로이드 기본 시간 선택 창 호출(루틴 시각용) */
+export function TimeField({ value, onChange, accessibilityLabel, label, disabled = false, surface = 'card' }: Props) {
   const [open, setOpen] = useState(false);
 
   const onPick = (event: DateTimePickerEvent, picked?: Date) => {
@@ -30,28 +30,15 @@ export function TimeField({ value, onChange, accessibilityLabel }: Props) {
 
   return (
     <>
-      <Pressable
+      <PixelPickerField
+        label={label}
+        value={value}
         onPress={() => setOpen(true)}
-        accessibilityRole="button"
+        disabled={disabled}
+        surface={surface}
         accessibilityLabel={accessibilityLabel ?? `시간 선택, 현재 ${value}`}
-        style={({ pressed }) => [
-          styles.field,
-          { borderColor: pressed ? colors.fg : colors.line, backgroundColor: pressed ? colors.chip : colors.card },
-        ]}
-      >
-        <Text style={[styles.text, { color: colors.fg, fontFamily: fonts.chrome }]}>
-          <PixelIcon name="clock" size={12} /> {value}
-        </Text>
-      </Pressable>
-      {open && <DateTimePicker value={toDate(value)} mode="time" is24Hour onChange={onPick} />}
+      />
+      {open && !disabled && <DateTimePicker value={toDate(value)} mode="time" is24Hour onChange={onPick} />}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  field: {
-    borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10,
-    minHeight: 48, alignItems: 'flex-start', justifyContent: 'center',
-  },
-  text: { fontSize: 12 },
-});

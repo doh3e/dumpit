@@ -7,6 +7,7 @@ import { AuthProvider } from './AuthContext'
 import { useAuth } from '../hooks/useAuth'
 import { readPendingDump, textHash, writePendingDump } from '../services/brainDumpPending'
 import { readResultDraft, writeResultDraft } from '../services/brainDumpResultDraft'
+import { readFormDraft, writeFormDraft } from '../services/formDraft'
 
 const mocks = vi.hoisted(() => ({
   applySkins: vi.fn(),
@@ -178,8 +179,9 @@ describe('AuthProvider 계정 수명', () => {
     expect(screen.getByText('anonymous')).toBeInTheDocument()
   })
 
-  it('로그아웃하면 그 계정의 결과 초안 v2와 보내는 중 표식을 지우고 다른 계정 것은 둔다', async () => {
+  it('로그아웃하면 그 계정의 결과 초안 v2와 보내는 중 표식, 폼 임시저장을 지우고 다른 계정 것은 둔다', async () => {
     localStorage.clear()
+    sessionStorage.clear()
     mocks.get.mockResolvedValueOnce({ data: { email: 'a@example.com', equipments: {} } })
     await renderProvider()
     const draft = { dumpId: 'd1', edits: {}, added: [], nextClientKey: 1 }
@@ -187,13 +189,17 @@ describe('AuthProvider 계정 수명', () => {
     writeResultDraft('b@example.com', draft)
     writePendingDump('a@example.com', { requestId: 'r1', textHash: textHash('글') })
     writePendingDump('b@example.com', { requestId: 'r2', textHash: textHash('글') })
+    writeFormDraft('a@example.com', 'task:new', { title: '내 초안' })
+    writeFormDraft('b@example.com', 'task:new', { title: '남의 초안' })
 
     await act(async () => { await auth.logout() })
 
     expect(readResultDraft('a@example.com')).toBeNull()
     expect(readPendingDump('a@example.com')).toBeNull()
+    expect(readFormDraft('a@example.com', 'task:new')).toBeNull()
     expect(readResultDraft('b@example.com')).toMatchObject({ dumpId: 'd1' })
     expect(readPendingDump('b@example.com')).toMatchObject({ requestId: 'r2' })
+    expect(readFormDraft('b@example.com', 'task:new')).toEqual({ title: '남의 초안' })
     expect(mocks.clearDraft).toHaveBeenCalledWith('a@example.com')
     expect(window.alert).not.toHaveBeenCalled()
   })

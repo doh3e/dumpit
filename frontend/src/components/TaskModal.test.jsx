@@ -100,7 +100,7 @@ describe('할 일 모달', () => {
     fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
     const star = await screen.findByRole('button', { name: '별' })
     // 모달 <dialog> 밖(body)으로 띄우면 inert라 눌리지 않는다 — 대화상자 안에 떠야 한다
-    expect(screen.getByRole('dialog', { name: '일정 수정' })).toContainElement(star)
+    expect(screen.getByRole('dialog', { name: '태스크 수정' })).toContainElement(star)
     fireEvent.click(star)
     expect(onStickerChange).toHaveBeenCalledWith({ taskId: 6, stickerCode: 'sticker.star' })
     expect(mocks.patch).not.toHaveBeenCalled()
@@ -132,7 +132,7 @@ describe('할 일 모달', () => {
     expect(screen.queryByRole('button', { name: '별' })).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: '일정 수정' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '태스크 수정' })).toBeInTheDocument()
 
     fireEvent.click(trigger)
     fireEvent.click(await screen.findByRole('button', { name: '별' }))
@@ -167,25 +167,29 @@ describe('할 일 모달', () => {
     expect(screen.getByRole('button', { name: '떼기' })).toBeInTheDocument()
   })
 
-  it('추가 모달이 refined 표면·입력·선택 상태를 사용하고 기존 payload를 보존한다', async () => {
+  it('추가 모달이 도트 창틀·입력·선택 상태를 사용하고 기존 payload를 보존한다', async () => {
     const onClose = vi.fn()
     render(<AddTaskModal onClose={onClose} onCreated={vi.fn()} />)
 
-    const dialog = screen.getByRole('dialog', { name: '일정 추가' })
-    expect(dialog.firstElementChild).toHaveClass('surface-refined', 'p-5')
-    expect(screen.getByRole('textbox', { name: '할 일 *' })).toHaveClass('input-refined')
-    expect(screen.getByRole('textbox', { name: '메모 (선택)' })).toHaveClass('input-refined')
+    const dialog = screen.getByRole('dialog', { name: '태스크 추가' })
+    expect(dialog.firstElementChild).toHaveClass('px-dlg')
+    expect(screen.getByRole('textbox', { name: '할 일' })).toHaveClass('px-field')
+    const memo = screen.getByRole('textbox', { name: '메모 (선택)' })
+    expect(memo).toHaveClass('px-field')
+    expect(memo.getAttribute('placeholder')).not.toContain('똑똑하게')
 
     const aiMode = screen.getByRole('button', { name: 'AI가 알아서' })
     const todayMode = screen.getByRole('button', { name: '오늘까지' })
-    expect(aiMode).toHaveClass('btn-refined', 'btn-refined-selected')
+    expect(aiMode).toHaveClass('px-tab')
     expect(aiMode).toHaveAttribute('aria-pressed', 'true')
     expect(todayMode).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(todayMode)
     expect(todayMode).toHaveAttribute('aria-pressed', 'true')
 
-    expect(screen.getByRole('checkbox', { name: '시작 시간 입력' }).closest('label')).toHaveClass('min-h-[max(44px,2.75rem)]')
-    fireEvent.change(screen.getByRole('textbox', { name: '할 일 *' }), { target: { value: '자료 정리' } })
+    expect(screen.getByRole('checkbox', { name: '시작 시간 입력' })).toHaveClass('px-check', 'px-hit')
+    expect(screen.queryByRole('button', { name: '취소' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('textbox', { name: '할 일' }), { target: { value: '자료 정리' } })
     fireEvent.click(screen.getByRole('button', { name: '추가하기' }))
 
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/tasks', expect.objectContaining({
@@ -195,12 +199,30 @@ describe('할 일 모달', () => {
       estimatedMinutes: null,
     })))
     expect(mocks.post.mock.calls[0][1].deadline).toMatch(/T23:59$/)
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: '취소' }))
+  it('추가 모달에서 내용이 있을 때 닫으려 하면 닫기 경고 확인창이 뜨고, [계속 쓰기]가 채움·초기 초점이다', () => {
+    const onClose = vi.fn()
+    render(<AddTaskModal onClose={onClose} onCreated={vi.fn()} />)
+
+    fireEvent.change(screen.getByRole('textbox', { name: '할 일' }), { target: { value: '임시 할 일' } })
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+
+    const guard = screen.getByRole('dialog', { name: '저장하지 않은 내용' })
+    expect(guard).toBeInTheDocument()
+    const keepBtn = within(guard).getByRole('button', { name: '계속 쓰기' })
+    const closeBtn = within(guard).getByRole('button', { name: '닫기' })
+    expect(keepBtn).toHaveClass('px-btn')
+    expect(closeBtn).toHaveClass('px-btn-sec')
+    expect(keepBtn).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.click(closeBtn)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('수정 모달의 날짜·시간 필드 이름과 저장·삭제 조작 위계를 유지한다', () => {
+  it('수정 모달의 날짜·시각 분리 칸, 20칸 중요도 막대, 삭제 확인창 위계를 유지한다', async () => {
+    const onUpdated = vi.fn()
     const task = {
       taskId: 3,
       title: '수정할 일',
@@ -213,29 +235,41 @@ describe('할 일 모달', () => {
       userPriorityScore: null,
       isLocked: true,
     }
-    render(<EditTaskModal task={task} onClose={vi.fn()} onUpdated={vi.fn()} />)
+    render(<EditTaskModal task={task} onClose={vi.fn()} onUpdated={onUpdated} />)
 
-    const dialog = screen.getByRole('dialog', { name: '일정 수정' })
-    expect(dialog.firstElementChild).toHaveClass('surface-refined', 'p-5')
-    expect(screen.getByLabelText('마감 시간')).toHaveClass('input-refined')
-    expect(screen.getByLabelText('시작 시간 (선택)')).toHaveClass('input-refined')
-    expect(screen.getByLabelText('예상 시간 (선택)')).toHaveClass('input-refined')
-    expect(screen.getByRole('button', { name: '삭제' })).toHaveClass('btn-refined', 'btn-refined-danger')
-    expect(screen.getByRole('button', { name: '저장' })).toHaveClass('btn-refined', 'btn-refined-primary')
+    const dialog = screen.getByRole('dialog', { name: '태스크 수정' })
+    expect(dialog.firstElementChild).toHaveClass('px-dlg')
+    expect(screen.getByLabelText('마감 날짜')).toHaveClass('px-field')
+    expect(screen.getByLabelText('마감 시각')).toHaveClass('px-field')
+    expect(screen.getByLabelText('시작 날짜')).toHaveClass('px-field')
+    expect(screen.getByLabelText('시작 시각')).toHaveClass('px-field')
+    expect(screen.getByLabelText('예상 시간')).toHaveClass('px-field')
+    expect(screen.getByRole('slider', { name: '중요도' })).toHaveAttribute('aria-valuenow', '50')
+
+    const deleteTrigger = screen.getByRole('button', { name: '삭제' })
+    expect(deleteTrigger).toHaveClass('px-tbtn')
+    expect(screen.getByRole('button', { name: '저장' })).toHaveClass('px-btn')
+
+    fireEvent.click(deleteTrigger)
+    const confirmDlg = screen.getByRole('dialog', { name: '할 일 삭제' })
+    const dangerBtn = within(confirmDlg).getByRole('button', { name: '삭제' })
+    expect(dangerBtn).toHaveClass('px-btn-danger')
+    fireEvent.click(dangerBtn)
+    await waitFor(() => expect(mocks.delete).toHaveBeenCalledWith('/tasks/3'))
+    expect(onUpdated).toHaveBeenCalledTimes(1)
   })
 
-  it('서브태스크 제안의 체크 본체는 작게 유지하고 라벨로 44px 조작 영역을 제공한다', async () => {
+  it('서브태스크 제안은 도트 창틀·픽셀 체크·도트 입력을 사용한다', async () => {
     mocks.post.mockResolvedValueOnce({
       data: { subtasks: [{ title: '자료 찾기', description: '', estimatedMinutes: 20 }] },
     })
     render(<SubtaskProposalModal task={{ taskId: 3, title: '수정할 일' }} onClose={vi.fn()} onCreated={vi.fn()} />)
 
     const include = await screen.findByRole('checkbox', { name: '하위 태스크 포함' })
-    expect(include).toHaveClass('h-4', 'w-4')
-    expect(include.closest('label')).toHaveClass('min-h-[max(44px,2.75rem)]', 'min-w-[max(44px,2.75rem)]')
-    expect(screen.getByRole('dialog', { name: '태스크 쪼개기' }).firstElementChild).toHaveClass('surface-refined', 'p-5')
-    expect(screen.getByRole('textbox', { name: '서브태스크 제목' })).toHaveClass('input-refined')
-    expect(screen.getByRole('button', { name: '선택한 항목 저장' })).toHaveClass('btn-refined', 'btn-refined-primary')
+    expect(include).toHaveClass('px-check', 'px-hit')
+    expect(screen.getByRole('dialog', { name: '태스크 쪼개기' }).firstElementChild).toHaveClass('px-dlg')
+    expect(screen.getByRole('textbox', { name: '서브태스크 제목' })).toHaveClass('px-field')
+    expect(screen.getByRole('button', { name: '선택한 항목 저장' })).toHaveClass('px-btn')
   })
 })
 

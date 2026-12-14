@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { parseDate } from '../utils/dates'
-import { iconProps } from '../assets/icons'
 import { formatRemaining } from '../hooks/useDeadlineNudges'
+import { getCategory } from '../constants/categories'
+import PixelIcon from './common/PixelIcon'
 
 function formatDeadline(value) {
   const date = parseDate(value)
@@ -16,111 +16,49 @@ function formatDeadline(value) {
   })
 }
 
-export default function DeadlineNudgeMenu({ variant = 'pill', nudges = [] }) {
-  const [open, setOpen] = useState(false)
-  const menuRef = useRef(null)
+/**
+ * 머리줄 계정 메뉴 안에 바로 펼쳐지는 24시간 이내 마감 임박 목록 (설계 §4, parts_v1 B2).
+ */
+export default function DeadlineNudgeMenu({ nudges = [], onSelect }) {
   const urgentCount = nudges.length
-  const isCard = variant === 'mobile-card'
-
-  useEffect(() => {
-    if (!open) return
-
-    const handleClick = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [open])
 
   return (
-    <div className="relative" ref={menuRef}>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className={isCard
-          ? 'btn-refined !block w-full tone-urgent-soon !px-2 !py-2 text-center'
-          : `btn-refined flex items-center gap-1.5 !rounded-full !px-3 font-dungeon text-sm ${
-              urgentCount > 0
-                ? 'border-edge bg-[var(--warn)] text-on-warn'
-                : 'border-line bg-chip text-dark'
-            }`
-        }
-        aria-label="마감 임박 알림"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-      >
-        {isCard ? (
-          <>
-            <img {...iconProps('deadline', 20)} alt="" className="mx-auto mb-1 h-5 w-5 object-contain" />
-            <p className="text-[0.625rem] font-black text-sub">마감</p>
-            <p className={`font-dungeon text-sm ${urgentCount > 0 ? 'text-dark' : 'text-sub'}`}>
-              {urgentCount > 9 ? '9+' : urgentCount}
-            </p>
-          </>
+    <section aria-label="마감 임박">
+      <div className="px-nudge-head">
+        <span className="font-galmuri font-bold text-[0.9375rem] text-dark">마감 임박</span>
+        <span className="ml-auto font-dungeon text-xs text-sub">24시간 이내</span>
+      </div>
+
+      <div className="px-dots">
+        {urgentCount === 0 ? (
+          <p className="px-4 py-4 text-sm text-sub">급한 마감이 없어요</p>
         ) : (
-          <>
-            <img {...iconProps('deadline', 16)} alt="" className="w-4 h-4 object-contain" />
-            {urgentCount > 0 && (
-              <span className="text-sm leading-none">
-                {urgentCount > 9 ? '9+' : urgentCount}
-              </span>
-            )}
-          </>
-        )}
-      </button>
-
-      {open && (
-        /* 앵커(알약/카드) 기준이 아니라 뷰포트 기준 — 좁은 화면에서 왼쪽으로 잘려나가지 않게
-           상단바(h-20) 바로 아래 우측에 고정 */
-        <div className="fixed right-4 top-[5.5rem] z-50 w-[min(22rem,calc(100vw-2rem))]">
-          <div className="surface-refined border border-line p-3">
-            <div className="flex items-center justify-between gap-3 px-1 pb-2 border-b-2 border-line">
-              <p className="text-sm font-black text-dark">마감 임박</p>
-              <span className="text-[0.625rem] font-extrabold text-sub">24시간 이내</span>
-            </div>
-
-            {urgentCount === 0 ? (
-              <div className="py-6 text-center">
-                <p className="text-sm font-extrabold text-dark">급한 마감이 없어요</p>
-              </div>
-            ) : (
-              <div className="mt-3 space-y-2 max-h-80 overflow-y-auto pr-1">
-                {nudges.slice(0, 8).map((task) => (
-                  <Link
-                    key={task.taskId}
-                    to="/dashboard"
-                    onClick={() => setOpen(false)}
-                    className={`btn-refined !block w-full p-3 text-left ${
-                      task.overdue
-                        ? 'border-primary tone-overdue'
-                        : 'border-warn tone-urgent-soon'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 flex-1 truncate text-sm font-extrabold text-dark">
-                        {task.title}
-                      </p>
-                      <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${
-                        task.overdue
-                          ? 'border-primary bg-primary text-on-accent'
-                          : 'border-warn bg-warn text-on-warn'
-                      }`}>
-                        {formatRemaining(task.deadline)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[0.6875rem] font-semibold text-sub">
-                      마감 {formatDeadline(task.deadline)}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            )}
+          <div className="max-h-72 overflow-y-auto">
+            {nudges.slice(0, 8).map((task) => {
+              const cat = getCategory(task.category)
+              return (
+                <Link
+                  key={task.taskId}
+                  to="/dashboard"
+                  onClick={onSelect}
+                  className="px-nudge-row"
+                >
+                  <PixelIcon name={cat.icon} cat={cat.icon} size={24} className="px-nudge-row-ico" />
+                  <span className="min-w-0 truncate text-[0.90625rem] font-bold text-dark">
+                    {task.title}
+                  </span>
+                  <span className={`font-dungeon text-[0.8125rem] whitespace-nowrap ${task.overdue ? 'text-danger' : 'text-warn'}`}>
+                    {formatRemaining(task.deadline)}
+                  </span>
+                  <span className="px-nudge-row-due font-dungeon text-xs text-sub">
+                    {formatDeadline(task.deadline)} 마감
+                  </span>
+                </Link>
+              )
+            })}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   )
 }

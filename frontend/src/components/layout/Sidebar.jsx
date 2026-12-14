@@ -187,14 +187,14 @@ export default function Sidebar({ onOpenSettings, onOpenHelp, tasks, focusRecomm
           >
             {/* 명시적 닫기 버튼 — 오버레이 클릭만으론 닫는 법을 못 찾는 사용자 대비 */}
             <div className="flex items-center justify-between mb-2 px-1">
-              <span className="label-retro">메뉴</span>
+              <span className="font-galmuri font-bold text-sm text-sub">메뉴</span>
               <button
                 type="button"
                 onClick={onCloseDrawer}
-                className="sidebar-refined-menu-item w-11 h-11 flex items-center justify-center font-galmuri font-black text-sub text-xs hover:bg-chrome-line hover:text-dark"
+                className="sidebar-refined-menu-item w-11 h-11 flex items-center justify-center font-galmuri text-sub text-base hover:bg-chrome-line hover:text-dark"
                 aria-label="메뉴 닫기"
               >
-                X
+                ×
               </button>
             </div>
             {renderSidebarContent()}

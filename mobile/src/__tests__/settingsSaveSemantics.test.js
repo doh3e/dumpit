@@ -572,7 +572,7 @@ describe('설정 화면 저장·취소 의미', () => {
     mockWindowHeight = 800;
     await act(async () => tree.update(screen()));
     expect(control(tree, '시작 10시').props.accessibilityState.selected).toBe(true);
-    await act(async () => control(tree, '활동 시간 취소').props.onPress());
+    await act(async () => control(tree, '활동 시간 닫기').props.onPress());
     await act(async () => control(tree, '변경').props.onPress());
     expect(control(tree, '시작 9시').props.accessibilityState.selected).toBe(true);
 
@@ -654,7 +654,7 @@ describe('설정 화면 저장·취소 의미', () => {
 
     await act(async () => control(tree, '변경').props.onPress());
     await act(async () => control(tree, '시작 10시').props.onPress());
-    await act(async () => control(tree, '활동 시간 취소').props.onPress());
+    await act(async () => control(tree, '활동 시간 닫기').props.onPress());
     expect(mockPatchSettings).not.toHaveBeenCalled();
 
     await act(async () => control(tree, '변경').props.onPress());
@@ -672,9 +672,9 @@ describe('설정 화면 저장·취소 의미', () => {
     const tree = await renderWithProviders(client, <ActiveHoursCard />);
 
     await act(async () => control(tree, '변경').props.onPress());
-    const cancel = control(tree, '활동 시간 취소');
-    expect(cancel.props.accessibilityState.disabled).toBe(false);
-    await act(async () => cancel.props.onPress());
+    const close = control(tree, '활동 시간 닫기');
+    expect(close.props.accessibilityState.disabled).toBe(false);
+    await act(async () => close.props.onPress());
 
     expect(mockDismiss).toHaveBeenCalledTimes(1);
     expect(mockPatchSettings).not.toHaveBeenCalled();
@@ -690,7 +690,7 @@ describe('설정 화면 저장·취소 의미', () => {
 
     expect(control(tree, '변경').props.accessibilityState.disabled).toBe(true);
     expect(control(tree, '활동 시간 저장').props.accessibilityState.disabled).toBe(true);
-    await act(async () => control(tree, '활동 시간 저장').props.onPress());
+    expect(control(tree, '활동 시간 저장').props.onPress).toBeUndefined();
     expect(mockPatchSettings).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -702,7 +702,7 @@ describe('설정 화면 저장·취소 의미', () => {
     await act(async () => control(tree, '변경').props.onPress());
     expect(control(tree, '시작 7시').props.accessibilityState.selected).toBe(true);
     expect(control(tree, '활동 시간 저장').props.accessibilityState.disabled).toBe(true);
-    await act(async () => control(tree, '활동 시간 저장').props.onPress());
+    expect(control(tree, '활동 시간 저장').props.onPress).toBeUndefined();
     expect(mockPatchSettings).not.toHaveBeenCalled();
 
     await act(async () => control(tree, '시작 8시').props.onPress());
@@ -712,7 +712,7 @@ describe('설정 화면 저장·취소 의미', () => {
     expect(control(tree, '시작 8시').props.accessibilityState.selected).toBe(true);
     expect(control(tree, '끝 20시').props.accessibilityState.selected).toBe(true);
 
-    await act(async () => control(tree, '활동 시간 취소').props.onPress());
+    await act(async () => control(tree, '활동 시간 닫기').props.onPress());
     await act(async () => control(tree, '변경').props.onPress());
     expect(control(tree, '시작 6시').props.accessibilityState.selected).toBe(true);
     expect(control(tree, '끝 19시').props.accessibilityState.selected).toBe(true);
@@ -750,9 +750,9 @@ describe('설정 화면 저장·취소 의미', () => {
     expect(control(tree, '활동 시간 저장').props.accessibilityState.disabled).toBe(true);
     expect(mockDismiss).not.toHaveBeenCalled();
 
-    const cancel = control(tree, '활동 시간 취소');
-    expect(cancel.props.accessibilityState.disabled).toBe(false);
-    await act(async () => cancel.props.onPress());
+    const close = control(tree, '활동 시간 닫기');
+    expect(close.props.accessibilityState.disabled).toBe(false);
+    await act(async () => close.props.onPress());
     expect(mockDismiss).toHaveBeenCalledTimes(1);
     expect(tree.root.findByProps({ testID: 'settings-bottom-sheet' }).props.accessibilityState.expanded).toBe(false);
     await act(async () => tree.unmount());
@@ -770,9 +770,9 @@ describe('설정 화면 저장·취소 의미', () => {
       control(tree, '활동 시간 저장').props.onPress();
       await Promise.resolve();
     });
-    const cancel = control(tree, '활동 시간 취소');
-    expect(cancel.props.accessibilityState.disabled).toBe(true);
-    await act(async () => cancel.props.onPress());
+    const close = control(tree, '활동 시간 닫기');
+    expect(close.props.accessibilityState.disabled).toBe(true);
+    expect(close.props.onPress).toBeUndefined();
     expect(mockDismiss).not.toHaveBeenCalled();
 
     await act(async () => {

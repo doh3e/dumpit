@@ -183,7 +183,7 @@ function pressables(root, match) {
   const hit = (n) => typeof n.type !== 'string' && 'onPress' in n.props && match(n);
   return root.findAll((n) => hit(n) && !(n.parent && hit(n.parent)));
 }
-const button = (root, label) => pressables(root, (n) => n.props.accessibilityLabel === label)[0];
+const button = (root, label) => pressables(root, (n) => Boolean(n.props.accessibilityRole) && n.props.accessibilityLabel === label)[0];
 const rowBody = (root, key) => pressables(
   one(root, `dump-item-${key}`),
   (n) => n.props.accessibilityHint === '편집',
@@ -671,7 +671,7 @@ describe('편집', () => {
     expect(input(row, '할 일 제목').props.editable).toBe(false);
     expect(disabled(button(row, '카테고리'))).toBe(true);
     // 마감 세 칸과 일시 선택도 막는다 — 확정 중 편집은 흐름이 버린다
-    for (const label of ['오늘까지', '언젠가', '직접 입력', '일시 선택, 현재 12/11 10:00']) {
+    for (const label of ['오늘까지', '언젠가', '직접 입력', '날짜 선택, 현재 12/11 (금)', '시각 선택, 현재 10:00']) {
       expect(disabled(button(row, label))).toBe(true);
       expect(button(row, label).props.onPress).toBeUndefined();
     }

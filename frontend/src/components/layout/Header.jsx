@@ -183,10 +183,10 @@ export default function Header({ onOpenDrawer }) {
                     AI 기능에는 일일 사용량 제한이 있어요.
                   </p>
                 </div>
-                {AI_COST_ROWS.map(([label, cost, isTotal]) => (
+                {AI_COST_ROWS.map(([label, cost, isTotal], idx) => (
                   <div
                     key={label}
-                    className={`flex items-center justify-between px-3 py-1.5 divider-retro last:border-0 ${isTotal ? 'bg-chip' : ''}`}
+                    className={`flex items-center justify-between px-3 py-1.5 ${idx > 0 ? 'px-dots' : ''} ${isTotal ? 'bg-chip' : ''}`}
                   >
                     <span className={`text-xs ${isTotal ? 'font-black text-dark' : 'font-semibold text-sub'}`}>{label}</span>
                     <span className="text-xs font-black text-dark">{cost}</span>
@@ -230,23 +230,21 @@ export default function Header({ onOpenDrawer }) {
 
             {menuOpen && (
               <div id={accountMenuId} className="header-refined-account-menu">
-                <div className="px-pop py-2" ref={accountPanelRef}>
-                  <div className="px-3 pb-2 mb-2 border-b border-line">
-                    <DeadlineNudgeMenu variant="mobile-card" nudges={nudges} />
-                  </div>
-                  <p className="px-4 py-1 text-xs font-bold text-sub truncate">{user?.email}</p>
-                  <hr className="my-1 border-line" />
+                <div className="px-pop py-1" ref={accountPanelRef}>
+                  <DeadlineNudgeMenu nudges={nudges} onSelect={closeMenuToButton} />
+                  <div aria-hidden="true" className="px-dots" />
+                  <p className="px-4 pt-2.5 pb-1 text-xs font-bold text-sub truncate">{user?.email}</p>
                   <Link
                     to="/mypage"
                     onClick={closeMenuToButton}
-                    className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-bold text-dark hover:bg-chip"
+                    className="flex min-h-[44px] w-full items-center px-4 text-left font-galmuri text-sm text-dark hover:bg-chip"
                   >
                     마이페이지
                   </Link>
                   <button
                     type="button"
                     onClick={() => { closeMenuToButton(); logout() }}
-                    className="flex min-h-[44px] w-full items-center px-4 text-left text-sm font-bold text-dark hover:bg-chip"
+                    className="flex min-h-[44px] w-full items-center px-4 text-left font-galmuri text-sm text-dark hover:bg-chip"
                   >
                     로그아웃
                   </button>

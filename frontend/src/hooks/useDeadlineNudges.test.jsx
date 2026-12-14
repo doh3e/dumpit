@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import useDeadlineNudges from './useDeadlineNudges'
@@ -24,7 +24,7 @@ function Probe() {
   return (
     <MemoryRouter>
       <span data-testid="count">{urgentCount}</span>
-      <DeadlineNudgeMenu variant="mobile-card" nudges={nudges} />
+      <DeadlineNudgeMenu nudges={nudges} />
     </MemoryRouter>
   )
 }
@@ -56,14 +56,11 @@ describe('useDeadlineNudges', () => {
     expect(notify.mock.calls[0][0]).toBe('Dumpit! 마감 알림')
   })
 
-  it('60초마다 다시 가져오고, 메뉴를 열어도 폴러는 하나다', async () => {
+  it('60초마다 다시 가져오고, 목록을 바로 펼쳐도 폴러는 하나다', async () => {
     render(<Probe />)
     await flush()
     expect(get).toHaveBeenCalledTimes(1)
-
-    fireEvent.click(screen.getByRole('button', { name: '마감 임박 알림' }))
-    await flush()
-    expect(get).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('보고서')).toBeInTheDocument()
 
     await act(async () => { vi.advanceTimersByTime(60000) })
     await flush()

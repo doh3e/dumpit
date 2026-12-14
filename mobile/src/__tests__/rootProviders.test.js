@@ -36,7 +36,20 @@ jest.mock('../a11y/SheetA11yContext', () => ({
 }));
 jest.mock('../auth/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
-  useAuth: () => ({ me: mockMe, loading: false }),
+  useAuth: () => ({
+    me: mockMe,
+    loading: false,
+    pendingRestoreConfirm: false,
+    resolveRestoreConfirm: jest.fn(),
+    restoredNotice: false,
+    dismissRestoredNotice: jest.fn(),
+    draftClearFailedNotice: false,
+    dismissDraftClearFailedNotice: jest.fn(),
+  }),
+}));
+jest.mock('../components/common/ConfirmDialogProvider', () => ({
+  ConfirmDialogProvider: ({ children }) => children,
+  useConfirm: () => jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../components/retro/ToastProvider', () => ({ ToastProvider: ({ children }) => children }));
 jest.mock('../components/shell/AppBackground', () => ({

@@ -1,16 +1,26 @@
 import { useEffect, useId, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
+import { notifyToast } from '../services/notifyToast'
 import Dialog from './Dialog'
-import AiUsageBadge from './AiUsageBadge'
+import { PixelCheckbox } from './common/PixelCheckbox'
+import PixelIcon from './common/PixelIcon'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
+import { useToast } from '../hooks/useToast'
 
 export default function SubtaskProposalModal({ task, onClose, onCreated }) {
   const aiUsage = useAiUsage()
+  const toast = useToast()
   const estimatedMinutesId = useId()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [submitError, setSubmitError] = useState(null)
   const [subtasks, setSubtasks] = useState([])
+
+  const showError = (msg) => {
+    if (toast?.showToast) toast.showToast(msg, 'error')
+    else notifyToast(msg, 'error')
+  }
 
   useEffect(() => {
     api.post(`/tasks/${task.taskId}/split/propose`)
@@ -24,11 +34,12 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
         setSubtasks(proposed)
       })
       .then(() => dispatchAiUsed())
-      .catch((err) => setError(getApiErrorMessage(err, 'AI 분할 제안에 실패했어요. 다시 시도해주세요.')))
+      .catch((err) => setError(getApiErrorMessage(err, 'AI 분할 제안에 실패했어요. 다시 시도해 주세요.')))
       .finally(() => setLoading(false))
   }, [task.taskId])
 
   const updateField = (idx, key, value) => {
+    setSubmitError(null)
     setSubtasks((prev) =>
       prev.map((s, i) => (i === idx ? { ...s, [key]: value } : s))
     )
@@ -44,32 +55,28 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
       }))
 
     if (selected.length === 0) {
-      alert('최소 1개 이상의 서브태스크를 선택해주세요.')
+      setSubmitError('최소 1개 이상의 서브태스크를 선택해 주세요.')
       return
     }
 
+    setSubmitError(null)
     setSaving(true)
     try {
       await api.post(`/tasks/${task.taskId}/split`, { subtasks: selected })
       onCreated()
     } catch (err) {
-      alert(getApiErrorMessage(err, '서브태스크 저장에 실패했어요.'))
+      showError(getApiErrorMessage(err, '서브태스크 저장에 실패했어요.'))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Dialog onClose={onClose} title="태스크 쪼개기" className="w-full max-w-lg p-5" variant="refined">
+    <Dialog variant="pixel" onClose={onClose} title="태스크 쪼개기" className="w-full max-w-lg">
       <div className="space-y-4">
-        <div>
-          <h3 className="font-galmuri font-bold text-dark text-xl">태스크 쪼개기</h3>
-          <p className="mt-1 text-xs font-semibold text-sub truncate">
-            원본: {task.title}
-          </p>
-        </div>
-
-        <AiUsageBadge usage={aiUsage.usage} cost={3} />
+        <p className="text-xs font-semibold text-sub truncate">
+          원본: {task.title}
+        </p>
 
         {loading ? (
           <div className="text-center py-10">
@@ -77,11 +84,11 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
           </div>
         ) : error ? (
           <div className="text-center py-10">
-            <p role="alert" className="font-bold text-primary text-sm">{error}</p>
+            <p role="alert" className="px-field-err">{error}</p>
           </div>
         ) : (
           <>
-            <p className="text-[0.6875rem] font-semibold text-sub">
+            <p className="px-field-help">
               저장하면 각 항목이 '{task.title}'의 하위 태스크로 만들어져요. 체크 해제하면 제외돼요.
             </p>
 
@@ -89,19 +96,16 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
               {subtasks.map((s, idx) => (
                 <div
                   key={idx}
-                  className={`surface-refined border p-3 transition-colors ${
-                    s.include ? 'border-edge bg-accent' : 'border-line bg-card opacity-50'
-                  }`}
+                  className={`${idx > 0 ? 'px-dots pt-3' : ''} ${s.include ? '' : 'opacity-50'}`.trim()}
                 >
-                  <div className="flex items-start gap-2">
-                    <label className="flex min-h-[max(44px,2.75rem)] min-w-[max(44px,2.75rem)] items-start justify-center" aria-label="하위 태스크 포함">
-                      <input
-                        type="checkbox"
+                  <div className="flex items-start gap-3">
+                    <div className="pt-2">
+                      <PixelCheckbox
                         checked={s.include}
-                        onChange={(e) => updateField(idx, 'include', e.target.checked)}
-                        className="mt-1.5 h-4 w-4 flex-shrink-0 accent-primary"
+                        label="하위 태스크 포함"
+                        onChange={(checked) => updateField(idx, 'include', checked)}
                       />
-                    </label>
+                    </div>
                     <div className="flex-1 min-w-0 space-y-2">
                       <input
                         type="text"
@@ -110,7 +114,7 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
                         onChange={(e) => updateField(idx, 'title', e.target.value)}
                         placeholder="서브태스크 제목"
                         maxLength={200}
-                        className="input-refined !px-2 !py-1 font-bold"
+                        className="px-field font-bold"
                         disabled={!s.include}
                       />
                       <textarea
@@ -120,11 +124,11 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
                         rows={1}
                         placeholder="메모 (선택)"
                         maxLength={1000}
-                        className="input-refined resize-none !px-2 !py-1 text-xs font-semibold"
+                        className="px-field px-field-area !min-h-[40px] text-xs"
                         disabled={!s.include}
                       />
                       <div className="flex items-center gap-2">
-                        <label htmlFor={`${estimatedMinutesId}-${idx}`} className="text-[0.625rem] font-bold text-sub">예상 시간</label>
+                        <label htmlFor={`${estimatedMinutesId}-${idx}`} className="text-xs font-bold text-sub">예상 시간</label>
                         <input
                           id={`${estimatedMinutesId}-${idx}`}
                           type="number"
@@ -132,32 +136,32 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
                           onChange={(e) => updateField(idx, 'estimatedMinutes', e.target.value)}
                           min="1"
                           placeholder="30"
-                          className="input-refined !w-20 !px-2 !py-1 text-xs font-bold"
+                          className="px-field px-field-num !min-h-[36px] !py-1 text-xs"
                           disabled={!s.include}
                         />
-                        <span className="text-[0.625rem] font-bold text-sub">분</span>
+                        <span className="text-xs font-bold text-sub">분</span>
                       </div>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
+
+            {submitError && <p role="alert" className="px-field-err">{submitError}</p>}
           </>
         )}
 
-        <div className="flex gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-refined flex-1 text-sm"
-          >
-            취소
-          </button>
+        <div className="px-dlg-foot">
+          <span className="inline-flex items-center gap-1 font-dungeon text-[0.8125rem] text-sub whitespace-nowrap">
+            <PixelIcon name="energy" size={24} />
+            3점 사용{aiUsage.usage ? ` · 남은 ${aiUsage.usage.remaining}` : ''}
+          </span>
+          <span className="flex-1" />
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={loading || error || saving}
-            className="btn-refined btn-refined-primary flex-1 text-sm"
+            disabled={loading || !!error || saving}
+            className="px-btn"
           >
             {saving ? '저장 중...' : '선택한 항목 저장'}
           </button>
