@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import api, { API_BASE_URL, getApiErrorMessage, isErrorToasted } from '../services/api'
+import api, { getApiErrorMessage, isErrorToasted } from '../services/api'
+import { googleLoginUrl } from '../services/googleLogin'
 import { notifyToast } from '../services/notifyToast'
 import { announce } from '../utils/announce'
 import { isEventImported } from '../utils/calendarImport'
@@ -93,7 +94,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded, syncKey }) {
   }, [fetchGoogleEvents])
 
   const requestCalendarPermission = () => {
-    window.location.href = `${API_BASE_URL}/oauth2/authorization/google?calendar_consent=1`
+    window.location.href = googleLoginUrl({ calendarConsent: true })
   }
 
   const importStateOf = (event) => {

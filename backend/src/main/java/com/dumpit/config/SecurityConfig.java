@@ -9,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -61,9 +60,7 @@ public class SecurityConfig {
     private final CustomOAuth2UserService customOAuth2UserService;
     private final ObjectMapper objectMapper;
     private final UserRepository userRepository;
-
-    @Value("${app.frontend-url}")
-    private String frontendUrl;
+    private final GoogleLoginRequestRepository loginRequests;
 
     @Bean
     @Profile("!local")
@@ -146,6 +143,7 @@ public class SecurityConfig {
 
             .oauth2Login(oauth2 -> oauth2
                 .authorizationEndpoint(auth -> auth
+                    .authorizationRequestRepository(loginRequests)
                     .authorizationRequestResolver(
                         customAuthorizationRequestResolver(clientRegistrationRepository)
                     )
@@ -159,7 +157,7 @@ public class SecurityConfig {
                     // 탈퇴 유예 중 복구된 계정이면 프런트가 안내를 띄울 수 있게 표시한다
                     boolean restored = Boolean.TRUE.equals(
                             request.getAttribute(CustomOAuth2UserServiceImpl.ACCOUNT_RESTORED_ATTRIBUTE));
-                    response.sendRedirect(frontendUrl + "/dashboard" + (restored ? "?restored=1" : ""));
+                    response.sendRedirect(loginRequests.returnOrigin(request) + "/dashboard" + (restored ? "?restored=1" : ""));
                 })
                 .failureHandler((request, response, exception) -> {
                     // 유예 중 탈퇴 계정의 복구 의사 없는 로그인만 구분한다 — 프런트가 이 값으로
@@ -167,7 +165,7 @@ public class SecurityConfig {
                     String code = exception instanceof OAuth2AuthenticationException oauthEx
                             ? oauthEx.getError().getErrorCode() : null;
                     String errorParam = "withdrawal_pending".equals(code) ? code : "login_failed";
-                    response.sendRedirect(frontendUrl + "/?error=" + errorParam);
+                    response.sendRedirect(loginRequests.returnOrigin(request) + "/?error=" + errorParam);
                 })
             )
 

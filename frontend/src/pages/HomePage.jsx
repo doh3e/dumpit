@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, useSyncExternalStore } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { API_BASE_URL } from '../services/api'
+import { googleLoginUrl } from '../services/googleLogin'
 import LandingStars from '../components/landing/LandingStars'
 import PixelIcon from '../components/common/PixelIcon'
 import PixelLogo from '../components/common/PixelLogo'
@@ -43,7 +43,7 @@ export default function HomePage() {
   const logoScale = useSyncExternalStore(subscribeWide, isWide, () => true) ? 3 : 2
 
   const handleGoogleLogin = () => {
-    window.location.href = `${API_BASE_URL}/oauth2/authorization/google`
+    window.location.href = googleLoginUrl()
   }
 
   return (

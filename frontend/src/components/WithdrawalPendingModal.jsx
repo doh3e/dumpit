@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { API_BASE_URL } from '../services/api'
+import { googleLoginUrl } from '../services/googleLogin'
 import Dialog from './Dialog'
 
 /**
@@ -49,7 +49,7 @@ export default function WithdrawalPendingModal() {
           아니요
         </button>
         <a
-          href={`${API_BASE_URL}/oauth2/authorization/google?restore=1`}
+          href={googleLoginUrl({ restore: true })}
           className="px-btn flex-1 text-center"
         >
           복구하기

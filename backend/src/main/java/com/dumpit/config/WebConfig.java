@@ -8,8 +8,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
-    @Value("${app.cors.allowed-origins}")
-    private String allowedOrigins;
+    private final String[] allowedOrigins;
+
+    public WebConfig(@Value("${app.cors.allowed-origins}") String origin, GoogleLoginRequestRepository loginRequests) {
+        allowedOrigins = loginRequests.supportsDevPreview()
+                ? new String[]{origin, GoogleLoginRequestRepository.DEV_ORIGIN}
+                : new String[]{origin};
+    }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {

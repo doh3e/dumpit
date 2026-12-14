@@ -8,6 +8,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,6 +20,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SessionGuardApiTest extends ApiIntegrationTestBase {
 
     @Autowired private AccountService accountService;
+
+    @Test
+    void 로컬_API는_dev_미리보기에서_접근할_수_없다() throws Exception {
+        mockMvc.perform(options("/auth/me").header("Origin", "https://dev.dumpit-4we.pages.dev")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden());
+    }
 
     // ---------- 밴/탈퇴 게이트 ----------
 
