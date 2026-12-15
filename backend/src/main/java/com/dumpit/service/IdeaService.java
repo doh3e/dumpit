@@ -12,6 +12,8 @@ public interface IdeaService {
 
     List<Idea> getIdeas(String email);
 
+    String getParentTitleForTask(String email, UUID taskId);
+
     Idea createIdea(String email, String title, String content, Boolean pinned,
                     Task.Category category, UUID parentIdeaId);
 

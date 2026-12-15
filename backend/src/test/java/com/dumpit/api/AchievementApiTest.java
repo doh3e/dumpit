@@ -267,6 +267,11 @@ class AchievementApiTest extends ApiIntegrationTestBase {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         JsonNode catalogNode = objectMapper.readTree(catalogJson);
         assertThat(catalogNode.get("ownedStickers").toString()).contains("sticker.ach.sprout");
+        String rewards = catalogNode.get("earnedRewards").toString();
+        assertThat(rewards).contains("sticker.ach.sprout", "첫 할 일 완료", "planet.ach.chrono", "뽀모도로 누적 50시간")
+                .doesNotContain("planet.ach.crown", "price");
+        mockMvc.perform(get("/shop/catalog").with(asUser(USER_B)))
+                .andExpect(jsonPath("$.earnedRewards").isEmpty());
         for (JsonNode item : catalogNode.get("items")) {
             assertThat(item.get("code").asString()).doesNotContain(".ach.");
         }
@@ -276,6 +281,9 @@ class AchievementApiTest extends ApiIntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"code\":\"planet.ach.chrono\"}"))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/shop/catalog").with(asUser(USER_A)))
+                .andExpect(jsonPath("$.earnedRewards[?(@.equipped == true)].code")
+                        .value(org.hamcrest.Matchers.contains("planet.ach.chrono")));
         mockMvc.perform(get("/auth/me").with(asUser(USER_A)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.equipments.PLANET").value("planet.ach.chrono"));

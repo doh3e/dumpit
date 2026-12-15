@@ -28,7 +28,9 @@ public class ShopService {
 
     public record CatalogItem(String code, String type, String slot, String name, String description,
                               int price, String tier, boolean owned, boolean equipped) {}
-    public record CatalogResponse(int coinBalance, List<CatalogItem> items, List<String> ownedStickers) {}
+    public record EarnedReward(String code, String name, String slot, String achievementTitle, boolean equipped) {}
+    public record CatalogResponse(int coinBalance, List<CatalogItem> items, List<String> ownedStickers,
+                                  List<EarnedReward> earnedRewards) {}
     public record PurchaseResult(int remainingCoins, boolean equipped) {}
 
     @Transactional(readOnly = true)
@@ -57,13 +59,17 @@ public class ShopService {
                 ownedStickers.add(item.code());
             }
         }
+        List<EarnedReward> rewards = new ArrayList<>();
         for (AchievementDefinition def : achievementCatalog.getAll()) {
-            if (def.rewardSlot() == AchievementDefinition.RewardSlot.STICKER
-                    && earnedRewards.contains(def.rewardItemCode())) {
+            if (!earnedRewards.contains(def.rewardItemCode())) continue;
+            String slot = def.rewardSlot().name();
+            rewards.add(new EarnedReward(def.rewardItemCode(), def.rewardItemName(), slot, def.title(),
+                    def.rewardItemCode().equals(equipped.get(slot))));
+            if (def.rewardSlot() == AchievementDefinition.RewardSlot.STICKER) {
                 ownedStickers.add(def.rewardItemCode());
             }
         }
-        return new CatalogResponse(user.getCoinBalance(), items, List.copyOf(ownedStickers));
+        return new CatalogResponse(user.getCoinBalance(), items, List.copyOf(ownedStickers), List.copyOf(rewards));
     }
 
     @Transactional

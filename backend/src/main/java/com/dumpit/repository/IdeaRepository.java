@@ -16,6 +16,15 @@ public interface IdeaRepository extends JpaRepository<Idea, UUID> {
 
     List<Idea> findByUserAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(User user);
 
+    @Query("""
+        SELECT p.title FROM Idea i
+        JOIN i.parentIdea p JOIN i.convertedTask t
+        WHERE t.taskId = :taskId AND i.user.email = :email
+          AND p.user = i.user AND t.user = i.user
+          AND i.deletedAt IS NULL AND p.deletedAt IS NULL AND t.deletedAt IS NULL
+    """)
+    Optional<String> findParentTitleForTask(@Param("email") String email, @Param("taskId") UUID taskId);
+
     boolean existsByParentIdeaAndDeletedAtIsNull(Idea parentIdea);
 
     long countByUserAndDeletedAtIsNull(User user);

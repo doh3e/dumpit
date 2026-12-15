@@ -51,13 +51,19 @@ public class IdeaServiceImpl implements IdeaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public String getParentTitleForTask(String email, UUID taskId) {
+        return ideaRepository.findParentTitleForTask(email, taskId).orElse(null);
+    }
+
+    @Override
     @Transactional
     public Idea createIdea(String email, String title, String content, Boolean pinned,
                            Task.Category category, UUID parentIdeaId) {
         User user = findUser(email);
         Idea parent = findParentIdea(user, parentIdeaId);
         Idea idea = Idea.of(user, title.trim(), trimToNull(content));
-        idea.update(null, null, pinned, categoryOrDefault(category), parent);
+        idea.update(null, null, pinned, categoryOrDefault(category, parent), parent);
 
         Idea saved = ideaRepository.save(idea);
         activityLogService.record(user, "IDEA_CREATED", "IDEA", saved.getIdeaId(), null, snapshot(saved));
@@ -78,7 +84,7 @@ public class IdeaServiceImpl implements IdeaService {
             if (title == null) continue;
 
             Idea idea = Idea.of(user, title, null);
-            idea.update(null, null, false, categoryOrDefault(category), parent);
+            idea.update(null, null, false, categoryOrDefault(category, parent), parent);
             Idea saved = ideaRepository.save(idea);
             activityLogService.record(user, "IDEA_CREATED", "IDEA", saved.getIdeaId(), null, snapshot(saved));
             created.add(saved);
@@ -251,7 +257,8 @@ public class IdeaServiceImpl implements IdeaService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private Task.Category categoryOrDefault(Task.Category category) {
+    private Task.Category categoryOrDefault(Task.Category category, Idea parent) {
+        if (category == null && parent != null) category = parent.getCategory();
         return category != null && category != Task.Category.ROUTINE ? category : Task.Category.OTHER;
     }
 

@@ -415,6 +415,46 @@ class IdeaApiTest extends ApiIntegrationTestBase {
         assertKoreanError(result);
     }
 
+    @Test
+    void 하위_생성시_카테고리_생략만_상위를_따른다() throws Exception {
+        Idea parent = seedIdea(userA, "업무", null);
+        parent.update(null, null, false, Task.Category.WORK, null);
+        ideaRepository.save(parent);
+        mockMvc.perform(post("/ideas").with(asUser(USER_A)).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("title", "하위", "parentIdeaId", parent.getIdeaId()))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.category").value("WORK"));
+        mockMvc.perform(post("/ideas/bulk").with(asUser(USER_A)).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("rawText", "하위 항목", "parentIdeaId", parent.getIdeaId()))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$[0].category").value("WORK"));
+        mockMvc.perform(post("/ideas").with(asUser(USER_A)).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "직접 선택", "parentIdeaId", parent.getIdeaId(), "category", "OTHER"))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.category").value("OTHER"));
+    }
+
+    @Test
+    void 전환된_할일에서_본인의_살아있는_직속_상위만_표시한다() throws Exception {
+        Idea parent = seedIdea(userA, "상위 제목", seedIdea(userA, "최상위", null));
+        Idea child = seedIdea(userA, "하위", parent);
+        given(openAiService.scorePriority(any(), any(), any(), any(), any()))
+                .willReturn(new OpenAiService.PriorityResult(0.5, "WORK", "사유"));
+        String convert = "/ideas/" + child.getIdeaId() + "/convert-to-task";
+        String body = mockMvc.perform(post(convert).with(asUser(USER_A)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.title").value("하위"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String id = objectMapper.readTree(body).get("taskId").asString();
+        mockMvc.perform(post(convert).with(asUser(USER_A))).andExpect(jsonPath("$.taskId").value(id));
+        org.mockito.Mockito.verify(aiUsageService).consume(USER_A, AiUsageService.UsageType.TASK_PRIORITY);
+        String source = "/ideas/task-source/" + id;
+        mockMvc.perform(get(source).with(asUser(USER_A)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.parentTitle").value("상위 제목"));
+        mockMvc.perform(get(source).with(asUser(USER_B)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.parentTitle").doesNotExist());
+        mockMvc.perform(delete("/ideas/" + child.getIdeaId()).with(asUser(USER_A))).andExpect(status().is2xxSuccessful());
+        mockMvc.perform(get(source).with(asUser(USER_A)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.parentTitle").doesNotExist());
+    }
+
     // ---------- POST /ideas/{id}/convert-to-task ----------
 
     @Test

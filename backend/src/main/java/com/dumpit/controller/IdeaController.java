@@ -44,6 +44,16 @@ public class IdeaController {
         return ResponseEntity.ok(ideas.stream().map(IdeaResponse::from).toList());
     }
 
+    public record TaskIdeaSource(String parentTitle) {}
+
+    @GetMapping("/task-source/{taskId}")
+    public ResponseEntity<TaskIdeaSource> getTaskSource(
+            @AuthenticationPrincipal OAuth2User principal,
+            @PathVariable UUID taskId) {
+        String title = ideaService.getParentTitleForTask(principal.getAttribute("email"), taskId);
+        return ResponseEntity.ok(new TaskIdeaSource(title));
+    }
+
     @PostMapping
     public ResponseEntity<IdeaResponse> createIdea(
             @AuthenticationPrincipal OAuth2User principal,
