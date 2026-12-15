@@ -573,7 +573,7 @@ export default function ShopPage() {
   }
 
   const handleConfirmPurchase = async () => {
-    if (!confirmItem) return
+    if (!confirmItem || confirmItem.owned) return
     setConfirmSubmitting(true)
     setConfirmError(null)
     const purchased = confirmItem
@@ -643,7 +643,7 @@ export default function ShopPage() {
   )
   const coinBalance = catalog?.coinBalance ?? 0
 
-  const { ownedItems, unownedItems, orderedItems } = useMemo(() => {
+  const groups = useMemo(() => {
     const inTab = items.filter((item) => (activeTab === 'STICKER' ? item.type === 'STICKER' : item.slot === activeTab))
     const byPriceThenName = (a, b) => (a.price - b.price) || a.name.localeCompare(b.name, 'ko')
     const owned = inTab
@@ -652,15 +652,24 @@ export default function ShopPage() {
     const unowned = inTab
       .filter((item) => !item.owned)
       .sort(byPriceThenName)
-    return { ownedItems: owned, unownedItems: unowned, orderedItems: [...owned, ...unowned] }
-  }, [items, activeTab])
+    const groups = owned.length && unowned.length
+      ? [{ label: '보유', list: owned }, { label: '구매 가능', list: unowned }]
+      : inTab.length ? [{ label: null, list: [...owned, ...unowned] }] : []
+    const rewards = (catalog?.earnedRewards ?? [])
+      .filter((reward) => reward.slot === activeTab)
+      .map((reward) => ({
+        ...reward,
+        type: reward.slot === 'STICKER' ? 'STICKER' : 'THEME',
+        owned: true,
+        description: `‘${reward.achievementTitle}’ 업적으로 획득`,
+      }))
+    if (rewards.length) groups.push({ label: '업적으로 획득', list: rewards })
+    return groups
+  }, [items, activeTab, catalog])
 
   const selectedCode = selectedByTab[activeTab]
-  const selectedItem = useMemo(() => {
-    if (orderedItems.length === 0) return null
-    const found = orderedItems.find((item) => item.code === selectedCode)
-    return found || orderedItems[0]
-  }, [orderedItems, selectedCode])
+  const selectedItem = groups.flatMap(group => group.list).find(item => item.code === selectedCode)
+    ?? groups[0]?.list[0]
 
   const selectItem = (code) => {
     setSelectedByTab((prev) => ({ ...prev, [activeTab]: code }))
@@ -668,11 +677,12 @@ export default function ShopPage() {
 
   const equippedMap = useMemo(() => {
     const map = { ...(user?.equipments || {}) }
-    items.forEach((it) => {
+    const owned = [...items, ...(catalog?.earnedRewards ?? [])]
+    owned.forEach((it) => {
       if (it.equipped && it.slot) map[it.slot] = it.code
     })
     return map
-  }, [items, user?.equipments])
+  }, [items, catalog, user?.equipments])
 
   if (loading) {
     return (
@@ -698,7 +708,6 @@ export default function ShopPage() {
     )
   }
 
-  const showOwnedSplit = ownedItems.length > 0 && unownedItems.length > 0
   const selectedBusy = selectedItem && busyCode === selectedItem.code
   const selectedShortfall = selectedItem && !selectedItem.owned && coinBalance < selectedItem.price
     ? selectedItem.price - coinBalance
@@ -743,7 +752,7 @@ export default function ShopPage() {
         </div>
       )}
 
-      {orderedItems.length === 0 ? (
+      {groups.length === 0 ? (
         <div className="py-16 text-center">
           <p className="font-galmuri font-bold text-dark">이 탭에는 상품이 없어요.</p>
         </div>
@@ -751,14 +760,8 @@ export default function ShopPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_384px] gap-6 items-start">
           {/* 왼쪽: 점선 진열 목록 */}
           <div className="min-w-0 space-y-6">
-            {(showOwnedSplit
-              ? [
-                  { key: 'owned', label: '보유', list: ownedItems },
-                  { key: 'unowned', label: '구매 가능', list: unownedItems },
-                ]
-              : [{ key: 'all', label: null, list: orderedItems }]
-            ).map(({ key, label, list }) => (
-              <section key={key}>
+            {groups.map(({ label, list }) => (
+              <section key={label ?? 'all'} aria-label={label ?? undefined}>
                 {label && (
                   <div className="mb-1 flex items-baseline gap-2">
                     <h2 className="font-galmuri text-sm font-bold text-dark">{label}</h2>
@@ -884,7 +887,7 @@ export default function ShopPage() {
                       <button
                         type="button"
                         onClick={() => handleEquip(selectedItem)}
-                        disabled={selectedBusy}
+                        disabled={Boolean(busyCode)}
                         className="px-btn"
                       >
                         {selectedBusy ? '바꾸는 중...' : '장착하기'}
@@ -896,7 +899,7 @@ export default function ShopPage() {
                         <button
                           type="button"
                           onClick={() => handleUnequip(selectedItem)}
-                          disabled={selectedBusy}
+                          disabled={Boolean(busyCode)}
                           className="px-tbtn text-sm"
                         >
                           {selectedBusy ? '바꾸는 중...' : '기본으로'}

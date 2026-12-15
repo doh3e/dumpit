@@ -1,6 +1,7 @@
 # gen_achievements.py — 업적 전용 꾸미기 12종(스티커 8종 16×16 + 행성 4종 32×32) 도트 생성기
 # 사용: python gen_achievements.py
 # 출력: frontend/src/assets/shop/ 및 mobile/assets/shop/ (상점 미판매 전용 꾸미기)
+import json
 import math
 from pathlib import Path
 from PIL import Image
@@ -225,11 +226,43 @@ ASSETS = {
 }
 
 
+def export_mobile_art(images):
+    # 같은 색의 가로 구간을 묶어 앱에서 실제 화면 픽셀 경계에 맞춰 그린다.
+    out = ROOT / 'mobile' / 'src' / 'assets' / 'pixel' / 'rewards.generated.ts'
+    lines = [
+        '// frontend/scripts/sprites/gen_achievements.py에서 생성',
+        'export type RewardArt = { grid: number; layers: Record<string, [number, number, number][]> };',
+        '',
+        'export const REWARD_ART = {',
+    ]
+    for name, img in images.items():
+        code = Path(name).stem.replace('_', '.')
+        layers = {}
+        for y in range(img.height):
+            x = 0
+            while x < img.width:
+                color = img.getpixel((x, y))
+                end = x + 1
+                while end < img.width and img.getpixel((end, y)) == color:
+                    end += 1
+                if color[3]:
+                    assert color[3] == 255
+                    layers.setdefault('#%02X%02X%02X' % color[:3], []).append([x, y, end])
+                x = end
+        lines.append(f"  '{code}': {{ grid: {img.width}, layers: {{")
+        for color, runs in layers.items():
+            lines.append(f"    '{color}': {json.dumps(runs, separators=(',', ':'))},")
+        lines.append('  } },')
+    lines.append('} satisfies Record<string, RewardArt>;')
+    out.write_text('\n'.join(lines) + '\n', encoding='utf8')
+
+
 def main():
     FE_DIR.mkdir(parents=True, exist_ok=True)
     MO_DIR.mkdir(parents=True, exist_ok=True)
-    for name, fn in ASSETS.items():
-        img = fn()
+    images = {name: fn() for name, fn in ASSETS.items()}
+    export_mobile_art(images)
+    for name, img in images.items():
         img.save(FE_DIR / name)
         img.save(MO_DIR / name)
         print(f'generated {name} ({img.width}x{img.height})')

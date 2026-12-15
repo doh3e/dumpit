@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import AchievementsPage from './AchievementsPage'
 import MyPage from './MyPage'
 
 const mocks = vi.hoisted(() => ({
@@ -154,6 +155,11 @@ describe('MyPage (mypage_v2)', () => {
     expect(within(profileSection).getByText('tester@example.com')).toBeInTheDocument()
     expect(profileSection.querySelector('.rounded-full')).toBeNull()
 
+    const achLink = screen.getByRole('link', { name: /업적/ })
+    expect(achLink).toHaveAttribute('href', '/mypage/achievements')
+    expect(screen.queryByText('이룬 업적')).not.toBeInTheDocument()
+    const memory = screen.getByRole('region', { name: 'AI 메모리' })
+    expect(memory.compareDocumentPosition(profileSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const statsLink = screen.getByRole('link', { name: /통계/ })
     expect(statsLink).toHaveAttribute('href', '/mypage/stats')
     expect(statsLink).toHaveTextContent('완료 기록 · 카테고리별 완료 · 루틴 기록')
@@ -201,8 +207,9 @@ describe('MyPage (mypage_v2)', () => {
   })
 
   it('업적 진행 중·이룬 업적·전용 꾸미기 미리보기와 행성 장착/해제를 제공한다', async () => {
-    renderPage()
-
+    render(<MemoryRouter><AchievementsPage /></MemoryRouter>)
+    await screen.findByText('이룬 업적')
+    expect(screen.getByRole('link', { name: '마이페이지' })).toHaveAttribute('href', '/mypage')
     const achSection = await screen.findByRole('region', { name: '업적' })
     expect(within(achSection).getByText('2 / 12')).toBeInTheDocument()
     expect(within(achSection).getByText('업적을 이루면 상점에서 살 수 없는 꾸미기를 하나씩 받아요.')).toBeInTheDocument()

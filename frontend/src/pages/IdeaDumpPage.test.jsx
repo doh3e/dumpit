@@ -199,6 +199,52 @@ describe('IdeaDumpPage', () => {
     expect(within(dialog).getByRole('button', { name: '학업', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('새 아이디어의 상위를 바꾸면 기본값이 따라가고 직접 고른 카테고리는 보존한다', async () => {
+    ideas = [{ ...firstIdea, category: 'WORK' }, { ...secondIdea, category: 'STUDY' }]
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '+ 새 아이디어' }))
+    const dialog = within(screen.getByRole('dialog', { name: '새 아이디어' }))
+    const parent = dialog.getByLabelText('상위 아이디어')
+    const choose = value => fireEvent.change(parent, { target: { value } })
+    choose('1')
+    expect(dialog.getByRole('button', { name: '업무' })).toHaveAttribute('aria-pressed', 'true')
+    choose('')
+    expect(dialog.getByRole('button', { name: '기타' })).toHaveAttribute('aria-pressed', 'true')
+    choose('2')
+    expect(dialog.getByRole('button', { name: '학업' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(dialog.getByRole('button', { name: '건강' }))
+    choose('1')
+    expect(dialog.getByRole('button', { name: '건강' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('비용 안내는 버튼 밖에 두고 전환 중에는 한 번만 요청한다', async () => {
+    const pending = deferred()
+    mocks.post.mockReturnValue(pending.promise)
+    renderPage()
+    const button = await screen.findByRole('button', { name: '태스크로 전환' })
+    expect(screen.getByText('AI 1점 사용').closest('button')).toBeNull()
+    expect(button).toHaveAccessibleDescription('AI 1점 사용')
+    fireEvent.click(button)
+    expect(screen.getByRole('button', { name: '전환 중' })).toBeDisabled()
+    fireEvent.click(button)
+    expect(mocks.post).toHaveBeenCalledTimes(1)
+    pending.resolve({})
+    await waitFor(() => expect(button).toBeEnabled())
+  })
+
+  it('전환에 실패해도 아이디어를 유지하고 다시 시도할 수 있다', async () => {
+    mocks.post.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: { taskId: 99 } })
+    renderPage()
+    const button = await screen.findByRole('button', { name: '태스크로 전환' })
+    fireEvent.click(button)
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), 'error'))
+    expect(button).toBeEnabled()
+    expect(button).toHaveAttribute('aria-busy', 'false')
+    fireEvent.click(button)
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith('태스크로 전환했어요.', 'success'))
+    expect(mocks.post).toHaveBeenCalledTimes(2)
+  })
+
   it('상세 하단 한 줄에서 태스크 전환(1점)과 삭제 확인창을 처리하며 window.confirm을 쓰지 않는다', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm')
     mocks.post.mockResolvedValue({ data: { taskId: 99 } })
@@ -210,8 +256,7 @@ describe('IdeaDumpPage', () => {
     renderPage()
     const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })
 
-    // 태스크로 전환 1점
-    const convertBtn = within(detailSection).getByRole('button', { name: /태스크로 전환.*1점/ })
+    const convertBtn = within(detailSection).getByRole('button', { name: '태스크로 전환' })
     fireEvent.click(convertBtn)
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/ideas/1/convert-to-task'))
     expect(mocks.showToast).toHaveBeenCalledWith('태스크로 전환했어요.', 'success')

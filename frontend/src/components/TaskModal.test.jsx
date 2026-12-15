@@ -54,6 +54,14 @@ afterEach(() => {
 })
 
 describe('할 일 모달', () => {
+  it('전환 출처를 기존 할 일 제목과 메모 바깥에 표시한다', async () => {
+    mocks.get.mockResolvedValue({ data: { parentTitle: '개선안 모음' } })
+    render(<EditTaskModal task={{ taskId: 8, title: '달력', description: '토요일' }} onClose={vi.fn()} onUpdated={vi.fn()} />)
+    expect(await screen.findByText('상위 아이디어 · 개선안 모음')).toBeVisible()
+    expect(screen.getByDisplayValue('달력')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('토요일')).toBeInTheDocument()
+  })
+
   it('루틴 태스크는 카테고리 버튼 대신 읽기 전용 칩과 안내를 보이고 PATCH에 category를 보내지 않는다', async () => {
     const task = {
       taskId: 4, title: '아침 운동', description: '', deadline: '2026-12-31T18:00:00', startTime: null,

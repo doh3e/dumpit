@@ -185,6 +185,31 @@ describe('ShopPage', () => {
     expect(pomoPreview).toHaveAttribute('data-skin-pomodoro', 'candy')
   })
 
+  it('보상은 분류 맨 아래에 출처와 함께 표시하고 판매하지 않는다', async () => {
+    const data = catalog().data
+    const planet = { code: 'planet.ach.comet', name: '혜성 행성', slot: 'PLANET', achievementTitle: '30일 연속 완료', equipped: false }
+    data.earnedRewards = [planet, { code: 'sticker.ach.sprout', name: '새싹 배지', slot: 'STICKER', achievementTitle: '첫 할 일 완료', equipped: false }]
+    mocks.get.mockResolvedValue({ data })
+    render(<ShopPage />)
+    fireEvent.click(await screen.findByRole('button', { name: '행성' }))
+    const rewards = screen.getByRole('region', { name: '업적으로 획득' })
+    expect(rewards.nextElementSibling).toBeNull()
+    expect(rewards).not.toHaveTextContent('새싹 배지')
+    fireEvent.click(within(rewards).getByRole('button', { name: /혜성 행성/ }))
+    const preview = within(screen.getByRole('complementary', { name: '상품 견본' }))
+    expect(preview.getByText('‘30일 연속 완료’ 업적으로 획득')).toBeVisible()
+    mocks.get.mockResolvedValue({ data: { ...data, earnedRewards: [{ ...planet, equipped: true }, data.earnedRewards[1]] } })
+    fireEvent.click(preview.getByRole('button', { name: '장착하기' }))
+    await waitFor(() => expect(mocks.put).toHaveBeenCalledWith('/shop/equip', { code: planet.code }))
+    fireEvent.click(await preview.findByRole('button', { name: '기본으로' }))
+    expect(mocks.delete).toHaveBeenCalledWith('/shop/equip/PLANET')
+    fireEvent.click(screen.getByRole('button', { name: '스티커' }))
+    fireEvent.click(screen.getByRole('button', { name: /새싹 배지/ }))
+    expect(preview.getByText('‘첫 할 일 완료’ 업적으로 획득')).toBeVisible()
+    expect(preview.queryByRole('button', { name: /구매|장착/ })).toBeNull()
+    expect(mocks.post).not.toHaveBeenCalled()
+  })
+
   it('행성 탭은 별도 확대 모달 없이 견본 상자 안에서 궤도선을 보여주고 장착한다', async () => {
     render(<ShopPage />)
     await screen.findByRole('complementary', { name: '상품 견본' })

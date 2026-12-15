@@ -111,6 +111,11 @@ async function expectDashboardLayout(page, { wide }) {
   await expect(page.getByTestId('dashboard-tasks').getByRole('group', { name: '할 일 날짜 필터' })).toBeVisible()
   await expect(page.getByTestId('dashboard-calendar').getByRole('button', { name: /^12월 8일/ })).toBeVisible()
   await expect(calendarDay).toHaveAttribute('aria-current', 'date')
+  const friday = await page.getByRole('button', { name: /^12월 4일/ }).boundingBox()
+  const saturday = await page.getByRole('button', { name: /^12월 5일/ }).boundingBox()
+  expect(saturday.y).toBeCloseTo(friday.y, 0)
+  expect(saturday.x).toBeGreaterThan(friday.x)
+  expect(saturday.x + saturday.width).toBeLessThanOrEqual(page.viewportSize().width)
   await expect(page.getByRole('main')).not.toContainText('뽀모도로')
 
   // 보이는 자리: 히어로 → 궤도선 → 해야 할 일 → 탭 → 목록. 넓은 화면은 달력이 목록 오른쪽, 좁은 화면은 목록 아래다
@@ -199,7 +204,8 @@ const SCREENS = [
   ['/ideas', '동아리 홍보 아이디어'],
   ['/settings', '마감 임박 알림'],
   ['/shop', '캔디 배경'],
-  ['/mypage', '첫 할 일 완료'],
+  ['/mypage', 'AI 메모리'],
+  ['/mypage/achievements', '첫 할 일 완료'],
   ['/mypage/stats', '완료한 할 일'],
   ['/notices', '달력 업데이트'],
   ['/help', '화면 둘러보기 다시 보기'],
@@ -210,14 +216,23 @@ const SCREENS = [
 const responses = {
   '/api/shop/catalog': {
     coinBalance: 30,
-    items: [{ code: 'bg.candy', name: '캔디 배경', type: 'THEME', slot: 'BACKGROUND', tier: 'COLOR', price: 90, owned: true, equipped: false }],
+    items: [
+      { code: 'bg.candy', name: '캔디 배경', type: 'THEME', slot: 'BACKGROUND', tier: 'COLOR', price: 90, owned: true, equipped: false },
+      { code: 'planet.galaxy', name: '나선 은하', type: 'THEME', slot: 'PLANET', tier: 'CONCEPT', price: 150, owned: false, equipped: false },
+      { code: 'sticker.star', name: '별', type: 'STICKER', slot: null, tier: 'COLOR', price: 30, owned: false, equipped: false },
+    ],
+    earnedRewards: [
+      { code: 'sticker.ach.sprout', name: '새싹 배지', slot: 'STICKER', achievementTitle: '첫 할 일 완료', equipped: false },
+      { code: 'planet.ach.aurora', name: '오로라 행성', slot: 'PLANET', achievementTitle: '꾸준한 하루', equipped: false },
+    ],
   },
   '/api/me/profile': { nickname: '계피', email: 'a@example.test', bio: '아침형 인간이 되는 중.' },
   '/api/tasks/overdue': [],
   '/api/me/achievements': {
-    achievedCount: 1, totalCount: 12, newlyAchieved: [],
+    achievedCount: 2, totalCount: 12, newlyAchieved: [],
     items: [
       { code: 'task.first', title: '첫 할 일 완료', icon: 'sprout', current: 1, target: 1, achieved: true, achievedAt: '2026-12-02T09:00:00', rewardItemName: '새싹 배지', rewardSlot: 'STICKER', rewardItemCode: 'sticker.ach.sprout' },
+      { code: 'streak.7', title: '꾸준한 하루', icon: 'calendar', current: 7, target: 7, achieved: true, achievedAt: '2026-12-07T09:00:00', rewardItemName: '오로라 행성', rewardSlot: 'PLANET', rewardItemCode: 'planet.ach.aurora' },
       { code: 'streak.30', title: '30일 연속 완료', icon: 'calendar', current: 12, target: 30, achieved: false, rewardItemName: '혜성 행성', rewardSlot: 'PLANET', rewardItemCode: 'planet.ach.comet' },
     ],
   },
@@ -249,7 +264,11 @@ for (const mode of MODES) {
       routineStartTime: '06:30:00', routineEndTime: '07:00:00', startDate: '2026-12-01',
       nextRunAt: '2026-12-14T06:30:00', category: 'HEALTH',
     }]
-    app.setIdeas([{ ideaId: 1, title: '동아리 홍보 아이디어', content: '포스터 문구 모으기', category: 'HOBBY', updatedAt: '2026-12-03T10:00:00' }])
+    app.state.settings.aiMemory = '아침에는 집중할 일이 먼저예요.'
+    app.setIdeas([
+      { ideaId: 1, title: '동아리 홍보 아이디어', content: '포스터 문구 모으기', category: 'HOBBY', updatedAt: '2026-12-03T10:00:00' },
+      { ideaId: 2, parentIdeaId: 1, title: '홍보 문구 초안 작성하기', category: 'HOBBY', pinned: true, convertedTaskId: 11, updatedAt: '2026-12-04T10:00:00' },
+    ])
     await page.route('http://127.0.0.1:5184/api/**', (route) => {
       const data = responses[new URL(route.request().url()).pathname]
       return data ? route.fulfill({ json: data }) : route.fallback()
@@ -261,8 +280,31 @@ for (const mode of MODES) {
         if (url === SCREENS[0][0]) await openAt(page, url, mode)
         else await page.goto(url)
         await expect(page.getByRole('main').getByText(ready, { exact: true }).first()).toBeVisible()
+        if (url === '/ideas') {
+          await page.getByRole('button', { name: '하위 아이디어 펼치기' }).click()
+          await expect(page.getByText('홍보 문구 초안 작성하기', { exact: true }).first()).toBeVisible()
+        }
+        if (url === '/mypage') {
+          await expect(page.getByRole('link', { name: /^업적/ })).toHaveAttribute('href', '/mypage/achievements')
+          await expect(page.getByText('첫 할 일 완료')).toHaveCount(0)
+        }
         for (const width of [1280, 360, 320]) {
           await page.setViewportSize({ width, height: 900 })
+          if (url === '/ideas') {
+            const child = page.getByRole('region', { name: '아이디어 목록' }).getByText('홍보 문구 초안 작성하기')
+            expect(await child.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
+          }
+          if (url === '/shop') {
+            const tabs = page.getByRole('group', { name: '상점 분류' })
+            for (const [tab, reward] of [['행성', '오로라 행성'], ['스티커', '새싹 배지']]) {
+              await tabs.getByRole('button', { name: tab }).click()
+              const section = page.getByRole('region', { name: '업적으로 획득' })
+              await section.getByRole('button', { name: new RegExp(reward) }).click()
+              await expect(page.getByRole('complementary', { name: '상품 견본' })).toContainText('업적으로 획득')
+              await capture(page, testInfo, ['shop', tab, width, mode.name].join('-'))
+            }
+            await tabs.getByRole('button', { name: '배경' }).click()
+          }
           await capture(page, testInfo, [url.slice(1).replace('/', '-'), width, mode.name].join('-'))
         }
       })

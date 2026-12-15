@@ -150,6 +150,7 @@ function IdeaFormModal({
         }
   ), [editingIdea, initialCategory, initialParentId])
 
+  const [keepCategory, setKeepCategory] = useState(Boolean(editingIdea))
   const [form, setForm] = useState(initialForm)
   const [titleError, setTitleError] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -163,13 +164,15 @@ function IdeaFormModal({
 
   const handleRestore = useCallback((draft) => {
     if (!draft || typeof draft !== 'object') return
+    setKeepCategory(true)
     setForm((prev) => ({ ...prev, ...draft }))
   }, [])
 
   const handleDiscard = useCallback(() => {
+    setKeepCategory(Boolean(editingIdea))
     setForm(initialForm)
     setTitleError(null)
-  }, [initialForm])
+  }, [initialForm, editingIdea])
 
   const draftGuard = useDraftGuard({
     accountKey,
@@ -298,7 +301,10 @@ function IdeaFormModal({
                   <button
                     key={c.value}
                     type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, category: c.value }))}
+                    onClick={() => {
+                      setKeepCategory(true)
+                      setForm((prev) => ({ ...prev, category: c.value }))
+                    }}
                     aria-label={c.label}
                     title={c.label}
                     aria-pressed={form.category === c.value}
@@ -316,7 +322,15 @@ function IdeaFormModal({
                 <select
                   id={parentId}
                   value={form.parentIdeaId}
-                  onChange={(e) => setForm((prev) => ({ ...prev, parentIdeaId: e.target.value }))}
+                  onChange={(e) => {
+                    const parentIdeaId = e.target.value
+                    const parent = selectableParents.find((idea) => String(idea.ideaId) === parentIdeaId)
+                    setForm((prev) => ({
+                      ...prev,
+                      parentIdeaId,
+                      category: keepCategory ? prev.category : parent?.category || 'OTHER',
+                    }))
+                  }}
                   className="px-field"
                 >
                   <option value="">상위 아이디어 없음</option>
@@ -365,7 +379,10 @@ export default function IdeaDumpPage() {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [convertingId, setConvertingId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const busy = deleting || convertingId != null
+  const costId = useId()
   const [modalMode, setModalMode] = useState(null) // null | { type: 'new', parentIdeaId?, category? } | { type: 'edit', idea }
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [guard] = useState(createMutationGuard)
@@ -454,8 +471,8 @@ export default function IdeaDumpPage() {
   useLiveRefresh(refreshQuietly)
 
   const convertToTask = async () => {
-    if (!selectedIdea || selectedIdea.convertedTaskId || busy) return
-    setBusy(true)
+    if (!selectedIdea || selectedIdea.convertedTaskId || busy || !hasEnoughAi) return
+    setConvertingId(selectedIdea.ideaId)
     guard.bump()
     try {
       await api.post(`/ideas/${selectedIdea.ideaId}/convert-to-task`)
@@ -466,7 +483,7 @@ export default function IdeaDumpPage() {
       showToast(getApiErrorMessage(err, '태스크로 전환하지 못했어요.'), 'error')
     } finally {
       guard.bump()
-      setBusy(false)
+      setConvertingId(null)
     }
   }
 
@@ -487,7 +504,7 @@ export default function IdeaDumpPage() {
 
   const handleConfirmDelete = async () => {
     if (!selectedIdea || busy) return
-    setBusy(true)
+    setDeleting(true)
     guard.bump()
     try {
       await api.delete(`/ideas/${selectedIdea.ideaId}`)
@@ -498,11 +515,12 @@ export default function IdeaDumpPage() {
       showToast(getApiErrorMessage(err, '아이디어를 삭제하지 못했어요.'), 'error')
     } finally {
       guard.bump()
-      setBusy(false)
+      setDeleting(false)
     }
   }
 
   const selectedChildCount = selectedIdea ? (childCounts.get(selectedIdea.ideaId) || 0) : 0
+  const converting = convertingId != null && convertingId === selectedId
   const hasEnoughAi = aiUsage?.hasEnough ? aiUsage.hasEnough(1) : true
 
   return (
@@ -581,14 +599,14 @@ export default function IdeaDumpPage() {
                       className={`flex items-start gap-1.5 border-b-2 border-dotted border-[color:var(--px-dot)] py-2.5 pr-2 transition-colors ${
                         isSelected
                           ? 'bg-primary-soft text-on-primary-soft'
-                          : 'hover:bg-chip'
+                          : depth === 0 && childCount ? 'bg-card' : 'hover:bg-chip'
                       }`}
-                      style={{ paddingLeft: `${8 + depth * 18}px` }}
+                      style={{ paddingLeft: 8 + Math.min(depth, 3) * 24 }}
                     >
                       {depth > 0 && (
                         <span
                           aria-hidden="true"
-                          className="mt-2.5 mr-0.5 inline-block h-3 w-2.5 flex-none border-l-2 border-b-2 border-dotted border-[color:var(--px-dot)]"
+                          className="mt-2.5 mr-0.5 inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
                         />
                       )}
                       <button
@@ -600,7 +618,7 @@ export default function IdeaDumpPage() {
                         disabled={childCount === 0}
                         aria-expanded={childCount > 0 ? isExpanded : undefined}
                         aria-label={isExpanded ? '하위 아이디어 접기' : '하위 아이디어 펼치기'}
-                        className="px-hit mt-1 inline-flex h-6 w-6 flex-none items-center justify-center bg-transparent p-0 text-sub disabled:invisible"
+                        className="px-hit mt-1 inline-flex h-6 w-6 flex-none items-center justify-center bg-transparent p-0 text-current disabled:invisible"
                       >
                         <PixelMark
                           name="chevron"
@@ -611,6 +629,7 @@ export default function IdeaDumpPage() {
 
                       <button
                         type="button"
+                        aria-current={isSelected || undefined}
                         onClick={() => setSelectedId(idea.ideaId)}
                         className="min-h-[44px] min-w-0 flex-1 flex items-start gap-2.5 py-0.5 text-left"
                       >
@@ -618,10 +637,11 @@ export default function IdeaDumpPage() {
                           <PixelIcon name={category.icon} cat={category.icon} size={24} />
                         </span>
                         <span className="min-w-0 flex-1 block">
-                          <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                            {depth > 0 && <span className="sr-only">하위 {depth}단계</span>}
                             <span
-                              className={`truncate font-galmuri text-sm ${
-                                isSelected ? 'font-bold text-on-primary-soft' : 'font-bold text-dark'
+                              className={`max-w-full line-clamp-2 break-keep [overflow-wrap:anywhere] font-galmuri text-sm ${
+                                isSelected ? 'font-bold text-on-primary-soft' : depth === 0 ? 'font-bold text-dark' : 'text-dark'
                               }`}
                             >
                               {idea.title}
@@ -632,7 +652,7 @@ export default function IdeaDumpPage() {
                           </span>
                           <span
                             className={`mt-0.5 block truncate text-xs ${
-                              isSelected ? 'text-dark' : 'text-sub'
+                              isSelected ? 'text-on-primary-soft' : 'text-sub'
                             }`}
                           >
                             {meta}
@@ -740,7 +760,7 @@ export default function IdeaDumpPage() {
                             className="flex min-h-[44px] w-full items-center gap-2.5 border-b-2 border-dotted border-[color:var(--px-dot)] px-1 py-2 text-left hover:bg-chip"
                           >
                             <PixelIcon name={childCat.icon} cat={childCat.icon} size={24} />
-                            <span className="min-w-0 flex-1 truncate font-galmuri text-sm font-bold text-dark">
+                            <span className="min-w-0 flex-1 line-clamp-2 break-keep [overflow-wrap:anywhere] font-galmuri text-sm font-bold text-dark">
                               {child.title}
                             </span>
                             {child.convertedTaskId && <span className="px-tag">태스크 전환됨</span>}
@@ -757,18 +777,22 @@ export default function IdeaDumpPage() {
                     {selectedIdea.convertedTaskId ? (
                       <span className="px-tag px-tag-soft">✓ 태스크 전환됨</span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={convertToTask}
-                        disabled={busy || !hasEnoughAi}
-                        className="px-tbtn inline-flex items-center gap-1.5 text-sm"
-                      >
-                        <span>태스크로 전환</span>
-                        <span className="inline-flex items-center gap-0.5 font-dungeon text-xs text-sub">
-                          <PixelIcon name="energy" size={24} />
-                          1점
-                        </span>
-                      </button>
+                      <div className="inline-flex flex-wrap items-center gap-x-2">
+                        <button
+                          type="button"
+                          onClick={convertToTask}
+                          disabled={busy || !hasEnoughAi}
+                          aria-busy={converting}
+                          aria-describedby={costId}
+                          className="px-tbtn inline-flex items-center gap-1.5 text-sm"
+                        >
+                          {converting && (
+                            <span aria-hidden="true" className="size-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" />
+                          )}
+                          {converting ? '전환 중' : '태스크로 전환'}
+                        </button>
+                        <span id={costId} className="font-dungeon text-xs text-sub">AI 1점 사용</span>
+                      </div>
                     )}
 
                     <StickerPicker

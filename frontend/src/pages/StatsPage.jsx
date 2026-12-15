@@ -369,7 +369,7 @@ export default function StatsPage() {
   }, [routineStats])
 
   const breadcrumb = (
-    <nav aria-label="위치" className="flex items-center gap-0.5 min-h-[40px] mb-2.5">
+    <nav aria-label="위치" className="flex items-center gap-0.5 min-h-[40px] mb-6">
       <Link to="/mypage" className="px-tbtn !pl-0 text-sm">
         마이페이지
       </Link>
@@ -448,7 +448,7 @@ export default function StatsPage() {
       {/* 상단 숫자 6개 점선 줄 — 색 타일·테마 문구·드래그 슬라이더 제거, 형광펜 강조 */}
       <section
         aria-label="숫자로 본 기록"
-        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-y-4 lg:gap-y-0"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-y-6 lg:gap-y-0"
       >
         {statItems.map((item, idx) => (
           <div
@@ -473,13 +473,13 @@ export default function StatsPage() {
         ))}
       </section>
 
-      <div aria-hidden="true" className="px-dots my-5" />
+      <div aria-hidden="true" className="px-dots my-8" />
 
       {/* 2단 본문: 왼쪽 루틴 기록 | 오른쪽 완료 기록 + 카테고리별 완료 */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-10 items-start">
         {/* 왼쪽: 루틴 기록 */}
         <section aria-label="루틴 기록" className="min-w-0">
-          <div className="flex items-center justify-between gap-3 min-h-[40px] mb-1">
+          <div className="flex items-center justify-between flex-wrap gap-3 min-h-[40px] mb-3">
             <h2 className="font-galmuri text-lg font-bold text-dark">루틴 기록</h2>
             <div className="flex-none">
               <TabStrip
@@ -568,7 +568,7 @@ export default function StatsPage() {
         {/* 오른쪽: 완료 기록 + 카테고리별 완료 */}
         <div className="min-w-0">
           <CompletionHeatmap heatmap={heatmap} />
-          <div aria-hidden="true" className="px-dots my-5" />
+          <div aria-hidden="true" className="px-dots my-8" />
           <CategoryBreakdown breakdown={stats?.categoryBreakdown} />
         </div>
       </div>

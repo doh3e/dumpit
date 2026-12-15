@@ -13,12 +13,13 @@ const EXPECTED_TITLES = [
   '아이디어',
   '루틴',
   '뽀모도로',
+  '마이페이지와 업적',
 ]
 
 describe('HelpPage', () => {
   afterEach(cleanup)
 
-  it('숨은 h1, 화면 둘러보기 다시 보기 띠, 6개 글 목록과 유일한 .px-frame 읽기 상자를 렌더링한다', () => {
+  it('숨은 h1, 화면 둘러보기 다시 보기 띠, 7개 글 목록과 유일한 .px-frame 읽기 상자를 렌더링한다', () => {
     const { container } = render(
       <MemoryRouter>
         <HelpPage />
@@ -34,7 +35,7 @@ describe('HelpPage', () => {
 
     const list = screen.getByRole('region', { name: '도움말 목록' })
     const buttons = within(list).getAllByRole('button')
-    expect(buttons).toHaveLength(6)
+    expect(buttons).toHaveLength(EXPECTED_TITLES.length)
     expect(buttons.map((b) => b.querySelector('.font-galmuri')?.textContent)).toEqual(EXPECTED_TITLES)
     expect(buttons[0]).toHaveAttribute('aria-current', 'true')
     expect(buttons[0]).toHaveClass('bg-primary-soft', 'text-on-primary-soft')

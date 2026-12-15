@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import api, { getApiErrorMessage } from '../services/api'
 import { notifyToast } from '../services/notifyToast'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
@@ -26,6 +26,24 @@ function formatDateTimeInput(d) {
 
 function getMinDeadlineInput() {
   return formatDateTimeInput(new Date())
+}
+
+function TaskIdeaSource({ taskId }) {
+  const [parentTitle, setParentTitle] = useState(null)
+  useEffect(() => {
+    let active = true
+    async function load() {
+      try {
+        const { data } = await api.get(`/ideas/task-source/${taskId}`, { silent: true })
+        if (active) setParentTitle(data.parentTitle)
+      } catch {
+        // 출처를 조회할 수 없어도 할 일은 편집할 수 있다.
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [taskId])
+  return parentTitle ? <p className="break-words text-sm text-sub">상위 아이디어 · {parentTitle}</p> : null
 }
 
 export default function EditTaskModal({ task, onClose, onUpdated, onStickerChange }) {
@@ -266,6 +284,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
         initialFocusRef={titleRef}
       >
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+          {!task.routineId && !task.parentTaskId && <TaskIdeaSource key={task.taskId} taskId={task.taskId} />}
           {guard.restored && <DraftRestoredStrip onDiscard={guard.discardDraft} />}
 
           <div>

@@ -14,6 +14,7 @@ const RoutinePage = lazy(() => import('./pages/RoutinePage'))
 const ShopPage = lazy(() => import('./pages/ShopPage'))
 const AdminPage = lazy(() => import('./pages/AdminPage'))
 const MyPage = lazy(() => import('./pages/MyPage'))
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const NoticePage = lazy(() => import('./pages/NoticePage'))
 const HelpPage = lazy(() => import('./pages/HelpPage'))
@@ -94,6 +95,7 @@ const router = createBrowserRouter([
           { path: '/routines', element: <PrivateRoute><RoutinePage /></PrivateRoute> },
           { path: '/shop', element: <PrivateRoute><ShopPage /></PrivateRoute> },
           { path: '/mypage', element: <PrivateRoute><MyPage /></PrivateRoute> },
+          { path: '/mypage/achievements', element: <PrivateRoute><AchievementsPage /></PrivateRoute> },
           { path: '/mypage/stats', element: <PrivateRoute><StatsPage /></PrivateRoute> },
           { path: '/notices', element: <PrivateRoute><NoticePage /></PrivateRoute> },
           { path: '/help', element: <PrivateRoute><HelpPage /></PrivateRoute> },
