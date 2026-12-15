@@ -19,6 +19,7 @@ import { PixelIcon } from '../src/components/common/PixelIcon';
 import { PixelSheet } from '../src/components/common/PixelSheet';
 import TabStrip from '../src/components/common/TabStrip';
 import { useToast } from '../src/components/common/ToastProvider';
+import { AppBackground } from '../src/components/shell/AppBackground';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { useOptionalAccountKey } from '../src/auth/accountKey';
 import { readFormDraft } from '../src/draft/formDraft';
@@ -64,9 +65,10 @@ export default function IdeaEditScreen() {
   );
 
   // 편집 진입인데 대상 미로드 — 빈 폼 저장이 기존 아이디어를 덮지 않게 가드 (routine-edit 패턴)
-  if (ideaId && !editing) {
+  if ((ideaId && !editing) || (parentIdeaId && !ideas.data)) {
     return (
       <View style={styles.screen}>
+        <AppBackground />
         <ScreenHeader title="아이디어 수정" />
         <View style={styles.centered}>
           {ideas.isLoading || ideas.isFetching ? (
@@ -145,6 +147,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
   const [content, setContent] = useState(startState.content);
   const [category, setCategory] = useState<string>(startState.category || 'OTHER');
   const [pinned, setPinned] = useState(startState.pinned);
+  const [keepCategory, setKeepCategory] = useState(Boolean(editing || initialDraft));
   const [parentId, setParentId] = useState<string | null>(startState.parentId);
   const [draftRestored, setDraftRestored] = useState<boolean>(() => initialDraft != null);
   const [initialTitle, setInitialTitle] = useState(startState.title);
@@ -175,6 +178,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
     setDraftRestored(false);
     setTitle(baseline.title);
     setContent(baseline.content);
+    setKeepCategory(Boolean(editing));
     setCategory(baseline.category);
     setPinned(baseline.pinned);
     setParentId(baseline.parentId);
@@ -208,6 +212,11 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
     () => sortParentCandidates(allIdeas.filter((i) => !invalidParents.has(i.ideaId)), allIdeas),
     [allIdeas, invalidParents],
   );
+  const chooseParent = (parent: IdeaResponse | null) => {
+    setParentId(parent?.ideaId ?? null);
+    if (!keepCategory) setCategory(parent?.category ?? 'OTHER');
+    parentSheet.current?.dismiss();
+  };
   const parentTitle = parentId ? allIdeas.find((i) => i.ideaId === parentId)?.title ?? '(삭제됨)' : null;
 
   const save = async () => {
@@ -238,6 +247,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
 
   return (
     <View style={styles.screen}>
+      <AppBackground />
       <ScreenHeader title={editing ? '아이디어 수정' : '새 아이디어'} onBack={handleBack} />
 
       <ScrollView
@@ -310,7 +320,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
               return (
                 <Pressable
                   key={c.value}
-                  onPress={() => setCategory(c.value)}
+                  onPress={() => { setKeepCategory(true); setCategory(c.value); }}
                   accessibilityRole="button"
                   accessibilityLabel={c.label}
                   accessibilityState={{ selected }}
@@ -376,7 +386,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
         onChange={(index) => setParentSheetOpen(index >= 0)}
       >
         <Pressable
-          onPress={() => { setParentId(null); parentSheet.current?.dismiss(); }}
+          onPress={() => chooseParent(null)}
           accessibilityRole="button"
           accessibilityLabel="없음 (최상위)"
           accessibilityState={{ selected: parentId === null }}
@@ -395,7 +405,7 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
             <Fragment key={i.ideaId}>
               <PixelDots />
               <Pressable
-                onPress={() => { setParentId(i.ideaId); parentSheet.current?.dismiss(); }}
+                onPress={() => chooseParent(i)}
                 accessibilityRole="button"
                 accessibilityLabel={i.title}
                 accessibilityState={{ selected }}

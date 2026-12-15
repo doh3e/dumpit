@@ -147,11 +147,13 @@ export default function RootLayout() {
                     <SheetA11yScreenHost>
                       <AppBackground />
                       <Stack
-                        screenOptions={{
+                        screenOptions={({ route }) => ({
                           headerShown: false,
+                          // 투명한 스택에서 아이디어 본문 두 개가 겹쳐 보이는 교차 페이드를 막는다.
+                          animation: route.name === 'idea-view' || route.name === 'idea-edit' ? 'none' : 'default',
                           // 화면이 불투명하면 전역 배경 무늬가 가려진다
                           contentStyle: { backgroundColor: 'transparent' },
-                        }}
+                        })}
                       />
                     </SheetA11yScreenHost>
                   </BottomSheetModalProvider>

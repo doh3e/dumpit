@@ -301,7 +301,7 @@ describe('업데이트 공지 팝업(NoticePopup.tsx)', () => {
 });
 
 describe('도움말 목록·읽기(help.tsx · help-view.tsx)', () => {
-  it('화면 둘러보기 다시 보기 띠 + 6개 점선 행, 구 기능명/느낌표/확인했어요! 없음', async () => {
+  it('화면 둘러보기 다시 보기 띠 + 7개 점선 행, 구 기능명/느낌표/확인했어요! 없음', async () => {
     const tree = await render(<HelpScreen />);
     expect(tree.root.findAllByType(PixelDots).length).toBeGreaterThanOrEqual(6);
 
@@ -314,6 +314,7 @@ describe('도움말 목록·읽기(help.tsx · help-view.tsx)', () => {
     expect(texts).toContain('아이디어');
     expect(texts).toContain('루틴');
     expect(texts).toContain('뽀모도로');
+    expect(texts).toContain('마이페이지와 업적');
     expect(joined).not.toContain('확인했어요!');
     expect(joined).not.toContain('아이디어 덤프');
     expect(joined).not.toContain('포모도로');

@@ -121,6 +121,7 @@ const { STICKER_SPRITES } = require('../tasks/stickers');
 const { STICKER_NAMES } = require('../tasks/constants');
 const { PLANET_SPRITES, spriteFor } = require('../shop/spriteRegistry');
 const MyScreen = require('../../app/(tabs)/my').default;
+const AchievementsScreen = require('../../app/achievements').default;
 const StatsScreen = require('../../app/stats').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -313,10 +314,19 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
       expect(mockPush).toHaveBeenCalledWith(href);
     }
 
+    const labels = allText(tree);
+    expect(labels.indexOf('AI 메모리')).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf('AI 메모리')).toBeLessThan(labels.indexOf('통계'));
+    expect(labels.indexOf('통계')).toBeLessThan(labels.indexOf('업적'));
+    expect(labels.indexOf('업적')).toBeLessThan(labels.indexOf('민수'));
     // 통계 입구 줄 -> /stats
     act(() => { tree.root.findByProps({ testID: 'my-stats-entry' }).props.onPress(); });
     expect(mockPush).toHaveBeenCalledWith('/stats');
     expect(hasText(tree, '완료 기록 · 카테고리별 완료 · 루틴 기록')).toBe(true);
+
+    expect(hasText(tree, '이룬 업적')).toBe(false);
+    act(() => tree.root.findByProps({ testID: 'my-achievements-entry' }).props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/achievements');
 
     // 하단 약관 링크 2개
     const termsLink = tree.root.find((n) => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === '서비스 이용약관');
@@ -344,7 +354,7 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
   });
 
   it('업적 진행 중(20칸 본문색 막대)과 이룬 업적(전용 행성 장착/해제)을 표시한다', async () => {
-    const tree = await renderWithTheme(<MyScreen />);
+    const tree = await renderWithTheme(<AchievementsScreen />);
     expect(hasText(tree, '업적')).toBe(true);
     expect(hasText(tree, '2 / 12')).toBe(true);
     expect(hasText(tree, '업적을 이루면 상점에서 살 수 없는 꾸미기를 하나씩 받아요.')).toBe(true);
@@ -413,12 +423,24 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     act(() => { findButton(tree, 'AI 메모리 수정').props.onPress(); });
     const memInput = tree.root.findByType(TextInput);
     expect(memInput.props.value).toBeUndefined();
+    expect(memInput.props.autoFocus).toBe(true);
     act(() => { memInput.props.onChangeText('오전 집중이 잘 돼요'); });
     act(() => { findButton(tree, '저장').props.onPress(); });
     expect(mockSaveSettingsMutate).toHaveBeenCalledWith(
       { aiMemory: '오전 집중이 잘 돼요' },
       expect.any(Object),
     );
+  });
+
+  it('긴 메모리는 통계 앞 3줄로 접히고 전체 내용을 다시 볼 수 있다', async () => {
+    mockSettingsData.aiMemory = '아침\n점심\n저녁\n밤';
+    const tree = await renderWithTheme(<MyScreen />);
+    const memory = () => tree.root.findAllByType(Text).find(node => node.props.children === mockSettingsData.aiMemory);
+    expect(memory().props.numberOfLines).toBe(3);
+    act(() => { findButton(tree, 'AI 메모리 전체 보기').props.onPress(); });
+    expect(memory().props.numberOfLines).toBeUndefined();
+    act(() => { findButton(tree, 'AI 메모리 접기').props.onPress(); });
+    expect(memory().props.numberOfLines).toBe(3);
   });
 
   it('기한 지난 할 일 빈 상태, 업적 독립 오류, 페이지 오류 상태를 처리한다', async () => {
@@ -528,7 +550,11 @@ describe('업적 전용 보상 에셋 및 StickerPicker 통합', () => {
     const tree = await renderWithTheme(<StickerPicker current={null} onSelect={onSelect} />);
     expect(hasText(tree, '새싹 배지')).toBe(true);
     expect(hasText(tree, '트로피')).toBe(true);
-    expect(tree.root.findAllByType(Image).length).toBeGreaterThanOrEqual(3);
+    expect(tree.root.findAllByType(Image)).toHaveLength(1);
+    for (const name of ['새싹 배지', '트로피']) {
+      const badge = findButton(tree, '스티커 ' + name);
+      expect(badge.findAllByType('Path').length).toBeGreaterThan(0);
+    }
 
     act(() => { findButton(tree, '스티커 새싹 배지').props.onPress(); });
     expect(onSelect).toHaveBeenCalledWith('sticker.ach.sprout');

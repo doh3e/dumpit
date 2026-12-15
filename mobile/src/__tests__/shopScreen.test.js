@@ -307,6 +307,29 @@ describe('상점 v2 레이아웃·상태·시트 미리보기', () => {
     await unmount(tree);
   });
 
+  it('획득한 행성·스티커만 각 분류 아래에 두고 판매하지 않는다', async () => {
+    mockCatalog.earnedRewards = [
+      { code: 'planet.ach.comet', name: '혜성 행성', slot: 'PLANET', achievementTitle: '30일 연속 완료', equipped: false },
+      { code: 'sticker.ach.sprout', name: '새싹 배지', slot: 'STICKER', achievementTitle: '첫 할 일 완료', equipped: false },
+    ];
+    const tree = await renderShop();
+    expect(allTexts(tree)).not.toContain('업적으로 획득');
+    await chooseTab(tree, '행성');
+    expect(allTexts(tree)).toContain('업적으로 획득');
+    expect(allTexts(tree)).not.toContain('새싹 배지');
+    await openSheet(tree, '혜성 행성');
+    expect(allTexts(tree)).toContain('‘30일 연속 완료’ 업적으로 획득');
+    expect(sheetButton(tree, '장착하기')).toBeTruthy();
+    expect(() => sheetButton(tree, '구매')).toThrow();
+    await chooseTab(tree, '스티커');
+    await openSheet(tree, '새싹 배지');
+    expect(allTexts(tree)).toContain('‘첫 할 일 완료’ 업적으로 획득');
+    expect(allTexts(tree)).toContain('할 일·아이디어에서 붙여요.');
+    expect(() => sheetButton(tree, '장착하기')).toThrow();
+    expect(() => sheetButton(tree, '구매')).toThrow();
+    await unmount(tree);
+  });
+
   it('카탈로그 로딩·실패 때는 코인을 비우고 실패 화면에 다시 시도를 표시한다', async () => {
     mockCatalog = undefined;
     mockCatalogState = { isLoading: true, isError: false };

@@ -86,6 +86,18 @@ beforeEach(() => {
   mockReplace.mockReset();
 });
 
+it('아이디어 상세와 편집 화면에만 스택 교차 페이드를 끈다', async () => {
+  let tree;
+  await act(async () => { tree = create(<RootLayout />); });
+  const { Stack } = require('expo-router');
+  const { screenOptions } = tree.root.findByType(Stack).props;
+  const animation = name => screenOptions({ route: { name } }).animation;
+  expect(animation('idea-view')).toBe('none');
+  expect(animation('idea-edit')).toBe('none');
+  expect(animation('shop')).toBe('default');
+  await act(async () => tree.unmount());
+});
+
 it('RootLayout은 계정 query를 교체해도 앱 수명 push handler는 한 번만 유지한다', async () => {
   let tree;
   await act(async () => { tree = create(<RootLayout />); });

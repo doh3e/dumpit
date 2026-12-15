@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fetchOwnedStickers } from '../../api/shop';
 import { keys } from '../../query/keys';
+import { SpriteImage } from '../shop/SpriteImage';
 import { STICKER_SPRITES } from '../../tasks/stickers';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
@@ -49,7 +50,7 @@ export function StickerPicker({ current, onSelect, disabled }: Props) {
                   color={colors.pxLine}
                   style={[styles.cell, { backgroundColor: colors.accentSoft, opacity: disabled ? 0.45 : 1 }]}
                 >
-                  <Image source={sprite.img} style={styles.img} resizeMode="contain" />
+                  <SpriteImage sprite={sprite} size={32} />
                   <Text style={[styles.name, { color: colors.onAccentSoft, fontFamily: fonts.chrome }]}>
                     {sprite.name}
                   </Text>
@@ -62,7 +63,7 @@ export function StickerPicker({ current, onSelect, disabled }: Props) {
                     { backgroundColor: colors.bg, borderBottomColor: colors.sub, opacity: disabled ? 0.45 : 1 },
                   ]}
                 >
-                  <Image source={sprite.img} style={styles.img} resizeMode="contain" />
+                  <SpriteImage sprite={sprite} size={32} />
                   <Text style={[styles.name, { color: colors.fg, fontFamily: fonts.chrome }]}>
                     {sprite.name}
                   </Text>
@@ -108,7 +109,6 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   cellIdle: { borderBottomWidth: 2 },
-  img: { width: 32, height: 32 },
   name: { fontSize: 12, lineHeight: 16 },
   clearBtn: {
     alignSelf: 'flex-start',

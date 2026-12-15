@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
+import { SpriteImage } from './SpriteImage';
 import type { SpriteEntry } from '../../shop/spriteRegistry';
 
 type Props = {
@@ -52,7 +53,7 @@ function SpriteFrame({ sprite, size, reduceMotion }: Omit<Props, 'paused'> & { r
   }, [frames, fps, reduceMotion]);
 
   if (frames <= 1) {
-    return <Image source={sprite.img} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={sprite.name} />;
+    return <SpriteImage sprite={sprite} size={size} accessibilityLabel={sprite.name} />;
   }
 
   return (

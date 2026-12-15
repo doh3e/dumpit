@@ -1,7 +1,7 @@
 const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { StyleSheet, Text } = require('react-native');
+const { StyleSheet, Text, View } = require('react-native');
 
 let mockTheme;
 let mockRoutineResult;
@@ -191,7 +191,7 @@ describe('아이디어 탭(idea_v2) 도트 트리 목록과 브레인덤프 입�
     await act(async () => tree.unmount());
   });
 
-  it('트리 접기·펼치기와 하위 └ 연결선, 16px 스티커, 오류 다시 시도를 지원한다', async () => {
+  it('트리 접기·펼치기와 하위 들여쓰기·연결선, 16px 스티커, 오류 다시 시도를 지원한다', async () => {
     mockIdeasResult = {
       data: [
         {
@@ -216,7 +216,12 @@ describe('아이디어 탭(idea_v2) 도트 트리 목록과 브레인덤프 입�
 
     const expand = tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '하위 1개 펼치기');
     await act(async () => expand.props.onPress());
-    expect(allTexts(tree)).toContain('└');
+    const branch = tree.root.findAllByType(View).find((node) => {
+      const style = StyleSheet.flatten(node.props.style);
+      return style?.borderLeftWidth === 2 && style?.borderBottomWidth === 2;
+    });
+    expect(StyleSheet.flatten(branch.parent.props.style).paddingLeft).toBeGreaterThan(0);
+    expect(tree.root.findByProps({ accessibilityLabel: '하위 1단계, 하위 아이디어 열기' })).toBeDefined();
     expect(allTexts(tree)).toContain('하위 아이디어');
     await act(async () => tree.unmount());
 

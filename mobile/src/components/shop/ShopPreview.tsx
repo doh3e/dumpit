@@ -10,6 +10,7 @@ import { useTheme } from '../../theme/useTheme';
 import PixelDots from '../common/PixelDots';
 import PixelFrame from '../common/PixelFrame';
 import { TiledImage } from '../common/TiledImage';
+import { SpriteImage } from './SpriteImage';
 import { PixelSprite } from './PixelSprite';
 
 const LOGO_BG = '#CF3B21';
@@ -102,7 +103,7 @@ export function ShopItemThumb({ item, scheme, actualEquipments, highContrast }: 
   if (item.type === 'STICKER' && STICKER_SPRITES[item.code]) {
     return (
       <View style={styles.thumbCenter}>
-        <Image source={STICKER_SPRITES[item.code].img} style={styles.stickerThumb} resizeMode="contain" />
+        <SpriteImage sprite={STICKER_SPRITES[item.code]} size={48} />
       </View>
     );
   }
@@ -419,11 +420,9 @@ export function ShopItemBigPreview({ item, scheme, actualEquipments, highContras
       style={[styles.canvas, { width: W, height: H, backgroundColor: c.bg }]}
     >
       {sticker ? (
-        <Image
-          source={sticker.img}
-          style={{ position: 'absolute', left: (W - bigSticker) / 2, top: 6 * u, width: bigSticker, height: bigSticker }}
-          resizeMode="contain"
-        />
+        <View style={{ position: 'absolute', left: (W - bigSticker) / 2, top: 6 * u }}>
+          <SpriteImage sprite={sticker} size={bigSticker} />
+        </View>
       ) : null}
       <View style={[styles.stickerTaskWrap, { left: 6 * u, top: 43 * u, width: 84 * u }]}>
         <PixelDots color={c.pxDot} />
@@ -432,7 +431,7 @@ export function ShopItemBigPreview({ item, scheme, actualEquipments, highContras
           <Text numberOfLines={1} style={[styles.fakeTaskTitle, { color: c.fg, fontFamily: fonts.display }]}>
             발표 자료 초안 정리하기
           </Text>
-          {sticker ? <Image source={sticker.img} style={styles.stickerSmall} resizeMode="contain" /> : null}
+          {sticker ? <SpriteImage sprite={sticker} size={16} /> : null}
         </View>
         <PixelDots color={c.pxDot} />
       </View>
@@ -443,7 +442,6 @@ export function ShopItemBigPreview({ item, scheme, actualEquipments, highContras
 const styles = StyleSheet.create({
   thumbCenter: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
   thumbBox: { width: 64, height: 64, overflow: 'hidden', position: 'relative' },
-  stickerThumb: { width: 48, height: 48 },
   canvas: { position: 'relative', overflow: 'hidden', alignSelf: 'center' },
   orbitNow: { position: 'absolute', fontSize: 12, lineHeight: 16 },
   orbitEnd: { position: 'absolute', fontSize: 12, lineHeight: 16 },
@@ -451,5 +449,4 @@ const styles = StyleSheet.create({
   stickerTaskRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 4 },
   fakeCheck: { width: 14, height: 14 },
   fakeTaskTitle: { flex: 1, fontSize: 13, lineHeight: 18 },
-  stickerSmall: { width: 16, height: 16 },
 });

@@ -430,8 +430,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    gap: 18,
+    paddingTop: 20,
+    gap: 28,
   },
   skeletonWrap: { gap: 16 },
   skelBar: { borderRadius: 0 },
@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   statSub: { fontSize: 12, lineHeight: 17 },
   vDots: { justifyContent: 'space-between', paddingVertical: 2, gap: 2 },
   vDot: { width: 2, height: 2 },
-  section: { gap: 10 },
+  section: { gap: 16 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'baseline',

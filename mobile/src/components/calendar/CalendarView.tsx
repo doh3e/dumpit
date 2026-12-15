@@ -28,7 +28,6 @@ type Props = {
 };
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const COLUMN = `${100 / 7}%` as const;
 const HEAD = 48;
 const BAND = 36;
 const CELL = 48;
@@ -58,7 +57,13 @@ export function CalendarView({
   onImport,
 }: Props) {
   const { colors, fonts } = useTheme();
-  const cells = useMemo(() => buildMonthCells(year, month), [year, month]);
+  const weeks = useMemo(() => {
+    const cells = buildMonthCells(year, month);
+    // 백분율 폭을 7번 더하면 Yoga 반올림으로 토요일이 다음 줄로 넘어갈 수 있다.
+    return Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) =>
+      WEEKDAYS.map((_, col) => cells[week * 7 + col] ?? null),
+    );
+  }, [year, month]);
   const tasksByDay = useMemo(() => bucketByDay(tasks, (task) => task.deadline, year, month), [tasks, year, month]);
   const eventsByDay = useMemo(() => bucketByDay(events, (event) => event.start, year, month), [events, year, month]);
 
@@ -237,20 +242,13 @@ export function CalendarView({
             </Text>
           ))}
         </View>
-        <View style={styles.cells}>
-          {cells.map((day, index) =>
-            day === null ? (
-              <View
-                key={`blank-${index}`}
-                testID="cal-blank"
-                importantForAccessibility="no"
-                style={styles.cell}
-              />
-            ) : (
-              renderDay(day)
-            ),
-          )}
-        </View>
+        {weeks.map((week, index) => (
+          <View key={index} testID="cal-week" style={styles.week}>
+            {week.map((day, col) => day === null ? (
+              <View key={`blank-${col}`} testID="cal-blank" importantForAccessibility="no" style={styles.cell} />
+            ) : renderDay(day))}
+          </View>
+        ))}
       </View>
 
       <View testID="cal-legend" style={styles.legend}>
@@ -279,9 +277,9 @@ const styles = StyleSheet.create({
   navGlyph: { fontSize: 14, lineHeight: 18 },
   grid: { marginHorizontal: -GRID_BLEED },
   weekdays: { flexDirection: 'row', marginBottom: 4 },
-  weekday: { width: COLUMN, textAlign: 'center', fontSize: 12, lineHeight: 17 },
-  cells: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: COLUMN, height: CELL, alignItems: 'center', justifyContent: 'center' },
+  weekday: { flex: 1, textAlign: 'center', fontSize: 12, lineHeight: 17 },
+  week: { flexDirection: 'row' },
+  cell: { flex: 1, height: CELL, alignItems: 'center', justifyContent: 'center' },
   // 테두리는 모든 상자에 두고 색만 바꾼다 — 오늘만 안쪽이 2dp 줄어 숫자·점이 흔들리지 않게
   box: { width: BOX, height: BOX, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingBottom: 4 },
   dayNumber: { fontSize: 12, lineHeight: 14 },

@@ -10,6 +10,7 @@ export const keys = {
   routines: ['routines'] as const,
   settings: ['user-settings'] as const,
   ideas: ['ideas'] as const,
+  taskSource: (taskId?: string) => ['ideas', 'task-source', taskId] as const,
   stats: ['me-stats'] as const,
   // Task 8의 루틴 저장 후 무효화가 접두 ['me-routine-stats']로 걸리므로 첫 원소를 바꾸지 말 것
   routineStats: (period: RoutineStatsPeriod) => ['me-routine-stats', period] as const,

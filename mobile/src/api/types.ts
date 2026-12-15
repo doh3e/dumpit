@@ -270,7 +270,20 @@ export type CatalogItem = {
   equipped: boolean;
 };
 
-export type CatalogResponse = { coinBalance: number; items: CatalogItem[]; ownedStickers?: string[] };
+export type EarnedReward = {
+  code: string;
+  name: string;
+  slot: 'PLANET' | 'STICKER';
+  achievementTitle: string;
+  equipped: boolean;
+};
+
+export type CatalogResponse = {
+  coinBalance: number;
+  items: CatalogItem[];
+  ownedStickers?: string[];
+  earnedRewards?: EarnedReward[];
+};
 
 export type AchievementItem = {
   code: string;

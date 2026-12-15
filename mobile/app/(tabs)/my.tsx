@@ -15,10 +15,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../../src/api/client';
 import { fetchOverdueTasks, fetchProfile, patchProfile } from '../../src/api/profile';
-import { equipItem, unequipSlot } from '../../src/api/shop';
 import { patchTask } from '../../src/api/tasks';
-import type { AchievementItem, OverdueTask } from '../../src/api/types';
-import { PIXEL_ICONS, type PixelCatKey, type PixelIconName as PixelGlyphName } from '../../src/assets/pixel/icons.generated';
+import type { OverdueTask } from '../../src/api/types';
+import { type PixelIconName as PixelGlyphName } from '../../src/assets/pixel/icons.generated';
 import { useAuth } from '../../src/auth/AuthContext';
 import { MIN_TOUCH } from '../../src/components/common/hit';
 import PixelButton from '../../src/components/common/PixelButton';
@@ -38,18 +37,11 @@ import { contentFrame } from '../../src/layout/contentFrame';
 import { HOME } from '../../src/layout/homeMetrics';
 import { useContentFrame } from '../../src/layout/useContentFrame';
 import { PRIVACY_URL, TERMS_URL } from '../../src/legal/links';
-import { PixelProgressCells } from '../../src/my/PixelProgressCells';
-import {
-  filledCells,
-  formatAchievedDate,
-  formatOverdueDeadline,
-  objectParticle,
-} from '../../src/my/stats';
+import { useSheetKeyboardOverlap } from '../../src/layout/useSheetKeyboardOverlap';
+import { formatOverdueDeadline, objectParticle } from '../../src/my/stats';
 import { useAiUsage, useMyAchievements } from '../../src/query/hooks';
 import { keys } from '../../src/query/keys';
-import { PLANET_SPRITES } from '../../src/shop/spriteRegistry';
 import { getCategory } from '../../src/tasks/constants';
-import { STICKER_SPRITES } from '../../src/tasks/stickers';
 import { useTheme } from '../../src/theme/useTheme';
 
 const OVERDUE_COIN = 5;
@@ -61,16 +53,6 @@ const QUICK_MENU: readonly { icon: PixelGlyphName; label: string; href: Href }[]
   { icon: 'clipboard', label: '도움말', href: '/help' as Href },
   { icon: 'chat', label: '문의하기', href: '/inquiry' as Href },
 ];
-
-function resolveAchievementIcon(iconName: string | null | undefined): { name: PixelGlyphName; cat?: PixelCatKey } {
-  const key = typeof iconName === 'string' ? iconName.replace(/^[ai]-/, '') : '';
-  if (key && Object.prototype.hasOwnProperty.call(PIXEL_ICONS, key)) {
-    const name = key as PixelGlyphName;
-    const icon = PIXEL_ICONS[name];
-    return { name, cat: icon.kind === 'cat' ? (name as PixelCatKey) : undefined };
-  }
-  return { name: 'sparkle' };
-}
 
 function MyAppBar() {
   const { colors, chromeDeco, chromeEquipped } = useTheme();
@@ -155,14 +137,15 @@ export default function MyScreen() {
   const qc = useQueryClient();
   const { me, refresh } = useAuth();
   const insets = useSafeAreaInsets();
+  const viewport = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const { keyboardOverlap, onViewportLayout } = useSheetKeyboardOverlap(viewport);
 
   const profile = useQuery({ queryKey: keys.profile, queryFn: fetchProfile });
   const overdue = useQuery({ queryKey: keys.overdue, queryFn: fetchOverdueTasks });
   const achievements = useMyAchievements();
 
   const shownAchievedRef = useRef<Set<string>>(new Set());
-  const [equippingCode, setEquippingCode] = useState<string | null>(null);
-  const [planetOverride, setPlanetOverride] = useState<{ base: string | null; value: string | null } | null>(null);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 
   // 자기소개 인라인 편집 (한글 IME 보호 — 비제어 입력)
@@ -257,491 +240,324 @@ export default function MyScreen() {
     }
   };
 
-  const serverPlanet = me?.equipments?.PLANET ?? null;
-  const equippedPlanet = planetOverride && planetOverride.base === serverPlanet
-    ? planetOverride.value
-    : serverPlanet;
-
-  const togglePlanetEquip = async (item: AchievementItem) => {
-    const rewardCode = item.rewardItemCode ?? item.rewardCode;
-    if (!rewardCode) return;
-    const isEquipped = equippedPlanet === rewardCode;
-    setEquippingCode(rewardCode);
-    try {
-      if (isEquipped) {
-        await unequipSlot('PLANET');
-        setPlanetOverride({ base: serverPlanet, value: null });
-        toast.show('기본 행성으로 되돌렸어요.');
-      } else {
-        await equipItem(rewardCode);
-        setPlanetOverride({ base: serverPlanet, value: rewardCode });
-        toast.show('행성을 장착했어요.');
-      }
-      qc.invalidateQueries({ queryKey: keys.catalog });
-      await refresh();
-    } catch {
-      toast.error('장착을 바꾸지 못했어요.');
-    } finally {
-      setEquippingCode(null);
-    }
-  };
-
   const p = profile.data;
   const displayName = p?.nickname ?? me?.name ?? '이름 없음';
   const displayEmail = p?.email ?? me?.email ?? '';
   const initialChar = (displayName.trim()[0] ?? '?').toUpperCase();
 
   const achData = achievements.data;
-  const achItems = Array.isArray(achData?.items) ? achData.items : [];
-  const inProgressAchievements = achItems.filter((a) => !a.achieved);
-  const achievedAchievements = achItems.filter((a) => a.achieved);
-  const achTotal = achData?.totalCount ?? achItems.length;
-  const achDoneCount = achData?.achievedCount ?? achievedAchievements.length;
   const overdueList = overdue.data ?? [];
 
   return (
     <View style={styles.screen}>
       <MyAppBar />
-      <ScrollView
-        refreshControl={
-          <RefreshControl refreshing={pulling} onRefresh={onRefresh} colors={[colors.accent]} tintColor={colors.accent} />
-        }
-        contentContainerStyle={[styles.body, frame, { paddingBottom: insets.bottom + 40 }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        {profile.isLoading && !p ? (
-          <MySkeleton />
-        ) : profile.isError && !p ? (
-          <View accessibilityRole="alert" style={styles.errorBox}>
-            <Text style={[styles.errorTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-              마이페이지를 불러오지 못했어요.
-            </Text>
-            <Text style={[styles.errorSub, { color: colors.sub, fontFamily: fonts.body }]}>
-              연결을 확인한 뒤 다시 시도해 주세요.
-            </Text>
-            <PixelButton
-              label="다시 시도"
-              secondary
-              onPress={() => {
-                profile.refetch();
-                overdue.refetch();
-                achievements.refetch();
-              }}
-            />
-          </View>
-        ) : (
-          <>
-            {/* 화면의 유일한 테두리 상자(PixelFrame) — 프로필 */}
-            <PixelFrame
-              testID="my-profile-card"
-              color={colors.pxLine}
-              style={[styles.profileCard, { backgroundColor: colors.card }]}
-            >
-              <View style={styles.profileRow}>
-                <PixelFrame color={colors.pxLine} style={[styles.avatarBox, { backgroundColor: colors.chip }]}>
-                  {p?.picture ? (
-                    <Image
-                      source={{ uri: p.picture }}
-                      style={styles.avatarImg}
-                      accessibilityLabel="프로필 사진"
-                    />
-                  ) : (
-                    <View style={styles.avatarFallback}>
-                      <Text
-                        accessibilityElementsHidden
-                        importantForAccessibility="no"
-                        style={[styles.avatarLetter, { color: colors.fg, fontFamily: fonts.displayBold }]}
-                      >
-                        {initialChar}
+      <View ref={viewport} style={styles.screen} onLayout={onViewportLayout} collapsable={false}>
+        <ScrollView
+          ref={scrollRef}
+          automaticallyAdjustKeyboardInsets
+          refreshControl={
+            <RefreshControl refreshing={pulling} onRefresh={onRefresh} colors={[colors.accent]} tintColor={colors.accent} />
+          }
+          contentContainerStyle={[styles.body, frame, { paddingBottom: insets.bottom + 40 + keyboardOverlap }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {profile.isLoading && !p ? (
+            <MySkeleton />
+          ) : profile.isError && !p ? (
+            <View accessibilityRole="alert" style={styles.errorBox}>
+              <Text style={[styles.errorTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                마이페이지를 불러오지 못했어요.
+              </Text>
+              <Text style={[styles.errorSub, { color: colors.sub, fontFamily: fonts.body }]}>
+                연결을 확인한 뒤 다시 시도해 주세요.
+              </Text>
+              <PixelButton
+                label="다시 시도"
+                secondary
+                onPress={() => {
+                  profile.refetch();
+                  overdue.refetch();
+                  achievements.refetch();
+                }}
+              />
+            </View>
+          ) : (
+            <>
+              <AiMemoryCard onEditFocus={(y) => scrollRef.current?.scrollTo({ y, animated: false })} />
+
+              <PixelDots />
+              <View style={styles.entries}>
+                <Pressable
+                  testID="my-stats-entry"
+                  onPress={() => router.push('/stats' as Href)}
+                  accessibilityRole="button"
+                  accessibilityLabel="통계 — 완료 기록, 카테고리별 완료, 루틴 기록"
+                  style={({ pressed }) => [
+                    styles.statsRow,
+                    { backgroundColor: pressed ? colors.chip : 'transparent' },
+                  ]}
+                >
+                  <View style={styles.statsRowText}>
+                    <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                      통계
+                    </Text>
+                    <Text style={[styles.statsSub, { color: colors.sub, fontFamily: fonts.body }]}>
+                      완료 기록 · 카테고리별 완료 · 루틴 기록
+                    </Text>
+                  </View>
+                  <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
+                </Pressable>
+                <PixelDots />
+                <Pressable
+                  testID="my-achievements-entry"
+                  onPress={() => router.push('/achievements' as Href)}
+                  accessibilityRole="button"
+                  accessibilityLabel={achData ? `업적 ${achData.achievedCount} / ${achData.totalCount}` : '업적'}
+                  style={({ pressed }) => [styles.statsRow, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
+                >
+                  <Text style={[styles.sectionTitle, styles.entryLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                    업적
+                  </Text>
+                  {achData ? (
+                    <Text style={[styles.sectionCount, { color: colors.sub, fontFamily: fonts.chrome }]}>
+                      {achData.achievedCount} / {achData.totalCount}
+                    </Text>
+                  ) : null}
+                  <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
+                </Pressable>
+                {achievements.isError && !achData ? (
+                    <View accessibilityRole="alert" style={styles.inlineErrorRow}>
+                      <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
+                        업적을 불러오지 못했어요.
                       </Text>
+                      <Pressable
+                        onPress={() => achievements.refetch()}
+                        accessibilityRole="button"
+                        accessibilityLabel="업적 다시 시도"
+                        style={({ pressed }) => [
+                          styles.textBtn,
+                          { backgroundColor: pressed ? colors.chip : 'transparent' },
+                        ]}
+                      >
+                        <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>
+                          다시 시도
+                        </Text>
+                      </Pressable>
                     </View>
-                  )}
-                </PixelFrame>
-                <View style={styles.profileText}>
-                  <Text numberOfLines={1} style={[styles.nickname, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                    {displayName}
-                  </Text>
-                  <Text numberOfLines={1} style={[styles.email, { color: colors.sub, fontFamily: fonts.body }]}>
-                    {displayEmail}
-                  </Text>
+                ) : null}
+              </View>
+
+              {/* 화면의 유일한 테두리 상자(PixelFrame) — 프로필 */}
+              <PixelFrame
+                testID="my-profile-card"
+                color={colors.pxLine}
+                style={[styles.profileCard, { backgroundColor: colors.card }]}
+              >
+                <View style={styles.profileRow}>
+                  <PixelFrame color={colors.pxLine} style={[styles.avatarBox, { backgroundColor: colors.chip }]}>
+                    {p?.picture ? (
+                      <Image
+                        source={{ uri: p.picture }}
+                        style={styles.avatarImg}
+                        accessibilityLabel="프로필 사진"
+                      />
+                    ) : (
+                      <View style={styles.avatarFallback}>
+                        <Text
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                          style={[styles.avatarLetter, { color: colors.fg, fontFamily: fonts.displayBold }]}
+                        >
+                          {initialChar}
+                        </Text>
+                      </View>
+                    )}
+                  </PixelFrame>
+                  <View style={styles.profileText}>
+                    <Text numberOfLines={1} style={[styles.nickname, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                      {displayName}
+                    </Text>
+                    <Text numberOfLines={1} style={[styles.email, { color: colors.sub, fontFamily: fonts.body }]}>
+                      {displayEmail}
+                    </Text>
+                  </View>
                 </View>
+
+                <PixelDots />
+
+                {editingBio ? (
+                  <View style={styles.bioEditWrap}>
+                    <PixelField
+                      testID="my-bio-field"
+                      surface="card"
+                      defaultValue={p?.bio ?? ''}
+                      onChangeText={(text) => {
+                        bioDraftRef.current = text;
+                        setBioCount(text.length);
+                      }}
+                      maxLength={BIO_MAX_LENGTH}
+                      currentLength={bioCount}
+                      showCount
+                      multiline
+                      numberOfLines={3}
+                      placeholder="자기소개를 입력하세요"
+                      accessibilityLabel="자기소개"
+                    />
+                    <View style={styles.bioActions}>
+                      <PixelButton label="취소" secondary disabled={savingBio} onPress={cancelBioEdit} />
+                      <PixelButton label="저장" busy={savingBio} onPress={saveBio} />
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.bioViewRow}>
+                    <Text style={[styles.bio, { color: p?.bio ? colors.fg : colors.sub, fontFamily: fonts.body }]}>
+                      {p?.bio || '자기소개가 없어요'}
+                    </Text>
+                    <Pressable
+                      onPress={startBioEdit}
+                      accessibilityRole="button"
+                      accessibilityLabel="자기소개 수정"
+                      style={({ pressed }) => [
+                        styles.textBtn,
+                        { backgroundColor: pressed ? colors.chip : 'transparent' },
+                      ]}
+                    >
+                      <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>수정</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </PixelFrame>
+
+              {/* 프로필 아래 4칸 바로 가기 (결정 3 · D1) */}
+              <View style={styles.quickRow} accessibilityLabel="바로 가기">
+                {QUICK_MENU.map((m) => (
+                  <Pressable
+                    key={m.label}
+                    onPress={() => router.push(m.href)}
+                    accessibilityRole="button"
+                    accessibilityLabel={m.label}
+                    style={({ pressed }) => [
+                      styles.quickTile,
+                      { backgroundColor: colors.chip, opacity: pressed ? 0.78 : 1 },
+                    ]}
+                  >
+                    <PixelGlyph name={m.icon} size={24} />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.quickLabel, { color: colors.fg, fontFamily: fonts.display }]}
+                    >
+                      {m.label}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
 
               <PixelDots />
 
-              {editingBio ? (
-                <View style={styles.bioEditWrap}>
-                  <PixelField
-                    testID="my-bio-field"
-                    surface="card"
-                    defaultValue={p?.bio ?? ''}
-                    onChangeText={(text) => {
-                      bioDraftRef.current = text;
-                      setBioCount(text.length);
-                    }}
-                    maxLength={BIO_MAX_LENGTH}
-                    currentLength={bioCount}
-                    showCount
-                    multiline
-                    numberOfLines={3}
-                    placeholder="자기소개를 입력하세요"
-                    accessibilityLabel="자기소개"
-                  />
-                  <View style={styles.bioActions}>
-                    <PixelButton label="취소" secondary disabled={savingBio} onPress={cancelBioEdit} />
-                    <PixelButton label="저장" busy={savingBio} onPress={saveBio} />
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.bioViewRow}>
-                  <Text style={[styles.bio, { color: p?.bio ? colors.fg : colors.sub, fontFamily: fonts.body }]}>
-                    {p?.bio || '자기소개가 없어요'}
+              {/* 기한 지난 할 일 */}
+              <View style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                    기한 지난 할 일
                   </Text>
-                  <Pressable
-                    onPress={startBioEdit}
-                    accessibilityRole="button"
-                    accessibilityLabel="자기소개 수정"
-                    style={({ pressed }) => [
-                      styles.textBtn,
-                      { backgroundColor: pressed ? colors.chip : 'transparent' },
-                    ]}
-                  >
-                    <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>수정</Text>
-                  </Pressable>
-                </View>
-              )}
-            </PixelFrame>
-
-            {/* 프로필 아래 4칸 바로 가기 (결정 3 · D1) */}
-            <View style={styles.quickRow} accessibilityLabel="바로 가기">
-              {QUICK_MENU.map((m) => (
-                <Pressable
-                  key={m.label}
-                  onPress={() => router.push(m.href)}
-                  accessibilityRole="button"
-                  accessibilityLabel={m.label}
-                  style={({ pressed }) => [
-                    styles.quickTile,
-                    { backgroundColor: colors.chip, opacity: pressed ? 0.78 : 1 },
-                  ]}
-                >
-                  <PixelGlyph name={m.icon} size={24} />
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.quickLabel, { color: colors.fg, fontFamily: fonts.display }]}
-                  >
-                    {m.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {/* 통계 입구 줄 (결정 4) */}
-            <Pressable
-              testID="my-stats-entry"
-              onPress={() => router.push('/stats' as Href)}
-              accessibilityRole="button"
-              accessibilityLabel="통계 — 완료 기록, 카테고리별 완료, 루틴 기록"
-              style={({ pressed }) => [
-                styles.statsRow,
-                { backgroundColor: pressed ? colors.chip : 'transparent' },
-              ]}
-            >
-              <View style={styles.statsRowText}>
-                <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                  통계
-                </Text>
-                <Text style={[styles.statsSub, { color: colors.sub, fontFamily: fonts.body }]}>
-                  완료 기록 · 카테고리별 완료 · 루틴 기록
-                </Text>
-              </View>
-              <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
-            </Pressable>
-
-            <PixelDots />
-
-            {/* 업적 섹션 */}
-            <View style={styles.section}>
-              <View style={styles.sectionHead}>
-                <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                  업적
-                </Text>
-                {achData ? (
                   <Text style={[styles.sectionCount, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                    {achDoneCount} / {achTotal}
+                    {overdueList.length}
                   </Text>
-                ) : null}
-              </View>
-              <Text style={[styles.sectionHint, { color: colors.sub, fontFamily: fonts.body }]}>
-                업적을 이루면 상점에서 살 수 없는 꾸미기를 하나씩 받아요.
-              </Text>
-
-              {achievements.isLoading && !achData ? (
-                <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
-                  업적을 불러오는 중...
-                </Text>
-              ) : achievements.isError && !achData ? (
-                <View accessibilityRole="alert" style={styles.inlineErrorRow}>
-                  <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
-                    업적을 불러오지 못했어요.
-                  </Text>
-                  <Pressable
-                    onPress={() => achievements.refetch()}
-                    accessibilityRole="button"
-                    accessibilityLabel="업적 다시 시도"
-                    style={({ pressed }) => [
-                      styles.textBtn,
-                      { backgroundColor: pressed ? colors.chip : 'transparent' },
-                    ]}
-                  >
-                    <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>
-                      다시 시도
-                    </Text>
-                  </Pressable>
                 </View>
-              ) : (
-                <View style={styles.achGroups}>
-                  {inProgressAchievements.length > 0 ? (
-                    <View style={styles.achGroup}>
-                      <View style={styles.subHead}>
-                        <Text style={[styles.subHeadTitle, { color: colors.sub, fontFamily: fonts.displayBold }]}>
-                          진행 중
-                        </Text>
-                        <Text style={[styles.subHeadCount, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                          {inProgressAchievements.length}
-                        </Text>
-                      </View>
-                      {inProgressAchievements.map((item, idx) => {
-                        const ico = resolveAchievementIcon(item.icon);
-                        const filled = filledCells(item.current, item.target, 20);
-                        return (
-                          <Fragment key={item.code}>
-                            {idx > 0 ? <PixelDots /> : null}
-                            <View testID={`ach-row-${item.code}`} style={styles.achRow}>
-                              <PixelGlyph name={ico.name} cat={ico.cat} size={24} />
-                              <View style={styles.achMain}>
-                                <Text numberOfLines={1} style={[styles.achTitle, { color: colors.fg, fontFamily: fonts.display }]}>
-                                  {item.title}
-                                </Text>
-                                <View style={styles.achProgressLine}>
-                                  <PixelProgressCells
-                                    testID={`ach-bar-${item.code}`}
-                                    filled={filled}
-                                    label={`${item.title} 진행도`}
-                                    valueNow={item.current}
-                                    valueMax={item.target}
-                                    style={styles.achBar}
-                                  />
-                                  <Text style={[styles.achProgressText, { color: colors.fg, fontFamily: fonts.chrome }]}>
-                                    {item.current} / {item.target}{item.unit || ''}
+
+                {overdueList.length === 0 ? (
+                  <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
+                    기한 지난 할 일이 없어요.
+                  </Text>
+                ) : (
+                  <View style={styles.overdueList}>
+                    {overdueList.map((task, idx) => {
+                      const cat = getCategory(task.category);
+                      const meta = task.estimatedMinutes
+                        ? `${cat.label} · ${task.estimatedMinutes}분 소요`
+                        : cat.label;
+                      const dueText = formatOverdueDeadline(task.deadline);
+
+                      return (
+                        <Fragment key={task.taskId}>
+                          {idx > 0 ? <PixelDots /> : null}
+                          <View testID={`overdue-row-${task.taskId}`} style={styles.overdueRow}>
+                            <View style={styles.checkSlot}>
+                              <PixelCheckbox
+                                checked={false}
+                                disabled={completingTaskId === task.taskId}
+                                label={`${task.title} 완료`}
+                                onChange={() => { void completeOverdue(task); }}
+                              />
+                            </View>
+                            <PixelGlyph name={cat.catKey} cat={cat.catKey} size={24} />
+                            <View style={styles.overdueMain}>
+                              <Text numberOfLines={1} style={[styles.overdueTitle, { color: colors.fg, fontFamily: fonts.display }]}>
+                                {task.title}
+                              </Text>
+                              <Text numberOfLines={1} style={[styles.overdueMeta, { color: colors.sub, fontFamily: fonts.body }]}>
+                                {meta}
+                              </Text>
+                              <View style={styles.overdueFooter}>
+                                {dueText ? (
+                                  <Text style={[styles.overdueDue, { color: colors.warnText, fontFamily: fonts.chrome }]}>
+                                    {dueText}
+                                  </Text>
+                                ) : null}
+                                <View
+                                  accessible
+                                  accessibilityLabel={`완료하면 코인 ${OVERDUE_COIN}개`}
+                                  style={styles.overdueCoin}
+                                >
+                                  <PixelGlyph name="coin" size={18} />
+                                  <Text style={[styles.overdueCoinText, { color: colors.fg, fontFamily: fonts.chrome }]}>
+                                    +{OVERDUE_COIN}
                                   </Text>
                                 </View>
                               </View>
-                              <View
-                                accessible
-                                accessibilityRole="image"
-                                accessibilityLabel="꾸미기 — 아직 받지 않음"
-                                style={[styles.rewardSlotPending, { borderColor: colors.pxDot }]}
-                              >
-                                <Text style={[styles.rewardQuestion, { color: colors.sub, fontFamily: fonts.chrome }]}>?</Text>
-                              </View>
                             </View>
-                          </Fragment>
-                        );
-                      })}
-                    </View>
-                  ) : null}
-
-                  {achievedAchievements.length > 0 ? (
-                    <View style={styles.achGroup}>
-                      <View style={styles.subHead}>
-                        <Text style={[styles.subHeadTitle, { color: colors.sub, fontFamily: fonts.displayBold }]}>
-                          이룬 업적
-                        </Text>
-                        <Text style={[styles.subHeadCount, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                          {achievedAchievements.length}
-                        </Text>
-                      </View>
-                      {achievedAchievements.map((item, idx) => {
-                        const ico = resolveAchievementIcon(item.icon);
-                        const rewardCode = item.rewardItemCode ?? item.rewardCode ?? null;
-                        const rewardName = item.rewardItemName ?? item.rewardName ?? null;
-                        const isPlanet = item.rewardSlot === 'PLANET' || Boolean(rewardCode?.startsWith('planet.'));
-                        const sprite = rewardCode ? (PLANET_SPRITES[rewardCode] ?? STICKER_SPRITES[rewardCode] ?? null) : null;
-                        const rewardAlt = rewardName ?? sprite?.name ?? '전용 꾸미기';
-                        const isEquipped = isPlanet && Boolean(rewardCode) && equippedPlanet === rewardCode;
-                        const isBusy = Boolean(rewardCode) && equippingCode === rewardCode;
-
-                        return (
-                          <Fragment key={item.code}>
-                            {idx > 0 ? <PixelDots /> : null}
-                            <View testID={`ach-row-${item.code}`} style={styles.achRow}>
-                              <PixelGlyph name={ico.name} cat={ico.cat} size={24} />
-                              <View style={styles.achMain}>
-                                <Text numberOfLines={1} style={[styles.achTitle, { color: colors.fg, fontFamily: fonts.display }]}>
-                                  {item.title}
-                                </Text>
-                                <Text numberOfLines={1} style={[styles.achDoneMeta, { color: colors.sub, fontFamily: fonts.body }]}>
-                                  {formatAchievedDate(item.achievedAt)}{rewardName ? ` · ${rewardName}` : ''}
-                                </Text>
-                              </View>
-                              {isPlanet && rewardCode ? (
-                                <Pressable
-                                  onPress={() => { void togglePlanetEquip(item); }}
-                                  disabled={isBusy}
-                                  accessibilityRole="button"
-                                  accessibilityLabel={`${rewardAlt} ${isEquipped ? '장착 해제' : '장착'}`}
-                                  accessibilityState={{ selected: isEquipped, disabled: isBusy, busy: isBusy }}
-                                  style={({ pressed }) => [
-                                    styles.equipBtn,
-                                    { backgroundColor: pressed ? colors.chip : 'transparent', opacity: isBusy ? 0.5 : 1 },
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.equipBtnText,
-                                      {
-                                        color: isEquipped ? colors.accentText : colors.fg,
-                                        fontFamily: isEquipped ? fonts.displayBold : fonts.display,
-                                      },
-                                    ]}
-                                  >
-                                    {isEquipped ? '장착 중' : '장착'}
-                                  </Text>
-                                </Pressable>
-                              ) : null}
-                              <View
-                                accessible
-                                accessibilityRole="image"
-                                accessibilityLabel={rewardAlt}
-                                style={[styles.rewardSlotEarned, { backgroundColor: colors.chip }]}
-                              >
-                                {sprite?.img ? (
-                                  <Image source={sprite.img} style={styles.rewardImg} resizeMode="contain" />
-                                ) : (
-                                  <PixelGlyph name="sparkle" size={24} />
-                                )}
-                              </View>
-                            </View>
-                          </Fragment>
-                        );
-                      })}
-                    </View>
-                  ) : null}
-                </View>
-              )}
-            </View>
-
-            <PixelDots />
-
-            {/* 기한 지난 할 일 */}
-            <View style={styles.section}>
-              <View style={styles.sectionHead}>
-                <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                  기한 지난 할 일
-                </Text>
-                <Text style={[styles.sectionCount, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                  {overdueList.length}
-                </Text>
+                          </View>
+                        </Fragment>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
 
-              {overdueList.length === 0 ? (
-                <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
-                  기한 지난 할 일이 없어요.
-                </Text>
-              ) : (
-                <View style={styles.overdueList}>
-                  {overdueList.map((task, idx) => {
-                    const cat = getCategory(task.category);
-                    const meta = task.estimatedMinutes
-                      ? `${cat.label} · ${task.estimatedMinutes}분 소요`
-                      : cat.label;
-                    const dueText = formatOverdueDeadline(task.deadline);
-
-                    return (
-                      <Fragment key={task.taskId}>
-                        {idx > 0 ? <PixelDots /> : null}
-                        <View testID={`overdue-row-${task.taskId}`} style={styles.overdueRow}>
-                          <View style={styles.checkSlot}>
-                            <PixelCheckbox
-                              checked={false}
-                              disabled={completingTaskId === task.taskId}
-                              label={`${task.title} 완료`}
-                              onChange={() => { void completeOverdue(task); }}
-                            />
-                          </View>
-                          <PixelGlyph name={cat.catKey} cat={cat.catKey} size={24} />
-                          <View style={styles.overdueMain}>
-                            <Text numberOfLines={1} style={[styles.overdueTitle, { color: colors.fg, fontFamily: fonts.display }]}>
-                              {task.title}
-                            </Text>
-                            <Text numberOfLines={1} style={[styles.overdueMeta, { color: colors.sub, fontFamily: fonts.body }]}>
-                              {meta}
-                            </Text>
-                            <View style={styles.overdueFooter}>
-                              {dueText ? (
-                                <Text style={[styles.overdueDue, { color: colors.warnText, fontFamily: fonts.chrome }]}>
-                                  {dueText}
-                                </Text>
-                              ) : null}
-                              <View
-                                accessible
-                                accessibilityLabel={`완료하면 코인 ${OVERDUE_COIN}개`}
-                                style={styles.overdueCoin}
-                              >
-                                <PixelGlyph name="coin" size={18} />
-                                <Text style={[styles.overdueCoinText, { color: colors.fg, fontFamily: fonts.chrome }]}>
-                                  +{OVERDUE_COIN}
-                                </Text>
-                              </View>
-                            </View>
-                          </View>
-                        </View>
-                      </Fragment>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
-
-            <PixelDots />
-
-            {/* AI 메모리 */}
-            <AiMemoryCard />
-
-            {/* 맨 아래 약관 글자 링크 2개 (결정 3) */}
-            <View style={styles.legalRow}>
-              <Pressable
-                onPress={() => { void Linking.openURL(TERMS_URL); }}
-                accessibilityRole="link"
-                accessibilityLabel="서비스 이용약관"
-                style={({ pressed }) => [
-                  styles.legalBtn,
-                  { backgroundColor: pressed ? colors.chip : 'transparent' },
-                ]}
-              >
-                <Text style={[styles.legalText, { color: colors.sub, fontFamily: fonts.body }]}>
-                  서비스 이용약관
-                </Text>
-              </Pressable>
-              <Text style={[styles.legalDot, { color: colors.sub, fontFamily: fonts.body }]}>·</Text>
-              <Pressable
-                onPress={() => { void Linking.openURL(PRIVACY_URL); }}
-                accessibilityRole="link"
-                accessibilityLabel="개인정보처리방침"
-                style={({ pressed }) => [
-                  styles.legalBtn,
-                  { backgroundColor: pressed ? colors.chip : 'transparent' },
-                ]}
-              >
-                <Text style={[styles.legalText, { color: colors.sub, fontFamily: fonts.body }]}>
-                  개인정보처리방침
-                </Text>
-              </Pressable>
-            </View>
-          </>
-        )}
-      </ScrollView>
+              {/* 맨 아래 약관 글자 링크 2개 (결정 3) */}
+              <View style={styles.legalRow}>
+                <Pressable
+                  onPress={() => { void Linking.openURL(TERMS_URL); }}
+                  accessibilityRole="link"
+                  accessibilityLabel="서비스 이용약관"
+                  style={({ pressed }) => [
+                    styles.legalBtn,
+                    { backgroundColor: pressed ? colors.chip : 'transparent' },
+                  ]}
+                >
+                  <Text style={[styles.legalText, { color: colors.sub, fontFamily: fonts.body }]}>
+                    서비스 이용약관
+                  </Text>
+                </Pressable>
+                <Text style={[styles.legalDot, { color: colors.sub, fontFamily: fonts.body }]}>·</Text>
+                <Pressable
+                  onPress={() => { void Linking.openURL(PRIVACY_URL); }}
+                  accessibilityRole="link"
+                  accessibilityLabel="개인정보처리방침"
+                  style={({ pressed }) => [
+                    styles.legalBtn,
+                    { backgroundColor: pressed ? colors.chip : 'transparent' },
+                  ]}
+                >
+                  <Text style={[styles.legalText, { color: colors.sub, fontFamily: fonts.body }]}>
+                    개인정보처리방침
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+        </ScrollView>
+      </View>
     </View>
   );
 }
@@ -768,8 +584,8 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: 16,
-    paddingTop: 10,
-    gap: 16,
+    paddingTop: 16,
+    gap: 24,
   },
   skeletonWrap: { gap: 16 },
   skeletonTextCol: { flex: 1, gap: 8 },
@@ -824,6 +640,8 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   quickLabel: { fontSize: 12, lineHeight: 16 },
+  entries: { gap: 12 },
+  entryLabel: { flex: 1 },
   statsRow: {
     minHeight: 56,
     flexDirection: 'row',
@@ -844,7 +662,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 17, lineHeight: 24 },
   sectionCount: { fontSize: 14, lineHeight: 20 },
-  sectionHint: { fontSize: 12, lineHeight: 18 },
   stateText: { fontSize: 13, lineHeight: 20, paddingVertical: 6 },
   inlineErrorRow: {
     flexDirection: 'row',
@@ -852,55 +669,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  achGroups: { gap: 14 },
-  achGroup: { gap: 0 },
-  subHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-    paddingTop: 4,
-    paddingBottom: 6,
-  },
-  subHeadTitle: { fontSize: 13, lineHeight: 18 },
-  subHeadCount: { fontSize: 12, lineHeight: 16 },
-  achRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    minHeight: 56,
-  },
-  achMain: { flex: 1, minWidth: 0, gap: 5 },
-  achTitle: { fontSize: 14, lineHeight: 20 },
-  achProgressLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  achBar: { flex: 1 },
-  achProgressText: { flexShrink: 0, fontSize: 12, lineHeight: 16 },
-  achDoneMeta: { fontSize: 12, lineHeight: 17 },
-  rewardSlotPending: {
-    width: 32,
-    height: 32,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rewardQuestion: { fontSize: 14, lineHeight: 18 },
-  rewardSlotEarned: {
-    width: 32,
-    height: 32,
-    borderRadius: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rewardImg: { width: 32, height: 32 },
-  equipBtn: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-    borderRadius: 0,
-  },
-  equipBtnText: { fontSize: 12, lineHeight: 16, textDecorationLine: 'underline' },
   overdueList: { gap: 0 },
   overdueRow: {
     flexDirection: 'row',

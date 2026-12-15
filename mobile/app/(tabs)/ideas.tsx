@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { Fragment, useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchIdeas } from '../../src/api/ideas';
 import { MIN_TOUCH } from '../../src/components/common/hit';
@@ -14,6 +14,7 @@ import { buildTreeRows } from '../../src/ideas/tree';
 import { useContentFrame } from '../../src/layout/useContentFrame';
 import { keys } from '../../src/query/keys';
 import { getCategory } from '../../src/tasks/constants';
+import { SpriteImage } from '../../src/components/shop/SpriteImage';
 import { STICKER_SPRITES } from '../../src/tasks/stickers';
 import { useTheme } from '../../src/theme/useTheme';
 
@@ -144,14 +145,13 @@ export default function IdeasScreen() {
               return (
                 <Fragment key={idea.ideaId}>
                   {index > 0 ? <PixelDots /> : null}
-                  <View style={[styles.row, { paddingLeft: depth * 16 }]}>
+                  <View style={[
+                    styles.row,
+                    { paddingLeft: Math.min(depth, 3) * 20 },
+                    !depth && childCount > 0 && { backgroundColor: colors.card },
+                  ]}>
                     {depth > 0 ? (
-                      <Text
-                        accessible={false}
-                        style={[styles.branchConnector, { color: colors.sub, fontFamily: fonts.chrome }]}
-                      >
-                        └
-                      </Text>
+                      <View style={[styles.branchConnector, { borderColor: colors.sub }]} />
                     ) : null}
                     {childCount > 0 ? (
                       <Pressable
@@ -179,14 +179,14 @@ export default function IdeasScreen() {
                       ]}
                       onPress={() => router.push({ pathname: '/idea-view', params: { ideaId: idea.ideaId } } as never)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${idea.title} 열기`}
+                      accessibilityLabel={`${depth ? `하위 ${depth}단계, ` : ''}${idea.title} 열기`}
                     >
                       <View style={styles.titleRow}>
                         {category ? <PixelIcon name={category.icon} size={16} /> : null}
-                        <Text numberOfLines={1} style={[styles.title, { color: colors.fg, fontFamily: fonts.display }]}>
+                        <Text numberOfLines={2} style={[styles.title, { color: colors.fg, fontFamily: depth ? fonts.display : fonts.displayBold }]}>
                           {idea.title}
                         </Text>
-                        {sticker ? <Image source={sticker.img} style={styles.sticker} resizeMode="contain" /> : null}
+                        {sticker ? <SpriteImage sprite={sticker} size={16} /> : null}
                         {idea.pinned ? (
                           <View style={[styles.tag, { backgroundColor: colors.chip }]}>
                             <Text style={[styles.tagText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
@@ -242,9 +242,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   branchConnector: {
-    fontSize: 12,
-    lineHeight: 16,
-    marginRight: 4,
+    width: 12, height: 16, borderLeftWidth: 2, borderBottomWidth: 2,
+    marginBottom: 20, marginRight: 4,
   },
   chevronBtn: {
     minWidth: 36,
@@ -263,13 +262,13 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   titleRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     minWidth: 0,
   },
-  title: { fontSize: 14, lineHeight: 20, flexShrink: 1 },
-  sticker: { width: 16, height: 16 },
+  title: { fontSize: 14, lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 120 },
   tag: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 0 },
   tagText: { fontSize: 12, lineHeight: 16 },
   meta: { fontSize: 12, lineHeight: 17 },

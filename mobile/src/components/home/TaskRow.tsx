@@ -1,9 +1,10 @@
 import { Fragment, memo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TaskResponse, TaskStatus } from '../../api/types';
 import { HOME } from '../../layout/homeMetrics';
 import { getCategory } from '../../tasks/constants';
 import { calcCompletionCoins } from '../../tasks/rewards';
+import { SpriteImage } from '../shop/SpriteImage';
 import { STICKER_SPRITES } from '../../tasks/stickers';
 import { minutesText, rowDueText } from '../../tasks/taskTabs';
 import { useTheme } from '../../theme/useTheme';
@@ -102,7 +103,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
             >
               {task.title}
             </Text>
-            {sticker ? <Image source={sticker.img} style={styles.sticker} resizeMode="contain" /> : null}
+            {sticker ? <SpriteImage sprite={sticker} size={16} /> : null}
           </View>
           <View testID="task-meta" style={styles.meta}>
             {meta.map((part, i) => (
@@ -163,7 +164,6 @@ const styles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flexShrink: 1, fontSize: 15, lineHeight: HOME.rowTitleLine },
   struck: { textDecorationLine: 'line-through' },
-  sticker: { width: 16, height: 16 },
   // 낱말 간격 4 + 가운뎃점 + 4 ≈ 시안 간격 10. 코인은 점 없이 10을 띄운다.
   meta: { height: HOME.rowMetaLine, flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 12, lineHeight: 17 },

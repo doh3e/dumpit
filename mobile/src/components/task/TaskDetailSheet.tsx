@@ -1,8 +1,9 @@
 import { type BottomSheetModal, type BottomSheetScrollViewMethods } from '@gorhom/bottom-sheet';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type NativeMethods } from 'react-native';
 import { getApiErrorMessage } from '../../api/client';
+import { fetchTaskSource } from '../../api/ideas';
 import { deleteTask, patchTask, reanalyzeTask, setSticker } from '../../api/tasks';
 import type { Category, PlanningResponse, TaskResponse } from '../../api/types';
 import { useDraftGuard } from '../../draft/useDraftGuard';
@@ -111,6 +112,14 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
   const [isOpen, setIsOpen] = useState(false);
   const [minDate, setMinDate] = useState<Date>(() => new Date());
   const [task, setTask] = useState<TaskResponse | null>(null);
+  const taskId = task?.taskId;
+  const source = useQuery({
+    queryKey: keys.taskSource(taskId),
+    enabled: isOpen && !!taskId && !task?.parentTaskId && !task?.routineId,
+    queryFn: () => fetchTaskSource(taskId!),
+    retry: false,
+    staleTime: 0,
+  });
   const [baseline, setBaseline] = useState<TaskEditDraft | null>(null);
   const [inputVersion, setInputVersion] = useState(0);
   const [initialTitle, setInitialTitle] = useState('');
@@ -369,6 +378,11 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
         scrollRef={scrollRef}
         onScrollViewportLayout={onViewportLayout}
       >
+        {source.data?.parentTitle ? (
+          <Text style={[styles.hint, { color: colors.sub, fontFamily: fonts.body }]}>
+            상위 아이디어 · {source.data.parentTitle}
+          </Text>
+        ) : null}
         {restored ? <DraftRestoredStrip onClear={handleClearRestored} /> : null}
 
         {/* 한글 IME 조합 보호 — uncontrolled, 태스크·복원 버전에만 key 교체 */}

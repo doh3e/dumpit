@@ -14,6 +14,11 @@ export async function fetchIdeas(): Promise<IdeaResponse[]> {
   return res.data;
 }
 
+export async function fetchTaskSource(taskId: string): Promise<{ parentTitle: string | null }> {
+  const res = await api.get(`/ideas/task-source/${taskId}`);
+  return res.data;
+}
+
 export async function createIdea(input: IdeaInput): Promise<IdeaResponse> {
   const res = await api.post('/ideas', input);
   return res.data;

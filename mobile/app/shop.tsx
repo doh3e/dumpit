@@ -182,19 +182,32 @@ export default function ShopScreen() {
   const ownedItems = useMemo(() => items.filter((i) => i.owned), [items]);
   const shopItems = useMemo(() => items.filter((i) => !i.owned), [items]);
   const groups = useMemo(() => {
-    if (ownedItems.length > 0 && shopItems.length > 0) {
-      return [
-        { label: '보유', list: ownedItems },
-        { label: '구매 가능', list: shopItems },
-      ];
+    const result: { label: string | null; list: CatalogItem[] }[] = [];
+    if (ownedItems.length && shopItems.length) {
+      result.push({ label: '보유', list: ownedItems }, { label: '구매 가능', list: shopItems });
+    } else if (items.length) {
+      result.push({ label: null, list: items });
     }
-    return [{ label: null, list: items }];
-  }, [items, ownedItems, shopItems]);
+    const rewards = (catalog.data?.earnedRewards ?? [])
+      .filter((reward) => reward.slot === tab)
+      .map((reward): CatalogItem => ({
+        code: reward.code,
+        name: reward.name,
+        slot: reward.slot === 'STICKER' ? null : reward.slot,
+        type: reward.slot === 'STICKER' ? 'STICKER' : 'THEME',
+        description: `‘${reward.achievementTitle}’ 업적으로 획득`,
+        equipped: reward.equipped,
+        owned: true,
+        tier: 'COLOR',
+        price: 0,
+      }));
+    if (rewards.length) result.push({ label: '업적으로 획득', list: rewards });
+    return result;
+  }, [items, ownedItems, shopItems, catalog.data, tab]);
 
-  const selectedItem = useMemo(
-    () => (selectedCode ? allItems.find((i) => i.code === selectedCode) ?? null : null),
-    [allItems, selectedCode],
-  );
+  const selectedItem = selectedCode
+    ? groups.flatMap(group => group.list).find(item => item.code === selectedCode)
+    : null;
 
   const coin = catalog.data?.coinBalance ?? 0;
   const hasCatalog = catalog.data != null;
@@ -276,6 +289,7 @@ export default function ShopScreen() {
   };
 
   const confirmPurchase = async (item: CatalogItem) => {
+    if (item.owned) return;
     const account = accountRef.current;
     const slotKey = item.type === 'STICKER' ? 'STICKER' : (item.slot ?? 'BACKGROUND');
     const note = item.type === 'THEME'
@@ -432,7 +446,7 @@ export default function ShopScreen() {
               </View>
             ) : null}
 
-            {items.length === 0 ? (
+            {groups.length === 0 ? (
               <View style={styles.emptyWrap}>
                 <Text style={[styles.stateSub, { color: colors.sub, fontFamily: fonts.body }]}>
                   이 탭에는 상품이 없어요.
@@ -479,6 +493,7 @@ export default function ShopScreen() {
                           }}
                           accessibilityRole="button"
                           accessibilityLabel={item.name}
+                          accessibilityHint={group.label === '업적으로 획득' ? item.description : undefined}
                           style={({ pressed }) => [
                             styles.itemRow,
                             { backgroundColor: pressed ? colors.chip : 'transparent' },

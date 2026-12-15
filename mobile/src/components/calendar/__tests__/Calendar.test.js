@@ -179,7 +179,7 @@ describe('CalendarView', () => {
 
   const dayCells = (root) => root.findAll((n) => typeof n.type === 'string' && /^cal-day-\d+$/.test(n.props.testID ?? ''));
 
-  it('7열 — 요일 줄과 12월 2026(화요일 시작) 빈 칸 2개·31일, 칸 폭은 1/7', async () => {
+  it('7열 — 요일 줄과 12월 2026(화요일 시작) 앞뒤 빈 칸 4개·31일, 칸 폭은 1/7', async () => {
     const tree = await renderView();
     const weekdays = byTestId(tree.root, 'cal-weekdays');
     expect(texts(weekdays)).toEqual(['일', '월', '화', '수', '목', '금', '토']);
@@ -188,13 +188,36 @@ describe('CalendarView', () => {
     expect(flat(weekdays).marginBottom).toBe(4);
 
     const blanks = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'cal-blank');
-    expect(blanks).toHaveLength(2);
+    expect(blanks).toHaveLength(4);
     const days = dayCells(tree.root);
     expect(days).toHaveLength(31);
     for (const cell of [...blanks, ...days]) {
-      expect(parseFloat(flat(cell).width)).toBeCloseTo(100 / 7, 4);
+      expect(flat(cell).flex).toBe(1);
     }
   });
+
+  it.each([[2026, 11, 5, 5], [2026, 7, 1, 6], [2026, 9, 31, 5]])(
+    '%i년 month=%i의 토요일 %i일은 7번째 칸에 놓이고 선택된다', async (year, month, day, count) => {
+      const onSelectDay = jest.fn();
+      const date = new Date(year, month, day, 12);
+      const tree = await renderView({
+        year, month, onSelectDay, events: [],
+        tasks: [task({ deadline: [year, month + 1, day, 12, 0] })],
+      });
+      const weeks = tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'cal-week');
+      expect(weeks).toHaveLength(count);
+      for (const week of weeks) {
+        expect(flat(week).flexDirection).toBe('row');
+        expect(flat(week).flexWrap).not.toBe('wrap');
+        expect(week.children).toHaveLength(7);
+      }
+      expect(date.getDay()).toBe(6);
+      const row = weeks[Math.floor((new Date(year, month, 1).getDay() + day - 1) / 7)];
+      expect(row.children[6].props.testID).toBe(`cal-day-${day}`);
+      act(() => pressableById(row, `cal-day-${day}`).props.onPress());
+      expect(onSelectDay).toHaveBeenCalledWith(day);
+    },
+  );
 
   it('날짜 칸 높이 48, 가운데 32×32 상자에 숫자 chrome 12', async () => {
     const tree = await renderView();
@@ -733,6 +756,8 @@ describe('CalendarSheet', () => {
   it.each([
     [360, 48],
     [320, 44],
+    [384, 53],
+    [412, 57],
   ])('시트 폭 %idp에서 날짜 칸 폭 ≥ %idp(판정 최소: 360은 44, 320은 40)', async (width, min) => {
     mockWindowWidth = width;
     const { tree } = await renderSheet();
@@ -742,7 +767,8 @@ describe('CalendarSheet', () => {
     const bleed = -(flat(grid).marginHorizontal ?? 0);
     const gridWidth = width - paddingLeft - paddingRight + bleed * 2;
     const cell = byTestId(tree.root, 'cal-day-15');
-    const cellWidth = (gridWidth * parseFloat(flat(cell).width)) / 100;
+    expect(flat(cell).flex).toBe(1);
+    const cellWidth = gridWidth / 7;
     expect(cellWidth).toBeGreaterThanOrEqual(min);
     // 칸 위 조상이 터치 영역을 자르지 않는다
     for (let node = cell.parent; node; node = node.parent) {

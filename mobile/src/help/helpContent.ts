@@ -1,6 +1,6 @@
 import type { PixelIconName } from '../components/common/PixelIcon';
 
-export type HelpTopicId = 'ai' | 'dashboard' | 'brain-dump' | 'ideas' | 'routine' | 'pomodoro';
+export type HelpTopicId = 'ai' | 'dashboard' | 'brain-dump' | 'ideas' | 'routine' | 'pomodoro' | 'achievements';
 
 export type HelpTopic = {
   id: HelpTopicId;
@@ -70,7 +70,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: '떠오른 생각을 계층 구조로 정리하고 필요하면 태스크로 전환해요.',
     body: [
       '떠오른 생각을 상위·하위 계층 구조로 모아 정리할 수 있어요.',
-      '실행할 아이디어는 보기 화면에서 바로 태스크로 전환할 수 있어요.',
+      '새 하위 아이디어는 상위의 카테고리를 따라가요. 태스크로 전환한 뒤에도 할 일 상세에서 상위 아이디어 제목을 볼 수 있어요.',
     ],
   },
   {
@@ -91,6 +91,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     body: [
       '정해 둔 시간만큼 집중한 뒤 휴식하는 타이머예요. 세트를 마치면 코인을 받을 수 있어요.',
       '집중할 태스크를 선택해 두면 홈의 지금 할 일과 하단 바에서도 진행 상황을 확인할 수 있어요.',
+    ],
+  },
+  {
+    id: 'achievements',
+    icon: 'sparkle',
+    title: '마이페이지와 업적',
+    summary: 'AI 메모리와 통계를 확인하고 업적으로 받은 꾸미기를 찾아보세요.',
+    body: [
+      '마이페이지 위쪽에서 AI 메모리를 수정하고 통계를 열 수 있어요. 업적을 누르면 진행도와 받은 보상이 보여요.',
+      '상점의 행성·스티커 목록 아래에서 업적으로 얻은 꾸미기를 확인하세요. 행성은 장착하거나 기본으로 되돌릴 수 있고, 스티커는 할 일과 아이디어에 붙일 수 있어요.',
     ],
   },
 ];

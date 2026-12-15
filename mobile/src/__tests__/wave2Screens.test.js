@@ -255,10 +255,15 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     expect(allTexts(tree)).toContain('하위 아이디어가 있으면 삭제할 수 없어요.');
 
     // 태스크로 전환 확인창 → 토스트(느낌표 없음)
-    await act(async () => button(tree, '태스크로 전환 1점').props.onPress());
+    expect(allTexts(tree)).toContain('AI 1점 사용');
+    let finish;
+    mockConvertIdea.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await act(async () => button(tree, '태스크로 전환').props.onPress());
     expect(Alert.alert).not.toHaveBeenCalled();
     await act(async () => dialogButton(tree, '전환').props.onPress());
     expect(mockConvertIdea).toHaveBeenCalledWith('i1');
+    expect(button(tree, '전환 중').props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    await act(async () => finish({}));
     expect(mockToast.show).toHaveBeenCalledWith('태스크로 전환했어요');
 
     // 스티커 시트 열기 및 적용
@@ -276,6 +281,36 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     expect(mockDeleteIdea).toHaveBeenCalledWith('i2');
     expect(mockRouterReplace).toHaveBeenCalledWith('/ideas');
     await act(async () => leafTree.unmount());
+  });
+
+  it('태스크 전환에 실패하면 진행 표시를 닫고 다시 전환할 수 있다', async () => {
+    mockParams = { ideaId: 'i1' };
+    mockIdeasData = [{ ideaId: 'i1', title: '다시 시도', category: 'WORK', updatedAt: '2026-12-01T00:00:00' }];
+    mockConvertIdea.mockRejectedValueOnce(new Error('offline'));
+    const tree = await render(<IdeaViewScreen />);
+    await act(async () => button(tree, '태스크로 전환').props.onPress());
+    await act(async () => dialogButton(tree, '전환').props.onPress());
+    expect(mockToast.error).toHaveBeenCalledTimes(1);
+    expect(button(tree, '태스크로 전환').props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+    await act(async () => button(tree, '태스크로 전환').props.onPress());
+    await act(async () => dialogButton(tree, '전환').props.onPress());
+    expect(mockConvertIdea).toHaveBeenCalledTimes(2);
+    expect(mockToast.show).toHaveBeenCalledWith('태스크로 전환했어요');
+    await act(async () => tree.unmount());
+  });
+
+  it('나중에 고른 상위의 분류를 물려받고 직접 선택한 분류는 유지한다', async () => {
+    mockParams = {};
+    mockIdeasData = [{ ideaId: 'p', title: '기획', category: 'WORK' }];
+    const tree = await render(<IdeaEditScreen />);
+    await act(async () => button(tree, '기획').props.onPress());
+    expect(button(tree, '업무').props.accessibilityState.selected).toBe(true);
+    await act(async () => button(tree, '없음 (최상위)').props.onPress());
+    expect(button(tree, '기타').props.accessibilityState.selected).toBe(true);
+    await act(async () => button(tree, '학업').props.onPress());
+    await act(async () => button(tree, '기획').props.onPress());
+    expect(button(tree, '학업').props.accessibilityState.selected).toBe(true);
+    await act(async () => tree.unmount());
   });
 
   it('수정 화면은 미지정 칩·중복 전환/삭제/스티커를 빼고 하위 생성 시 상위 카테고리를 물려받는다', async () => {

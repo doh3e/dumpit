@@ -69,7 +69,13 @@ jest.mock('@gorhom/bottom-sheet', () => {
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 8, left: 12 }) }));
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: mockQueryData, isLoading: false, isFetching: false }),
+  useQuery: ({ queryKey, enabled }) => ({
+    data: queryKey[1] === 'task-source'
+      ? (enabled && queryKey[2] === 'task-1' ? { parentTitle: '정리할 아이디어' } : null)
+      : mockQueryData,
+    isLoading: false,
+    isFetching: false,
+  }),
   useQueryClient: () => ({ cancelQueries: jest.fn(), getQueryData: jest.fn(), setQueryData: jest.fn(), invalidateQueries: jest.fn() }),
 }));
 jest.mock('../query/hooks', () => ({
@@ -534,6 +540,9 @@ describe('sheet의 제목·닫기·보조 조작', () => {
     const title = input(tree, '제목');
     expect(title.props.value).toBeUndefined();
     expect(title.props.defaultValue).toBe('수정할 태스크');
+    expect(tree.root.findAllByType(Text).some(n =>
+      [].concat(n.props.children).join('') === '상위 아이디어 · 정리할 아이디어',
+    )).toBe(true);
     expect(tree.root.findByProps({ testID: 'pixel-meter-bar' }).props.accessibilityRole).toBe('adjustable');
     const modal = tree.root.find((node) => node.props.testID === 'bottom-sheet-modal'
       && node.props.snapPoints?.[0] === '72%');

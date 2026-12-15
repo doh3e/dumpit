@@ -2,7 +2,7 @@ import { type BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Fragment, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../src/api/client';
 import { convertIdeaToTask, deleteIdea, fetchIdeas, setIdeaSticker } from '../src/api/ideas';
@@ -16,6 +16,7 @@ import { PixelIcon } from '../src/components/common/PixelIcon';
 import PixelMark from '../src/components/common/PixelMark';
 import { PixelSheet } from '../src/components/common/PixelSheet';
 import { useToast } from '../src/components/common/ToastProvider';
+import { AppBackground } from '../src/components/shell/AppBackground';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { StickerPicker } from '../src/components/task/StickerPicker';
 import { useContentFrame } from '../src/layout/useContentFrame';
@@ -23,6 +24,7 @@ import { invalidateAfterAi, useAiUsage } from '../src/query/hooks';
 import { keys } from '../src/query/keys';
 import { AI_COSTS, getCategory } from '../src/tasks/constants';
 import { parseDate } from '../src/tasks/dates';
+import { SpriteImage } from '../src/components/shop/SpriteImage';
 import { STICKER_SPRITES } from '../src/tasks/stickers';
 import { useTheme } from '../src/theme/useTheme';
 
@@ -47,6 +49,8 @@ export default function IdeaViewScreen() {
   const aiUsage = useAiUsage();
   const remaining = aiUsage.data?.remaining ?? Infinity;
   const [busy, setBusy] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const confirmingConversion = useRef(false);
   const stickerSheet = useRef<BottomSheetModal>(null);
 
   const idea = useMemo(
@@ -65,6 +69,7 @@ export default function IdeaViewScreen() {
   if (!idea) {
     return (
       <View style={styles.screen}>
+        <AppBackground />
         <ScreenHeader title="아이디어" />
         <View style={styles.centered}>
           {ideas.isLoading || ideas.isFetching ? (
@@ -95,24 +100,28 @@ export default function IdeaViewScreen() {
   const hasChildren = children.length > 0;
 
   const confirmConvert = async () => {
-    if (idea.convertedTaskId || busy || remaining < AI_COSTS.IDEA_CONVERT) return;
+    if (idea.convertedTaskId || busy || confirmingConversion.current || remaining < AI_COSTS.IDEA_CONVERT) return;
+    confirmingConversion.current = true;
     const ok = await confirm({
       title: '태스크로 전환',
       body: `AI ${AI_COSTS.IDEA_CONVERT}점을 사용해 태스크로 전환해요.\n아이디어는 남아 있어요.`,
       cancelLabel: '취소',
       confirmLabel: '전환',
     });
+    confirmingConversion.current = false;
     if (!ok) return;
+    setConverting(true);
     setBusy(true);
     try {
       await convertIdeaToTask(idea.ideaId);
       invalidateAfterAi(qc);
-      qc.invalidateQueries({ queryKey: keys.ideas });
+      await qc.invalidateQueries({ queryKey: keys.ideas });
       qc.invalidateQueries({ queryKey: keys.planning });
       toast.show('태스크로 전환했어요');
     } catch (e) {
       toast.error(getApiErrorMessage(e, '전환에 실패했어요.'));
     } finally {
+      setConverting(false);
       setBusy(false);
     }
   };
@@ -156,6 +165,7 @@ export default function IdeaViewScreen() {
 
   return (
     <View style={styles.screen}>
+      <AppBackground />
       <ScreenHeader
         title="아이디어"
         right={
@@ -204,7 +214,7 @@ export default function IdeaViewScreen() {
             <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
               {idea.title}
             </Text>
-            {sticker ? <Image source={sticker.img} style={styles.sticker} resizeMode="contain" /> : null}
+            {sticker ? <SpriteImage sprite={sticker} size={32} /> : null}
           </View>
 
           {parent ? (
@@ -312,21 +322,28 @@ export default function IdeaViewScreen() {
                 </Text>
               </View>
             ) : (
-              <Pressable
-                onPress={convertDisabled ? undefined : () => { void confirmConvert(); }}
-                disabled={convertDisabled}
-                accessibilityRole="button"
-                accessibilityLabel={`태스크로 전환 ${AI_COSTS.IDEA_CONVERT}점`}
-                accessibilityState={{ disabled: convertDisabled }}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  { backgroundColor: pressed && !convertDisabled ? colors.chip : 'transparent', opacity: convertDisabled ? 0.45 : 1 },
-                ]}
-              >
-                <Text style={[styles.actionLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                  태스크로 전환 {AI_COSTS.IDEA_CONVERT}점
+              <View>
+                <Pressable
+                  onPress={convertDisabled ? undefined : () => { void confirmConvert(); }}
+                  disabled={convertDisabled}
+                  accessibilityRole="button"
+                  accessibilityLabel={converting ? '전환 중' : '태스크로 전환'}
+                  accessibilityHint={`AI ${AI_COSTS.IDEA_CONVERT}점 사용`}
+                  accessibilityState={{ disabled: convertDisabled, busy: converting }}
+                  style={({ pressed }) => [
+                    styles.actionBtn, styles.convertBtn,
+                    { backgroundColor: pressed ? colors.chip : 'transparent', opacity: convertDisabled && !converting ? 0.45 : 1 },
+                  ]}
+                >
+                  {converting && <ActivityIndicator size="small" color={colors.accentText} />}
+                  <Text style={[styles.actionLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
+                    {converting ? '전환 중' : '태스크로 전환'}
+                  </Text>
+                </Pressable>
+                <Text style={[styles.cost, { color: colors.sub, fontFamily: fonts.chrome }]}>
+                  AI {AI_COSTS.IDEA_CONVERT}점 사용
                 </Text>
-              </Pressable>
+              </View>
             )}
 
             <Pressable
@@ -407,7 +424,6 @@ const styles = StyleSheet.create({
   tagText: { fontSize: 12, lineHeight: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   title: { fontSize: 18, lineHeight: 26, flex: 1, flexShrink: 1 },
-  sticker: { width: 32, height: 32 },
   parentLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -447,7 +463,7 @@ const styles = StyleSheet.create({
   actionBlock: { gap: 6 },
   actionRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
@@ -465,6 +481,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 0,
   },
+  convertBtn: { flexDirection: 'row', gap: 6 },
+  cost: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
   actionLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   deleteHint: { fontSize: 12, lineHeight: 18 },
 });
