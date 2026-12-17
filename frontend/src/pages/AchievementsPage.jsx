@@ -107,7 +107,9 @@ export default function AchievementsPage() {
         <span aria-current="page" className="font-galmuri text-sm font-bold text-dark">업적</span>
       </nav>
       <section aria-label="업적" className="min-w-0">
-        <div className="flex items-baseline gap-2 min-h-[40px] mb-1">
+        <div
+          className="flex items-baseline gap-2 min-h-[40px] mb-1" /* spacing-ok: 제목 띠 높이를 주 버튼 40에 맞춘다 */
+        >
           <h1 className="font-galmuri text-lg font-bold text-dark">업적</h1>
           {achievements && (
             <span className="font-dungeon text-[0.9375rem] text-sub">
@@ -148,7 +150,7 @@ export default function AchievementsPage() {
                     return (
                       <li
                         key={item.code}
-                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-4 gap-y-2 min-h-[52px] py-2 ${
+                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-4 gap-y-2 min-h-14 sm:min-h-12 py-2 ${
                           idx > 0 ? 'border-t-2 border-dotted border-[color:var(--px-dot)]' : ''
                         }`}
                       >
@@ -202,7 +204,7 @@ export default function AchievementsPage() {
                     return (
                       <li
                         key={item.code}
-                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-4 gap-y-1 min-h-[52px] py-2 ${
+                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-4 gap-y-1 min-h-14 sm:min-h-12 py-2 ${
                           idx > 0 ? 'border-t-2 border-dotted border-[color:var(--px-dot)]' : ''
                         }`}
                       >

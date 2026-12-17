@@ -407,7 +407,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 굵은 글자 */}
-            <div className="flex items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex items-center justify-between gap-2 min-h-12 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <span className="text-sm font-bold text-dark">굵은 글자</span>
               <PixelSwitch
                 checked={boldText}
