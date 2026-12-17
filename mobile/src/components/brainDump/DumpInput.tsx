@@ -16,8 +16,18 @@ function formatCount(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export const INPUT_HINT = '할 일은 대시보드 목록에, 아이디어는 아이디어 화면에 들어가요. 무엇으로 만들지는 정리한 뒤 항목마다 바꿀 수 있어요.';
+export const INPUT_HINT = '할 일과 아이디어로 나뉘어 정리되며, 결과 화면에서 항목마다 바꿀 수 있어요.';
 export const OVER_NOTICE = `${formatCount(DUMP_TEXT_LIMIT)}자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.`;
+// 웹 DumpInput.jsx PLACEHOLDER와 같은 글이어야 한다.
+export const PLACEHOLDER = [
+  '떠오르는 대로 적어 보세요.',
+  '',
+  '예)',
+  '내일 오전까지 기획서 초안 보내기',
+  '금요일에 엄마 생신 선물 사기',
+  '주말에 대청소',
+  '여행 사진으로 블로그 연재를 해 보면 어떨까',
+].join('\n');
 
 type Props = {
   text: string;
@@ -29,7 +39,7 @@ type Props = {
 };
 
 /**
- * 쏟아내기 입력(시안 B1·B1-2). 입력 칸은 비제어다 — 값을 되먹이면 한글 조합이 깨지므로 처음 글만 defaultValue로 넣고
+ * 브레인덤프 입력(시안 dump-foot-h1). 입력 칸은 비제어다 — 값을 되먹이면 한글 조합이 깨지므로 처음 글만 defaultValue로 넣고
  * 바뀐 글은 onTextChange로 올려 보낸다. 넘친 글은 자르지 않는다(maxLength를 걸면 붙여 넣은 글이 조용히 잘린다).
  */
 export default function DumpInput({ text, onTextChange, onSubmit, canAfford, serverNotice = null }: Props) {
@@ -48,13 +58,6 @@ export default function DumpInput({ text, onTextChange, onSubmit, canAfford, ser
 
   return (
     <View>
-      <Text
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        style={[styles.label, { color: colors.fg, fontFamily: fonts.displayBold }]}
-      >
-        쏟아내기
-      </Text>
       <PixelFrame color={colors.line} style={[styles.box, { backgroundColor: colors.card }]}>
         <TextInput
           defaultValue={initialText}
@@ -62,54 +65,54 @@ export default function DumpInput({ text, onTextChange, onSubmit, canAfford, ser
           multiline
           autoFocus
           textAlignVertical="top"
-          accessibilityLabel="쏟아내기"
+          accessibilityLabel="브레인덤프"
+          placeholder={PLACEHOLDER}
+          placeholderTextColor={colors.sub}
           selectionColor={colors.accent}
           style={[styles.input, { color: colors.fg, fontFamily: fonts.body }]}
         />
       </PixelFrame>
-      <Text
-        accessibilityLabel={`${formatCount(length)}자, ${formatCount(DUMP_TEXT_LIMIT)}자까지`}
-        style={[styles.count, { color: over ? colors.warnText : colors.sub, fontFamily: fonts.chrome }]}
-      >
-        {`${formatCount(length)}/${formatCount(DUMP_TEXT_LIMIT)}`}
-      </Text>
-      {notice ? (
-        <Text style={[styles.hint, { color: colors.warnText, fontFamily: fonts.bodyBold }]}>{notice}</Text>
-      ) : (
-        <Text style={[styles.hint, { color: colors.sub, fontFamily: fonts.body }]}>{INPUT_HINT}</Text>
-      )}
-      <View style={styles.actions}>
-        <View
-          accessible
-          accessibilityLabel={`비용 ${AI_COSTS.BRAIN_DUMP}점`}
-          style={[styles.cost, { backgroundColor: colors.chip }]}
+      <View style={styles.hintRow}>
+        {notice ? (
+          <Text style={[styles.hint, { color: colors.warnText, fontFamily: fonts.bodyBold }]}>{notice}</Text>
+        ) : (
+          <Text style={[styles.hint, { color: colors.sub, fontFamily: fonts.body }]}>{INPUT_HINT}</Text>
+        )}
+        <Text
+          accessibilityLabel={`${formatCount(length)}자, ${formatCount(DUMP_TEXT_LIMIT)}자까지`}
+          style={[styles.count, { color: over ? colors.warnText : colors.sub, fontFamily: fonts.chrome }]}
         >
-          <PixelGlyph name="energy" size={24} />
-          <Text style={[styles.costText, { color: colors.fg, fontFamily: fonts.chrome }]}>{`${AI_COSTS.BRAIN_DUMP}점`}</Text>
-        </View>
-        <View style={styles.go}>
-          <PixelButton
-            label="정리하기"
-            onPress={onSubmit}
-            disabled={blocked}
-            block
-            icon={<PixelGlyph name="play" size={24} tone="mono" color={colors.onAccent} />}
-          />
-        </View>
+          {`${formatCount(length)}/${formatCount(DUMP_TEXT_LIMIT)}`}
+        </Text>
+      </View>
+      <View style={styles.action}>
+        <PixelButton
+          label="정리하기"
+          accessibilityLabel={`정리하기, AI ${AI_COSTS.BRAIN_DUMP}점 사용`}
+          onPress={onSubmit}
+          disabled={blocked}
+          block
+          size="lg"
+          icon={(
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.costMark}>
+              <PixelGlyph name="energy-sm" size={16} />
+              <Text style={[styles.costText, { color: colors.onAccent, fontFamily: fonts.chrome }]}>{`${AI_COSTS.BRAIN_DUMP}점`}</Text>
+            </View>
+          )}
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 15, lineHeight: 22, marginBottom: 8 },
   // 계단 테두리가 바깥 2dp로 그려지므로 여백 2로 칸 안에 둔다(시안 .box margin 2)
-  box: { height: 420, margin: 2, paddingVertical: 12, paddingHorizontal: 14 },
+  box: { height: 420, margin: 2, padding: 16 },
   input: { flex: 1, padding: 0, fontSize: 14, lineHeight: 24.5 },
-  count: { marginTop: 8, fontSize: 13, lineHeight: 20, textAlign: 'right' },
-  hint: { marginTop: 6, fontSize: 12.5, lineHeight: 19 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
-  cost: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 32, paddingLeft: 5, paddingRight: 9 },
-  costText: { fontSize: 14, lineHeight: 20 },
-  go: { flex: 1, marginHorizontal: 2 },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 },
+  hint: { flex: 1, fontSize: 12.5, lineHeight: 19 },
+  count: { fontSize: 13, lineHeight: 20 },
+  action: { marginTop: 16, marginHorizontal: 2 },
+  costMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  costText: { fontSize: 12, lineHeight: 16 },
 });

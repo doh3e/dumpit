@@ -679,7 +679,7 @@ describe('편집', () => {
       expect(disabled(button(row, label))).toBe(true);
       expect(button(row, label).props.onPress).toBeUndefined();
     }
-    expect(disabled(button(tree.root, '새로 쏟아내기'))).toBe(true);
+    expect(disabled(button(tree.root, '새로 쓰기'))).toBe(true);
     expect(disabled(button(tree.root, '만들기 (10)'))).toBe(true);
   });
 
@@ -779,12 +779,12 @@ describe('만들기와 완료', () => {
     await press(button(tree.root, '만들기 (10)'));
 
     const done = one(tree.root, 'dump-done');
-    expect(texts(done)).toEqual(['할 일 5 · 아이디어 6 만들었어요', '할 일 보기', '아이디어 보기', '새로 쏟아내기']);
+    expect(texts(done)).toEqual(['할 일 5 · 아이디어 6 만들었어요', '할 일 보기', '아이디어 보기', '새로 쓰기']);
     expect(flat(done)).toEqual(expect.objectContaining({ marginTop: 44, gap: 16 }));
     expect(mockAnnounce).toHaveBeenCalledWith('정리했어요. 할 일 5 · 아이디어 6 만들었어요');
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: keys.planning });
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: keys.ideas });
-    // 머리줄의 새로 쏟아내기는 결과 단계에만 있다(시안 B5)
+    // 머리줄의 새로 쓰기는 결과 단계에만 있다(시안 B5)
     expect(texts(one(tree.root, 'dump-header'))).toEqual(['←', '브레인덤프']);
 
     // 쌓인 브레인덤프 화면을 걷어내고 아래 탭 화면으로 돌아간다(POP_TO) — 뒤로가 완료 화면으로 오지 않는다.
@@ -795,13 +795,13 @@ describe('만들기와 완료', () => {
     expect(mockDismissTo).toHaveBeenLastCalledWith('/(tabs)/ideas');
     expect(mockNavigate).not.toHaveBeenCalled();
 
-    // 완료 화면의 새로 쏟아내기는 묻지 않고 입력으로 간다
+    // 완료 화면의 새로 쓰기는 묻지 않고 입력으로 간다
     mockConfirm.mockClear();
     const alert = jest.spyOn(Alert, 'alert');
-    await press(button(done, '새로 쏟아내기'));
+    await press(button(done, '새로 쓰기'));
     expect(alert).not.toHaveBeenCalled();
     expect(mockConfirm).not.toHaveBeenCalled();
-    expect(tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '쏟아내기')).toHaveLength(1);
+    expect(tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '브레인덤프')).toHaveLength(1);
   });
 
   it('이미_확정한_정리면_완료로', async () => {
@@ -811,21 +811,21 @@ describe('만들기와 완료', () => {
     expect(texts(one(tree.root, 'dump-done'))).toContain('할 일 5 · 아이디어 6 만들었어요');
   });
 
-  it('결과의_새로_쏟아내기는_확인_창', async () => {
+  it('결과의_새로_쓰기는_확인_창', async () => {
     const tree = await renderResult();
     let resolveConfirm;
     mockConfirm.mockReset().mockImplementationOnce(() => new Promise((resolve) => { resolveConfirm = resolve; }));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const header = one(tree.root, 'dump-header');
-    expect(texts(header)).toEqual(['←', '브레인덤프', '새로 쏟아내기']);
-    await press(button(header, '새로 쏟아내기'));
+    expect(texts(header)).toEqual(['←', '브레인덤프', '새로 쓰기']);
+    await press(button(header, '새로 쓰기'));
     expect(alert).not.toHaveBeenCalled();
     expect(mockConfirm).toHaveBeenCalledTimes(1);
     expect(mockConfirm).toHaveBeenCalledWith({
-      title: '새로 쏟아내기',
+      title: '새로 쓰기',
       body: '정리한 항목은 저장되지 않아요.',
       cancelLabel: '닫기',
-      confirmLabel: '새로 쏟아내기',
+      confirmLabel: '새로 쓰기',
       danger: true,
     });
     expect(has(tree.root, 'dump-make-bar')).toBe(true);
@@ -834,7 +834,7 @@ describe('만들기와 완료', () => {
     await flush();
     expect(has(tree.root, 'dump-make-bar')).toBe(false);
     expect(await readResultDraft(ACCOUNT)).toBeNull();
-    const box = tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '쏟아내기');
+    const box = tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '브레인덤프');
     expect(box).toHaveLength(1);
     expect(box[0].props.defaultValue).toBe('');
   });
@@ -849,7 +849,7 @@ describe('접근성', () => {
     expect(touchExtent(groupBody(tree.root, 'i3')).height).toBeGreaterThanOrEqual(MIN_TOUCH);
     expect(touchExtent(button(tree.root, `${titleOf('i3')} 묶음`))).toEqual({ width: MIN_TOUCH, height: MIN_TOUCH });
     expect(touchExtent(button(tree.root, '만들기 (10)')).height).toBeGreaterThanOrEqual(MIN_TOUCH);
-    expect(touchExtent(button(tree.root, '새로 쏟아내기')).height).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(touchExtent(button(tree.root, '새로 쓰기')).height).toBeGreaterThanOrEqual(MIN_TOUCH);
     // 판 머리는 높이 40 + 세로 hitSlop. 판은 스크롤 맨 위에 붙어 있어 위로는 판 위 여백(padTop)까지만 넓힌다
     const head = one(tree.root, 'dump-panel-head');
     const headPress = pressables(tree.root, (n) => n.props.testID === 'dump-panel-head')[0];

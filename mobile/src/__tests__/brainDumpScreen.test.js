@@ -76,6 +76,7 @@ const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { DUMP_SCREEN, SHELL } = require('../layout/homeMetrics');
 const { default: SegmentBar } = require('../components/common/SegmentBar');
+const { default: PixelButton } = require('../components/common/PixelButton');
 const { default: PixelGlyph } = require('../components/common/PixelGlyph');
 const { default: FloatingPlanet, PLANET_STAGE, planetStage } = require('../components/brainDump/FloatingPlanet');
 const { default: DumpProcess, NO_USAGE_NOTICE, PROCESS, STOPPED_MESSAGE } = require('../components/brainDump/DumpProcess');
@@ -156,14 +157,18 @@ const textOf = (node) => [].concat(node.props.children)
   .join('');
 const texts = (root) => root.findAllByType(Text).filter((n) => !(n.parent && n.parent.type === Text)).map(textOf);
 const textNode = (root, value) => root.findAllByType(Text).find((n) => textOf(n) === value);
-const inputs = (tree) => tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '쏟아내기');
+const inputs = (tree) => tree.root.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '브레인덤프');
 const byTestId = (root, id) => root.findAll((n) => typeof n.type === 'string' && n.props.testID === id);
 // Pressable은 memo라 타입으로 못 찾는다 — 같은 role·onPress를 가진 조상-자손 중 가장 바깥만 고른다
 function pressables(root, match) {
   const hit = (n) => typeof n.type !== 'string' && 'onPress' in n.props && match(n);
   return root.findAll((n) => hit(n) && !(n.parent && hit(n.parent)));
 }
-const button = (tree, label) => pressables(tree.root, (n) => n.props.accessibilityLabel === label)[0];
+// PixelButton이 accessibilityLabel을 prop으로 받으면 컴포넌트와 그 안의 Pressable이 둘 다 맞으므로 가장 안쪽을 쓴다.
+const button = (tree, label) => pressables(tree.root, (n) => n.props.accessibilityLabel === label).flatMap((n) => {
+  const inner = n.findAll((m) => typeof m.type !== 'string' && 'onPress' in m.props && m.props.accessibilityRole === 'button' && m.props.accessibilityLabel === label);
+  return inner.length ? inner.slice(-1) : [n];
+})[0];
 const logLines = (tree) => byTestId(tree.root, 'dump-log-line').map((n) => n.props.accessibilityLabel);
 
 async function type(tree, value) {
@@ -244,20 +249,60 @@ describe('머리줄', () => {
 });
 
 describe('입력', () => {
+  it("'쏟아내기' 글자·접근성 이름이 없고 이름은 브레인덤프다", async () => {
+    const { tree } = await renderScreen();
+    expect(texts(tree.root).some((value) => value.includes('쏟아내기'))).toBe(false);
+    const names = tree.root.findAll((n) => typeof n.props.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel);
+    expect(names.some((name) => name.includes('쏟아내기'))).toBe(false);
+    expect(inputs(tree)).toHaveLength(1);
+    expect(texts(tree.root)).not.toContain('브레인덤프\n브레인덤프');
+    expect(texts(tree.root).filter((value) => value === '브레인덤프')).toHaveLength(1);
+  });
+
+  it('placeholder 예시 네 줄', async () => {
+    const { tree } = await renderScreen();
+    expect(inputs(tree)[0].props.placeholder).toBe([
+      '떠오르는 대로 적어 보세요.',
+      '',
+      '예)',
+      '내일 오전까지 기획서 초안 보내기',
+      '금요일에 엄마 생신 선물 사기',
+      '주말에 대청소',
+      '여행 사진으로 블로그 연재를 해 보면 어떨까',
+    ].join('\n'));
+  });
+
+  it('글자 수는 안내 줄 오른쪽 끝에 있다', async () => {
+    const { tree } = await renderScreen();
+    const count = textNode(tree.root, '0/1,500');
+    const hint = textNode(tree.root, INPUT_HINT);
+    expect(count.parent.parent).toBe(hint.parent.parent);
+    expect(flat(hint.parent.parent).flexDirection).toBe('row');
+    expect(flat(hint).flex).toBe(1);
+  });
+
+  it('정리하기는 size lg block이고 이름에 5점이 있다', async () => {
+    const { tree } = await renderScreen();
+    const go = tree.root.findByType(PixelButton);
+    expect(go.props.size).toBe('lg');
+    expect(go.props.block).toBe(true);
+    expect(go.props.label).toBe('정리하기');
+    const mark = go.findAll((n) => n.type === Text && textOf(n) === '5점')[0];
+    expect(flat(mark).fontSize).toBe(12);
+  });
+
   it('입력에_maxLength가_없고_1501자면_버튼_막힘과_한도문구', async () => {
     const { tree } = await renderScreen();
     const box = inputs(tree)[0];
     expect(box.props.maxLength).toBeUndefined();
     expect(box.props.multiline).toBe(true);
-    expect(texts(tree.root)).toEqual(expect.arrayContaining(['쏟아내기', INPUT_HINT, '0/1,500', '5점']));
-    expect(disabled(button(tree, '정리하기'))).toBe(true);
-    // 시안: 번개 아이콘 비용 칩 + "정리하기 ▶"
-    expect(button(tree, '정리하기').findAllByType(PixelGlyph).map((n) => n.props.name)).toEqual(['play']);
-    const cost = tree.root.findAll((n) => n.props.accessibilityLabel === '비용 5점' && typeof n.type === 'string')[0];
-    expect(cost.findAllByType(PixelGlyph).map((n) => n.props.name)).toEqual(['energy']);
+    expect(texts(tree.root)).toEqual(expect.arrayContaining([INPUT_HINT, '0/1,500', '5점']));
+    expect(disabled(button(tree, '정리하기, AI 5점 사용'))).toBe(true);
+    const glyphs = button(tree, '정리하기, AI 5점 사용').findAllByType(PixelGlyph);
+    expect(glyphs.map((n) => [n.props.name, n.props.size])).toEqual([['energy-sm', 16]]);
 
     await type(tree, 'a'.repeat(DUMP_TEXT_LIMIT + 1));
-    const go = button(tree, '정리하기');
+    const go = button(tree, '정리하기, AI 5점 사용');
     expect(disabled(go)).toBe(true);
     expect(go.props.onPress).toBeUndefined();
     expect(texts(tree.root)).toEqual(expect.arrayContaining([OVER_NOTICE, '1,501/1,500']));
@@ -268,7 +313,7 @@ describe('입력', () => {
 
     // 앞뒤 공백은 세지 않는다(서버도 JS trim으로 자른 뒤 1,500을 잰다)
     await type(tree, `  ${'a'.repeat(DUMP_TEXT_LIMIT)}\n `);
-    expect(disabled(button(tree, '정리하기'))).toBe(false);
+    expect(disabled(button(tree, '정리하기, AI 5점 사용'))).toBe(false);
     expect(texts(tree.root)).toEqual(expect.arrayContaining([INPUT_HINT, '1,500/1,500']));
   });
 
@@ -302,11 +347,11 @@ describe('입력', () => {
     await writeDraft(ACCOUNT, TEXT);
     await writePendingDump(ACCOUNT, { requestId: 'r-kept', textHash: textHash(TEXT) });
     const { tree } = await renderScreen();
-    expect(disabled(button(tree, '정리하기'))).toBe(false);
+    expect(disabled(button(tree, '정리하기, AI 5점 사용'))).toBe(false);
     expect(texts(tree.root)).not.toContain(NO_USAGE_NOTICE);
 
     await type(tree, `${TEXT} 더`);
-    expect(disabled(button(tree, '정리하기'))).toBe(true);
+    expect(disabled(button(tree, '정리하기, AI 5점 사용'))).toBe(true);
     expect(texts(tree.root)).toContain(NO_USAGE_NOTICE);
   });
 
@@ -315,7 +360,7 @@ describe('입력', () => {
     respond('create', fail(429, { code: 'AI_USAGE_LIMIT_EXCEEDED', error: message }));
     const { tree } = await renderScreen();
     await type(tree, TEXT);
-    await press(tree, '정리하기');
+    await press(tree, '정리하기, AI 5점 사용');
 
     expect(inputs(tree)).toHaveLength(1);
     expect(inputs(tree)[0].props.defaultValue).toBe(TEXT);
@@ -342,7 +387,7 @@ describe('정리하기', () => {
     const typed = `${' '.repeat(3000)}${TEXT}\n`;
     await type(tree, typed);
     expect(await readDraft(ACCOUNT)).toBeNull();
-    await press(tree, '정리하기');
+    await press(tree, '정리하기, AI 5점 사용');
 
     expect(createCalls()).toHaveLength(1);
     const [, body, config] = createCalls()[0];
@@ -356,7 +401,7 @@ describe('정리하기', () => {
   it('두_번_눌러도_요청은_한_번', async () => {
     const { tree } = await renderScreen();
     await type(tree, TEXT);
-    const go = button(tree, '정리하기');
+    const go = button(tree, '정리하기, AI 5점 사용');
     await act(async () => {
       go.props.onPress();
       go.props.onPress();
@@ -370,7 +415,7 @@ describe('정리하기', () => {
     respond('create', () => new Promise((resolve) => created.push(resolve)));
     const { tree } = await renderScreen();
     await type(tree, TEXT);
-    await press(tree, '정리하기');
+    await press(tree, '정리하기, AI 5점 사용');
 
     expect(inputs(tree)).toHaveLength(0);
     expect(tree.root.findByType(FloatingPlanet).props).toEqual(expect.objectContaining({ state: 'run', reduceMotion: false }));
@@ -399,7 +444,7 @@ describe('정리하기', () => {
     AccessibilityInfo.isReduceMotionEnabled.mockResolvedValue(true);
     const { tree } = await renderScreen();
     await type(tree, TEXT);
-    await press(tree, '정리하기');
+    await press(tree, '정리하기, AI 5점 사용');
 
     expect(tree.root.findByType(FloatingPlanet).props).toEqual(expect.objectContaining({ state: 'run', reduceMotion: true }));
     expect(tree.root.findByType(SegmentBar).props.blinkHead).toBe(false);
@@ -409,14 +454,14 @@ describe('정리하기', () => {
   it('처리_중_화면을_떠나도_다시_열어_같은_글을_보내면_같은_requestId', async () => {
     const first = await renderScreen();
     await type(first.tree, TEXT);
-    await press(first.tree, '정리하기');
+    await press(first.tree, '정리하기, AI 5점 사용');
     const [, { requestId }] = createCalls()[0];
     expect(mockBackHandler()).toBe(true);
     await unmount(first.tree);
 
     const again = await renderScreen();
     expect(inputs(again.tree)[0].props.defaultValue).toBe(TEXT);
-    await press(again.tree, '정리하기');
+    await press(again.tree, '정리하기, AI 5점 사용');
     expect(createCalls()).toHaveLength(2);
     expect(createCalls()[1][1].requestId).toBe(requestId);
   });
@@ -430,7 +475,7 @@ describe('오류·환불', () => {
     }));
     const { tree } = await renderScreen();
     await type(tree, TEXT);
-    await press(tree, '정리하기');
+    await press(tree, '정리하기, AI 5점 사용');
     return tree;
   }
 
@@ -559,12 +604,23 @@ describe('첫 화면', () => {
     // 위 계산이 그린 화면과 같은 값을 쓰는지 — 머리줄 높이, 본문 위 여백, 본문 첫 요소가 처리 블록
     const { tree } = await renderScreen();
     await type(tree, TEXT);
-    await press(tree, '정리하기');
+    await press(tree, '정리하기, AI 5점 사용');
     expect(flat(byTestId(tree.root, 'dump-header')[0]).height).toBe(SHELL.stackHeader);
     const body = tree.root.findAllByType(ScrollView).find((s) => s.props.testID === 'dump-body');
     expect(StyleSheet.flatten(body.props.contentContainerStyle).paddingTop).toBe(DUMP_SCREEN.bodyTop);
     expect(body.findAllByType(DumpProcess)).toHaveLength(1);
     const block = byTestId(body, 'dump-process')[0];
     expect(flat(block).marginTop).toBe(PROCESS.top);
+  });
+});
+
+describe('이름', () => {
+  it('app·src 문자열에 쏟아내기가 없다(서버 문구를 따른 나눠서 쏟아내 주세요는 제외)', () => {
+    const { execSync } = require('child_process');
+    const root = `${__dirname}/../..`;
+    // 일치가 없으면 git grep이 1로 끝나므로 || true로 받는다.
+    const hits = execSync('git grep -n "쏟아내기" -- app src || true', { cwd: root }).toString().split('\n')
+      .filter((line) => line && !line.includes('__tests__'));
+    expect(hits).toEqual([]);
   });
 });

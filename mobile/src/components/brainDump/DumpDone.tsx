@@ -38,7 +38,7 @@ export default function DumpDone({ done, onTasks, onIdeas, onReset }: Props) {
         <PixelButton label="할 일 보기" onPress={onTasks} block />
         <PixelButton label="아이디어 보기" onPress={onIdeas} block secondary />
       </View>
-      <TextLink label="새로 쏟아내기" onPress={onReset} style={styles.again} />
+      <TextLink label="새로 쓰기" onPress={onReset} style={styles.again} />
     </View>
   );
 }

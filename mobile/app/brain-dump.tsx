@@ -297,10 +297,10 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
 
   const askStartOver = useCallback(() => {
     void confirmDialog({
-      title: '새로 쏟아내기',
+      title: '새로 쓰기',
       body: '정리한 항목은 저장되지 않아요.',
       cancelLabel: '닫기',
-      confirmLabel: '새로 쏟아내기',
+      confirmLabel: '새로 쓰기',
       danger: true,
     }).then((ok) => {
       if (ok) startOver();
@@ -360,7 +360,7 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
           브레인덤프
         </Text>
         {RESULT_PHASES.has(phase) ? (
-          <TextLink label="새로 쏟아내기" onPress={askStartOver} disabled={phase === 'confirming'} style={styles.headerLink} />
+          <TextLink label="새로 쓰기" onPress={askStartOver} disabled={phase === 'confirming'} style={styles.headerLink} />
         ) : null}
       </View>
 
