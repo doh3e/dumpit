@@ -112,21 +112,19 @@ function MySkeleton() {
           </View>
         </View>
       </PixelFrame>
+      <View style={[styles.skeletonMemory, { backgroundColor: colors.chip }]} />
       <View style={styles.tileRow}>
         {[0, 1, 2].map((i) => (
           <View key={i} style={[styles.tileCell, styles.skeletonTile, { backgroundColor: colors.chip }]} />
         ))}
       </View>
-      <View style={styles.skeletonRows}>
-        {[0, 1, 2, 3].map((i) => (
-          <Fragment key={i}>
-            {i > 0 ? <PixelDots /> : null}
-            <View style={styles.skeletonRow}>
-              <View style={[styles.skeletonIcon, { backgroundColor: colors.line }]} />
-              <View style={[styles.skeletonLine, { flex: 1, height: 14, backgroundColor: colors.line }]} />
-              <View style={[styles.skeletonIcon, { backgroundColor: colors.chip }]} />
-            </View>
-          </Fragment>
+      <View>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={styles.skeletonRow}>
+            <View style={[styles.skeletonIcon, { backgroundColor: colors.line }]} />
+            <View style={[styles.skeletonLine, { flex: 1, height: 14, backgroundColor: colors.line }]} />
+            <View style={[styles.skeletonIcon, { backgroundColor: colors.chip }]} />
+          </View>
         ))}
       </View>
     </View>
@@ -286,7 +284,7 @@ export default function MyScreen() {
             </View>
           ) : (
             <>
-                            <PixelFrame
+              <PixelFrame
                 testID="my-profile-card"
                 color={colors.pxLine}
                 style={[styles.profileCard, { backgroundColor: colors.card }]}
@@ -358,45 +356,47 @@ export default function MyScreen() {
 
               <AiMemoryCard onEditFocus={(y) => scrollRef.current?.scrollTo({ y, animated: false })} />
 
-              <View testID="my-tiles" style={styles.tileRow}>
-                <PixelTile
-                  testID="my-stats-entry"
-                  style={styles.tileCell}
-                  icon={<PixelGlyph name="calendar" size={24} />}
-                  name="통계"
-                  value="기록 보기"
-                  onPress={() => router.push('/stats' as Href)}
-                />
-                <PixelTile
-                  testID="my-achievements-entry"
-                  style={styles.tileCell}
-                  icon={<PixelGlyph name="sparkle" size={24} />}
-                  name="업적"
-                  value={achData ? `${achData.achievedCount} / ${achData.totalCount}` : '—'}
-                  onPress={() => router.push('/achievements' as Href)}
-                />
-                <PixelTile
-                  testID="my-shop-entry"
-                  style={styles.tileCell}
-                  icon={<PixelGlyph name="coin" size={24} />}
-                  name="상점"
-                  value={`${p?.coinBalance ?? me?.coins ?? 0} 코인`}
-                  onPress={() => router.push('/shop' as Href)}
-                />
-              </View>
-              {achievements.isError && !achData ? (
-                <View accessibilityRole="alert" style={styles.inlineErrorRow}>
-                  <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
-                    업적을 불러오지 못했어요.
-                  </Text>
-                  <TextLink
-                    label="다시 시도"
-                    accessibilityLabel="업적 다시 시도"
-                    onPress={() => { void achievements.refetch(); }}
-                    style={styles.linkEnd}
+              <View style={styles.tileGroup}>
+                <View testID="my-tiles" style={styles.tileRow}>
+                  <PixelTile
+                    testID="my-stats-entry"
+                    style={styles.tileCell}
+                    icon={<PixelGlyph name="calendar" size={24} />}
+                    name="통계"
+                    value="기록 보기"
+                    onPress={() => router.push('/stats' as Href)}
+                  />
+                  <PixelTile
+                    testID="my-achievements-entry"
+                    style={styles.tileCell}
+                    icon={<PixelGlyph name="sparkle" size={24} />}
+                    name="업적"
+                    value={achData ? `${achData.achievedCount} / ${achData.totalCount}` : '—'}
+                    onPress={() => router.push('/achievements' as Href)}
+                  />
+                  <PixelTile
+                    testID="my-shop-entry"
+                    style={styles.tileCell}
+                    icon={<PixelGlyph name="coin" size={24} />}
+                    name="상점"
+                    value={`${p?.coinBalance ?? me?.coins ?? 0} 코인`}
+                    onPress={() => router.push('/shop' as Href)}
                   />
                 </View>
-              ) : null}
+                {achievements.isError && !achData ? (
+                  <View accessibilityRole="alert" style={styles.inlineErrorRow}>
+                    <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
+                      업적을 불러오지 못했어요.
+                    </Text>
+                    <TextLink
+                      label="다시 시도"
+                      accessibilityLabel="업적 다시 시도"
+                      onPress={() => { void achievements.refetch(); }}
+                      style={styles.linkEnd}
+                    />
+                  </View>
+                ) : null}
+              </View>
 
               {/* 기한 지난 할 일 */}
               <View style={styles.section}>
@@ -485,7 +485,7 @@ export default function MyScreen() {
               </View>
 
               <View style={styles.legalRow}>
-                <TextLink role="link" label="서비스 이용약관" onPress={() => { void Linking.openURL(TERMS_URL); }} />
+                <TextLink role="link" label="서비스 이용약관" style={styles.linkStart} onPress={() => { void Linking.openURL(TERMS_URL); }} />
                 <TextLink role="link" label="개인정보처리방침" onPress={() => { void Linking.openURL(PRIVACY_URL); }} />
               </View>
             </>
@@ -526,8 +526,8 @@ const styles = StyleSheet.create({
   skeletonWrap: { gap: 16 },
   skeletonTextCol: { flex: 1, gap: 8 },
   skeletonLine: { borderRadius: 0 },
-  skeletonRows: { gap: 0 },
-  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16 },
+  skeletonMemory: { height: 96 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   skeletonTile: { height: 96 },
   skeletonIcon: { width: 24, height: 24, borderRadius: 0 },
   errorBox: {
@@ -554,7 +554,9 @@ const styles = StyleSheet.create({
   bio: { flex: 1, fontSize: 14, lineHeight: 20 },
   bioEditWrap: { gap: 8 },
   bioActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  linkStart: { marginLeft: -TEXT_LINK_PAD },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
+  tileGroup: { gap: 8 },
   tileRow: { flexDirection: 'row', gap: 8 },
   tileCell: { flex: 1, minWidth: 0 },
   menuRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -583,8 +585,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   checkSlot: {
-    marginLeft: -16,
-    marginRight: -8,
+    marginLeft: -14, // spacing-ok: 체크박스 상자 바깥 2px 테두리가 16 선에 오도록 당기는 터치 보정
+    marginRight: -12, // spacing-ok: 터치 보정 음수 margin(행 gap 8과 합쳐 글자 간격 유지)
   },
   overdueMain: { flex: 1, minWidth: 0, gap: 4 },
   overdueTitle: { fontSize: 15, lineHeight: 20 },

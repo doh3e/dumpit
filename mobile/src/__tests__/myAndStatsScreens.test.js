@@ -326,6 +326,12 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     const idx = order.map((l) => labels.indexOf(l));
     expect(idx.every((i) => i >= 0)).toBe(true);
     expect([...idx].sort((x, y) => x - y)).toEqual(idx);
+
+    const ids = ['my-profile-card', 'my-tiles', 'overdue-row-t-1', 'my-menu'];
+    const all = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID);
+    const pos = ids.map((id) => all.findIndex((n) => n.props.testID === id));
+    expect(pos.every((i) => i >= 0)).toBe(true);
+    expect([...pos].sort((x, y) => x - y)).toEqual(pos);
   });
 
   it('업적 타일 값은 3 / 12, 실패·로딩이면 —', async () => {
