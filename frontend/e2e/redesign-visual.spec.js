@@ -188,6 +188,12 @@ for (const mode of MODES) {
       await expectNoHorizontalOverflow(page)
       await capture(page, testInfo, `landing-1280-${mode.name}`)
 
+      // 360 폭에서도 체험 단계 버튼 셋은 한 줄이다(320은 접혀도 된다)
+      await page.setViewportSize({ width: 360, height: 900 })
+      const stepTops = await page.locator('.sbx-step').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+      expect(new Set(stepTops).size).toBe(1)
+      await page.setViewportSize({ width: 1280, height: 900 })
+
       await page.getByRole('button', { name: '3단계 오늘 하루' }).click()
       const pane = page.getByRole('group', { name: '3단계 오늘 하루' })
       await expect(pane).toBeVisible()

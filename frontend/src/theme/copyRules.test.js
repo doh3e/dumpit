@@ -16,7 +16,7 @@ describe('문구 규칙', () => {
     expect(offenders).toEqual([])
   })
 
-  // '쏟아내기'는 내부 작업명이라 주석·클래스 이름에는 남아도 된다. 토큰만 보므로 주석은 세지 않는다.
+  // 토큰만 보므로 주석은 세지 않는다.
   it("문자열·템플릿·JSX 글에 '쏟아내기'가 없다(정식 명칭은 '브레인덤프')", () => {
     const offenders = productSources().flatMap(([path, code]) => tokenize(code, TOKENIZE)
       .filter((token) => token.value.includes('쏟아내기'))

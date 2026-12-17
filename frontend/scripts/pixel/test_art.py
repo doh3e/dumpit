@@ -67,6 +67,14 @@ class ArtTest(unittest.TestCase):
         self.assertEqual({len(row) for row in mask}, {16})
         self.assertTrue(cells(pixelate.interior(mask)))
 
+    def test_energy_sm_keeps_z_overlap_of_24_grid(self):
+        # 24칸 energy: 날개 가로줄 8칸, 안쪽 세로선 x13·x10(3칸 차이). 16칸은 가로줄 5칸, 세로선 3칸 차이로 Z가 겹쳐 보인다.
+        (_, mask), = art.draw("energy-sm")
+        self.assertEqual([c for c in range(16) if mask[6][c]], [5, 6, 9, 10, 11, 12, 13])
+        self.assertEqual([c for c in range(16) if mask[9][c]], [2, 3, 4, 5, 6, 9, 10])
+        self.assertTrue(all(mask[r][9] for r in range(3, 7)))
+        self.assertTrue(all(mask[r][6] for r in range(9, 13)))
+
     def test_layers_follow_first_appearance_row_major(self):
         for name, draw in ALL.items():
             first = {}

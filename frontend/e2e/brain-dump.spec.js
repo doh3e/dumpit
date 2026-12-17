@@ -114,6 +114,22 @@ test('1,501자는 정리하기가 막히고 1,500자가 되면 열린다', async
   expect(app.requests('POST', '/api/brain-dump/v2')).toHaveLength(0)
 })
 
+test('입력 칸·안내 줄·정리하기 사이 보이는 간격은 8·16이고 정리하기는 입력 칸과 양 끝이 맞는다', async ({ page }) => {
+  await openBrainDump(page)
+  // 계단 테두리(box-shadow)는 테두리 상자 밖 2px까지 그린다
+  const seen = (el) => el.evaluate((node) => {
+    const r = node.getBoundingClientRect()
+    const step = node.matches('.dump-box, .px-btn') ? 2 : 0
+    return { top: r.top - step, bottom: r.bottom + step, left: r.left - step, right: r.right + step }
+  })
+  const box = await seen(page.getByRole('textbox', { name: '브레인덤프' }))
+  const hint = await seen(page.locator('.dump-hint'))
+  const go = await seen(page.getByRole('button', { name: '정리하기' }))
+  expect(hint.top - box.bottom).toBe(8)
+  expect(go.top - hint.bottom).toBe(16)
+  expect([go.left, go.right]).toEqual([box.left, box.right])
+})
+
 test('아이디어 화면의 "브레인덤프 — 여러 개를 한꺼번에 적기" 링크가 브레인덤프 입력을 연다', async ({ page }) => {
   await page.goto('/ideas')
   await expect(page.getByRole('heading', { level: 1, name: '아이디어' })).toBeVisible()
