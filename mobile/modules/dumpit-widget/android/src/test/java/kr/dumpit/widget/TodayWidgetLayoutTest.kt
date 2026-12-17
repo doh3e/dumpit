@@ -44,10 +44,28 @@ class TodayWidgetLayoutTest {
     }
 
     @Test
-    fun `완주 다음 줄은 177부터 보인다`() {
-        assertFalse(showDoneNextLine(size(250, 170)))
-        assertTrue(showDoneNextLine(size(250, 177)))
-        assertTrue(showDoneNextLine(size(250, 260)))
+    fun `완주 다음 줄은 커진 히어로 아래 궤도선이 온전히 남는 높이부터 보인다`() {
+        // xxhdpi 100%: 지금 할 일 14 + 완주 18.67×2 + 다음 줄 12×1.45 = 17.4 + 사이 2×3 = 74.73, 틀·여백 20 → 94.73
+        val hero = heroDoneNextHeightDp(226f, 3f, pomoLineDp(12f))
+        assertEquals(20f + 14f + 14f * 4 / 3 * 2 + 17.4f + 6f, hero, 0.001f)
+        // 문턱 16 + 94.73 + 66 = 176.73 — 정수 dp로는 옛 상수 177과 같다
+        assertFalse(showDoneNextLine(size(250, 170), hero))
+        assertFalse(showDoneNextLine(size(250, 176), hero))
+        assertTrue(showDoneNextLine(size(250, 177), hero))
+        assertTrue(showDoneNextLine(size(250, 260), hero))
+    }
+
+    @Test
+    fun `완주 다음 줄 히어로는 글자 열과 완주 그림 중 높은 쪽이고 좁으면 줄어든 문구로 잰다`() {
+        // 2.75: 문구 정수배 3(15.27) — 글자 열 69.22보다 완주 그림 32×6/2.75 = 69.82가 높다
+        assertEquals(20f + 32f * 6 / 2.75f, heroDoneNextHeightDp(226f, 2.75f, 17.4f), 0.001f)
+        // 폭 200(안쪽 176): 글자 폭 76이라 완주 문구가 정수배 3(14)으로 준다
+        assertEquals(20f + 14f * 3 + 17.4f + 6f, heroDoneNextHeightDp(176f, 3f, 17.4f), 0.001f)
+        // 글자를 키우면 히어로와 문턱이 함께 커진다
+        val big = heroDoneNextHeightDp(226f, 3f, pomoLineDp(12f * 1.3f))
+        assertTrue(big > heroDoneNextHeightDp(226f, 3f, pomoLineDp(12f)))
+        assertFalse(showDoneNextLine(size(250, 177), big))
+        assertTrue(big >= TODAY_HERO_H.value)
     }
 
     @Test

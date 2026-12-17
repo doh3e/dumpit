@@ -22,8 +22,16 @@ internal fun fitScale(k: Int, gridWidthPx: Int, maxWidthPx: Float): Int =
 internal fun dotPhraseWidthDp(res: String, targetDp: Float, density: Float): Float =
     (WidgetAssets.PHRASES[res]?.first ?: 0) * crispScale(targetDp, WidgetAssets.GALMURI_EM, density) / density
 
-internal fun dotPhraseHeightDp(res: String, targetDp: Float, density: Float): Float =
-    (WidgetAssets.PHRASES[res]?.second ?: 0) * crispScale(targetDp, WidgetAssets.GALMURI_EM, density) / density
+/** DotPhrase가 그리는 높이 — maxWidthDp는 DotPhrase와 같은 값을 넘긴다(넘치면 정수배가 줄어 높이도 준다) */
+internal fun dotPhraseHeightDp(
+    res: String,
+    targetDp: Float,
+    density: Float,
+    maxWidthDp: Float = Float.POSITIVE_INFINITY,
+): Float {
+    val (gridWidth, gridHeight) = WidgetAssets.PHRASES[res] ?: return 0f
+    return gridHeight * fitScale(crispScale(targetDp, WidgetAssets.GALMURI_EM, density), gridWidth, maxWidthDp * density) / density
+}
 
 /** DotImage가 그리는 한 변 */
 internal fun dotImageSizeDp(gridPx: Int, baseDp: Float, density: Float): Float =

@@ -180,7 +180,7 @@ private fun pomoNeededHeight(
     return pomodoroContentHeight(layout) - mockText + (label + titleLineDp * titleLines).dp
 }
 
-/** 이름 줄을 뺀 넓은 변형 칸 높이 — 칸 전체가 누르는 곳이라 48 아래로 줄이지 않는다 */
+/** 이름 줄을 뺀 칸 높이(넓은·작은 변형) — 칸 전체가 누르는 곳이라 48 아래로 줄이지 않는다 */
 internal fun pomoPickBoxNoLabelDp(titleLineDp: Float): Float =
     max(WIDGET_TOUCH_SIZE.value, titleLineDp + (POMO_PICK_FRAME * 2 + POMO_PICK_PAD_TOP + POMO_PICK_PAD_BOTTOM).value)
 

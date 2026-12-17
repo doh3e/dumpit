@@ -5,6 +5,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -15,7 +16,9 @@ import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
+import kotlin.math.ceil
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,20 +65,29 @@ class WidgetRenderTest {
         return null
     }
 
-    private fun assertInside(root: View, view: View, label: String) {
+    private fun findText(root: View, text: String): TextView? {
+        if (root is TextView && root.text?.toString() == text) return root
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) findText(root.getChildAt(i), text)?.let { return it }
+        }
+        return null
+    }
+
+    /** container는 view의 조상이다(root 또는 그 안의 칸) */
+    private fun assertInside(container: View, view: View, label: String) {
         var left = 0
         var top = 0
         var v: View = view
-        while (v !== root) {
+        while (v !== container) {
             left += v.left - v.scrollX
             top += v.top - v.scrollY
             v = v.parent as View
         }
-        val rect = "[$left,$top - ${left + view.width},${top + view.height}] root ${root.width}×${root.height}"
+        val rect = "[$left,$top - ${left + view.width},${top + view.height}] 바깥 ${container.width}×${container.height}"
         assertTrue("$label 높이가 0이다 $rect", view.height > 0)
         assertTrue(
-            "$label 가 root 밖에 있다 $rect",
-            left >= 0 && top >= 0 && left + view.width <= root.width && top + view.height <= root.height,
+            "$label 가 바깥 칸 밖에 있다 $rect",
+            left >= 0 && top >= 0 && left + view.width <= container.width && top + view.height <= container.height,
         )
     }
 
@@ -83,6 +95,14 @@ class WidgetRenderTest {
         findByDescription(root, text).also { assertNotNull("'$text' 뷰가 없다", it) }!!
 
     private fun assertInside(root: View, text: String) = assertInside(root, assertFound(root, text), text)
+
+    /** 새로고침 칸이 궤도선을 다 담고 누르는 칸 48 이상인지 본다 — 눌린 궤도선도 실패한다 */
+    private fun assertRefresh(root: View, orbitHeight: Dp) {
+        val refresh = assertFound(root, "오늘 할 일 새로고침")
+        assertInside(root, refresh, "새로고침 칸")
+        val minPx = px(maxOf(orbitHeight, WIDGET_TOUCH_SIZE))
+        assertTrue("새로고침 칸 ${refresh.height}px < $minPx px", refresh.height >= minPx)
+    }
 
     // 오늘 위젯 고정 입력 — 기획서 초안이 추천(히어로), 나머지 둘이 줄 후보다
     private val now = WidgetDateTime(2026, 12, 9, 14, 0)
@@ -95,10 +115,17 @@ class WidgetRenderTest {
         listOf(task("1", "기획서 초안", 15, "work"), task("2", "장보기", 17, "chore"), task("3", "운동", 19, "health")),
     )
 
-    private suspend fun renderToday(effective: DpSize): View {
-        val view = resolveToday(todaySnapshot, null, now)
+    // 완주 고정 입력 — 오늘 일이 모두 끝났고 내일 일이 다음 줄 후보다
+    private val doneSnapshot = todaySnapshot.copy(
+        suggestedId = null,
+        tasks = todaySnapshot.tasks.map { it.copy(done = true) } +
+            WidgetTask("4", "보고서 제출", WidgetDateTime(2026, 12, 10, 10, 0), false, "work", hero = false, next = true),
+    )
+
+    private suspend fun renderToday(effective: DpSize, snapshot: TodaySnapshot = todaySnapshot): View {
+        val view = resolveToday(snapshot, null, now)
         return renderToView(
-            FixedWidget { TodayContent(todayPresentation(todaySnapshot, view), todaySnapshot, theme, now, effective) },
+            FixedWidget { TodayContent(todayPresentation(snapshot, view), snapshot, theme, now, effective) },
             effective,
         )
     }
@@ -107,13 +134,13 @@ class WidgetRenderTest {
     fun `오늘 4×2(250×170) — 히어로·새로고침 칸이 모두 안에 있다`() = runTest {
         val root = renderToday(DpSize(250.dp, 170.dp))
         assertInside(root, "기획서 초안 완료")
-        assertInside(root, "오늘 할 일 새로고침")
+        assertRefresh(root, ORBIT_H)
     }
 
     @Test
     fun `오늘 4×3(250×260) — 할 일 두 줄이 안에 있다`() = runTest {
         val root = renderToday(DpSize(250.dp, 260.dp))
-        assertInside(root, "오늘 할 일 새로고침")
+        assertRefresh(root, ORBIT_H)
         assertInside(root, "장보기 완료")
         assertInside(root, "운동 완료")
     }
@@ -124,7 +151,7 @@ class WidgetRenderTest {
         assertEquals(TodayLayout.Short, todayLayoutFor(effective))
         val root = renderToday(effective)
         assertInside(root, "기획서 초안 완료")
-        assertInside(root, "오늘 할 일 새로고침")
+        assertRefresh(root, ORBIT_H_COMPACT)
     }
 
     // 계획 크기 단계대로 삼성 0.8배에서는 줄 수가 준다(스펙 §9-9 실측)
@@ -133,9 +160,48 @@ class WidgetRenderTest {
         val effective = effectiveWidgetSize(DpSize(423.dp, 271.dp), 0.8f)
         assertEquals(TodayLayout.Regular(1), todayLayoutFor(effective))
         val root = renderToday(effective)
-        assertInside(root, "오늘 할 일 새로고침")
+        assertRefresh(root, ORBIT_H)
         assertInside(root, "장보기 완료")
         assertNull(findByDescription(root, "운동 완료"))
+    }
+
+    /** 다음 줄 글자가 히어로 글자 열 안에 있고 눌리지 않았는지 본다 */
+    private fun assertDoneNextLine(root: View, view: TodayView) {
+        val next = heroNextLine(view, showDoneNext = true)!!
+        val column = assertFound(root, heroDescription(view, next))
+        assertInside(root, column, "히어로 글자 열")
+        val line = findText(root, next).also { assertNotNull("다음 줄 '$next'이 없다", it) }!!
+        assertInside(column, line, "다음 줄")
+        assertTrue("다음 줄이 눌렸다 ${line.height}px < 줄 높이 ${line.lineHeight}px", line.height >= line.lineHeight)
+    }
+
+    @Test
+    fun `오늘 완주 4×3(250×260)·삼성 4×3 — 다음 줄이 히어로 안에 있고 궤도선 칸이 온전하다`() = runTest {
+        val view = resolveToday(doneSnapshot, null, now)
+        assertEquals(TodayState.Done, view.state)
+        listOf(DpSize(250.dp, 260.dp), effectiveWidgetSize(DpSize(423.dp, 271.dp), 0.8f)).forEach { effective ->
+            val root = renderToday(effective, doneSnapshot)
+            assertDoneNextLine(root, view)
+            assertRefresh(root, ORBIT_H)
+        }
+    }
+
+    @Test
+    fun `오늘 완주 다음 줄 문턱 — 문턱에서는 다음 줄과 온전한 궤도선, 1dp 아래에서는 다음 줄이 없다`() = runTest {
+        val view = resolveToday(doneSnapshot, null, now)
+        val hero = heroDoneNextHeightDp(250f - TODAY_PAD_H.value * 2, context.resources.displayMetrics.density, lineDp(12f))
+        val threshold = ceil((TODAY_PAD_V * 2 + ORBIT_H).value + hero)
+        assertTrue(showDoneNextLine(DpSize(250.dp, threshold.dp), hero))
+        assertFalse(showDoneNextLine(DpSize(250.dp, (threshold - 1).dp), hero))
+
+        val at = renderToday(DpSize(250.dp, threshold.dp), doneSnapshot)
+        assertDoneNextLine(at, view)
+        assertRefresh(at, ORBIT_H)
+
+        val below = renderToday(DpSize(250.dp, (threshold - 1).dp), doneSnapshot)
+        assertNull(findText(below, heroNextLine(view, showDoneNext = true)!!))
+        assertInside(below, heroDescription(view, null))
+        assertRefresh(below, ORBIT_H)
     }
 
     // 뽀모도로 고정 입력 — 일시정지 세션이라 그만하기가 켜진다(대기 화면의 그만하기는 흐린 칸이라 설명이 없다)

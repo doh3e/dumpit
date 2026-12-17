@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,9 +71,6 @@ private val SHORT_MIN_H = TODAY_PAD_V_SHORT * 2 + TODAY_HERO_H + ORBIT_H_COMPACT
 private val REGULAR_MIN_H = TODAY_PAD_V * 2 + TODAY_HERO_H + ORBIT_H
 private const val MAX_ROWS = 3
 
-// 시안: 4×2(170)에는 완주 다음 줄이 들어가지 않는다
-private val DONE_NEXT_MIN_H = 177.dp
-
 // 히어로 틀은 2dp 십자라 시안 .pxf의 margin 2 자리에 들어간다. 큰 체크·줄 체크 틀도 같다(시안 box-shadow 틀)
 private val HERO_FRAME = 2.dp
 private val HERO_PAD_START = 12.dp
@@ -88,6 +87,9 @@ private val ROW_PAD_H = 2.dp
 private val ROW_GAP = 8.dp
 private val ROW_CHECK_BOX = 20.dp
 
+private const val HERO_NOW_DP = 12f
+private const val HERO_PHRASE_DP = 15f
+private const val HERO_NEXT_SP = 12f
 private const val COMPLETE_RES = "w_p_complete"
 private const val COMPLETE_DP = 12f
 private const val FINISH_RES = "w_a_finish"
@@ -113,7 +115,23 @@ internal fun todayLayoutFor(effective: DpSize): TodayLayout = when {
     )
 }
 
-internal fun showDoneNextLine(effective: DpSize): Boolean = effective.height >= DONE_NEXT_MIN_H
+/**
+ * 완주 + 다음 줄 히어로 높이(틀 포함) — 글자 열(지금 할 일·완주 두 줄·다음 줄)과 완주 그림 중 높은 쪽이고 TODAY_HERO_H보다 낮지 않다.
+ * nextLineDp는 TypedValue로 잰 다음 줄 글자 크기의 줄 높이다. HeroText 완주 분기와 같은 구성이어야 한다(바꾸면 함께 고친다)
+ */
+internal fun heroDoneNextHeightDp(innerWidthDp: Float, density: Float, nextLineDp: Float): Float {
+    val finishDp = dotImageSizeDp(FINISH_GRID, FINISH_DP, density)
+    val maxWidthDp = heroTextMaxWidthDp(innerWidthDp, finishDp)
+    fun phrase(res: String, targetDp: Float) = dotPhraseHeightDp(res, targetDp, density, maxWidthDp)
+    val column = phrase("w_p_now", HERO_NOW_DP) + phrase("w_p_alldone_1", HERO_PHRASE_DP) +
+        phrase("w_p_alldone_2", HERO_PHRASE_DP) + nextLineDp + HERO_LINE_GAP.value * 3
+    val chrome = (HERO_FRAME * 2 + HERO_PAD_V * 2).value
+    return max(TODAY_HERO_H.value, chrome + max(column, finishDp))
+}
+
+/** 다음 줄은 커진 히어로 아래에 궤도선(ORBIT_H)이 온전히 남을 때만 보인다 — 시안 4×2(170)에는 들지 않는다 */
+internal fun showDoneNextLine(effective: DpSize, heroDoneNextHeightDp: Float): Boolean =
+    effective.height.value >= (TODAY_PAD_V * 2 + ORBIT_H).value + heroDoneNextHeightDp
 
 internal sealed interface TodayPresentation {
     data object Login : TodayPresentation
@@ -272,10 +290,17 @@ internal fun TodayContent(
                 verticalAlignment = if (presentation is TodayPresentation.Ready) Alignment.Top else Alignment.CenterVertically,
             ) {
                 when (presentation) {
-                    TodayPresentation.Login -> TodayHero(null, showDoneNext = false, innerWidthDp, p, home)
+                    TodayPresentation.Login -> TodayHero(null, showDoneNext = false, innerWidthDp, TODAY_HERO_H, p, home)
                     is TodayPresentation.Ready -> {
                         val view = presentation.view
-                        TodayHero(view, showDoneNextLine(effective), innerWidthDp, p, home)
+                        val metrics = LocalContext.current.resources.displayMetrics
+                        val nextLineDp = pomoLineDp(
+                            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, HERO_NEXT_SP, metrics) / metrics.density,
+                        )
+                        val doneNextHeightDp = heroDoneNextHeightDp(innerWidthDp, metrics.density, nextLineDp)
+                        val showDoneNext = showDoneNextLine(effective, doneNextHeightDp)
+                        val heroHeight = if (view.state == TodayState.Done && showDoneNext) doneNextHeightDp.dp else TODAY_HERO_H
+                        TodayHero(view, showDoneNext, innerWidthDp, heroHeight, p, home)
                         // 새로고침 칸은 히어로와 줄을 뺀 남는 높이 전부다 — compact 궤도선(42)만으로는 48에 모자란다(삼성 4×2 Short)
                         Box(
                             modifier = GlanceModifier.defaultWeight().fillMaxWidth()
@@ -300,14 +325,14 @@ internal fun TodayContent(
 }
 
 @Composable
-private fun TodayHero(view: TodayView?, showDoneNext: Boolean, innerWidthDp: Float, p: WPalette, home: Action) {
+private fun TodayHero(view: TodayView?, showDoneNext: Boolean, innerWidthDp: Float, height: Dp, p: WPalette, home: Action) {
     val density = widgetDensity()
     val rightWidthDp = when {
         view == null -> 0f
         view.state == TodayState.Done -> dotImageSizeDp(FINISH_GRID, FINISH_DP, density)
         else -> bigCheckWidthDp(density)
     }
-    SteppedBox(frame = p.pxLine, fill = p.card, height = TODAY_HERO_H) {
+    SteppedBox(frame = p.pxLine, fill = p.card, height = height) {
         Row(
             modifier = GlanceModifier.fillMaxWidth()
                 .padding(start = HERO_PAD_START, top = HERO_PAD_V, end = HERO_PAD_END, bottom = HERO_PAD_V),
@@ -340,10 +365,10 @@ private fun HeroText(
     val due = view?.let(::heroDueLine)
     val description = heroDescription(view, next)
     Column(modifier = modifier.semantics { contentDescription = description }.clickable(home)) {
-        DotPhrase("w_p_now", 12f, p.accentText, maxWidthDp = maxWidthDp)
+        DotPhrase("w_p_now", HERO_NOW_DP, p.accentText, maxWidthDp = maxWidthDp)
         Spacer(GlanceModifier.height(HERO_LINE_GAP))
         when (view?.state) {
-            null -> DotPhrase("w_p_login", 15f, p.sub, maxWidthDp = maxWidthDp)
+            null -> DotPhrase("w_p_login", HERO_PHRASE_DP, p.sub, maxWidthDp = maxWidthDp)
             TodayState.Task -> {
                 Text(
                     view?.hero?.title.orEmpty(), maxLines = 1,
@@ -355,15 +380,15 @@ private fun HeroText(
                 }
             }
             TodayState.Done -> {
-                DotPhrase("w_p_alldone_1", 15f, p.fg, maxWidthDp = maxWidthDp)
+                DotPhrase("w_p_alldone_1", HERO_PHRASE_DP, p.fg, maxWidthDp = maxWidthDp)
                 Spacer(GlanceModifier.height(HERO_LINE_GAP))
-                DotPhrase("w_p_alldone_2", 15f, p.fg, maxWidthDp = maxWidthDp)
+                DotPhrase("w_p_alldone_2", HERO_PHRASE_DP, p.fg, maxWidthDp = maxWidthDp)
             }
-            TodayState.Empty -> DotPhrase("w_p_empty", 15f, p.fg, maxWidthDp = maxWidthDp)
+            TodayState.Empty -> DotPhrase("w_p_empty", HERO_PHRASE_DP, p.fg, maxWidthDp = maxWidthDp)
         }
         if (next != null) {
             Spacer(GlanceModifier.height(HERO_LINE_GAP))
-            Text(next, maxLines = 1, style = TextStyle(fontSize = 12.sp, color = ColorProvider(p.sub)))
+            Text(next, maxLines = 1, style = TextStyle(fontSize = HERO_NEXT_SP.sp, color = ColorProvider(p.sub)))
         }
     }
 }
