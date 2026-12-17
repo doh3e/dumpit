@@ -22,7 +22,8 @@ export function fetchOwnedStickers() {
   if (ownedCache) return Promise.resolve(ownedCache)
   if (ownedPromise) return ownedPromise
 
-  ownedPromise = api.get('/shop/catalog')
+  // 응답 전에 무효화되면(구매·업적 보상) 옛 응답이 캐시를 다시 채우지 않게 지금 요청일 때만 쓴다
+  const request = api.get('/shop/catalog')
     .then((res) => {
       const byCode = new Map()
       const items = Array.isArray(res.data?.items) ? res.data.items : []
@@ -39,15 +40,16 @@ export function fetchOwnedStickers() {
         if (sprite?.img) byCode.set(code, { code, ...sprite })
       }
       const owned = Array.from(byCode.values())
-      ownedCache = owned
+      if (ownedPromise === request) ownedCache = owned
       return owned
     })
     .catch(() => {
-      ownedPromise = null
+      if (ownedPromise === request) ownedPromise = null
       return []
     })
 
-  return ownedPromise
+  ownedPromise = request
+  return request
 }
 
 export function stickerSprite(code) {

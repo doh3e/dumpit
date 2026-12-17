@@ -317,6 +317,34 @@ describe('IdeaDumpPage', () => {
     expect(filled).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('스티커 저장 중에는 슬롯을 다시 열 수 없어 PUT이 한 번만 간다', async () => {
+    mocks.get.mockImplementation((url) => {
+      if (url === '/ideas') return Promise.resolve({ data: ideas })
+      if (url === '/shop/catalog') {
+        return Promise.resolve({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
+      }
+      return Promise.reject(new Error(`예상하지 못한 GET ${url}`))
+    })
+    const pending = deferred()
+    mocks.put.mockReturnValue(pending.promise)
+    renderPage()
+    const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })
+
+    const slot = within(detailSection).getByRole('button', { name: '스티커 붙이기' })
+    expect(slot).not.toHaveAttribute('aria-disabled')
+    fireEvent.click(slot)
+    fireEvent.click(await within(detailSection).findByRole('button', { name: '별' }))
+    expect(slot).toHaveAttribute('aria-disabled', 'true')
+    expect(slot).toHaveFocus()
+
+    fireEvent.click(slot)
+    expect(within(detailSection).queryByRole('group', { name: '스티커' })).not.toBeInTheDocument()
+    expect(mocks.put).toHaveBeenCalledTimes(1)
+
+    await act(async () => pending.resolve({ data: { stickerCode: 'sticker.star' } }))
+    expect(within(detailSection).getByRole('button', { name: '부착된 스티커: 별' })).not.toHaveAttribute('aria-disabled')
+  })
+
   it('다른 아이디어를 고르면 열린 트레이가 닫힌다', async () => {
     renderPage()
     const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })

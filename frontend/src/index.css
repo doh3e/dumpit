@@ -762,10 +762,10 @@ body {
     color: var(--sub);
     cursor: pointer;
   }
-  .px-sticker-slot[aria-expanded="false"]:hover:not(:disabled) { background: var(--chip); }
+  .px-sticker-slot[aria-expanded="false"]:hover:not([aria-disabled="true"]) { background: var(--chip); }
   /* 고대비에서는 accent-soft가 채움색이라 accent-text 고리가 묻힌다 — 짝 글자색(on-accent-soft)을 쓴다 */
   .px-sticker-slot[aria-expanded="true"] { background: var(--accent-soft); color: var(--on-accent-soft); }
-  .px-sticker-slot:disabled { opacity: .5; cursor: not-allowed; }
+  .px-sticker-slot[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
   /* --sub는 --chip 위에서 4.5:1에 못 미친다 — 목록 안 글자는 본문색만 쓴다 */
   .px-sticker-tray { padding: 8px; background: var(--chip); color: var(--fg); }
   /* 머리 줄이 위 여백 8을 겹쳐 44가 된다: 시안의 8 + 28 + 8 자리에 글자 링크의 누르는 높이 44를 맞춘다 */
@@ -780,7 +780,7 @@ body {
   .px-sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 8px; }
   .px-sticker-tray .px-cell { width: 44px; height: 44px; padding: 0; background: var(--card); }
   .px-sticker-tray .px-cell[aria-pressed="true"] { background: var(--accent-soft); }
-  .px-sticker-tray .px-cell:hover:not(:disabled) { background: var(--line); }
+  .px-sticker-tray .px-cell:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--line); }
 
   /* 마크다운 도트 툴바 버튼 */
   .px-tool-btn {

@@ -102,7 +102,7 @@ function sortParentCandidates(candidates, all) {
   )
 }
 
-function StickerBadge({ stickerCode, size = 16 }) {
+function StickerBadge({ stickerCode }) {
   const sprite = stickerCode ? STICKER_SPRITES[stickerCode] : null
   if (!sprite) return null
   return (
@@ -110,9 +110,9 @@ function StickerBadge({ stickerCode, size = 16 }) {
       src={sprite.img}
       alt={sprite.name}
       title={sprite.name}
-      width={size}
-      height={size}
-      className={size === 32 ? 'h-8 w-8 flex-shrink-0 object-contain' : 'h-4 w-4 flex-shrink-0 object-contain'}
+      width={16}
+      height={16}
+      className="h-4 w-4 flex-shrink-0 object-contain"
       style={{ imageRendering: 'pixelated' }}
     />
   )
@@ -389,6 +389,7 @@ export default function IdeaDumpPage() {
   const stickerTrayId = useId()
   const stickerSlotRef = useRef(null)
   const [stickerOpen, setStickerOpen] = useState(false)
+  const [stickerSaving, setStickerSaving] = useState(false)
   // 고른 아이디어가 바뀌면(목록·상위·하위 선택, 삭제 뒤 재조회) 열린 스티커 목록을 닫는다
   const [stickerIdeaId, setStickerIdeaId] = useState(selectedId)
   if (stickerIdeaId !== selectedId) {
@@ -501,7 +502,10 @@ export default function IdeaDumpPage() {
     }
   }
 
+  // 저장이 끝날 때까지 슬롯·목록을 막는다 — 연달아 고르면 PUT 응답이 순서 없이 와 옛 스티커가 남을 수 있다
   const handleStickerSelect = async (idea, code) => {
+    if (stickerSaving) return
+    setStickerSaving(true)
     guard.bump()
     try {
       const res = await api.put(`/ideas/${idea.ideaId}/sticker`, { code })
@@ -513,6 +517,7 @@ export default function IdeaDumpPage() {
       showToast(getApiErrorMessage(err, '스티커를 변경하지 못했어요.'), 'error')
     } finally {
       guard.bump()
+      setStickerSaving(false)
     }
   }
 
@@ -660,7 +665,7 @@ export default function IdeaDumpPage() {
                             >
                               {idea.title}
                             </span>
-                            <StickerBadge stickerCode={idea.stickerCode} size={16} />
+                            <StickerBadge stickerCode={idea.stickerCode} />
                             {idea.pinned && <span className="px-tag">고정</span>}
                             {idea.convertedTaskId && <span className="px-tag">태스크 전환됨</span>}
                           </span>
@@ -709,31 +714,36 @@ export default function IdeaDumpPage() {
                   </button>
                 </div>
 
-                {/* 제목 + 스티커 슬롯, 바로 아래 펼침 목록 */}
-                <div className="flex items-center gap-4">
-                  <h3 className="flex-1 min-w-0 break-words font-galmuri text-lg font-bold text-dark leading-snug">
-                    {selectedIdea.title}
-                  </h3>
-                  <StickerSlot
-                    ref={stickerSlotRef}
-                    trayId={stickerTrayId}
-                    current={selectedIdea.stickerCode}
-                    open={stickerOpen}
-                    onToggle={() => setStickerOpen((open) => !open)}
-                  />
+                {/* 제목 + 스티커 슬롯, 바로 아래(8) 펼침 목록 — 태스크 수정 창과 같은 간격 */}
+                <div>
+                  <div className="flex items-center gap-4">
+                    <h3 className="flex-1 min-w-0 break-words font-galmuri text-lg font-bold text-dark leading-snug">
+                      {selectedIdea.title}
+                    </h3>
+                    <StickerSlot
+                      ref={stickerSlotRef}
+                      trayId={stickerTrayId}
+                      current={selectedIdea.stickerCode}
+                      open={stickerOpen}
+                      onToggle={() => setStickerOpen((open) => !open)}
+                      disabled={stickerSaving}
+                    />
+                  </div>
+                  {stickerOpen && (
+                    <div className="mt-2">
+                      <StickerTray
+                        id={stickerTrayId}
+                        current={selectedIdea.stickerCode}
+                        disabled={busy || stickerSaving}
+                        onSelect={(code) => {
+                          handleStickerSelect(selectedIdea, code)
+                          closeStickerTray()
+                        }}
+                        onClose={closeStickerTray}
+                      />
+                    </div>
+                  )}
                 </div>
-                {stickerOpen && (
-                  <StickerTray
-                    id={stickerTrayId}
-                    current={selectedIdea.stickerCode}
-                    disabled={busy}
-                    onSelect={(code) => {
-                      handleStickerSelect(selectedIdea, code)
-                      closeStickerTray()
-                    }}
-                    onClose={closeStickerTray}
-                  />
-                )}
 
                 {/* 상위 아이디어 링크 */}
                 {parentIdea && (

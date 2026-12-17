@@ -75,13 +75,21 @@ describe('StickerSlot', () => {
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
-  it('disabled면 누를 수 없다', () => {
+  it('disabled면 누를 수 없지만 포커스는 잃지 않는다(aria-disabled)', () => {
     const onToggle = vi.fn()
     render(<StickerSlot current={null} open={false} onToggle={onToggle} trayId="sticker-tray" disabled />)
     const slot = screen.getByRole('button', { name: '스티커 붙이기' })
-    expect(slot).toBeDisabled()
+    expect(slot).toHaveAttribute('aria-disabled', 'true')
+    expect(slot).not.toHaveAttribute('disabled')
+    slot.focus()
+    expect(slot).toHaveFocus()
     fireEvent.click(slot)
     expect(onToggle).not.toHaveBeenCalled()
+  })
+
+  it('title은 접근 이름과 같다', () => {
+    render(<StickerSlot current="sticker.star" open={false} onToggle={vi.fn()} trayId="sticker-tray" />)
+    expect(screen.getByRole('button', { name: '부착된 스티커: 별' })).toHaveAttribute('title', '부착된 스티커: 별')
   })
 })
 

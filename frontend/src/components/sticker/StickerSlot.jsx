@@ -33,17 +33,19 @@ export function StickerSlot({ current, open, onToggle, disabled = false, trayId,
     onToggle()
   }
 
+  // 함정: 고른 직후 포커스를 슬롯으로 돌리는 순간 저장 중이라 막힌다 — 네이티브 disabled는 포커스를 body로 떨군다.
+  // 그래서 aria-disabled로 막고 누름만 무시한다
   return (
     <button
       ref={ref}
       type="button"
-      onClick={onToggle}
+      onClick={disabled ? undefined : onToggle}
       onKeyDown={handleKeyDown}
-      disabled={disabled}
+      aria-disabled={disabled || undefined}
       aria-expanded={open}
       aria-controls={trayId}
       aria-label={label}
-      title={sprite ? sprite.name : label}
+      title={label}
       className="px-sticker-slot"
     >
       {sprite ? <StickerImg src={sprite.img} /> : <SlotRing />}
