@@ -353,7 +353,7 @@ export default function IdeaViewScreen() {
                     importantForAccessibility="no-hide-descendants"
                     style={styles.costMark}
                   >
-                    <PixelGlyph name="energy" size={24} />
+                    <PixelGlyph name="energy-sm" size={16} />
                     <Text style={[styles.costNum, { color: colors.fg, fontFamily: fonts.chrome }]}>{AI_COSTS.IDEA_CONVERT}</Text>
                   </View>
                 )}
@@ -447,6 +447,6 @@ const styles = StyleSheet.create({
   },
   convertedText: { fontSize: 13, lineHeight: 18 },
   costMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  costNum: { fontSize: 15, lineHeight: 20 },
+  costNum: { fontSize: 12, lineHeight: 16 },
   deleteHint: { fontSize: 12, lineHeight: 18 },
 });

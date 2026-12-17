@@ -47,6 +47,21 @@ describe('PixelGlyph', () => {
     act(() => tree.unmount());
   });
 
+  it('energy-sm은 자기 칸 수(16)로 viewBox와 크기를 맞춘다', () => {
+    const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { svg, tree } = renderGlyph({ name: 'energy-sm', size: 16 }, 3);
+    expect(svg.props.viewBox).toBe('0 0 16 16');
+    expect(svg.props.width).toBe(16);
+    expect(err).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it('size를 안 주면 아이콘의 칸 수가 기준 크기다', () => {
+    const { svg, tree } = renderGlyph({ name: 'energy-sm' }, 3);
+    expect(svg.props.width).toBe(16);
+    act(() => tree.unmount());
+  });
+
   it('size는 기준 dp이고 기기 배율로 물리 정수배에 맞춘다', () => {
     const { svg, tree } = renderGlyph({ name: 'plus', size: 48 }, 3);
     expect(svg.props.width).toBe(48);

@@ -68,18 +68,20 @@ function layersOf(
   }
 }
 
-export default function PixelGlyph({ name, size = PIXEL_GRID, cat, color, tone, accessibilityLabel }: Props) {
+export default function PixelGlyph({ name, size, cat, color, tone, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   const icon: PixelIconData | undefined = PIXEL_ICONS[name];
   if (!icon) throw new Error(`PixelGlyph: unknown icon "${name}"`);
 
-  const dp = crispDp(size, PIXEL_GRID, PixelRatio.get());
+  // energy-sm(16칸)처럼 칸 수가 다른 아이콘은 그 칸 수가 viewBox·정수배·기본 크기의 기준이다.
+  const grid = icon.grid ?? PIXEL_GRID;
+  const dp = crispDp(size ?? grid, grid, PixelRatio.get());
   const a11y = accessibilityLabel
     ? { accessible: true, accessibilityRole: 'image' as const, accessibilityLabel }
     : { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const };
 
   return (
-    <Svg width={dp} height={dp} viewBox={`0 0 ${PIXEL_GRID} ${PIXEL_GRID}`} {...a11y}>
+    <Svg width={dp} height={dp} viewBox={`0 0 ${grid} ${grid}`} {...a11y}>
       {layersOf(icon, name, cat, color ?? colors.fg, tone)
         .filter((layer): layer is PixelArtLayer => Boolean(layer.d))
         .map((layer, i) => <Path key={i} d={layer.d} fill={layer.color} />)}
