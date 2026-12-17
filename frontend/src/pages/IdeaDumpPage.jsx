@@ -625,7 +625,7 @@ export default function IdeaDumpPage() {
                       {depth > 0 && (
                         <span
                           aria-hidden="true"
-                          className="mt-1 inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
+                          className="inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
                         />
                       )}
                       <button
