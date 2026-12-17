@@ -28,8 +28,8 @@ describe('히어로·되돌리기 알림·코인 튀김 스타일', () => {
     expect(declarationsFor('.hero-box')).toMatchObject({
       display: 'grid',
       'grid-template-columns': 'minmax(0, 1fr) auto',
-      'column-gap': '28px',
-      padding: '22px 26px 22px 24px',
+      'column-gap': '24px',
+      padding: '24px',
     })
   })
 
@@ -41,8 +41,8 @@ describe('히어로·되돌리기 알림·코인 튀김 스타일', () => {
       background: 'var(--fg)',
       color: 'var(--bg)',
       'font-size': '.8125rem',
-      padding: '8px 14px',
-      gap: '14px',
+      padding: '8px 16px',
+      gap: '16px',
     })
     expect(declarationsFor('.undo-toast button')).toMatchObject({
       color: 'inherit',

@@ -348,8 +348,8 @@ describe('달력 스타일', () => {
   }
 
   it('머리 띠·격자·칸·점은 시안 값을 쓴다', () => {
-    expect(declarationsFor('.cal-strip')).toMatchObject({ 'justify-content': 'space-between', padding: '0 10px' })
-    expect(declarationsFor('.cal-grid')).toMatchObject({ display: 'grid', 'grid-template-columns': 'repeat(7, minmax(0, 1fr))', 'padding-top': '6px' })
+    expect(declarationsFor('.cal-strip')).toMatchObject({ 'justify-content': 'space-between', padding: '0 8px' })
+    expect(declarationsFor('.cal-grid')).toMatchObject({ display: 'grid', 'grid-template-columns': 'repeat(7, minmax(0, 1fr))', 'padding-top': '8px' })
     expect(declarationsFor('.cal-dow')).toMatchObject({ 'padding-bottom': '4px' })
     expect(declarationsFor('.cal-day')).toMatchObject({ height: '26px' })
     expect(declarationsFor('.cal-day[data-today]')).toMatchObject({ 'box-shadow': 'inset 0 0 0 2px var(--accent-fill)' })
@@ -364,8 +364,8 @@ describe('달력 스타일', () => {
     expect(declarationsFor('.cal-item > i')).toMatchObject({ width: '6px', height: '6px' })
   })
 
-  it('범례는 위 10px 가운데, 6px 네모다', () => {
-    expect(declarationsFor('.cal-legend')).toMatchObject({ 'justify-content': 'center', 'margin-top': '10px' })
+  it('범례는 위 8px 가운데, 6px 네모다', () => {
+    expect(declarationsFor('.cal-legend')).toMatchObject({ 'justify-content': 'center', 'margin-top': '8px' })
     expect(declarationsFor('.cal-legend i')).toMatchObject({ width: '6px', height: '6px' })
   })
 })
