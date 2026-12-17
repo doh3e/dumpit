@@ -143,5 +143,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   value: { fontSize: 14, textAlign: 'center' },
-  apply: { marginTop: 10 },
+  apply: { marginTop: 8 },
 });

@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     paddingHorizontal: 8,
-    paddingVertical: 12,
+    paddingVertical: 8,
     minHeight: MIN_TOUCH,
     borderRadius: 0,
   },

@@ -1,5 +1,30 @@
 import { DONE_LABEL, PAUSE_LABEL, cycleLabel, spokenModeLabel } from '../labels';
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { readFileSync } = require('fs');
+declare const __dirname: string;
+
+type ModeCase = { phase: 'IDLE' | 'FOCUS' | 'BREAK' | 'PAUSED'; index: number; setsTarget: number; label: string };
+
+const FIXTURE = `${__dirname}/../../../modules/dumpit-widget/android/src/test/resources/widget-fixtures/today_model.expected.json`;
+const MODE_CASES: ModeCase[] = JSON.parse(readFileSync(FIXTURE, 'utf8')).modeLabels;
+
+// IDLE은 FOCUS 첫 회차로 본다. 앱 PAUSED 위상은 라벨이 PAUSE 고정이다
+function appModeLabel({ phase, index, setsTarget }: ModeCase): string {
+  if (phase === 'PAUSED') return PAUSE_LABEL;
+  return cycleLabel(phase === 'BREAK' ? 'BREAK' : 'FOCUS', index, setsTarget);
+}
+
+describe('위젯 공유 픽스처 modeLabels', () => {
+  it('픽스처에 사례가 있다', () => {
+    expect(MODE_CASES.length).toBeGreaterThan(0);
+  });
+
+  it.each(MODE_CASES.map((c) => [`${c.phase} ${c.index}/${c.setsTarget}`, c] as const))('%s', (_n, c) => {
+    expect(appModeLabel(c)).toBe(c.label);
+  });
+});
+
 describe('cycleLabel — 위젯 PomodoroWidget.kt cycleLabel과 같은 규칙', () => {
   it('전체가 있으면 n/전체', () => {
     expect(cycleLabel('FOCUS', 1, 4)).toBe('FOCUS 1/4');
