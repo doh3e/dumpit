@@ -35,13 +35,13 @@ function NoticeListSkeleton() {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
       <section aria-label="공지 목록">
-        <div className="mb-3 flex min-h-[40px] items-center justify-between gap-2">
+        <div className="mb-2 flex min-h-[40px] items-center justify-between gap-2">
           <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
           <p role="status" className="font-dungeon text-xs text-sub">불러오는 중</p>
         </div>
         <div aria-hidden="true">
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className={`flex items-center justify-between gap-3 py-3.5 ${i > 0 ? 'px-dots' : ''}`}>
+            <div key={i} className={`flex items-center justify-between gap-2 py-4 ${i > 0 ? 'px-dots' : ''}`}>
               <span className="block h-4 w-3/4 bg-chip" />
               <span className="block h-3.5 w-14 shrink-0 bg-chip" />
             </div>
@@ -52,7 +52,7 @@ function NoticeListSkeleton() {
         <span className="block h-3.5 w-28 bg-chip" />
         <span className="block h-5 w-3/4 bg-chip" />
         <div className="px-dots" />
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <span className="block h-4 w-full bg-chip" />
           <span className="block h-4 w-5/6 bg-chip" />
           <span className="block h-4 w-2/3 bg-chip" />
@@ -69,7 +69,7 @@ function NoticeRow({ notice, isPinned, selected, onSelect, showDivider }) {
         type="button"
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
-        className={`flex min-h-[44px] w-full min-w-0 items-start justify-between gap-3 px-3 py-3 text-left transition-colors ${
+        className={`flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-4 py-2 text-left transition-colors ${
           selected
             ? 'bg-primary-soft text-on-primary-soft font-bold'
             : 'text-dark hover:bg-chip'
@@ -78,7 +78,7 @@ function NoticeRow({ notice, isPinned, selected, onSelect, showDivider }) {
         <span className="min-w-0 flex-1 break-words whitespace-normal font-galmuri text-sm leading-snug">
           {notice.title}
         </span>
-        <span className="flex shrink-0 items-center gap-2 pt-0.5">
+        <span className="flex shrink-0 items-center gap-2">
           {isPinned && (
             <span className="px-tag font-dungeon">고정</span>
           )}
@@ -183,23 +183,23 @@ export default function NoticePage() {
   const isEmpty = allNotices.length === 0
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <h1 className="sr-only">공지사항</h1>
 
       {loading ? (
         <NoticeListSkeleton />
       ) : loadFailed ? (
         <div>
-          <div className="mb-3 flex min-h-[40px] items-center">
+          <div className="mb-2 flex min-h-[40px] items-center">
             <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
           </div>
-          <div role="alert" className="px-dots py-14 text-center">
+          <div role="alert" className="px-dots py-12 text-center">
             <p className="font-galmuri text-base font-bold text-dark">공지를 불러오지 못했어요.</p>
-            <p className="mt-1.5 text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
+            <p className="mt-1 text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
             <button
               type="button"
               onClick={() => loadPage(page)}
-              className="px-tbtn mt-3"
+              className="px-tbtn mt-2"
             >
               다시 시도
             </button>
@@ -207,19 +207,19 @@ export default function NoticePage() {
         </div>
       ) : isEmpty ? (
         <div>
-          <div className="mb-3 flex min-h-[40px] items-center">
+          <div className="mb-2 flex min-h-[40px] items-center">
             <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
           </div>
-          <div role="status" className="px-dots py-14 text-center">
-            <PixelIcon name="megaphone" size={48} className="mx-auto mb-3" />
+          <div role="status" className="px-dots py-12 text-center">
+            <PixelIcon name="megaphone" size={48} className="mx-auto mb-2" />
             <p className="font-galmuri text-base font-bold text-dark">아직 공지가 없어요.</p>
-            <p className="mt-1.5 text-sm text-sub">업데이트와 운영 안내를 모아볼 수 있어요.</p>
+            <p className="mt-1 text-sm text-sub">업데이트와 운영 안내를 모아볼 수 있어요.</p>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
           <section aria-label="공지 목록" className="min-w-0">
-            <div className="mb-3 flex min-h-[40px] items-center">
+            <div className="mb-2 flex min-h-[40px] items-center">
               <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">공지사항</h2>
             </div>
 
@@ -235,7 +235,7 @@ export default function NoticePage() {
                 />
               ))}
               {notices.length === 0 && (
-                <p className="px-dots px-3 py-6 text-center text-xs text-sub">
+                <p className="px-dots px-4 py-6 text-center text-xs text-sub">
                   이 페이지에는 일반 공지가 없어요.
                 </p>
               )}

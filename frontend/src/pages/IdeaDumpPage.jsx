@@ -290,7 +290,7 @@ function IdeaFormModal({
             ariaLabel="내용"
           />
 
-          <div className="px-dots pt-3 space-y-3">
+          <div className="px-dots pt-4 space-y-4">
             <div>
               <div className="flex items-baseline justify-between gap-2 mb-1">
                 <span className="text-xs font-bold text-sub">카테고리</span>
@@ -316,7 +316,7 @@ function IdeaFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
               <div className="min-w-0">
                 <label htmlFor={parentId} className="block text-xs font-bold text-sub mb-1">상위 아이디어</label>
                 <select
@@ -340,7 +340,7 @@ function IdeaFormModal({
                 </select>
               </div>
 
-              <div className="inline-flex min-h-[40px] items-center gap-2.5 pb-0.5">
+              <div className="inline-flex min-h-[40px] items-center gap-2">
                 <PixelCheckbox
                   checked={form.pinned}
                   label="상단 고정"
@@ -543,20 +543,20 @@ export default function IdeaDumpPage() {
   const hasEnoughAi = aiUsage?.hasEnough ? aiUsage.hasEnough(1) : true
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <h1 className="sr-only">아이디어</h1>
 
       {/* 머리줄: 아이디어 N + [브레인덤프] + [+ 새 아이디어] */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <h2 className="font-galmuri text-base font-bold text-dark">아이디어</h2>
           <span className="font-dungeon text-base text-sub">{ideas.length}</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link
             to="/brain-dump"
             aria-label="브레인덤프 — 여러 개를 한꺼번에 적기"
-            className="px-tbtn inline-flex items-center gap-1.5 text-sm"
+            className="px-tbtn inline-flex items-center gap-2 text-sm"
           >
             <PixelIcon name="dump" size={24} />
             <span>브레인덤프</span>
@@ -572,23 +572,23 @@ export default function IdeaDumpPage() {
       </div>
 
       {loading ? (
-        <div className="py-16 text-center text-sm font-bold text-sub">불러오는 중...</div>
+        <div className="py-12 text-center text-sm font-bold text-sub">불러오는 중...</div>
       ) : loadFailed && ideas.length === 0 ? (
-        <div role="status" className="py-16 text-center space-y-2">
+        <div role="status" className="py-12 text-center space-y-2">
           <p className="font-galmuri font-bold text-dark">아이디어를 불러오지 못했어요.</p>
           <button type="button" onClick={retryLoad} className="px-tbtn">
             다시 시도
           </button>
         </div>
       ) : ideas.length === 0 ? (
-        <div className="py-16 text-center space-y-1.5">
+        <div className="py-12 text-center space-y-2">
           <p className="font-galmuri font-bold text-dark">아이디어가 아직 없어요.</p>
           <p className="text-sm text-sub">브레인덤프에서 정리한 아이디어도 여기에 모여요.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.15fr)] gap-6 items-start">
           {/* 왼쪽: 검색 + 점선 트리 목록 */}
-          <section aria-label="아이디어 목록" className="space-y-3 min-w-0">
+          <section aria-label="아이디어 목록" className="space-y-2 min-w-0">
             <input
               aria-label="검색"
               type="search"
@@ -599,7 +599,7 @@ export default function IdeaDumpPage() {
             />
 
             {rows.length === 0 ? (
-              <p className="py-10 text-center text-sm text-sub">검색 결과가 없어요.</p>
+              <p className="py-8 text-center text-sm text-sub">검색 결과가 없어요.</p>
             ) : (
               <div className="border-t-2 border-dotted border-[color:var(--px-dot)]">
                 {rows.map(({ idea, depth, childCount, isExpanded }) => {
@@ -615,7 +615,7 @@ export default function IdeaDumpPage() {
                   return (
                     <div
                       key={idea.ideaId}
-                      className={`flex items-start gap-1.5 border-b-2 border-dotted border-[color:var(--px-dot)] py-2.5 pr-2 transition-colors ${
+                      className={`flex items-start gap-2 border-b-2 border-dotted border-[color:var(--px-dot)] min-h-14 py-1 pr-2 transition-colors ${
                         isSelected
                           ? 'bg-primary-soft text-on-primary-soft'
                           : depth === 0 ? 'bg-card hover:bg-chip' : 'hover:bg-chip'
@@ -625,7 +625,7 @@ export default function IdeaDumpPage() {
                       {depth > 0 && (
                         <span
                           aria-hidden="true"
-                          className="mt-2.5 mr-0.5 inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
+                          className="mt-2 inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
                         />
                       )}
                       <button
@@ -650,13 +650,13 @@ export default function IdeaDumpPage() {
                         type="button"
                         aria-current={isSelected || undefined}
                         onClick={() => setSelectedId(idea.ideaId)}
-                        className="min-h-[44px] min-w-0 flex-1 flex items-start gap-2.5 py-0.5 text-left"
+                        className="min-h-11 min-w-0 flex-1 flex items-start gap-2 text-left"
                       >
-                        <span className="mt-0.5 flex-none">
+                        <span className="flex-none">
                           <PixelIcon name={category.icon} cat={category.icon} size={24} />
                         </span>
                         <span className="min-w-0 flex-1 block">
-                          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             {depth > 0 && <span className="sr-only">하위 {depth}단계</span>}
                             <span
                               className={`max-w-full line-clamp-2 break-keep [overflow-wrap:anywhere] font-galmuri text-sm ${
@@ -670,7 +670,7 @@ export default function IdeaDumpPage() {
                             {idea.convertedTaskId && <span className="px-tag">태스크 전환됨</span>}
                           </span>
                           <span
-                            className={`mt-0.5 block truncate text-xs ${
+                            className={`block truncate text-xs ${
                               isSelected ? 'text-on-primary-soft' : 'text-sub'
                             }`}
                           >
@@ -686,7 +686,7 @@ export default function IdeaDumpPage() {
           </section>
 
           {/* 오른쪽: 화면의 유일한 테두리 상자(.px-frame) — 읽기 전용 상세 */}
-          <section aria-label="아이디어 상세" className="px-frame bg-card p-5 sm:p-6 min-h-[24rem] min-w-0">
+          <section aria-label="아이디어 상세" className="px-frame bg-card p-4 sm:p-6 min-h-[24rem] min-w-0">
             {!selectedIdea ? (
               <div className="flex min-h-[18rem] items-center justify-center text-center">
                 <p className="text-sm text-sub">목록에서 아이디어를 골라 보세요.</p>
@@ -694,7 +694,7 @@ export default function IdeaDumpPage() {
             ) : (
               <div className="space-y-4">
                 {/* 상단 메타 + 편집 버튼 */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dotted border-[color:var(--px-dot)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-dotted border-[color:var(--px-dot)]">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
                     <span className="inline-flex items-center gap-1 font-bold text-dark">
                       <PixelIcon name={getCategory(selectedIdea.category).icon} cat={getCategory(selectedIdea.category).icon} size={24} />
@@ -747,7 +747,7 @@ export default function IdeaDumpPage() {
 
                 {/* 상위 아이디어 링크 */}
                 {parentIdea && (
-                  <div className="flex items-center gap-1.5 text-xs text-sub">
+                  <div className="flex items-center gap-2 text-xs text-sub">
                     <span>상위</span>
                     <button
                       type="button"
@@ -769,9 +769,9 @@ export default function IdeaDumpPage() {
                 </div>
 
                 {/* 하위 아이디어 */}
-                <div className="px-dots pt-4 space-y-2.5">
+                <div className="px-dots pt-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5">
+                    <div className="flex items-baseline gap-2">
                       <h4 className="font-galmuri text-sm font-bold text-dark">하위 아이디어</h4>
                       <span className="font-dungeon text-xs text-sub">{selectedChildren.length}</span>
                     </div>
@@ -799,7 +799,7 @@ export default function IdeaDumpPage() {
                             key={child.ideaId}
                             type="button"
                             onClick={() => setSelectedId(child.ideaId)}
-                            className="flex min-h-[44px] w-full items-center gap-2.5 border-b-2 border-dotted border-[color:var(--px-dot)] px-1 py-2 text-left hover:bg-chip"
+                            className="flex min-h-12 w-full items-center gap-2 border-b-2 border-dotted border-[color:var(--px-dot)] px-1 py-2 text-left hover:bg-chip"
                           >
                             <PixelIcon name={childCat.icon} cat={childCat.icon} size={24} />
                             <span className="min-w-0 flex-1 line-clamp-2 break-keep [overflow-wrap:anywhere] font-galmuri text-sm font-bold text-dark">
@@ -814,7 +814,7 @@ export default function IdeaDumpPage() {
                 </div>
 
                 {/* 하단 단일 동작 줄 (결정 1) */}
-                <div className="px-dots pt-4 space-y-1.5">
+                <div className="px-dots pt-4 space-y-2">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     {selectedIdea.convertedTaskId ? (
                       <span className="px-tag px-tag-soft">✓ 태스크 전환됨</span>

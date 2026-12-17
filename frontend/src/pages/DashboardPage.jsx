@@ -445,7 +445,7 @@ export default function DashboardPage() {
 
           <div
             data-tour="tasks-calendar"
-            className="mt-[34px] grid grid-cols-1 gap-[32px] lg:grid-cols-[minmax(0,1fr)_196px]"
+            className="mt-8 grid grid-cols-1 gap-[32px] lg:grid-cols-[minmax(0,1fr)_196px]"
           >
             <div data-testid="dashboard-tasks" className="min-w-0">
               <TaskListCard
@@ -474,9 +474,9 @@ export default function DashboardPage() {
               <div className="flex min-h-[40px] items-center">
                 <h2 id={calendarHeadingId} className="font-galmuri text-[1.125rem] font-bold text-dark">달력</h2>
               </div>
-              {/* 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 — TaskListCard의 mt-[6px] + TabStrip 스크롤러 h-11(2.75rem)
-                  가운데 36px 띠와 같은 식이다(기본 글자 크기에서 10px). 둘 중 하나를 바꾸면 여기도 바꾼다 */}
-              <div className="mt-[calc(6px_+_(2.75rem_-_36px)_/_2)]">
+              {/* 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 — TaskListCard의 mt-2 + TabStrip 스크롤러 h-11(2.75rem)
+                  가운데 36px 띠와 같은 식이다(기본 글자 크기에서 12px). 둘 중 하나를 바꾸면 여기도 바꾼다 */}
+              <div className="mt-[calc(8px_+_(2.75rem_-_36px)_/_2)]">
                 <MiniCalendar
                   tasks={displayTasks}
                   syncKey={syncKey}

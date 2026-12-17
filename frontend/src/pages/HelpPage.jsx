@@ -84,18 +84,18 @@ export default function HelpPage() {
   const selected = HELP_ARTICLES.find((item) => item.id === selectedId) || HELP_ARTICLES[0]
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <h1 className="sr-only">도움말</h1>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:items-start">
         <section aria-label="도움말 목록" className="min-w-0">
-          <div className="mb-3 flex min-h-[40px] items-center">
+          <div className="mb-2 flex min-h-[40px] items-center">
             <h2 className="font-galmuri text-[1.125rem] font-bold text-dark">도움말</h2>
           </div>
 
           <Link
             to="/dashboard?tour=1"
-            className="mb-3 flex min-h-[48px] w-full items-center gap-3 bg-chip px-3 py-2.5 text-dark transition-colors hover:bg-primary-soft hover:text-on-primary-soft"
+            className="mb-2 flex min-h-[48px] w-full items-center gap-2 bg-chip px-4 py-2 text-dark transition-colors hover:bg-primary-soft hover:text-on-primary-soft"
           >
             <PixelIcon name="eye" size={24} className="shrink-0" />
             <span className="flex-1 font-galmuri text-[0.9375rem] font-bold">
@@ -113,7 +113,7 @@ export default function HelpPage() {
                     type="button"
                     onClick={() => setSelectedId(article.id)}
                     aria-current={isSelected ? 'true' : undefined}
-                    className={`flex min-h-[44px] w-full min-w-0 items-start gap-3 px-3 py-3 text-left transition-colors ${
+                    className={`flex min-h-14 w-full min-w-0 items-start gap-2 px-4 py-2 text-left transition-colors ${
                       isSelected
                         ? 'bg-primary-soft text-on-primary-soft font-bold'
                         : 'text-dark hover:bg-chip'
@@ -123,13 +123,13 @@ export default function HelpPage() {
                       name={article.icon}
                       size={24}
                       cat={article.icon === 'routine' ? 'routine' : undefined}
-                      className="mt-0.5 shrink-0"
+                      className="shrink-0"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block font-galmuri text-sm leading-snug">
                         {article.title}
                       </span>
-                      <span className={`mt-0.5 block text-xs leading-relaxed ${
+                      <span className={`block text-xs leading-relaxed ${
                         isSelected ? 'text-on-primary-soft/90 font-normal' : 'text-sub font-normal'
                       }`}>
                         {article.summary}
@@ -143,7 +143,7 @@ export default function HelpPage() {
         </section>
 
         <article aria-label="도움말 읽기" className="px-frame min-w-0 bg-card p-6">
-          <h3 className="flex items-center gap-2.5 font-galmuri text-lg font-bold text-dark">
+          <h3 className="flex items-center gap-2 font-galmuri text-lg font-bold text-dark">
             <PixelIcon
               name={selected.icon}
               size={24}
@@ -163,7 +163,7 @@ export default function HelpPage() {
             <div className="mt-6">
               <h4 className="font-galmuri text-sm font-bold text-dark">일일 AI 사용량 안내</h4>
 
-              <div className="mt-3 flex items-center gap-2.5 bg-chip px-3.5 py-2.5">
+              <div className="mt-2 flex items-center gap-2 bg-chip px-4 py-2">
                 <PixelIcon name="energy" size={24} className="shrink-0" />
                 <span className="flex-1 text-sm font-bold text-dark">{AI_TOTAL.label}</span>
                 <CostValue points={AI_TOTAL.points} unit={AI_TOTAL.unit} />
@@ -173,7 +173,7 @@ export default function HelpPage() {
                 {AI_COSTS.map((item, idx) => (
                   <li
                     key={item.label}
-                    className={`flex min-h-[38px] items-center justify-between gap-3 px-2 py-1.5 ${
+                    className={`flex min-h-12 items-center justify-between gap-2 px-2 py-2 ${
                       idx > 0 ? 'px-dots' : ''
                     }`}
                   >
@@ -183,7 +183,7 @@ export default function HelpPage() {
                 ))}
               </ul>
 
-              <p className="mt-3 text-xs text-sub">매일 자정(KST)에 초기화돼요.</p>
+              <p className="mt-2 text-xs text-sub">매일 자정(KST)에 초기화돼요.</p>
             </div>
           )}
         </article>

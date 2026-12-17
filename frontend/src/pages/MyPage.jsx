@@ -355,24 +355,26 @@ export default function MyPage() {
         )}
       </section>
 
-      <nav aria-label="내 기록" className="grid grid-cols-2 gap-4">
-        <Link to="/mypage/stats" className="px-tile">
-          <PixelIcon name="calendar" size={24} />
-          <span className="px-tile-name">통계</span>
-          <span className="px-tile-value">기록 보기</span>
-        </Link>
-        <Link to="/mypage/achievements" className="px-tile">
-          <PixelIcon name="sparkle" size={24} />
-          <span className="px-tile-name">업적</span>
-          <span className="px-tile-value">{achievements ? `${achDoneCount} / ${achTotal}` : '—'}</span>
-        </Link>
-      </nav>
-      {achievementsFailed && (
-        <div role="status" className="flex flex-wrap items-center gap-4 text-sm text-sub">
-          <span>업적을 불러오지 못했어요.</span>
-          <button type="button" onClick={() => loadAchievements()} className="px-tbtn">다시 시도</button>
-        </div>
-      )}
+      <div className="space-y-2">
+        <nav aria-label="내 기록" className="grid grid-cols-2 gap-4">
+          <Link to="/mypage/stats" className="px-tile">
+            <PixelIcon name="calendar" size={24} />
+            <span className="px-tile-name">통계</span>
+            <span className="px-tile-value">기록 보기</span>
+          </Link>
+          <Link to="/mypage/achievements" className="px-tile">
+            <PixelIcon name="sparkle" size={24} />
+            <span className="px-tile-name">업적</span>
+            <span className="px-tile-value">{achievements ? `${achDoneCount} / ${achTotal}` : '—'}</span>
+          </Link>
+        </nav>
+        {achievementsFailed && (
+          <div role="status" className="flex flex-wrap items-center gap-4 text-sm text-sub">
+            <span>업적을 불러오지 못했어요.</span>
+            <button type="button" onClick={() => loadAchievements()} className="px-tbtn">다시 시도</button>
+          </div>
+        )}
+      </div>
 
       <section aria-label="기한 지난 할 일" className="min-w-0">
         <div className="flex items-baseline gap-2 min-h-[40px] mb-1">
