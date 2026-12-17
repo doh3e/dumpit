@@ -28,6 +28,7 @@ import PixelFrame from '../../src/components/common/PixelFrame';
 import PixelGlyph from '../../src/components/common/PixelGlyph';
 import PixelLogo from '../../src/components/common/PixelLogo';
 import PixelMark from '../../src/components/common/PixelMark';
+import TextLink, { TEXT_LINK_PAD } from '../../src/components/common/TextLink';
 import { TiledImage } from '../../src/components/common/TiledImage';
 import { AiBadge } from '../../src/components/home/AiBadge';
 import { CoinBadge } from '../../src/components/home/CoinBadge';
@@ -54,6 +55,8 @@ const QUICK_MENU: readonly { icon: PixelGlyphName; label: string; href: Href }[]
   { icon: 'chat', label: '문의하기', href: '/inquiry' as Href },
 ];
 
+const GEAR_ICON = 24;
+
 function MyAppBar() {
   const { colors, chromeDeco, chromeEquipped } = useTheme();
   const insets = useSafeAreaInsets();
@@ -70,7 +73,7 @@ function MyAppBar() {
           height: HOME.appBar + insets.top,
           paddingTop: insets.top,
           paddingLeft: frame.paddingLeft + 16,
-          paddingRight: frame.paddingRight + 6,
+          paddingRight: frame.paddingRight + 16,
           backgroundColor: chromeEquipped ? colors.chromeBg : 'transparent',
         },
       ]}
@@ -89,7 +92,7 @@ function MyAppBar() {
             { backgroundColor: pressed ? colors.chip : 'transparent' },
           ]}
         >
-          <PixelGlyph name="setting" size={22} color={colors.fg} />
+          <PixelGlyph name="setting" size={GEAR_ICON} color={colors.fg} />
         </Pressable>
       </View>
     </View>
@@ -330,19 +333,12 @@ export default function MyScreen() {
                       <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
                         업적을 불러오지 못했어요.
                       </Text>
-                      <Pressable
-                        onPress={() => achievements.refetch()}
-                        accessibilityRole="button"
+                      <TextLink
+                        label="다시 시도"
                         accessibilityLabel="업적 다시 시도"
-                        style={({ pressed }) => [
-                          styles.textBtn,
-                          { backgroundColor: pressed ? colors.chip : 'transparent' },
-                        ]}
-                      >
-                        <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>
-                          다시 시도
-                        </Text>
-                      </Pressable>
+                        onPress={() => { void achievements.refetch(); }}
+                        style={styles.linkEnd}
+                      />
                     </View>
                 ) : null}
               </View>
@@ -413,17 +409,7 @@ export default function MyScreen() {
                     <Text style={[styles.bio, { color: p?.bio ? colors.fg : colors.sub, fontFamily: fonts.body }]}>
                       {p?.bio || '자기소개가 없어요'}
                     </Text>
-                    <Pressable
-                      onPress={startBioEdit}
-                      accessibilityRole="button"
-                      accessibilityLabel="자기소개 수정"
-                      style={({ pressed }) => [
-                        styles.textBtn,
-                        { backgroundColor: pressed ? colors.chip : 'transparent' },
-                      ]}
-                    >
-                      <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>수정</Text>
-                    </Pressable>
+                    <TextLink label="수정" accessibilityLabel="자기소개 수정" onPress={startBioEdit} style={styles.linkEnd} />
                   </View>
                 )}
               </PixelFrame>
@@ -526,33 +512,9 @@ export default function MyScreen() {
 
               {/* 맨 아래 약관 글자 링크 2개 (결정 3) */}
               <View style={styles.legalRow}>
-                <Pressable
-                  onPress={() => { void Linking.openURL(TERMS_URL); }}
-                  accessibilityRole="link"
-                  accessibilityLabel="서비스 이용약관"
-                  style={({ pressed }) => [
-                    styles.legalBtn,
-                    { backgroundColor: pressed ? colors.chip : 'transparent' },
-                  ]}
-                >
-                  <Text style={[styles.legalText, { color: colors.sub, fontFamily: fonts.body }]}>
-                    서비스 이용약관
-                  </Text>
-                </Pressable>
+                <TextLink role="link" label="서비스 이용약관" onPress={() => { void Linking.openURL(TERMS_URL); }} />
                 <Text style={[styles.legalDot, { color: colors.sub, fontFamily: fonts.body }]}>·</Text>
-                <Pressable
-                  onPress={() => { void Linking.openURL(PRIVACY_URL); }}
-                  accessibilityRole="link"
-                  accessibilityLabel="개인정보처리방침"
-                  style={({ pressed }) => [
-                    styles.legalBtn,
-                    { backgroundColor: pressed ? colors.chip : 'transparent' },
-                  ]}
-                >
-                  <Text style={[styles.legalText, { color: colors.sub, fontFamily: fonts.body }]}>
-                    개인정보처리방침
-                  </Text>
-                </Pressable>
+                <TextLink role="link" label="개인정보처리방침" onPress={() => { void Linking.openURL(PRIVACY_URL); }} />
               </View>
             </>
           )}
@@ -575,9 +537,11 @@ const styles = StyleSheet.create({
     gap: 8,
     flexShrink: 0,
   },
+  // 머리줄 규칙: 톱니의 보이는 오른쪽이 본문 16 선에 오게 48 상자를 당긴다
   gearBtn: {
     minWidth: MIN_TOUCH,
     minHeight: MIN_TOUCH,
+    marginRight: -(MIN_TOUCH - GEAR_ICON) / 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 0,
@@ -617,14 +581,7 @@ const styles = StyleSheet.create({
   bio: { flex: 1, fontSize: 14, lineHeight: 20 },
   bioEditWrap: { gap: 10 },
   bioActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  textBtn: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    marginRight: -8,
-    borderRadius: 0,
-  },
-  textBtnLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   quickRow: {
     flexDirection: 'row',
     gap: 8,
@@ -698,12 +655,5 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 6,
   },
-  legalBtn: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderRadius: 0,
-  },
-  legalText: { fontSize: 12, lineHeight: 16, textDecorationLine: 'underline' },
   legalDot: { fontSize: 12, lineHeight: 16 },
 });

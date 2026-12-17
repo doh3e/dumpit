@@ -8,9 +8,11 @@ import { MIN_TOUCH, type PressOrigin } from '../common/hit';
 import PixelDots from '../common/PixelDots';
 import PixelGlyph from '../common/PixelGlyph';
 import TabStrip from '../common/TabStrip';
+import TextLink, { TEXT_LINK_INK, TEXT_LINK_PAD } from '../common/TextLink';
 import { TaskRow } from './TaskRow';
 
-const MORE_LINE = 18;
+// 끝낸 일 글자 링크의 글자 x — 목록 행 안쪽(TaskRow INSET)과 같다
+const MORE_X = 18;
 
 type Props = {
   sections: PlanningSections;
@@ -83,19 +85,12 @@ export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, 
 
       {doneRows.length > 0 ? (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={moreLabel}
-            accessibilityState={{ expanded: doneOpen }}
+          <TextLink
+            label={moreLabel}
+            expanded={doneOpen}
             onPress={() => setDoneOpen((open) => !open)}
             style={styles.more}
-          >
-            {({ pressed }) => (
-              <Text style={[styles.moreText, { fontFamily: fonts.body, color: pressed ? colors.fg : colors.sub }]}>
-                {moreLabel}
-              </Text>
-            )}
-          </Pressable>
+          />
           {doneOpen
             ? doneRows.map((task, i) => (
               <Fragment key={task.taskId}>
@@ -134,11 +129,7 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 13, lineHeight: 19 },
   // 시안 .more는 행 아래 8에 글자가 온다 — 48dp 상자 가운데 글자에 맞춰 위로 당긴다
   more: {
-    minHeight: MIN_TOUCH,
-    marginTop: 8 - (MIN_TOUCH - MORE_LINE) / 2,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
+    marginTop: 8 - (MIN_TOUCH - TEXT_LINK_INK) / 2,
+    marginLeft: MORE_X - TEXT_LINK_PAD,
   },
-  moreText: { fontSize: 12, lineHeight: MORE_LINE },
 });

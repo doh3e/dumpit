@@ -15,6 +15,7 @@ import PixelDots from '../src/components/common/PixelDots';
 import { PixelIcon } from '../src/components/common/PixelIcon';
 import PixelMark from '../src/components/common/PixelMark';
 import { PixelSheet } from '../src/components/common/PixelSheet';
+import TextLink, { TEXT_LINK_PAD } from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { AppBackground } from '../src/components/shell/AppBackground';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
@@ -254,21 +255,14 @@ export default function IdeaViewScreen() {
             <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
               하위 아이디어{children.length > 0 ? ` ${children.length}` : ''}
             </Text>
-            <Pressable
+            <TextLink
+              label="+ 하위 아이디어"
+              accessibilityLabel="하위 아이디어 추가"
               onPress={() =>
                 router.push({ pathname: '/idea-edit', params: { parentIdeaId: idea.ideaId } } as never)
               }
-              accessibilityRole="button"
-              accessibilityLabel="하위 아이디어 추가"
-              style={({ pressed }) => [
-                styles.textBtn,
-                { backgroundColor: pressed ? colors.chip : 'transparent' },
-              ]}
-            >
-              <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                + 하위 아이디어
-              </Text>
-            </Pressable>
+              style={styles.linkEnd}
+            />
           </View>
 
           {children.length === 0 ? (
@@ -394,7 +388,6 @@ export default function IdeaViewScreen() {
         title="스티커"
         closeLabel="스티커 닫기"
         maxHeightRatio={0.62}
-        contentPad={20}
       >
         <StickerPicker current={idea.stickerCode} onSelect={(code) => { void applySticker(code); }} disabled={busy} />
       </PixelSheet>
@@ -410,6 +403,8 @@ const styles = StyleSheet.create({
     minWidth: MIN_TOUCH,
     minHeight: MIN_TOUCH,
     paddingHorizontal: 8,
+    // 머리줄 규칙: 글자의 보이는 끝을 본문 16 선에 맞춘다
+    marginRight: -8,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 0,
@@ -442,14 +437,7 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: MIN_TOUCH,
   },
-  textBtn: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  textBtnLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   emptyContent: { fontSize: 13, lineHeight: 20 },
   childRow: {
     flexDirection: 'row',

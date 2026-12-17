@@ -451,16 +451,17 @@ describe('할 일 목록', () => {
 
     const more = byLabel(tree, '오늘 끝낸 일 1개 보기');
     expect(more.props.accessibilityRole).toBe('button');
-    expect(more.props.accessibilityState).toEqual({ expanded: false });
+    expect(more.props.accessibilityState).toEqual({ disabled: false, expanded: false });
     expect(touchExtent({ props: { style: styleOf(more) } }).height).toBeGreaterThanOrEqual(48);
-    expect(styleOf(more)).toEqual(expect.objectContaining({ paddingHorizontal: 18 }));
+    // 글자 링크(TextLink): 글자 x는 행 안쪽 18과 같다(상자 안쪽 8 + 바깥 10)
+    expect(styleOf(more).marginLeft + styleOf(more).paddingHorizontal).toBe(18);
     expect(flat(textNode(more, '오늘 끝낸 일 1개 보기'))).toEqual(expect.objectContaining({
-      fontFamily: fonts.body, fontSize: 12, lineHeight: 18, color: colors.sub,
+      fontFamily: fonts.display, fontSize: 14, lineHeight: 20, color: colors.fg,
     }));
     expect(rowIds(tree)).toEqual([]);
 
     await act(async () => more.props.onPress());
-    expect(byLabel(tree, '오늘 끝낸 일 1개 보기').props.accessibilityState).toEqual({ expanded: true });
+    expect(byLabel(tree, '오늘 끝낸 일 1개 보기').props.accessibilityState).toEqual({ disabled: false, expanded: true });
     expect(rowIds(tree)).toEqual(['d1']);
     const [check] = checkboxes(tree.root);
     expect(check.props.accessibilityLabel).toBe('끝낸 일 완료 해제');
@@ -476,7 +477,7 @@ describe('할 일 목록', () => {
     expect(onToggle).toHaveBeenCalledWith(doneTask, 'TODO', { x: 5, y: 6 });
 
     await act(async () => byLabel(tree, '오늘 끝낸 일 1개 보기').props.onPress());
-    expect(byLabel(tree, '오늘 끝낸 일 1개 보기').props.accessibilityState).toEqual({ expanded: false });
+    expect(byLabel(tree, '오늘 끝낸 일 1개 보기').props.accessibilityState).toEqual({ disabled: false, expanded: false });
     expect(rowIds(tree)).toEqual([]);
     act(() => tree.unmount());
 

@@ -198,7 +198,7 @@ export default function PomodoroScreen() {
                     style={styles.controlBtn}
                   />
                 )}
-                <PixelButton label="리셋" danger onPress={onReset} />
+                <PixelButton label="리셋" dangerText onPress={onReset} />
               </View>
             )}
           </>

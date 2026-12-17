@@ -7,6 +7,7 @@ import { STICKER_SPRITES } from '../../tasks/stickers';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
 import PixelFrame from '../common/PixelFrame';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 
 type Props = {
   current: string | null;
@@ -74,21 +75,13 @@ export function StickerPicker({ current, onSelect, disabled }: Props) {
         })}
       </View>
       {current ? (
-        <Pressable
-          onPress={disabled ? undefined : () => onSelect(null)}
-          disabled={disabled}
-          accessibilityRole="button"
+        <TextLink
+          label="스티커 떼기 ×"
           accessibilityLabel="스티커 떼기"
-          accessibilityState={{ disabled: !!disabled }}
-          style={({ pressed }) => [
-            styles.clearBtn,
-            { backgroundColor: pressed && !disabled ? colors.chip : 'transparent', opacity: disabled ? 0.45 : 1 },
-          ]}
-        >
-          <Text style={[styles.clearText, { color: colors.sub, fontFamily: fonts.display }]}>
-            스티커 떼기 ×
-          </Text>
-        </Pressable>
+          disabled={!!disabled}
+          onPress={() => onSelect(null)}
+          style={styles.clear}
+        />
       ) : null}
     </View>
   );
@@ -110,13 +103,6 @@ const styles = StyleSheet.create({
   },
   cellIdle: { borderBottomWidth: 2 },
   name: { fontSize: 12, lineHeight: 16 },
-  clearBtn: {
-    alignSelf: 'flex-start',
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 4,
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  clearText: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  clear: { marginLeft: -TEXT_LINK_PAD },
   empty: { fontSize: 13, lineHeight: 19 },
 });

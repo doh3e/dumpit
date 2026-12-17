@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage } from '../src/api/client';
 import { deleteAccount } from '../src/api/profile';
@@ -12,6 +12,7 @@ import PixelDots from '../src/components/common/PixelDots';
 import { PixelField } from '../src/components/common/PixelField';
 import { PixelSwitch } from '../src/components/common/PixelSwitch';
 import TabStrip from '../src/components/common/TabStrip';
+import TextLink, { TEXT_LINK_PAD } from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { NotificationSettingsCard } from '../src/components/settings/NotificationSettingsCard';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
@@ -87,7 +88,7 @@ function WithdrawalControls({
             />
             <PixelButton
               label="영구 탈퇴"
-              danger
+              dangerText
               onPress={() => { void doWithdraw(); }}
               busy={withdrawing}
               disabled={confirmText.trim() !== '탈퇴'}
@@ -95,19 +96,7 @@ function WithdrawalControls({
           </View>
         </View>
       ) : (
-        <Pressable
-          onPress={() => { void startWithdraw(); }}
-          accessibilityRole="button"
-          accessibilityLabel="회원 탈퇴"
-          style={({ pressed }) => [
-            styles.textBtn,
-            { backgroundColor: pressed ? colors.chip : 'transparent' },
-          ]}
-        >
-          <Text style={[styles.dangerTextBtn, { color: colors.dangerText, fontFamily: fonts.displayBold }]}>
-            회원 탈퇴
-          </Text>
-        </Pressable>
+        <TextLink danger label="회원 탈퇴" onPress={() => { void startWithdraw(); }} style={styles.linkStart} />
       )}
     </View>
   );
@@ -261,19 +250,7 @@ export default function SettingsScreen() {
                 </Text>
               ) : null}
             </View>
-            <Pressable
-              onPress={() => { void confirmSignOut(); }}
-              accessibilityRole="button"
-              accessibilityLabel="로그아웃"
-              style={({ pressed }) => [
-                styles.textBtn,
-                { backgroundColor: pressed ? colors.chip : 'transparent' },
-              ]}
-            >
-              <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                로그아웃
-              </Text>
-            </Pressable>
+            <TextLink label="로그아웃" onPress={() => { void confirmSignOut(); }} style={styles.linkEnd} />
           </View>
 
           <PixelDots />
@@ -314,15 +291,8 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, lineHeight: 18 },
   feedback: { fontSize: 12, lineHeight: 18, fontWeight: '700', marginTop: 2 },
   accountText: { flex: 1, minWidth: 0, gap: 2 },
-  textBtn: {
-    alignSelf: 'flex-start',
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 6,
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  textBtnLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
-  dangerTextBtn: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  linkStart: { marginLeft: -TEXT_LINK_PAD },
+  linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   withdrawWrap: { paddingVertical: 4 },
   withdrawStage: { gap: 10, paddingVertical: 6 },
   withdrawActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },

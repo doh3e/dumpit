@@ -141,7 +141,7 @@ describe('Highlighter', () => {
 
 describe('PixelButton', () => {
   const RN = require('react-native');
-  const bandOf = (tree) => tree.root.find((n) => typeof n.type === 'string' && flat(n).minHeight === 32);
+  const bandOf = (tree) => tree.root.find((n) => typeof n.type === 'string' && flat(n).minHeight === 36);
 
   it('채움색·글자색, 자기 박스가 48dp 이상이고 hitSlop에 기대지 않는다', () => {
     const onPress = jest.fn();
@@ -152,7 +152,7 @@ describe('PixelButton', () => {
     expect(btn.props.hitSlop).toBeUndefined();
     expect(flat(bandOf(tree)).backgroundColor).toBe(colors.accentFill);
     expect(flat(tree.root.findByType(RN.Text))).toEqual(
-      expect.objectContaining({ color: colors.onAccent, fontSize: 14, lineHeight: 16 }),
+      expect.objectContaining({ color: colors.onAccent, fontSize: 15, lineHeight: 20 }),
     );
     act(() => btn.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);

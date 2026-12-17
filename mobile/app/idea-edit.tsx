@@ -382,7 +382,6 @@ function IdeaEditForm({ editing, allIdeas, initialParentId }: {
         title="상위 아이디어 선택"
         closeLabel="상위 아이디어 선택 닫기"
         maxHeightRatio={0.62}
-        contentPad={20}
         onChange={(index) => setParentSheetOpen(index >= 0)}
       >
         <Pressable

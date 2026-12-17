@@ -12,6 +12,11 @@ import PixelGlyph from '../common/PixelGlyph';
 import { useToast } from '../common/ToastProvider';
 
 const BAR = 3;
+const ICON = 24;
+// 44 가로는 시안 간격이 두 버튼을 나란히 강제해 허용된 예외(판정 3)
+const BUTTON_W = 44;
+// 머리줄 규칙: 첫 아이콘·마지막 아이콘의 보이는 가장자리가 본문 16 선에 온다
+const EDGE = 16;
 const ROW = SHELL.strip - BAR;
 const TITLE_LINE = 19;
 const STATUS_LINE = 17;
@@ -70,7 +75,7 @@ export function PomodoroStrip() {
       </View>
       <View
         testID="pomodoro-strip-row"
-        style={[styles.row, { paddingLeft: frame.paddingLeft + 14, paddingRight: frame.paddingRight + 5 }]}
+        style={[styles.row, { paddingLeft: frame.paddingLeft + EDGE, paddingRight: frame.paddingRight + EDGE - (BUTTON_W - ICON) / 2 }]}
       >
         <Pressable
           onPress={() => router.push('/pomodoro' as Href)}
@@ -81,7 +86,7 @@ export function PomodoroStrip() {
         >
           {({ pressed }) => (
             <>
-              <PixelGlyph name="clock" size={24} color={pressed ? colors.fg : rest ? pomo.restText : colors.sub} />
+              <PixelGlyph name="clock" size={ICON} color={pressed ? colors.fg : rest ? pomo.restText : colors.sub} />
               <View style={styles.text}>
                 {title ? (
                   <Text
@@ -112,7 +117,7 @@ export function PomodoroStrip() {
           {({ pressed }) => (
             <PixelGlyph
               name={paused ? 'play' : 'pause'}
-              size={24}
+              size={ICON}
               color={pressed ? colors.fg : rest ? pomo.restText : pomo.focus}
             />
           )}
@@ -123,7 +128,7 @@ export function PomodoroStrip() {
           accessibilityLabel="그만하기"
           style={({ pressed }) => [styles.button, pressedSurface(pressed)]}
         >
-          {({ pressed }) => <PixelGlyph name="stop" size={24} color={pressed ? colors.fg : ink} />}
+          {({ pressed }) => <PixelGlyph name="stop" size={ICON} color={pressed ? colors.fg : ink} />}
         </Pressable>
       </View>
       {/* 시안 box-shadow 0 -2px — 상자 밖 위에 그려 줄 높이(SHELL.strip)에 넣지 않는다 */}
@@ -141,6 +146,6 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   title: { fontSize: 12.5, lineHeight: TITLE_LINE },
   status: { fontSize: 12, lineHeight: STATUS_LINE },
-  // 44 가로는 시안 간격이 두 버튼을 나란히 강제해 허용된 예외(판정 3). 높이는 줄 전체 48
-  button: { width: 44, height: ROW, alignItems: 'center', justifyContent: 'center' },
+  // 높이는 줄 전체 48
+  button: { width: BUTTON_W, height: ROW, alignItems: 'center', justifyContent: 'center' },
 });

@@ -35,7 +35,6 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
         title="무엇에 집중할까요?"
         closeLabel="태스크 선택 닫기"
         maxHeightRatio={0.62}
-        contentPad={20}
         contentStyle={styles.body}
       >
         <Pressable

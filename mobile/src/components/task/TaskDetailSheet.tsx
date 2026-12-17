@@ -30,6 +30,7 @@ import { PixelIcon } from '../common/PixelIcon';
 import { PixelMeter } from '../common/PixelMeter';
 import { PixelSheet } from '../common/PixelSheet';
 import TabStrip from '../common/TabStrip';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 import { DateTimeField } from './DateTimeField';
 import { StickerPicker } from './StickerPicker';
@@ -552,63 +553,48 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
               : `자동 조정 — AI 중요도 ${Math.round((task?.aiPriorityScore ?? 0.5) * 100)}점 + 마감 여유 반영 (움직이면 고정)`}
           </Text>
           {isUserOverridden && !clearOverride && (
-            <Pressable
+            <TextLink
+              label="자동 조정으로 되돌리기"
               onPress={() => {
                 setPriorityScore(task?.aiPriorityScore ?? 0.5);
                 setClearOverride(true);
                 setPriorityDirty(false);
               }}
-              accessibilityRole="button"
-              accessibilityLabel="자동 조정으로 되돌리기"
-              style={({ pressed }) => [styles.textBtn, { opacity: pressed ? 0.65 : 1 }]}
-            >
-              <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.body }]}>
-                자동 조정으로 되돌리기
-              </Text>
-            </Pressable>
+              style={styles.linkStart}
+            />
           )}
         </View>
 
         <View style={styles.aiRow}>
-          <Pressable
-            onPress={reanalyzing || remaining < AI_COSTS.TASK_REANALYZE ? undefined : () => { void confirmReanalyze(); }}
-            disabled={reanalyzing || remaining < AI_COSTS.TASK_REANALYZE}
-            accessibilityRole="button"
-            accessibilityLabel={reanalyzing ? '재분석 중…' : `AI 재분석 (${AI_COSTS.TASK_REANALYZE}점)`}
-            accessibilityState={{ disabled: reanalyzing || remaining < AI_COSTS.TASK_REANALYZE }}
-            style={({ pressed }) => [
-              styles.textBtn,
-              { opacity: reanalyzing || remaining < AI_COSTS.TASK_REANALYZE ? 0.45 : pressed ? 0.65 : 1 },
-            ]}
-          >
-            <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>
-              {reanalyzing ? '재분석 중…' : 'AI 재분석'}
-            </Text>
+          <View style={[styles.aiAction, styles.linkStart]}>
+            <TextLink
+              label={reanalyzing ? '재분석 중…' : 'AI 재분석'}
+              accessibilityLabel={reanalyzing ? '재분석 중…' : `AI 재분석 (${AI_COSTS.TASK_REANALYZE}점)`}
+              disabled={reanalyzing || remaining < AI_COSTS.TASK_REANALYZE}
+              onPress={() => { void confirmReanalyze(); }}
+            />
             <Text style={[styles.costInline, { color: colors.sub, fontFamily: fonts.chrome }]}>
               <PixelIcon name="token" size={11} /> {AI_COSTS.TASK_REANALYZE}점
             </Text>
-          </Pressable>
+          </View>
 
           {task && !task.parentTaskId && (
-            <Pressable
-              onPress={() => {
-                if (remaining < AI_COSTS.SUBTASK_PROPOSAL) {
-                  toast.error('오늘 AI 점수가 부족해요.');
-                  return;
-                }
-                splitRef.current?.present(task);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`AI로 쪼개기 (${AI_COSTS.SUBTASK_PROPOSAL}점)`}
-              style={({ pressed }) => [styles.textBtn, { opacity: pressed ? 0.65 : 1 }]}
-            >
-              <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>
-                AI로 쪼개기
-              </Text>
+            <View style={styles.aiAction}>
+              <TextLink
+                label="AI로 쪼개기"
+                accessibilityLabel={`AI로 쪼개기 (${AI_COSTS.SUBTASK_PROPOSAL}점)`}
+                onPress={() => {
+                  if (remaining < AI_COSTS.SUBTASK_PROPOSAL) {
+                    toast.error('오늘 AI 점수가 부족해요.');
+                    return;
+                  }
+                  splitRef.current?.present(task);
+                }}
+              />
               <Text style={[styles.costInline, { color: colors.sub, fontFamily: fonts.chrome }]}>
                 <PixelIcon name="token" size={11} /> {AI_COSTS.SUBTASK_PROPOSAL}점
               </Text>
-            </Pressable>
+            </View>
           )}
         </View>
 
@@ -616,14 +602,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
         <StickerPicker current={task?.stickerCode ?? null} onSelect={applySticker} disabled={stickerBusy} />
 
         <View style={styles.footer}>
-          <Pressable
-            onPress={() => { void confirmDelete(); }}
-            accessibilityRole="button"
-            accessibilityLabel="삭제"
-            style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.65 : 1 }]}
-          >
-            <Text style={[styles.deleteText, { color: colors.sub, fontFamily: fonts.display }]}>삭제</Text>
-          </Pressable>
+          <TextLink label="삭제" onPress={() => { void confirmDelete(); }} style={styles.linkStart} />
           <PixelButton
             label="저장"
             onPress={save}
@@ -666,40 +645,20 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   hint: { fontSize: 12, lineHeight: 18 },
+  // 글자 링크 안쪽 8 + 간격 8 = 이웃 글자 사이 16
   aiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 16,
+    gap: 8,
   },
-  textBtn: {
-    minHeight: MIN_TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-  },
-  textBtnLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    textDecorationLine: 'underline',
-  },
+  aiAction: { flexDirection: 'row', alignItems: 'center' },
+  linkStart: { marginLeft: -TEXT_LINK_PAD },
   costInline: { fontSize: 12, lineHeight: 16 },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 8,
-  },
-  deleteBtn: {
-    minHeight: MIN_TOUCH,
-    minWidth: MIN_TOUCH,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  deleteText: {
-    fontSize: 14,
-    lineHeight: 20,
-    textDecorationLine: 'underline',
   },
 });

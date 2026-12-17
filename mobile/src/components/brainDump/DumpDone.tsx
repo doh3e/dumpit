@@ -1,34 +1,13 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { doneMessage } from '../../brainDump/flow';
 import { useTheme } from '../../theme/useTheme';
-import { MIN_TOUCH } from '../common/hit';
 import PixelButton from '../common/PixelButton';
 import PixelFrame from '../common/PixelFrame';
 import PixelMark from '../common/PixelMark';
+import TextLink from '../common/TextLink';
 
 /** 시안 dump_v1 B5 .phone .done: 위 44, 간격 16, 체크 상자 64 */
 export const DONE = { top: 44, gap: 16, box: 64 } as const;
-
-/** 시안 .tbtn: 밑줄 글자 단추(밑줄은 점선 색). 누르는 자리는 48dp다. */
-export function TextButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  const { colors, fonts } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      onPress={disabled ? undefined : onPress}
-      style={[styles.textButton, { opacity: disabled ? 0.5 : 1 }]}
-    >
-      {({ pressed }) => (
-        <View style={{ backgroundColor: pressed ? colors.chip : 'transparent' }}>
-          <Text style={[styles.textButtonLabel, { color: colors.fg, fontFamily: fonts.display }]}>{label}</Text>
-          <View style={[styles.underline, { backgroundColor: colors.pxDot }]} />
-        </View>
-      )}
-    </Pressable>
-  );
-}
 
 type Props = {
   done: { tasks: number; ideas: number };
@@ -59,7 +38,7 @@ export default function DumpDone({ done, onTasks, onIdeas, onReset }: Props) {
         <PixelButton label="할 일 보기" onPress={onTasks} block />
         <PixelButton label="아이디어 보기" onPress={onIdeas} block secondary />
       </View>
-      <TextButton label="새로 쏟아내기" onPress={onReset} />
+      <TextLink label="새로 쏟아내기" onPress={onReset} style={styles.again} />
     </View>
   );
 }
@@ -71,7 +50,5 @@ const styles = StyleSheet.create({
   box: { width: DONE.box, height: DONE.box, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 17, lineHeight: 24, textAlign: 'center' },
   actions: { alignSelf: 'stretch', gap: 12 },
-  textButton: { minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 6 },
-  textButtonLabel: { fontSize: 13, lineHeight: 20 },
-  underline: { height: 1, marginTop: 2 },
+  again: { alignSelf: 'center' },
 });

@@ -25,7 +25,7 @@ export function HomeAppBar({ me, aiUsage }: { me: MeResponse | null; aiUsage: Ai
           height: HOME.appBar + insets.top,
           paddingTop: insets.top,
           paddingLeft: frame.paddingLeft + 16,
-          paddingRight: frame.paddingRight + 14,
+          paddingRight: frame.paddingRight + 16,
           backgroundColor: chromeEquipped ? colors.chromeBg : 'transparent',
         },
       ]}

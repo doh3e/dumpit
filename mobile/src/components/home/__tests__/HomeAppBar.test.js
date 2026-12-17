@@ -91,7 +91,7 @@ describe('HomeAppBar', () => {
     expect(style.backgroundColor).toBe(mockTheme.colors.chromeBg);
     expect(style.borderBottomWidth ?? 0).toBe(0);
     expect(style.paddingLeft).toBe(16);
-    expect(style.paddingRight).toBe(14);
+    expect(style.paddingRight).toBe(16);
   });
 
   it('로고는 scale 1 글자 로고, 아이콘은 PixelGlyph energy·coin 24', async () => {

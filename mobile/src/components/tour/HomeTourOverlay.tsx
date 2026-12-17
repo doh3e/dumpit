@@ -16,9 +16,9 @@ import { HOME, heroMaxHeight, SHELL } from '../../layout/homeMetrics';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { useTheme } from '../../theme/useTheme';
 import { APP_TOUR_STEPS, type TourStepKey } from '../../tour/tourStore';
-import { MIN_TOUCH } from '../common/hit';
 import PixelButton from '../common/PixelButton';
 import PixelFrame from '../common/PixelFrame';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 
 export type SpotlightRect = {
   x: number;
@@ -255,19 +255,7 @@ export function HomeTourOverlay({ visible, step, onNext, onSkip }: Props) {
                   다시 보기: MY › 도움말
                 </Text>
               ) : (
-                <Pressable
-                  onPress={onSkip}
-                  accessibilityRole="button"
-                  accessibilityLabel="건너뛰기"
-                  style={({ pressed }) => [
-                    styles.skipBtn,
-                    { backgroundColor: pressed ? colors.chip : 'transparent' },
-                  ]}
-                >
-                  <Text style={[styles.skipText, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                    건너뛰기
-                  </Text>
-                </Pressable>
+                <TextLink label="건너뛰기" onPress={onSkip} style={styles.skip} />
               )}
 
               <PixelButton
@@ -328,17 +316,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  skipBtn: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  skipText: {
-    fontSize: 13.5,
-    lineHeight: 19,
-  },
+  skip: { marginLeft: -TEXT_LINK_PAD },
   replayHint: {
     flex: 1,
     fontSize: 12.5,

@@ -15,6 +15,7 @@ import { PixelField, PixelPickerField } from '../src/components/common/PixelFiel
 import PixelFrame from '../src/components/common/PixelFrame';
 import { PixelIcon } from '../src/components/common/PixelIcon';
 import TabStrip from '../src/components/common/TabStrip';
+import TextLink from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { TimeField } from '../src/components/task/TimeField';
@@ -594,21 +595,13 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
             disabled={save.isPending || remove.isPending || newRequiredMissing}
           />
           {editing ? (
-            <Pressable
-              onPress={remove.isPending || save.isPending ? undefined : () => { void onDelete(); }}
+            <TextLink
+              danger
+              label="삭제"
               disabled={remove.isPending || save.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="삭제"
-              accessibilityState={{ disabled: remove.isPending || save.isPending }}
-              style={({ pressed }) => [
-                styles.deleteBtn,
-                { backgroundColor: pressed ? colors.chip : 'transparent', opacity: remove.isPending ? 0.5 : 1 },
-              ]}
-            >
-              <Text style={[styles.deleteLabel, { color: colors.dangerText, fontFamily: fonts.displayBold }]}>
-                삭제
-              </Text>
-            </Pressable>
+              onPress={() => { void onDelete(); }}
+              style={styles.delete}
+            />
           ) : null}
         </View>
       </ScrollView>
@@ -678,14 +671,5 @@ const styles = StyleSheet.create({
   },
   clearText: { fontSize: 18, lineHeight: 20 },
   footer: { gap: 8 },
-  deleteBtn: {
-    alignSelf: 'center',
-    minHeight: MIN_TOUCH,
-    minWidth: MIN_TOUCH,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  deleteLabel: { fontSize: 14, lineHeight: 20, textDecorationLine: 'underline' },
+  delete: { alignSelf: 'center' },
 });

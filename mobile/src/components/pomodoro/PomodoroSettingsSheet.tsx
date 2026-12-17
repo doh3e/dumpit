@@ -98,7 +98,6 @@ export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
         ref={ref}
         title="타이머 설정"
         closeLabel="타이머 설정 닫기"
-        contentPad={20}
         contentStyle={styles.body}
         onDismiss={() => setDraftState({ initial, draft: initial })}
       >

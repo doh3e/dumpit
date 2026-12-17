@@ -9,11 +9,11 @@ import type { CatalogItem } from '../src/api/types';
 import { useAuth } from '../src/auth/AuthContext';
 import { CoinIcon } from '../src/components/common/CoinIcon';
 import { useConfirm } from '../src/components/common/ConfirmDialogProvider';
-import { MIN_TOUCH } from '../src/components/common/hit';
 import PixelButton from '../src/components/common/PixelButton';
 import PixelDots from '../src/components/common/PixelDots';
 import { PixelSheet } from '../src/components/common/PixelSheet';
 import TabStrip from '../src/components/common/TabStrip';
+import TextLink, { TEXT_LINK_PAD } from '../src/components/common/TextLink';
 import { CelebrationOverlay } from '../src/components/fx/CelebrationOverlay';
 import { useToast } from '../src/components/common/ToastProvider';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
@@ -552,32 +552,23 @@ export default function ShopScreen() {
             )}
 
             <View style={styles.credits}>
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="아이콘 출처"
+              <TextLink
+                role="link"
+                label="아이콘 출처"
                 onPress={() => {
                   void Linking.openURL('https://dumpit.kr/licenses/icons-essential.txt')
                     .catch(() => toast.error('출처 링크를 열지 못했어요.'));
                 }}
-                style={styles.creditLink}
-              >
-                <Text style={[styles.creditText, { color: colors.sub, fontFamily: fonts.body }]}>
-                  아이콘 출처
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="link"
+              />
+              <TextLink
+                role="link"
+                label="아이콘: HackerNoon·Streamline(CC BY 4.0)"
                 accessibilityLabel="HackerNoon·Streamline 아이콘 출처"
                 onPress={() => {
                   void Linking.openURL('https://dumpit.kr/licenses/pixel-icons.txt')
                     .catch(() => toast.error('출처 링크를 열지 못했어요.'));
                 }}
-                style={styles.creditLink}
-              >
-                <Text style={[styles.creditText, { color: colors.sub, fontFamily: fonts.body }]}>
-                  아이콘: HackerNoon·Streamline(CC BY 4.0)
-                </Text>
-              </Pressable>
+              />
             </View>
           </ScrollView>
         </>
@@ -598,19 +589,7 @@ export default function ShopScreen() {
             >
               입혀 보는 중 · {previewNames} · 아직 장착되지 않았어요
             </Text>
-            <Pressable
-              onPress={() => updatePreview(null)}
-              accessibilityRole="button"
-              accessibilityLabel="원래대로"
-              style={({ pressed }) => [
-                styles.resetBtn,
-                { backgroundColor: pressed ? colors.card : 'transparent' },
-              ]}
-            >
-              <Text style={[styles.resetText, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                원래대로
-              </Text>
-            </Pressable>
+            <TextLink label="원래대로" onPress={() => updatePreview(null)} style={styles.linkEnd} />
           </View>
         </View>
       ) : null}
@@ -620,7 +599,6 @@ export default function ShopScreen() {
         title={selectedItem?.name ?? '상품 보기'}
         closeLabel="상품 보기 닫기"
         maxHeightRatio={0.85}
-        contentPad={20}
       >
         {selectedItem && selectedSlotKey ? (
           <View style={styles.sheetBody}>
@@ -692,35 +670,14 @@ export default function ShopScreen() {
                 ) : null}
 
                 {selectedItem.slot && PREVIEWABLE.has(selectedItem.slot) && !selectedItem.equipped ? (
-                  <Pressable
+                  <TextLink
+                    label={selectedIsPreviewed ? '입혀 보기 해제' : '화면에 입혀 보기'}
                     onPress={() => toggleTryOn(selectedItem)}
-                    accessibilityRole="button"
-                    accessibilityLabel={selectedIsPreviewed ? '입혀 보기 해제' : '화면에 입혀 보기'}
-                    style={({ pressed }) => [
-                      styles.sheetTextBtn,
-                      { backgroundColor: pressed ? colors.chip : 'transparent' },
-                    ]}
-                  >
-                    <Text style={[styles.sheetTextBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                      {selectedIsPreviewed ? '입혀 보기 해제' : '화면에 입혀 보기'}
-                    </Text>
-                  </Pressable>
+                  />
                 ) : null}
 
                 {selectedItem.slot === 'CELEBRATION' ? (
-                  <Pressable
-                    onPress={() => setPlaying(selectedItem.code)}
-                    accessibilityRole="button"
-                    accessibilityLabel="재생"
-                    style={({ pressed }) => [
-                      styles.sheetTextBtn,
-                      { backgroundColor: pressed ? colors.chip : 'transparent' },
-                    ]}
-                  >
-                    <Text style={[styles.sheetTextBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                      재생
-                    </Text>
-                  </Pressable>
+                  <TextLink label="재생" onPress={() => setPlaying(selectedItem.code)} />
                 ) : null}
 
                 {selectedItem.owned && selectedItem.type === 'STICKER' ? (
@@ -749,21 +706,13 @@ export default function ShopScreen() {
                   )
                 ) : selectedItem.type === 'THEME' ? (
                   selectedItem.equipped ? (
-                    <Pressable
-                      onPress={busyCode !== null ? undefined : () => { void toggleEquip(selectedItem); }}
-                      disabled={busyCode !== null}
-                      accessibilityRole="button"
+                    <TextLink
+                      label={busyCode === selectedItem.code ? '바꾸는 중…' : '기본으로'}
                       accessibilityLabel="기본으로"
-                      accessibilityState={{ disabled: busyCode !== null }}
-                      style={({ pressed }) => [
-                        styles.sheetTextBtn,
-                        { backgroundColor: pressed && busyCode === null ? colors.chip : 'transparent', opacity: busyCode !== null ? 0.45 : 1 },
-                      ]}
-                    >
-                      <Text style={[styles.sheetTextBtnLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                        {busyCode === selectedItem.code ? '바꾸는 중…' : '기본으로'}
-                      </Text>
-                    </Pressable>
+                      disabled={busyCode !== null}
+                      onPress={() => { void toggleEquip(selectedItem); }}
+                      style={styles.linkEnd}
+                    />
                   ) : (
                     <PixelButton
                       label={busyCode === selectedItem.code ? '바꾸는 중…' : '장착하기'}
@@ -825,8 +774,6 @@ const styles = StyleSheet.create({
   priceText: { fontSize: 14, lineHeight: 20 },
   lackSmall: { fontSize: 12, lineHeight: 16 },
   credits: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 8 },
-  creditLink: { minHeight: MIN_TOUCH, justifyContent: 'center' },
-  creditText: { fontSize: 12, lineHeight: 18, textDecorationLine: 'underline' },
   emptyWrap: { paddingVertical: 32, alignItems: 'center' },
   stateBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 6 },
   stateTitle: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
@@ -854,15 +801,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   previewBarText: { fontSize: 12, lineHeight: 18, flex: 1 },
-  resetBtn: {
-    minHeight: MIN_TOUCH,
-    minWidth: MIN_TOUCH,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  resetText: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   sheetBody: { gap: 12 },
   sheetMetaBlock: { gap: 6 },
   sheetTagRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
@@ -890,11 +829,4 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sheetPrice: { fontSize: 16, lineHeight: 22 },
-  sheetTextBtn: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 6,
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  sheetTextBtnLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
 });

@@ -9,6 +9,7 @@ import PixelButton from '../common/PixelButton';
 import PixelDots from '../common/PixelDots';
 import PixelFrame from '../common/PixelFrame';
 import { PixelSheet } from '../common/PixelSheet';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -113,24 +114,7 @@ export function ActiveHoursCard() {
             {rangeText}
           </Text>
         </Text>
-        <Pressable
-          onPress={baseline ? openEditor : undefined}
-          disabled={!baseline}
-          accessibilityRole="button"
-          accessibilityLabel="변경"
-          accessibilityState={{ disabled: !baseline }}
-          style={({ pressed }) => [
-            styles.changeBtn,
-            {
-              backgroundColor: pressed && baseline ? colors.chip : 'transparent',
-              opacity: baseline ? 1 : 0.45,
-            },
-          ]}
-        >
-          <Text style={[styles.changeLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-            변경
-          </Text>
-        </Pressable>
+        <TextLink label="변경" disabled={!baseline} onPress={openEditor} style={styles.change} />
       </View>
       <PixelDots />
 
@@ -144,7 +128,6 @@ export function ActiveHoursCard() {
         enablePanDownToClose={!save.isPending}
         keyboardBehavior="interactive"
         keyboardBlurBehavior="restore"
-        contentPad={20}
         contentStyle={styles.sheetBody}
       >
         <Text accessibilityRole="header" style={[styles.sheetTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
@@ -259,16 +242,8 @@ const styles = StyleSheet.create({
   },
   lineText: { fontSize: 14, lineHeight: 20, flex: 1, flexShrink: 1 },
   rangeText: { fontSize: 13, lineHeight: 20 },
-  changeBtn: {
-    minWidth: MIN_TOUCH,
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  changeLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
-  sheetBody: { padding: 20, gap: 10 },
+  change: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
+  sheetBody: { gap: 10 },
   sheetTitle: { fontSize: 14, marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   hourTarget: { minHeight: MIN_TOUCH, justifyContent: 'center' },

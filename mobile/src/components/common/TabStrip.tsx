@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH, MIN_TOUCH_TIGHT } from './hit';
 
-const BAND = 36;
+/** 탭 규격(스펙 §6.1): 36 띠, Galmuri 14/20, 고른 칸 안쪽 4·8. 손으로 그린 토글(KindToggle·DeadlineModeRow)도 이 값을 쓴다 */
+export const TAB = { band: 36, fontSize: 14, lineHeight: 20, padV: 4, padH: 8 } as const;
 
 /** 탭이 완전히 보이면 null, 아니면 가장 가까운 쪽 가장자리에 맞춘 x */
 export function nearestScrollX(x: number, width: number, offset: number, viewport: number): number | null {
@@ -85,8 +86,8 @@ export default function TabStrip<T extends string>({ tabs, value, onChange, labe
               <Text
                 style={{
                   fontFamily: selected ? fonts.displayBold : fonts.display,
-                  fontSize: 13,
-                  lineHeight: 17,
+                  fontSize: TAB.fontSize,
+                  lineHeight: TAB.lineHeight,
                   color: selected ? colors.onAccentSoft : colors.subOnChip,
                 }}
               >
@@ -103,8 +104,8 @@ export default function TabStrip<T extends string>({ tabs, value, onChange, labe
 const styles = StyleSheet.create({
   scroller: { height: MIN_TOUCH, flexGrow: 0 },
   content: { minWidth: '100%', height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
-  band: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - BAND) / 2, height: BAND },
+  band: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - TAB.band) / 2, height: TAB.band },
   tab: { minWidth: MIN_TOUCH_TIGHT, minHeight: MIN_TOUCH, justifyContent: 'center', marginRight: 2 },
   disabled: { opacity: 0.5 },
-  visual: { paddingVertical: 4, paddingHorizontal: 9, alignItems: 'center' },
+  visual: { paddingVertical: TAB.padV, paddingHorizontal: TAB.padH, alignItems: 'center' },
 });

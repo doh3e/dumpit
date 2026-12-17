@@ -1,11 +1,11 @@
 import { Fragment } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { RoutineStatsPeriod, RoutineStatsResponse } from '../api/types';
-import { MIN_TOUCH } from '../components/common/hit';
 import Highlighter from '../components/common/Highlighter';
 import PixelDots from '../components/common/PixelDots';
 import PixelGlyph from '../components/common/PixelGlyph';
 import TabStrip from '../components/common/TabStrip';
+import TextLink from '../components/common/TextLink';
 import { useTheme } from '../theme/useTheme';
 import { PixelProgressCells } from './PixelProgressCells';
 import { routineRateRows } from './stats';
@@ -44,19 +44,7 @@ export function RoutineRecordCard({ period, onPeriodChange, data, isPending, isE
           루틴 기록을 불러오지 못했어요.
         </Text>
         {onRetry ? (
-          <Pressable
-            onPress={onRetry}
-            accessibilityRole="button"
-            accessibilityLabel="루틴 기록 다시 시도"
-            style={({ pressed }) => [
-              styles.retryBtn,
-              { backgroundColor: pressed ? colors.chip : 'transparent' },
-            ]}
-          >
-            <Text style={[styles.retryText, { color: colors.fg, fontFamily: fonts.display }]}>
-              다시 시도
-            </Text>
-          </Pressable>
+          <TextLink label="다시 시도" accessibilityLabel="루틴 기록 다시 시도" onPress={onRetry} />
         ) : null}
       </View>
     );
@@ -203,13 +191,6 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 4,
   },
-  retryBtn: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    borderRadius: 0,
-  },
-  retryText: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   summaryRow: {
     flexDirection: 'row',
     alignItems: 'stretch',

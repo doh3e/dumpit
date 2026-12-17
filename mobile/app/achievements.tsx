@@ -9,6 +9,7 @@ import { useAuth } from '../src/auth/AuthContext';
 import { MIN_TOUCH } from '../src/components/common/hit';
 import PixelDots from '../src/components/common/PixelDots';
 import PixelGlyph from '../src/components/common/PixelGlyph';
+import TextLink, { TEXT_LINK_PAD } from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { PixelProgressCells } from '../src/my/PixelProgressCells';
@@ -110,19 +111,12 @@ export default function AchievementsScreen() {
               <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
                 업적을 불러오지 못했어요.
               </Text>
-              <Pressable
-                onPress={() => achievements.refetch()}
-                accessibilityRole="button"
+              <TextLink
+                label="다시 시도"
                 accessibilityLabel="업적 다시 시도"
-                style={({ pressed }) => [
-                  styles.textBtn,
-                  { backgroundColor: pressed ? colors.chip : 'transparent' },
-                ]}
-              >
-                <Text style={[styles.textBtnLabel, { color: colors.fg, fontFamily: fonts.display }]}>
-                  다시 시도
-                </Text>
-              </Pressable>
+                onPress={() => { void achievements.refetch(); }}
+                style={styles.linkEnd}
+              />
             </View>
           ) : (
             <View style={styles.achGroups}>
@@ -263,14 +257,7 @@ export default function AchievementsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  textBtn: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    marginRight: -8,
-    borderRadius: 0,
-  },
-  textBtnLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   section: { gap: 8 },
   sectionHead: {
     flexDirection: 'row',

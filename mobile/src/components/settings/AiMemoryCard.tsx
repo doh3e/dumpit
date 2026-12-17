@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { getApiErrorMessage } from '../../api/client';
 import { useSaveSettings, useUserSettings } from '../../query/routineHooks';
 import { useTheme } from '../../theme/useTheme';
-import { MIN_TOUCH } from '../common/hit';
 import PixelButton from '../common/PixelButton';
 import { PixelField } from '../common/PixelField';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 
 const MAX_LENGTH = 500;
@@ -65,17 +65,7 @@ export function AiMemoryCard({ onEditFocus }: { onEditFocus?: (offset: number) =
           AI 메모리
         </Text>
         {!editing ? (
-          <Pressable
-            onPress={startEdit}
-            accessibilityRole="button"
-            accessibilityLabel="AI 메모리 수정"
-            style={({ pressed }) => [
-              styles.editBtn,
-              { backgroundColor: pressed ? colors.chip : 'transparent' },
-            ]}
-          >
-            <Text style={[styles.editLabel, { color: colors.fg, fontFamily: fonts.display }]}>수정</Text>
-          </Pressable>
+          <TextLink label="수정" accessibilityLabel="AI 메모리 수정" onPress={startEdit} style={styles.linkEnd} />
         ) : null}
       </View>
 
@@ -122,17 +112,13 @@ export function AiMemoryCard({ onEditFocus }: { onEditFocus?: (offset: number) =
             {memory || '저장된 AI 메모리가 없어요'}
           </Text>
           {collapsible ? (
-            <Pressable
-              accessibilityRole="button"
+            <TextLink
+              label={expanded ? '접기' : '전체 보기'}
               accessibilityLabel={expanded ? 'AI 메모리 접기' : 'AI 메모리 전체 보기'}
-              accessibilityState={{ expanded }}
-              style={styles.more}
+              expanded={expanded}
               onPress={() => setExpanded(!expanded)}
-            >
-              <Text style={[styles.editLabel, { color: colors.fg, fontFamily: fonts.display }]}>
-                {expanded ? '접기' : '전체 보기'}
-              </Text>
-            </Pressable>
+              style={styles.linkStart}
+            />
           ) : null}
         </View>
       )}
@@ -149,18 +135,11 @@ const styles = StyleSheet.create({
     minHeight: 40,
   },
   sectionTitle: { fontSize: 17, lineHeight: 24 },
-  editBtn: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    marginRight: -8,
-    borderRadius: 0,
-  },
-  editLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
+  linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
+  linkStart: { marginLeft: -TEXT_LINK_PAD },
   hint: { fontSize: 12, lineHeight: 18 },
   editWrap: { gap: 10 },
   editor: { maxHeight: 108 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  more: { minHeight: MIN_TOUCH, alignSelf: 'flex-start', justifyContent: 'center' },
   memory: { fontSize: 14, lineHeight: 21 },
 });

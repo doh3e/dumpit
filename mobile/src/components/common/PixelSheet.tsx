@@ -39,7 +39,6 @@ export type PixelSheetProps = {
   keyboardBehavior?: 'interactive' | 'extend' | 'fillParent';
   keyboardBlurBehavior?: 'none' | 'restore';
   android_keyboardInputMode?: 'adjustPan' | 'adjustResize';
-  contentPad?: number;
   contentStyle?: StyleProp<ViewStyle>;
   extraBottomPadding?: number;
   scrollRef?: Ref<BottomSheetScrollViewMethods & NativeMethods>;
@@ -68,7 +67,6 @@ export const PixelSheet = forwardRef<BottomSheetModal, PixelSheetProps>(
       keyboardBehavior,
       keyboardBlurBehavior,
       android_keyboardInputMode,
-      contentPad,
       contentStyle,
       extraBottomPadding = 0,
       scrollRef,
@@ -79,7 +77,8 @@ export const PixelSheet = forwardRef<BottomSheetModal, PixelSheetProps>(
   ) {
     const { colors, fonts } = useTheme();
     const insets = useSafeAreaInsets();
-    const frame = useContentFrame(contentPad);
+    // 시트 안쪽은 늘 16(스펙 §6.3) — 시트마다 덮어쓰지 않는다
+    const frame = useContentFrame(16);
     const { height: windowHeight } = useWindowDimensions();
     const topInset = insets.top + 12;
     const availableHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);

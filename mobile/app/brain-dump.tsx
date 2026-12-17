@@ -20,7 +20,8 @@ import { doneMessage, type FlowPhase } from '../src/brainDump/flow';
 import { counts, insertRescued, rescueItem, type ClientItem } from '../src/brainDump/items';
 import { isFreeResend, useDumpFlow, type DumpFlow, type FlowCore, type FlowError } from '../src/brainDump/useDumpFlow';
 import { useConfirm } from '../src/components/common/ConfirmDialogProvider';
-import DumpDone, { TextButton } from '../src/components/brainDump/DumpDone';
+import TextLink from '../src/components/common/TextLink';
+import DumpDone from '../src/components/brainDump/DumpDone';
 import DumpInput from '../src/components/brainDump/DumpInput';
 import DumpItemList from '../src/components/brainDump/DumpItemList';
 import DumpMakeBar from '../src/components/brainDump/DumpMakeBar';
@@ -359,7 +360,7 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
           브레인덤프
         </Text>
         {RESULT_PHASES.has(phase) ? (
-          <TextButton label="새로 쏟아내기" onPress={askStartOver} disabled={phase === 'confirming'} />
+          <TextLink label="새로 쏟아내기" onPress={askStartOver} disabled={phase === 'confirming'} style={styles.headerLink} />
         ) : null}
       </View>
 
@@ -439,6 +440,7 @@ const styles = StyleSheet.create({
   header: { height: SHELL.stackHeader, flexDirection: 'row', alignItems: 'center', gap: 2 },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 22, lineHeight: 26 },
+  headerLink: { alignSelf: 'center' },
   title: { flex: 1, fontSize: 17, lineHeight: 24 },
   body: { paddingTop: DUMP_SCREEN.bodyTop },
   // 판(sticky)은 스크롤 영역 맨 위에 붙는다 — 본문 위 여백 4는 스크롤 영역 밖에 둔다(시안 .pc 4 + .op 2)

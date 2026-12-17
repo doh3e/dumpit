@@ -494,6 +494,14 @@ describe('sheet의 제목·닫기·보조 조작', () => {
   });
 
   it.each(['light', 'dark'])('%s 기본·고대비와 기존 스킨에서 옵션 라벨·화살표는 resting·pressed 표면 모두 4.5:1을 지킨다', async (scheme) => {
+    // 옵션 펼침은 글자 링크(TextLink)다 — 누르는 동안 글자 뒤 표면이 chip으로 바뀐다
+    const surface = (link, pressed) => {
+      let shown;
+      act(() => { shown = create(link.props.children({ pressed })); });
+      const bg = StyleSheet.flatten(shown.root.findAll((node) => typeof node.type === 'string')[0].props.style).backgroundColor;
+      act(() => shown.unmount());
+      return bg;
+    };
     for (const skin of [null, ...Object.keys(BG_SKINS)]) {
       for (const highContrast of [false, true]) {
         setTheme(scheme, skin ? { BACKGROUND: `bg.${skin}` } : null, highContrast);
@@ -501,28 +509,20 @@ describe('sheet의 제목·닫기·보조 조작', () => {
         const tree = await render(<AddTaskSheet ref={ref} />);
         await act(async () => ref.current.present());
         const more = control(tree, '옵션 더보기 ▼');
-        const text = more.find((node) => node.type === Text && node.props.children === '옵션 더보기');
-        const arrow = more.find((node) => node.type === Text && node.props.children === '▼');
-        const resting = style(more);
-        const pressed = style(more, true);
+        const text = more.find((node) => node.type === Text && node.props.children === '옵션 더보기 ▼');
 
-        expect(resting.backgroundColor).toBe('transparent');
-        expect(pressed.backgroundColor).toBe(mockTheme.colors.chip);
-        for (const node of [text, arrow]) {
-          const textStyle = StyleSheet.flatten(node.props.style);
-          expect(contrastRatio(textStyle.color, mockTheme.colors.card)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(textStyle.color, pressed.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-        }
+        expect(surface(more, false)).toBe('transparent');
+        expect(surface(more, true)).toBe(mockTheme.colors.chip);
+        const ink = StyleSheet.flatten(text.props.style).color;
+        expect(contrastRatio(ink, mockTheme.colors.card)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(ink, mockTheme.colors.chip)).toBeGreaterThanOrEqual(4.5);
 
         await act(async () => more.props.onPress());
         const close = control(tree, '옵션 접기 ▲');
-        const closeText = close.find((node) => node.type === Text && node.props.children === '옵션 접기');
-        const closeArrow = close.find((node) => node.type === Text && node.props.children === '▲');
-        for (const node of [closeText, closeArrow]) {
-          const textStyle = StyleSheet.flatten(node.props.style);
-          expect(contrastRatio(textStyle.color, mockTheme.colors.card)).toBeGreaterThanOrEqual(4.5);
-          expect(contrastRatio(textStyle.color, style(close, true).backgroundColor)).toBeGreaterThanOrEqual(4.5);
-        }
+        const closeText = close.find((node) => node.type === Text && node.props.children === '옵션 접기 ▲');
+        const closeInk = StyleSheet.flatten(closeText.props.style).color;
+        expect(contrastRatio(closeInk, mockTheme.colors.card)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(closeInk, surface(close, true))).toBeGreaterThanOrEqual(4.5);
         await act(async () => tree.unmount());
       }
     }
@@ -916,7 +916,7 @@ describe('활동·알림 묶음의 도트 시각 조작', () => {
 
     expect(style(change).minHeight).toBeGreaterThanOrEqual(48);
     expect(style(threshold).minHeight).toBeGreaterThanOrEqual(48);
-    expect(style(change).borderRadius).toBe(0);
+    expect(style(change).borderRadius ?? 0).toBe(0);
     const activeModal = tree.root.find((node) => node.props.testID === 'bottom-sheet-modal' && node.props.keyboardBehavior === 'interactive');
     expect(activeModal.props.keyboardBlurBehavior).toBe('restore');
     expect(activeModal.props.topInset).toBe(36);

@@ -13,6 +13,18 @@ jest.mock('react-native-svg', () => ({
   default: 'Svg',
   Path: 'Path',
 }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
+jest.mock('@gorhom/bottom-sheet', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const Modal = React.forwardRef(function Modal({ children }, _ref) {
+    return <View testID="bottom-sheet-modal">{children}</View>;
+  });
+  const Scroll = React.forwardRef(function Scroll({ children, contentContainerStyle }, _ref) {
+    return <View testID="bottom-sheet-scroll-content" style={contentContainerStyle}>{children}</View>;
+  });
+  return { __esModule: true, BottomSheetModal: Modal, BottomSheetScrollView: Scroll };
+});
 
 const { composeTheme } = require('../../../theme/compose');
 const { contrastRatio } = require('../../../theme/contrast');
@@ -22,6 +34,10 @@ const { PixelCheckbox, BigCheckButton } = require('../PixelCheckbox');
 const { default: SegmentBar } = require('../SegmentBar');
 const { default: TabStrip } = require('../TabStrip');
 const { default: PixelFrame } = require('../PixelFrame');
+const { default: PixelButton } = require('../PixelButton');
+const { default: TextLink } = require('../TextLink');
+const { default: PixelTile } = require('../PixelTile');
+const { PixelSheet } = require('../PixelSheet');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -278,6 +294,15 @@ describe('TabStrip', () => {
     act(() => tree.unmount());
   });
 
+  it('탭 글자는 Galmuri 14/20, 선택은 굵게', () => {
+    const { fonts } = mockTheme;
+    const tree = render(<TabStrip tabs={TABS} value="today" onChange={jest.fn()} label="기간" />);
+    const [sel, rest] = byRole(tree, 'tab');
+    expect(flat(labelOf(sel))).toEqual(expect.objectContaining({ fontFamily: fonts.displayBold, fontSize: 14, lineHeight: 20 }));
+    expect(flat(labelOf(rest))).toEqual(expect.objectContaining({ fontFamily: fonts.display, fontSize: 14, lineHeight: 20 }));
+    act(() => tree.unmount());
+  });
+
   it.each([['light', false], ['dark', false], ['light', true], ['dark', true]])(
     '%s 고대비 %s: 선택·비선택 글자가 4.5:1',
     (scheme, hc) => {
@@ -329,5 +354,166 @@ describe('TabStrip', () => {
     expect(nearestScrollX(10, 50, 0, 100)).toBeNull();
     expect(nearestScrollX(10, 50, 30, 100)).toBe(10);
     expect(nearestScrollX(150, 50, 0, 100)).toBe(100);
+  });
+});
+
+describe('PixelButton 역할 규격(스펙 §6.1)', () => {
+  // PixelFrame 바깥 View 다음 첫 host가 띠다
+  const bandOf = (tree) => tree.root.findByType(PixelFrame).findAll((n) => typeof n.type === 'string')[1];
+  const labelText = (tree) => tree.root.findByType(Text);
+  const frameOf = (tree) => tree.root.findByType(PixelFrame);
+
+  it('기본 띠 높이 36(줄 20 + 위아래 8) + 테두리 2×2 → 보이는 40, 글꼴 15, 좌우 16, 터치 48', () => {
+    const tree = render(<PixelButton label="저장" onPress={jest.fn()} />);
+    const band = flat(bandOf(tree));
+    const text = flat(labelText(tree));
+    expect(band).toEqual(expect.objectContaining({ minHeight: 36, paddingVertical: 8, paddingHorizontal: 16 }));
+    expect(text).toEqual(expect.objectContaining({ fontFamily: mockTheme.fonts.chrome, fontSize: 15, lineHeight: 20 }));
+    expect(text.lineHeight + band.paddingVertical * 2).toBe(36);
+    expect(band.minHeight + (frameOf(tree).props.thickness ?? 2) * 2).toBe(40);
+    const [btn] = byRole(tree, 'button');
+    expect(touchExtent(btn).height).toBeGreaterThanOrEqual(48);
+    expect(frameOf(tree).props.drop).toBeUndefined();
+    act(() => tree.unmount());
+  });
+
+  it("size='lg' 띠 44 → 보이는 48, 글꼴 16", () => {
+    const tree = render(<PixelButton size="lg" label="정리하기" onPress={jest.fn()} block />);
+    const band = flat(bandOf(tree));
+    expect(band.minHeight).toBe(44);
+    expect(band.minHeight + (frameOf(tree).props.thickness ?? 2) * 2).toBe(48);
+    expect(flat(labelText(tree))).toEqual(expect.objectContaining({ fontSize: 16, lineHeight: 20 }));
+    expect(flat(byRole(tree, 'button')[0]).alignSelf).toBe('stretch');
+    act(() => tree.unmount());
+  });
+
+  it('secondary는 card 바탕·pxLine 테두리에 아래 4 pxLine 그림자', () => {
+    const { colors } = mockTheme;
+    const tree = render(<PixelButton secondary label="취소" onPress={jest.fn()} />);
+    expect(frameOf(tree).props.drop).toEqual({ color: colors.pxLine, height: 4 });
+    expect(frameOf(tree).props.color).toBe(colors.pxLine);
+    expect(flat(bandOf(tree)).backgroundColor).toBe(colors.card);
+    expect(flat(labelText(tree)).color).toBe(colors.fg);
+    act(() => tree.unmount());
+  });
+
+  it('dangerText는 card 바탕 + dangerText 글자 + pxLine 테두리(보조 모양, 그림자 4), 누르면 테두리만 fg', () => {
+    const { colors } = mockTheme;
+    const onPress = jest.fn();
+    const tree = render(<PixelButton dangerText label="삭제" onPress={onPress} />);
+    expect(flat(bandOf(tree)).backgroundColor).toBe(colors.card);
+    expect(flat(labelText(tree)).color).toBe(colors.dangerText);
+    expect(frameOf(tree).props.color).toBe(colors.pxLine);
+    expect(frameOf(tree).props.drop).toEqual({ color: colors.pxLine, height: 4 });
+    const [btn] = byRole(tree, 'button');
+    const pressed = render(btn.props.children({ pressed: true }));
+    expect(pressed.root.findByType(PixelFrame).props.color).toBe(colors.fg);
+    expect(flat(pressed.root.findByType(Text)).color).toBe(colors.dangerText);
+    act(() => btn.props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    act(() => { pressed.unmount(); tree.unmount(); });
+  });
+
+  it('확인창 파괴 동작(danger)은 위험색 계단 테두리 그대로, 그림자 없음', () => {
+    const { colors } = mockTheme;
+    const tree = render(<PixelButton danger label="삭제" onPress={jest.fn()} />);
+    expect(frameOf(tree).props.color).toBe(colors.dangerText);
+    expect(frameOf(tree).props.drop).toBeUndefined();
+    act(() => tree.unmount());
+  });
+});
+
+describe('TextLink', () => {
+  const linkOf = (tree) => byRole(tree, 'button')[0] ?? byRole(tree, 'link')[0];
+
+  it('터치 48×48 이상, Galmuri 14/20 fg 글자, 점선색 2 밑줄, hitSlop 없음', () => {
+    const { colors, fonts } = mockTheme;
+    const onPress = jest.fn();
+    const tree = render(<TextLink label="모두 보기" onPress={onPress} />);
+    const link = linkOf(tree);
+    expect(link.props.accessibilityRole).toBe('button');
+    expect(link.props.accessibilityLabel).toBe('모두 보기');
+    expect(link.props.hitSlop).toBeUndefined();
+    const ext = touchExtent(link);
+    expect(ext.height).toBeGreaterThanOrEqual(48);
+    expect(ext.width).toBeGreaterThanOrEqual(48);
+    expect(flat(link.findByType(Text))).toEqual(expect.objectContaining({
+      fontFamily: fonts.display, fontSize: 14, lineHeight: 20, color: colors.fg,
+    }));
+    expect(flat(host(tree, 'text-link-underline'))).toEqual(expect.objectContaining({ height: 2, backgroundColor: colors.pxDot }));
+    act(() => link.props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
+  it('danger는 글자·밑줄 모두 dangerText, 누르는 동안 밑줄이 글자색', () => {
+    const { colors } = mockTheme;
+    const tree = render(<TextLink danger label="회원 탈퇴" onPress={jest.fn()} />);
+    expect(flat(tree.root.findByType(Text)).color).toBe(colors.dangerText);
+    expect(flat(host(tree, 'text-link-underline')).backgroundColor).toBe(colors.dangerText);
+    act(() => tree.unmount());
+
+    const plain = render(<TextLink label="수정" onPress={jest.fn()} />);
+    const pressed = render(linkOf(plain).props.children({ pressed: true }));
+    expect(flat(host(pressed, 'text-link-underline')).backgroundColor).toBe(colors.fg);
+    act(() => { pressed.unmount(); plain.unmount(); });
+  });
+
+  it('disabled면 onPress가 없고 상태를 알린다, 이름·역할·펼침 상태를 넘길 수 있다', () => {
+    const onPress = jest.fn();
+    const off = render(<TextLink label="지우기" accessibilityLabel="임시저장 지우기" onPress={onPress} disabled />);
+    const link = linkOf(off);
+    expect(link.props.accessibilityLabel).toBe('임시저장 지우기');
+    expect(link.props.onPress).toBeUndefined();
+    expect(link.props.accessibilityState).toEqual({ disabled: true });
+    act(() => off.unmount());
+
+    const ext = render(<TextLink role="link" label="서비스 이용약관" onPress={jest.fn()} />);
+    expect(byRole(ext, 'link')).toHaveLength(1);
+    act(() => ext.unmount());
+
+    const more = render(<TextLink label="전체 보기" expanded={false} onPress={jest.fn()} />);
+    expect(linkOf(more).props.accessibilityState).toEqual({ disabled: false, expanded: false });
+    act(() => more.unmount());
+  });
+});
+
+describe('PixelTile', () => {
+  it("이름·값을 '{name}, {value}'로 읽어 준다, 보조 버튼 모양·최소 96·세로 배치", () => {
+    const { colors, fonts } = mockTheme;
+    const onPress = jest.fn();
+    const tree = render(
+      <PixelTile icon={<Text>i</Text>} name="업적" value="3 / 12" onPress={onPress} testID="tile-ach" />,
+    );
+    const [tile] = byRole(tree, 'button');
+    expect(tile.props.accessibilityLabel).toBe('업적, 3 / 12');
+    expect(tile.props.testID).toBe('tile-ach');
+    const frame = tree.root.findByType(PixelFrame);
+    expect(frame.props.color).toBe(colors.pxLine);
+    expect(frame.props.drop).toEqual({ color: colors.pxLine, height: 4 });
+    expect(flat(frame)).toEqual(expect.objectContaining({
+      minHeight: 96, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center',
+    }));
+    expect(flat(frame).flexDirection ?? 'column').toBe('column');
+    const name = tree.root.findAllByType(Text).find((t) => t.props.children === '업적');
+    const value = tree.root.findAllByType(Text).find((t) => t.props.children === '3 / 12');
+    expect(flat(name)).toEqual(expect.objectContaining({ fontFamily: fonts.displayBold, fontSize: 15, color: colors.fg }));
+    expect(flat(value)).toEqual(expect.objectContaining({ fontSize: 13, color: colors.sub }));
+    act(() => tile.props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+});
+
+describe('PixelSheet', () => {
+  it('안쪽 여백은 늘 16 — 시트마다 덮어쓰지 않는다', () => {
+    const tree = render(
+      <PixelSheet title="스티커" contentPad={20}>
+        <Text>내용</Text>
+      </PixelSheet>,
+    );
+    const scroll = flat(host(tree, 'bottom-sheet-scroll-content'));
+    expect([scroll.paddingLeft, scroll.paddingRight, scroll.paddingTop ?? scroll.padding]).toEqual([16, 16, 16]);
+    act(() => tree.unmount());
   });
 });

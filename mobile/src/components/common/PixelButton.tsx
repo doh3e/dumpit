@@ -14,24 +14,36 @@ type Props = {
   block?: boolean;
   /** 글 뒤에 붙는 도트 아이콘(시안 pxbtn의 ▶) */
   icon?: ReactNode;
-  /** 시안 .pxb.sec: 카드 바탕 + 계단 테두리 + 본문색 글자 */
+  /** 'lg'는 화면의 핵심 동작용 큰 주 버튼(보이는 48, 글꼴 16) */
+  size?: 'md' | 'lg';
+  /** 보조 버튼: 카드 바탕 + pxLine 계단 테두리 + 아래 4 그림자 + 본문색 글자 */
   secondary?: boolean;
-  /** 시안 .pxb.dgr: 카드 바탕 + 위험색 계단 테두리 + 위험색 글자 */
+  /** 위험 버튼: 보조 버튼 모양에 글자만 위험색 — 확인창으로 이어지는 삭제 등 */
+  dangerText?: boolean;
+  /** 확인창 안의 파괴 동작 전용(스펙 §6.1): 카드 바탕 + 위험색 계단 테두리 + 위험색 글자. 화면에서는 dangerText를 쓴다 */
   danger?: boolean;
   pomo?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-const LINE = 16;
-const PAD_V = 8;
-const BAND_MIN = LINE + PAD_V * 2;
+// 띠 = 글자 줄 20 + 위아래 여백, 테두리 2×2를 더해 보이는 높이 40(md)·48(lg)
+const LINE = 20;
+const SIZES = {
+  md: { padV: 8, font: 15 },
+  lg: { padV: 12, font: 16 },
+} as const;
+const DROP = 4;
 
-export default function PixelButton({ label, onPress, disabled, busy, accessibilityLabel, block, icon, secondary, danger, pomo, style }: Props) {
+export default function PixelButton({
+  label, onPress, disabled, busy, accessibilityLabel, block, icon, size = 'md', secondary, dangerText, danger, pomo, style,
+}: Props) {
   const { colors, fonts, pomo: timer } = useTheme();
   const inactive = disabled || busy;
-  const fill = danger || secondary ? colors.card : pomo ? timer.focus : colors.accentFill;
-  const ink = danger ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent;
-  const frameColor = danger ? colors.dangerText : secondary ? colors.pxLine : fill;
+  const raised = secondary || dangerText;
+  const { padV, font } = SIZES[size];
+  const fill = danger || raised ? colors.card : pomo ? timer.focus : colors.accentFill;
+  const ink = danger || dangerText ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent;
+  const frameColor = danger ? colors.dangerText : raised ? colors.pxLine : fill;
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,13 +53,23 @@ export default function PixelButton({ label, onPress, disabled, busy, accessibil
       style={[styles.target, block && styles.block, style]}
     >
       {({ pressed }) => (
-        <PixelFrame color={pressed && !inactive ? colors.fg : frameColor} style={{ opacity: disabled ? 0.5 : 1 }}>
-          <View style={[styles.band, icon ? styles.withIcon : null, { backgroundColor: fill }]}>
+        <PixelFrame
+          color={pressed && !inactive ? colors.fg : frameColor}
+          drop={raised ? { color: colors.pxLine, height: DROP } : undefined}
+          style={{ opacity: disabled ? 0.5 : 1 }}
+        >
+          <View
+            style={[
+              styles.band,
+              { minHeight: LINE + padV * 2, paddingVertical: padV, backgroundColor: fill },
+              icon ? styles.withIcon : null,
+            ]}
+          >
             {busy ? (
               <ActivityIndicator color={ink} />
             ) : (
               <>
-                <Text style={{ fontFamily: fonts.chrome, fontSize: 14, lineHeight: LINE, color: ink }}>{label}</Text>
+                <Text style={{ fontFamily: fonts.chrome, fontSize: font, lineHeight: LINE, color: ink }}>{label}</Text>
                 {icon}
               </>
             )}
@@ -62,6 +84,6 @@ const styles = StyleSheet.create({
   // 터치 영역은 자기 박스가 48dp여야 한다(hitSlop은 부모 밖에서 안 먹는다). 띠는 글자 크기에 따라 자란다.
   target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center' },
   block: { alignSelf: 'stretch' },
-  band: { minHeight: BAND_MIN, paddingVertical: PAD_V, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  withIcon: { flexDirection: 'row', gap: 6 },
+  band: { paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  withIcon: { flexDirection: 'row', gap: 8 },
 });

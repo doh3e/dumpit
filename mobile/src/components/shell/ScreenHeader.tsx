@@ -4,7 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useContentFrame } from '../../layout/useContentFrame';
 import { useTheme } from '../../theme/useTheme';
+import { MIN_TOUCH } from '../common/hit';
 import { TiledImage } from '../common/TiledImage';
+
+// ←는 둥근모에 없는 글자라 시스템 글꼴로 그려진다 — 폭을 알 수 없어 아이콘 자리 24로 보고 맞춘다
+const BACK_ICON = 24;
 
 /**
  * 스택 화면 공용 상단 헤더 — 뒤로가기 + 가운데 제목 + 선택 우측 슬롯.
@@ -26,7 +30,7 @@ export function ScreenHeader({
 }) {
   const { colors, fonts, chromeDeco } = useTheme();
   const insets = useSafeAreaInsets();
-  const contentFrameStyle = useContentFrame(20);
+  const contentFrameStyle = useContentFrame(16);
 
   return (
     <View
@@ -67,10 +71,18 @@ export function ScreenHeader({
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 20, paddingBottom: 10,
+    paddingBottom: 10,
     borderBottomWidth: 1.5, gap: 8,
   },
-  backButton: { minWidth: 48, minHeight: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
+  // 머리줄 규칙: ←의 보이는 왼쪽이 본문 16 선에 오게 48 상자를 당긴다
+  backButton: {
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    marginLeft: -(MIN_TOUCH - BACK_ICON) / 2,
+    borderRadius: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   back: { fontSize: 22 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   title: { fontSize: 18, textAlign: 'center', flexShrink: 1 },

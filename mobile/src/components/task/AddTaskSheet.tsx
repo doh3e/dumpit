@@ -24,6 +24,7 @@ import PixelGlyph from '../common/PixelGlyph';
 import { PixelIcon } from '../common/PixelIcon';
 import { PixelSheet } from '../common/PixelSheet';
 import TabStrip from '../common/TabStrip';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 import { DateTimeField } from './DateTimeField';
 
@@ -269,23 +270,12 @@ export const AddTaskSheet = forwardRef<BottomSheetModal>(function AddTaskSheet(_
         )}
       </View>
 
-      <Pressable
+      <TextLink
+        label={moreOpen ? '옵션 접기 ▲' : '옵션 더보기 ▼'}
+        expanded={moreOpen}
         onPress={() => setMoreOpen((v) => !v)}
-        accessibilityRole="button"
-        accessibilityLabel={moreOpen ? '옵션 접기 ▲' : '옵션 더보기 ▼'}
-        accessibilityState={{ expanded: moreOpen }}
-        style={({ pressed }) => [
-          styles.moreToggle,
-          { backgroundColor: pressed ? colors.chip : 'transparent' },
-        ]}
-      >
-        <Text style={[styles.moreToggleText, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
-          {moreOpen ? '옵션 접기' : '옵션 더보기'}
-        </Text>
-        <Text style={[styles.moreToggleArrow, { color: colors.subOnChip, fontFamily: fonts.chrome }]}>
-          {moreOpen ? '▲' : '▼'}
-        </Text>
-      </Pressable>
+        style={styles.moreToggle}
+      />
 
       {moreOpen && (
         <View style={styles.more}>
@@ -424,17 +414,7 @@ const styles = StyleSheet.create({
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 12, lineHeight: 16 },
   labelValue: { fontSize: 12, lineHeight: 16 },
-  moreToggle: {
-    minHeight: MIN_TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    borderRadius: 0,
-    paddingHorizontal: 4,
-  },
-  moreToggleText: { fontSize: 12 },
-  moreToggleArrow: { fontSize: 12 },
+  moreToggle: { marginLeft: -TEXT_LINK_PAD },
   more: { gap: 10 },
   checkBlock: { gap: 6 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },

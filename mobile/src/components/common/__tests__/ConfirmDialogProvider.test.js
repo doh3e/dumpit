@@ -41,7 +41,7 @@ function dialogButtons(tree) {
 }
 
 function bandOf(buttonNode) {
-  return buttonNode.find((n) => typeof n.type === 'string' && flat(n).minHeight === 32);
+  return buttonNode.find((n) => typeof n.type === 'string' && flat(n).minHeight === 36);
 }
 
 describe('ConfirmDialogProvider', () => {
@@ -100,6 +100,11 @@ describe('ConfirmDialogProvider', () => {
     expect(buttons.map((b) => b.props.accessibilityLabel)).toEqual(['취소', '재분석']);
     expect(flat(bandOf(buttons[0])).backgroundColor).toBe(mockTheme.colors.card);
     expect(flat(bandOf(buttons[1])).backgroundColor).toBe(mockTheme.colors.accentFill);
+    // 시트·확인창 안쪽은 16(스펙 §6.3)
+    const card = flat(dialog);
+    const pad = (side, axis) => card[`padding${side}`] ?? card[`padding${axis}`] ?? card.padding;
+    expect([pad('Left', 'Horizontal'), pad('Right', 'Horizontal'), pad('Top', 'Vertical'), pad('Bottom', 'Vertical')])
+      .toEqual([16, 16, 16, 16]);
 
     let result;
     await act(async () => {

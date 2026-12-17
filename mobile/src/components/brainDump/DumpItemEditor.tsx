@@ -23,6 +23,7 @@ import PixelDots from '../common/PixelDots';
 import PixelFrame from '../common/PixelFrame';
 import PixelGlyph from '../common/PixelGlyph';
 import PixelMark from '../common/PixelMark';
+import { TAB } from '../common/TabStrip';
 import DeadlineModeRow from './DeadlineModeRow';
 
 /**
@@ -61,7 +62,7 @@ export function KindTag({ label, testID }: { label: string; testID?: string }) {
   );
 }
 
-/** 종류 토글 — 칩 띠는 32, 누르는 칸은 48dp다(탭 띠 .px-strip 모양) */
+/** 종류 토글 — 탭 규격(TabStrip TAB) 띠, 누르는 칸은 48dp다. 값 고르기라 TabStrip(tab) 대신 radio로 둔다 */
 export function KindToggle({ title, kind, disabled, onKind }: {
   title: string; kind: DumpKind; disabled: boolean; onKind: (kind: DumpKind) => void;
 }) {
@@ -460,10 +461,10 @@ const styles = StyleSheet.create({
   tag: { flexShrink: 0, fontSize: 12, lineHeight: 16, paddingVertical: 1, paddingHorizontal: 5 },
   fields: { marginTop: EDITOR.top, gap: EDITOR.rowGap },
   toggle: { height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 2 },
-  toggleBand: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - 32) / 2, height: 32 },
+  toggleBand: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - TAB.band) / 2, height: TAB.band },
   toggleItem: { flex: 1, minHeight: MIN_TOUCH, justifyContent: 'center' },
-  toggleVisual: { paddingVertical: 4, paddingHorizontal: 6, alignItems: 'center' },
-  toggleText: { fontSize: 12.5, lineHeight: 20 },
+  toggleVisual: { paddingVertical: TAB.padV, paddingHorizontal: TAB.padH, alignItems: 'center' },
+  toggleText: { fontSize: TAB.fontSize, lineHeight: TAB.lineHeight },
   moved: { fontSize: 12.5, lineHeight: 18, paddingVertical: 2 },
   fieldRow: { flexDirection: 'row', alignItems: 'center', gap: EDITOR.colGap },
   label: { width: EDITOR.labelCol, fontSize: 12, lineHeight: 16 },

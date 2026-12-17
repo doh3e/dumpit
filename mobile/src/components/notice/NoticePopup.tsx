@@ -4,7 +4,6 @@ import {
   AccessibilityInfo,
   findNodeHandle,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,11 +14,11 @@ import type { NoticeResponse } from '../../api/types';
 import { formatNoticeDate } from '../../notices/noticeHelpers';
 import { useTheme } from '../../theme/useTheme';
 import { isNoticePopupSuppressed, useTourState } from '../../tour/tourStore';
-import { MIN_TOUCH } from '../common/hit';
 import { MarkdownView } from '../common/MarkdownView';
 import PixelButton from '../common/PixelButton';
 import PixelDots from '../common/PixelDots';
 import PixelFrame from '../common/PixelFrame';
+import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
 
 type Props = {
   /** 테스트·외부 조율용 강제 보류 플래그 */
@@ -119,19 +118,7 @@ export function NoticePopup({ suppressed: suppressedProp = false }: Props) {
             <PixelDots />
 
             <View style={styles.footer}>
-              <Pressable
-                onPress={openPastNotices}
-                accessibilityRole="button"
-                accessibilityLabel="지난 공지"
-                style={({ pressed }) => [
-                  styles.pastBtn,
-                  { backgroundColor: pressed ? colors.chip : 'transparent' },
-                ]}
-              >
-                <Text style={[styles.pastBtnText, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                  지난 공지
-                </Text>
-              </Pressable>
+              <TextLink label="지난 공지" onPress={openPastNotices} style={styles.linkStart} />
               <PixelButton label="확인" onPress={dismiss} />
             </View>
           </PixelFrame>
@@ -156,9 +143,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxHeight: '78%',
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 14,
+    padding: 16,
     gap: 10,
     borderRadius: 0,
   },
@@ -180,16 +165,5 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 2,
   },
-  pastBtn: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  pastBtnText: {
-    fontSize: 13,
-    lineHeight: 18,
-    textDecorationLine: 'underline',
-  },
+  linkStart: { marginLeft: -TEXT_LINK_PAD },
 });

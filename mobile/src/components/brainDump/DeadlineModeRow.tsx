@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { DeadlineMode } from '../../brainDump/items';
 import { useTheme } from '../../theme/useTheme';
 import { MIN_TOUCH } from '../common/hit';
+import { TAB } from '../common/TabStrip';
 import { DateTimeField } from '../task/DateTimeField';
 
 // 브레인덤프 결과에는 AI 모드가 없다 — AI가 이미 뽑은 마감을 사람이 고치는 자리다(설계 §6, 웹 DeadlineModeField modes)
@@ -10,9 +11,6 @@ const MODES: { value: DeadlineMode; label: string; help: string | null }[] = [
   { value: 'NONE', label: '언젠가', help: '기한 없는 일로 만들어요.' },
   { value: 'CUSTOM', label: '직접 입력', help: null },
 ];
-
-// 시안 .kt.modes: chip 띠(안쪽 2) 위 글자 12/20 + 위아래 2. 누르는 자리는 띠 바깥까지 48dp로 키운다
-const BAND = 28;
 
 type Props = {
   mode: DeadlineMode;
@@ -88,11 +86,12 @@ export default function DeadlineModeRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+  // 탭 규격(TabStrip TAB) 띠. 값 고르기라 TabStrip(tab) 대신 radio로 둔다. 누르는 자리는 띠 바깥까지 48dp
   strip: { flexDirection: 'row', height: MIN_TOUCH, alignItems: 'center', paddingHorizontal: 2, gap: 2 },
-  band: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - BAND) / 2, height: BAND },
+  band: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - TAB.band) / 2, height: TAB.band },
   chip: { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, justifyContent: 'center' },
-  visual: { paddingVertical: 2, paddingHorizontal: 7, alignItems: 'center' },
-  chipText: { fontSize: 12, lineHeight: 20 },
+  visual: { paddingVertical: TAB.padV, paddingHorizontal: TAB.padH, alignItems: 'center' },
+  chipText: { fontSize: TAB.fontSize, lineHeight: TAB.lineHeight },
   custom: { flexGrow: 1, flexBasis: 160 },
   help: { fontSize: 12, lineHeight: 18 },
 });

@@ -170,7 +170,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: 16,
   },
-  back: { minWidth: 48, minHeight: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
+  // 머리줄 규칙: ←(아이콘 자리 24)의 보이는 왼쪽이 본문 16 선에 오게 48 상자를 당긴다
+  back: { minWidth: 48, minHeight: 48, marginLeft: -12, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 20 },
   title: { fontSize: 17, flex: 1, minWidth: 0 },
   sort: { gap: 4, paddingHorizontal: 16 },

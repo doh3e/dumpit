@@ -160,9 +160,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
+    padding: 16,
     gap: 10,
   },
   title: {

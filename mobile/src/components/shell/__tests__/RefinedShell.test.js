@@ -323,13 +323,16 @@ describe('공통 탐색', () => {
       (node) => node.type === View && StyleSheet.flatten(node.props.style)?.borderBottomWidth === 1.5,
     ).props.style);
 
-    expect(headerStyle()).toMatchObject({ paddingLeft: 20, paddingRight: 20, paddingTop: 24 });
+    expect(headerStyle()).toMatchObject({ paddingLeft: 16, paddingRight: 16, paddingTop: 24 });
     mockWindowWidth = 1200;
     await act(async () => tree.update(header()));
-    expect(headerStyle()).toMatchObject({ paddingLeft: 240, paddingRight: 240, paddingTop: 24 });
+    expect(headerStyle()).toMatchObject({ paddingLeft: 236, paddingRight: 236, paddingTop: 24 });
     mockWindowWidth = 600;
     await act(async () => tree.update(header()));
-    expect(headerStyle()).toMatchObject({ paddingLeft: 20, paddingRight: 20, paddingTop: 24 });
+    expect(headerStyle()).toMatchObject({ paddingLeft: 16, paddingRight: 16, paddingTop: 24 });
+    // 머리줄 규칙: 48 뒤로 상자를 당겨 ←(아이콘 자리 24)의 왼쪽이 본문 16 선에 온다
+    const back = tree.root.find((node) => node.props.accessibilityLabel === '뒤로');
+    expect(headerStyle().paddingLeft + StyleSheet.flatten(back.props.style({ pressed: false })).marginLeft + (48 - 24) / 2).toBe(16);
 
     await act(async () => tree.root.find((node) => node.props.accessibilityLabel === '뒤로').props.onPress());
     expect(mockBack).toHaveBeenCalledTimes(1);
