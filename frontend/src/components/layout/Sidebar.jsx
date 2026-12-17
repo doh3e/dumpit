@@ -64,7 +64,7 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
   }, [isDrawerOpen])
 
   const menuClass = (full) => ({ isActive }) =>
-    `px-sidebar-menu-item ${full ? 'w-full ' : ''}flex items-center -ml-[10px] px-[10px] py-[7px] font-galmuri text-[.9375rem] ${
+    `px-sidebar-menu-item ${full ? 'w-full ' : ''}flex items-center -ml-2 px-2 py-2 font-galmuri text-[.9375rem] ${
       isActive
         ? 'px-frame bg-primary-soft text-on-primary-soft font-bold [--px-c:var(--accent-soft)]'
         : 'text-dark hover:bg-chip'
@@ -90,14 +90,14 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
         )}
       </nav>
 
-      <div aria-hidden className="px-dots my-3" />
+      <div aria-hidden className="px-dots my-4" />
 
       <PomodoroTimer
         tasks={tasks}
         recommendedTaskId={focusRecommendation?.task?.taskId}
       />
 
-      <div aria-hidden className="px-dots my-3" />
+      <div aria-hidden className="px-dots my-4" />
 
       <nav aria-label="보조 메뉴" className="flex flex-col gap-1">
         <NavLink to="/notices" onClick={handleNavClick} className={menuClass(true)}>
@@ -113,7 +113,7 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
 
       {(!window.dumpitDesktop || ANDROID_APP_URL) && (
         <div className="mt-auto">
-          <div aria-hidden className="px-dots my-3" />
+          <div aria-hidden className="px-dots my-4" />
           <div className="flex flex-col gap-1">
             {!window.dumpitDesktop && (
               <a href={DESKTOP_APP_URL} target="_blank" rel="noreferrer" onClick={handleNavClick} className={appLinkClass}>
@@ -142,7 +142,7 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
       >
         <aside
           ref={scrollRef}
-          className="app-sidebar flex flex-col h-full overflow-y-auto scrollbar-none bg-chrome border-r-2 border-dotted border-[color:var(--px-dot)] pt-[22px] pb-5 pl-6 pr-[22px]"
+          className="app-sidebar flex flex-col h-full overflow-y-auto scrollbar-none bg-chrome border-r-2 border-dotted border-[color:var(--px-dot)] pt-6 pb-6 pl-6 pr-[22px]" /* spacing-ok: 오른쪽은 2px 점선 border-r가 따로 있어 22+2로 바깥 24를 맞춘다 */
         >
           <div ref={contentRef} className="flex min-h-full flex-col gap-1">
             {renderSidebarContent()}
@@ -177,7 +177,7 @@ export default function Sidebar({ tasks, focusRecommendation, isDrawerOpen, onCl
             role="dialog"
             aria-modal="true"
             aria-label="메뉴"
-            className="app-sidebar absolute left-0 top-0 bottom-0 w-64 bg-chrome border-r-2 border-dotted border-[color:var(--px-dot)] pt-[22px] pb-5 pl-6 pr-[22px] flex flex-col gap-1 overflow-y-auto scrollbar-none"
+            className="app-sidebar absolute left-0 top-0 bottom-0 w-64 bg-chrome border-r-2 border-dotted border-[color:var(--px-dot)] pt-6 pb-6 pl-6 pr-[22px] flex flex-col gap-1 overflow-y-auto scrollbar-none" /* spacing-ok: 오른쪽은 2px 점선 border-r가 따로 있어 22+2로 바깥 24를 맞춘다 */
             onClick={(e) => e.stopPropagation()}
           >
             {/* 명시적 닫기 버튼 — 오버레이 클릭만으론 닫는 법을 못 찾는 사용자 대비 */}

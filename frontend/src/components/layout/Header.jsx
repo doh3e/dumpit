@@ -170,15 +170,15 @@ export default function Header({ onOpenDrawer }) {
 
             {openResource === 'ai' && (
               <div id={aiPopoverId} className="px-pop px-header-popover text-left">
-                <div className="px-3 py-2.5 border-b border-line">
+                <div className="px-4 py-2 border-b border-line">
                   <p className="text-xs font-black text-dark">AI 잔여량 (오늘)</p>
-                  <p className="mt-0.5 text-xs font-bold text-sub">
+                  <p className="mt-1 text-xs font-bold text-sub">
                     {usage
                       ? <><span className={usage.remaining === 0 ? 'text-danger' : 'text-dark'}>{usage.remaining}</span> / {usage.limit}점</>
                       : loading ? '확인 중이에요.' : '현재 확인할 수 없어요.'}
                   </p>
                 </div>
-                <div className="px-3 py-2 border-b border-line">
+                <div className="px-4 py-2 border-b border-line">
                   <p className="text-xs font-semibold text-sub leading-relaxed">
                     Dumpit!은 베타 서비스 중이에요. 모든 활동이 무료인 대신
                     AI 기능에는 일일 사용량 제한이 있어요.
@@ -187,20 +187,20 @@ export default function Header({ onOpenDrawer }) {
                 {AI_COST_ROWS.map(([label, cost, isTotal], idx) => (
                   <div
                     key={label}
-                    className={`flex items-center justify-between px-3 py-1.5 ${idx > 0 ? 'px-dots' : ''} ${isTotal ? 'bg-chip' : ''}`}
+                    className={`flex items-center justify-between px-4 py-2 ${idx > 0 ? 'px-dots' : ''} ${isTotal ? 'bg-chip' : ''}`}
                   >
                     <span className={`text-xs ${isTotal ? 'font-black text-dark' : 'font-semibold text-sub'}`}>{label}</span>
                     <span className="text-xs font-black text-dark">{cost}</span>
                   </div>
                 ))}
-                <div className="px-3 py-2 border-t border-line">
+                <div className="px-4 py-2 border-t border-line">
                   <p className="text-xs font-semibold text-sub">매일 자정(KST)에 초기화돼요.</p>
                 </div>
               </div>
             )}
 
             {openResource === 'coin' && (
-              <div id={coinPopoverId} className="px-pop px-header-popover px-3 py-3 text-left text-xs font-bold text-sub">
+              <div id={coinPopoverId} className="px-pop px-header-popover p-4 text-left text-xs font-bold text-sub">
                 상점에서 각종 테마와 꾸미기 용품, 스티커로 교환할 수 있어요.
               </div>
             )}
@@ -234,7 +234,7 @@ export default function Header({ onOpenDrawer }) {
                 <div className="px-pop py-1" ref={accountPanelRef}>
                   <DeadlineNudgeMenu nudges={nudges} onSelect={closeMenuToButton} />
                   <div aria-hidden="true" className="px-dots" />
-                  <p className="px-4 pt-2.5 pb-1 text-xs font-bold text-sub truncate">{user?.email}</p>
+                  <p className="px-4 pt-2 pb-1 text-xs font-bold text-sub truncate">{user?.email}</p>
                   <Link
                     to="/mypage"
                     onClick={closeMenuToButton}
