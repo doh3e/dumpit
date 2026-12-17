@@ -27,6 +27,7 @@ import { PixelField } from '../../src/components/common/PixelField';
 import PixelFrame from '../../src/components/common/PixelFrame';
 import PixelGlyph from '../../src/components/common/PixelGlyph';
 import PixelLogo from '../../src/components/common/PixelLogo';
+import PixelTile from '../../src/components/common/PixelTile';
 import PixelMark from '../../src/components/common/PixelMark';
 import TextLink, { TEXT_LINK_PAD } from '../../src/components/common/TextLink';
 import { TiledImage } from '../../src/components/common/TiledImage';
@@ -48,8 +49,7 @@ import { useTheme } from '../../src/theme/useTheme';
 const OVERDUE_COIN = 5;
 const BIO_MAX_LENGTH = 500;
 
-const QUICK_MENU: readonly { icon: PixelGlyphName; label: string; href: Href }[] = [
-  { icon: 'coin', label: '상점', href: '/shop' as Href },
+const MENU: readonly { icon: PixelGlyphName; label: string; href: Href }[] = [
   { icon: 'megaphone', label: '공지사항', href: '/notices' as Href },
   { icon: 'clipboard', label: '도움말', href: '/help' as Href },
   { icon: 'chat', label: '문의하기', href: '/inquiry' as Href },
@@ -112,9 +112,9 @@ function MySkeleton() {
           </View>
         </View>
       </PixelFrame>
-      <View style={styles.quickRow}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={[styles.quickTile, { backgroundColor: colors.chip }]} />
+      <View style={styles.tileRow}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={[styles.tileCell, styles.skeletonTile, { backgroundColor: colors.chip }]} />
         ))}
       </View>
       <View style={styles.skeletonRows}>
@@ -286,65 +286,7 @@ export default function MyScreen() {
             </View>
           ) : (
             <>
-              <AiMemoryCard onEditFocus={(y) => scrollRef.current?.scrollTo({ y, animated: false })} />
-
-              <PixelDots />
-              <View style={styles.entries}>
-                <Pressable
-                  testID="my-stats-entry"
-                  onPress={() => router.push('/stats' as Href)}
-                  accessibilityRole="button"
-                  accessibilityLabel="통계 — 완료 기록, 카테고리별 완료, 루틴 기록"
-                  style={({ pressed }) => [
-                    styles.statsRow,
-                    { backgroundColor: pressed ? colors.chip : 'transparent' },
-                  ]}
-                >
-                  <View style={styles.statsRowText}>
-                    <Text style={[styles.sectionTitle, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                      통계
-                    </Text>
-                    <Text style={[styles.statsSub, { color: colors.sub, fontFamily: fonts.body }]}>
-                      완료 기록 · 카테고리별 완료 · 루틴 기록
-                    </Text>
-                  </View>
-                  <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
-                </Pressable>
-                <PixelDots />
-                <Pressable
-                  testID="my-achievements-entry"
-                  onPress={() => router.push('/achievements' as Href)}
-                  accessibilityRole="button"
-                  accessibilityLabel={achData ? `업적 ${achData.achievedCount} / ${achData.totalCount}` : '업적'}
-                  style={({ pressed }) => [styles.statsRow, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
-                >
-                  <Text style={[styles.sectionTitle, styles.entryLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                    업적
-                  </Text>
-                  {achData ? (
-                    <Text style={[styles.sectionCount, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                      {achData.achievedCount} / {achData.totalCount}
-                    </Text>
-                  ) : null}
-                  <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
-                </Pressable>
-                {achievements.isError && !achData ? (
-                    <View accessibilityRole="alert" style={styles.inlineErrorRow}>
-                      <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
-                        업적을 불러오지 못했어요.
-                      </Text>
-                      <TextLink
-                        label="다시 시도"
-                        accessibilityLabel="업적 다시 시도"
-                        onPress={() => { void achievements.refetch(); }}
-                        style={styles.linkEnd}
-                      />
-                    </View>
-                ) : null}
-              </View>
-
-              {/* 화면의 유일한 테두리 상자(PixelFrame) — 프로필 */}
-              <PixelFrame
+                            <PixelFrame
                 testID="my-profile-card"
                 color={colors.pxLine}
                 style={[styles.profileCard, { backgroundColor: colors.card }]}
@@ -414,31 +356,47 @@ export default function MyScreen() {
                 )}
               </PixelFrame>
 
-              {/* 프로필 아래 4칸 바로 가기 (결정 3 · D1) */}
-              <View style={styles.quickRow} accessibilityLabel="바로 가기">
-                {QUICK_MENU.map((m) => (
-                  <Pressable
-                    key={m.label}
-                    onPress={() => router.push(m.href)}
-                    accessibilityRole="button"
-                    accessibilityLabel={m.label}
-                    style={({ pressed }) => [
-                      styles.quickTile,
-                      { backgroundColor: colors.chip, opacity: pressed ? 0.78 : 1 },
-                    ]}
-                  >
-                    <PixelGlyph name={m.icon} size={24} />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.quickLabel, { color: colors.fg, fontFamily: fonts.display }]}
-                    >
-                      {m.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              <AiMemoryCard onEditFocus={(y) => scrollRef.current?.scrollTo({ y, animated: false })} />
 
-              <PixelDots />
+              <View testID="my-tiles" style={styles.tileRow}>
+                <PixelTile
+                  testID="my-stats-entry"
+                  style={styles.tileCell}
+                  icon={<PixelGlyph name="calendar" size={24} />}
+                  name="통계"
+                  value="기록 보기"
+                  onPress={() => router.push('/stats' as Href)}
+                />
+                <PixelTile
+                  testID="my-achievements-entry"
+                  style={styles.tileCell}
+                  icon={<PixelGlyph name="target" size={24} />}
+                  name="업적"
+                  value={achData ? `${achData.achievedCount} / ${achData.totalCount}` : '—'}
+                  onPress={() => router.push('/achievements' as Href)}
+                />
+                <PixelTile
+                  testID="my-shop-entry"
+                  style={styles.tileCell}
+                  icon={<PixelGlyph name="coin" size={24} />}
+                  name="상점"
+                  value={`${p?.coinBalance ?? me?.coins ?? 0} 코인`}
+                  onPress={() => router.push('/shop' as Href)}
+                />
+              </View>
+              {achievements.isError && !achData ? (
+                <View accessibilityRole="alert" style={styles.inlineErrorRow}>
+                  <Text style={[styles.stateText, { color: colors.sub, fontFamily: fonts.body }]}>
+                    업적을 불러오지 못했어요.
+                  </Text>
+                  <TextLink
+                    label="다시 시도"
+                    accessibilityLabel="업적 다시 시도"
+                    onPress={() => { void achievements.refetch(); }}
+                    style={styles.linkEnd}
+                  />
+                </View>
+              ) : null}
 
               {/* 기한 지난 할 일 */}
               <View style={styles.section}>
@@ -510,10 +468,24 @@ export default function MyScreen() {
                 )}
               </View>
 
-              {/* 맨 아래 약관 글자 링크 2개 (결정 3) */}
+              <View testID="my-menu">
+                {MENU.map((m) => (
+                  <Pressable
+                    key={m.label}
+                    onPress={() => router.push(m.href)}
+                    accessibilityRole="button"
+                    accessibilityLabel={m.label}
+                    style={({ pressed }) => [styles.menuRow, { backgroundColor: pressed ? colors.chip : 'transparent' }]}
+                  >
+                    <PixelGlyph name={m.icon} size={24} />
+                    <Text style={[styles.menuLabel, { color: colors.fg, fontFamily: fonts.display }]}>{m.label}</Text>
+                    <PixelMark name="chevron" size={12} color={colors.sub} rotate={270} />
+                  </Pressable>
+                ))}
+              </View>
+
               <View style={styles.legalRow}>
                 <TextLink role="link" label="서비스 이용약관" onPress={() => { void Linking.openURL(TERMS_URL); }} />
-                <Text style={[styles.legalDot, { color: colors.sub, fontFamily: fonts.body }]}>·</Text>
                 <TextLink role="link" label="개인정보처리방침" onPress={() => { void Linking.openURL(PRIVACY_URL); }} />
               </View>
             </>
@@ -555,10 +527,11 @@ const styles = StyleSheet.create({
   skeletonTextCol: { flex: 1, gap: 8 },
   skeletonLine: { borderRadius: 0 },
   skeletonRows: { gap: 0 },
-  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16 },
+  skeletonTile: { height: 96 },
   skeletonIcon: { width: 24, height: 24, borderRadius: 0 },
   errorBox: {
-    paddingVertical: 64,
+    paddingVertical: 48,
     alignItems: 'center',
     gap: 8,
   },
@@ -566,50 +539,26 @@ const styles = StyleSheet.create({
   errorSub: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginBottom: 4 },
   profileCard: {
     padding: 16,
-    gap: 12,
+    gap: 8,
     borderRadius: 0,
   },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   avatarBox: { width: 52, height: 52, borderRadius: 0 },
   avatarImg: { width: 52, height: 52, borderRadius: 0 },
   avatarFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   avatarLetter: { fontSize: 22, lineHeight: 26 },
-  profileText: { flex: 1, minWidth: 0, gap: 3 },
+  profileText: { flex: 1, minWidth: 0, gap: 4 },
   nickname: { fontSize: 18, lineHeight: 24 },
   email: { fontSize: 12, lineHeight: 17 },
   bioViewRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bio: { flex: 1, fontSize: 14, lineHeight: 20 },
-  bioEditWrap: { gap: 10 },
+  bioEditWrap: { gap: 8 },
   bioActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
-  quickRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  quickTile: {
-    flex: 1,
-    minHeight: 64,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 0,
-  },
-  quickLabel: { fontSize: 12, lineHeight: 16 },
-  entries: { gap: 12 },
-  entryLabel: { flex: 1 },
-  statsRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingVertical: 6,
-    borderRadius: 0,
-  },
-  statsRowText: { flex: 1, minWidth: 0, gap: 3 },
-  statsSub: { fontSize: 12, lineHeight: 18 },
+  tileRow: { flexDirection: 'row', gap: 8 },
+  tileCell: { flex: 1, minWidth: 0 },
+  menuRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  menuLabel: { flex: 1, fontSize: 15, lineHeight: 20 },
   section: { gap: 8 },
   sectionHead: {
     flexDirection: 'row',
@@ -619,7 +568,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 17, lineHeight: 24 },
   sectionCount: { fontSize: 14, lineHeight: 20 },
-  stateText: { fontSize: 13, lineHeight: 20, paddingVertical: 6 },
+  stateText: { fontSize: 13, lineHeight: 20, paddingVertical: 8 },
   inlineErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -630,30 +579,24 @@ const styles = StyleSheet.create({
   overdueRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
+    gap: 8,
+    paddingVertical: 8,
   },
   checkSlot: {
-    marginLeft: -14,
-    marginRight: -12,
+    marginLeft: -16,
+    marginRight: -8,
   },
-  overdueMain: { flex: 1, minWidth: 0, gap: 3 },
+  overdueMain: { flex: 1, minWidth: 0, gap: 4 },
   overdueTitle: { fontSize: 15, lineHeight: 20 },
   overdueMeta: { fontSize: 12, lineHeight: 17 },
   overdueFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     marginTop: 2,
   },
   overdueDue: { fontSize: 12, lineHeight: 16 },
   overdueCoin: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   overdueCoinText: { fontSize: 12, lineHeight: 16 },
-  legalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 6,
-  },
-  legalDot: { fontSize: 12, lineHeight: 16 },
+  legalRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
 });

@@ -120,6 +120,7 @@ const { StickerTray } = require('../components/task/StickerTray');
 const { STICKER_SPRITES } = require('../tasks/stickers');
 const { STICKER_NAMES } = require('../tasks/constants');
 const { PLANET_SPRITES, spriteFor } = require('../shop/spriteRegistry');
+const PixelDots = require('../components/common/PixelDots').default;
 const MyScreen = require('../../app/(tabs)/my').default;
 const AchievementsScreen = require('../../app/achievements').default;
 const StatsScreen = require('../../app/stats').default;
@@ -294,7 +295,7 @@ beforeEach(() => {
 });
 
 describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
-  it('앱바 설정 톱니, 유일한 프로필 PixelFrame, 4칸 바로가기, 통계 입구, 약관 링크 2개를 렌더링하고 레거시 카드를 쓰지 않는다', async () => {
+  it('앱바 설정 톱니, 유일한 프로필 PixelFrame, 타일 줄, 메뉴 행, 약관 링크 2개를 렌더링하고 레거시 카드를 쓰지 않는다', async () => {
     const openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const tree = await renderWithTheme(<MyScreen />);
 
@@ -308,25 +309,6 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     expect(hasText(tree, '자기소개가 없어요')).toBe(true);
     expect(hasText(tree, '한 줄 소개를 남겨보세요')).toBe(false);
 
-    // 4칸 바로가기
-    for (const [label, href] of [['상점', '/shop'], ['공지사항', '/notices'], ['도움말', '/help'], ['문의하기', '/inquiry']]) {
-      act(() => { findButton(tree, label).props.onPress(); });
-      expect(mockPush).toHaveBeenCalledWith(href);
-    }
-
-    const labels = allText(tree);
-    expect(labels.indexOf('AI 메모리')).toBeGreaterThanOrEqual(0);
-    expect(labels.indexOf('AI 메모리')).toBeLessThan(labels.indexOf('통계'));
-    expect(labels.indexOf('통계')).toBeLessThan(labels.indexOf('업적'));
-    expect(labels.indexOf('업적')).toBeLessThan(labels.indexOf('민수'));
-    // 통계 입구 줄 -> /stats
-    act(() => { tree.root.findByProps({ testID: 'my-stats-entry' }).props.onPress(); });
-    expect(mockPush).toHaveBeenCalledWith('/stats');
-    expect(hasText(tree, '완료 기록 · 카테고리별 완료 · 루틴 기록')).toBe(true);
-
-    expect(hasText(tree, '이룬 업적')).toBe(false);
-    act(() => tree.root.findByProps({ testID: 'my-achievements-entry' }).props.onPress());
-    expect(mockPush).toHaveBeenCalledWith('/achievements');
 
     // 하단 약관 링크 2개
     const termsLink = tree.root.find((n) => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === '서비스 이용약관');
@@ -335,6 +317,59 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     act(() => { privacyLink.props.onPress(); });
     expect(openSpy).toHaveBeenCalledTimes(2);
     openSpy.mockRestore();
+  });
+
+  it('순서: 내 정보 → AI 메모리 → 타일 → 기한 지난 할 일 → 메뉴 → 약관', async () => {
+    const tree = await renderWithTheme(<MyScreen />);
+    const labels = allText(tree);
+    const order = ['민수', 'AI 메모리', '통계', '업적', '상점', '기한 지난 할 일', '공지사항', '도움말', '문의하기', '서비스 이용약관'];
+    const idx = order.map((l) => labels.indexOf(l));
+    expect(idx.every((i) => i >= 0)).toBe(true);
+    expect([...idx].sort((x, y) => x - y)).toEqual(idx);
+  });
+
+  it('업적 타일 값은 3 / 12, 실패·로딩이면 —', async () => {
+    mockAchievementsQuery = { ...mockAchievementsQuery, data: { ...SAMPLE_ACHIEVEMENTS, achievedCount: 3 } };
+    const tree = await renderWithTheme(<MyScreen />);
+    expect(hasText(tree, '3 / 12')).toBe(true);
+    act(() => { findButton(tree, '업적, 3 / 12').props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith('/achievements');
+
+    mockAchievementsQuery = { ...mockAchievementsQuery, data: undefined, isError: true };
+    const treeErr = await renderWithTheme(<MyScreen />);
+    expect(findButton(treeErr, '업적, —')).toBeTruthy();
+    mockAchievementsQuery = { ...mockAchievementsQuery, data: undefined, isError: false, isLoading: true };
+    const treeLoading = await renderWithTheme(<MyScreen />);
+    expect(findButton(treeLoading, '업적, —')).toBeTruthy();
+  });
+
+  it('통계·상점 타일이 값을 보이고 각 경로로 이동한다', async () => {
+    const tree = await renderWithTheme(<MyScreen />);
+    expect(hasText(tree, '기록 보기')).toBe(true);
+    expect(hasText(tree, '320 코인')).toBe(true);
+    act(() => { findButton(tree, '통계, 기록 보기').props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith('/stats');
+    act(() => { findButton(tree, '상점, 320 코인').props.onPress(); });
+    expect(mockPush).toHaveBeenCalledWith('/shop');
+  });
+
+  it('공지사항·도움말·문의하기 행이 각 경로로 이동하고 행 높이는 48이다', async () => {
+    const tree = await renderWithTheme(<MyScreen />);
+    for (const [label, href] of [['공지사항', '/notices'], ['도움말', '/help'], ['문의하기', '/inquiry']]) {
+      const row = findButton(tree, label);
+      expect(StyleSheet.flatten(row.props.style({ pressed: false })).minHeight).toBe(48);
+      act(() => { row.props.onPress(); });
+      expect(mockPush).toHaveBeenCalledWith(href);
+    }
+  });
+
+  it('타일 줄과 메뉴 안·사이에 PixelDots가 없다', async () => {
+    const tree = await renderWithTheme(<MyScreen />);
+    for (const id of ['my-tiles', 'my-menu']) {
+      expect(tree.root.findByProps({ testID: id }).findAllByType(PixelDots)).toHaveLength(0);
+    }
+    // 남은 점선은 프로필 상자 안 한 줄뿐이다(기한 지난 할 일 1개)
+    expect(tree.root.findAllByType(PixelDots)).toHaveLength(1);
   });
 
   it('자기소개 인라인 비제어 PixelField로 저장하고 담백한 토스트를 띄운다', async () => {
