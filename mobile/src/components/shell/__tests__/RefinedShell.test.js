@@ -166,7 +166,7 @@ describe('하단 탐색', () => {
       expect(text.props.children).toBe(label);
       expect(flat(text.props.style)).toMatchObject({ fontFamily: fonts.chrome, fontSize: 12, lineHeight: 13, color });
       expect(flat(text.props.style).fontWeight).toBeUndefined();
-      expect(styleOf(tab)).toMatchObject({ alignItems: 'center', justifyContent: 'center', gap: 2 });
+      expect(styleOf(tab)).toMatchObject({ alignItems: 'center', justifyContent: 'center', gap: 0 });
 
       // 누름 바탕 chip 위에서는 sub 대신 subOnChip, accentText 대신 fg(TaskRow와 같은 규칙)
       expect(styleOf(tab, true).backgroundColor).toBe(colors.chip);

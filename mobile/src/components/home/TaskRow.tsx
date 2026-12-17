@@ -139,10 +139,10 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: HOME.rowPadV, paddingLeft: INSET },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: HOME.rowPadV, minHeight: HOME.rowMinHeight, paddingLeft: INSET },
   child: { paddingLeft: INSET + CHILD_INDENT },
-  // 48dp 누름 상자를 18dp 칸·44dp 줄 안에 음수 여백으로 넣는다 — 행 높이·간격은 시안 그대로다.
-  // 16dp 상자는 시안 x20(칸 왼쪽 + 2)이라 누름 상자를 1 오른쪽으로 옮긴다. 칸이 차지하는 폭은 18 그대로다.
+  // 48dp 누름 상자를 18dp 칸·44dp 줄 안에 음수 여백으로 넣는다 — 행 높이·간격은 그대로다.
+  // 16dp 상자 왼쪽은 INSET + 2라 바깥 테두리 2가 16 선에 온다. 누름 상자를 1 오른쪽으로 옮기고 칸이 차지하는 폭은 18 그대로다.
   checkSlot: {
     marginLeft: (CHECK_SLOT - MIN_TOUCH) / 2 + 1,
     marginRight: (CHECK_SLOT - MIN_TOUCH) / 2 - 1,
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, fontSize: 15, lineHeight: HOME.rowTitleLine },
   struck: { textDecorationLine: 'line-through' },
-  // 낱말 간격 4 + 가운뎃점 + 4 ≈ 시안 간격 10. 코인은 점 없이 10을 띄운다.
+  // 낱말 간격 4 + 가운뎃점 + 4. 코인은 점 없이 marginLeft 8을 띄운다.
   meta: { height: HOME.rowMetaLine, flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 12, lineHeight: 17 },
   word: { flexShrink: 1 },

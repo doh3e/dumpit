@@ -30,14 +30,14 @@ import DumpItemEditor, {
  * checkTop: 체크 상자(16) 위 끝이 첫 줄 위에서 떨어진 거리(24 줄 가운데). childIndent: 묶음 자식 들여쓰기.
  */
 export const ITEM_ROW = {
-  padY: 8,
+  padY: 6, // spacing-ok: 두 줄 행 24 + 18 + 6·2 = 54(한 줄은 본문 minHeight 48이 바닥)
   padX: 4,
   gap: 8,
   checkCol: 20,
   checkTop: 4,
   icon: 24,
   titleLine: 24,
-  metaLine: 16,
+  metaLine: 18,
   childIndent: 32,
   groupPadY: 8,
 } as const;

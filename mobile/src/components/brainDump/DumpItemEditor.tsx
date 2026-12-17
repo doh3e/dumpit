@@ -27,7 +27,7 @@ import { TAB } from '../common/TabStrip';
 import DeadlineModeRow from './DeadlineModeRow';
 
 /**
- * 시안 dump_v1 B3-2·B4 .phone .ed: 이름 열 56, 줄 간격 6, 칸 사이 8, 머리줄 아래 10.
+ * 시안 dump_v1 B3-2·B4 .phone .ed: 이름 열 56, 줄 간격 8, 칸 사이 8, 머리줄 아래 8.
  * field: 칸 모양 높이(시안 .fld 32). 누르는 자리는 위아래로 넓혀 48dp다.
  */
 export const EDITOR = { labelCol: 56, rowGap: 8, colGap: 8, top: 8, field: 32, frame: 2, subGap: 16 } as const;
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
   toggleItem: { flex: 1, minHeight: MIN_TOUCH, justifyContent: 'center' },
   toggleVisual: { paddingVertical: TAB.padV, paddingHorizontal: TAB.padH, alignItems: 'center' },
   toggleText: { fontSize: TAB.fontSize, lineHeight: TAB.lineHeight },
-  moved: { fontSize: 12.5, lineHeight: 18, paddingVertical: 2 },
+  moved: { fontSize: 12.5, lineHeight: 18, paddingVertical: 0 },
   fieldRow: { flexDirection: 'row', alignItems: 'center', gap: EDITOR.colGap },
   label: { width: EDITOR.labelCol, fontSize: 12, lineHeight: 16 },
   value: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },

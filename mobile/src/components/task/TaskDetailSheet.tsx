@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
   titleField: { flex: 1 },
   section: { gap: 8 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { fontSize: 12, lineHeight: 16, marginTop: 2 },
+  label: { fontSize: 12, lineHeight: 16 },
   labelValue: { fontSize: 12, lineHeight: 16 },
   checkBlock: { gap: 8 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },

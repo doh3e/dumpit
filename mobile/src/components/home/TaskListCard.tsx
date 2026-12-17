@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'baseline' },
   headText: { fontSize: 16, lineHeight: 21 },
   count: { marginLeft: 8 },
-  calendar: { width: MIN_TOUCH, height: MIN_TOUCH, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
+  calendar: { width: MIN_TOUCH, height: MIN_TOUCH, marginRight: -7, alignItems: 'center', justifyContent: 'center' }, // spacing-ok: 터치 보정 음수 margin — -8로 바꾸면 달력 그림이 1px 움직여 원래 값 -7을 둔다
   // 48dp 스크롤러에서 시안 띠 32(HOME.tabBand) 바깥 8씩을 뺀다. TabStrip이 그리는 띠는 36이라 위아래 2씩 더 보인다.
   tabs: { marginTop: HOME.tabTop - 8, marginBottom: HOME.tabBottom - 8, marginHorizontal: 16 },
   dots: { marginHorizontal: 16 },

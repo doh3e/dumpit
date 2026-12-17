@@ -127,7 +127,7 @@ export function PixelTabBar({ state, navigation, onFabPress, fabOpen, fabRef }: 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: LINE },
   cell: { flex: 1, height: ROW, alignItems: 'center', justifyContent: 'center' },
-  tab: { gap: 2 },
+  tab: { gap: 0 },
   label: { fontSize: 12, lineHeight: 13 },
   // 시안 .fab margin-top:-14 — 가운데 정렬과 합쳐 상자 위가 탭바 위 선에 걸친다
   fab: { width: 44, height: 44, marginTop: -14, alignItems: 'center', justifyContent: 'center' }, // spacing-ok: FAB 위쪽이 탭바 위 선에 걸치게 하는 음수 margin(레이아웃 겹침, 간격 아님)

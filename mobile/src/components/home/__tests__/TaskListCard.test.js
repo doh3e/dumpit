@@ -167,7 +167,7 @@ describe('할 일 목록', () => {
     const calendar = byLabel(tree, '달력 보기');
     expect(calendar.props.accessibilityRole).toBe('button');
     expect(touchExtent({ props: { style: styleOf(calendar) } })).toEqual({ width: 48, height: 48 });
-    expect(styleOf(calendar).marginRight).toBe(-8);
+    expect(styleOf(calendar).marginRight).toBe(-7);
     expect(styleOf(calendar, true).backgroundColor).toBe(colors.chip);
     expect(calendar.props.hitSlop).toBeUndefined();
     expect(calendar.findByType(PixelGlyph).props).toEqual(expect.objectContaining({ name: 'calendar', size: 24 }));
@@ -453,7 +453,7 @@ describe('할 일 목록', () => {
     expect(more.props.accessibilityRole).toBe('button');
     expect(more.props.accessibilityState).toEqual({ disabled: false, expanded: false });
     expect(touchExtent({ props: { style: styleOf(more) } }).height).toBeGreaterThanOrEqual(48);
-    // 글자 링크(TextLink): 글자 x는 행 안쪽 18과 같다(상자 안쪽 8 + 바깥 10)
+    // 글자 링크(TextLink): 글자 x는 행 안쪽 16과 같다(상자 안쪽 8 + 바깥 8)
     expect(styleOf(more).marginLeft + styleOf(more).paddingHorizontal).toBe(16);
     expect(flat(textNode(more, '오늘 끝낸 일 1개 보기'))).toEqual(expect.objectContaining({
       fontFamily: fonts.display, fontSize: 14, lineHeight: 20, color: colors.fg,

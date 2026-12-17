@@ -163,7 +163,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginTop: 2,
   },
   linkStart: { marginLeft: -TEXT_LINK_PAD },
 });

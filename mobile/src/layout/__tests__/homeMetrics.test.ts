@@ -13,7 +13,7 @@ describe('homeMetrics', () => {
     // 궤도선 아래는 시안처럼 여백이 겹치지 않게 listHeadTop 하나로 쓴다
     expect(foldBottom(3)).toBe(553);
     expect(foldBottom()).toBe(553);
-    expect(foldBottom(4) - foldBottom(3)).toBe(2 * HOME.rowPadV + HOME.rowTitleLine + HOME.rowMetaLine + HOME.rowDivider);
+    expect(foldBottom(4) - foldBottom(3)).toBe(HOME.rowMinHeight + HOME.rowDivider);
   });
 
   it('접힘선 — 360×780에서 상태바·앱바·탭바·제스처 바(·줄)를 뺀 높이', () => {

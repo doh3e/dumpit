@@ -164,5 +164,5 @@ const styles = StyleSheet.create({
   stopped: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
   keepLabel: { fontSize: 15, lineHeight: 22, marginTop: 24, marginBottom: 8 },
   keep: { margin: 2, paddingVertical: 8, paddingHorizontal: 16 },
-  keepText: { fontSize: 14, lineHeight: 24 },
+  keepText: { fontSize: 14, lineHeight: 24.5 },
 });

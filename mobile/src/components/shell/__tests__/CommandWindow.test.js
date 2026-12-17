@@ -95,7 +95,7 @@ describe('CommandWindow', () => {
     const { colors, fonts } = mockTheme;
     for (const [i, [, style]] of textsOf(tree).entries()) {
       if (i % 2 === 0) {
-        expect(style).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 24, color: colors.fg });
+        expect(style).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 20, color: colors.fg });
       } else {
         expect(style).toMatchObject({ fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.sub });
       }

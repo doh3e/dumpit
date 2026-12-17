@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { RoutineStatsPeriod, RoutineStatsResponse } from '../api/types';
-import Highlighter from '../components/common/Highlighter';
+import Highlighter, { HIGHLIGHT_PAD } from '../components/common/Highlighter';
 import PixelDots from '../components/common/PixelDots';
 import PixelGlyph from '../components/common/PixelGlyph';
 import TabStrip from '../components/common/TabStrip';
@@ -199,11 +199,11 @@ const styles = StyleSheet.create({
   },
   summaryCol: { flex: 1, minWidth: 0, gap: 4 },
   summaryLabel: { fontSize: 12, lineHeight: 18 },
-  summaryVal: { marginLeft: -8 },
+  summaryVal: { marginLeft: -HIGHLIGHT_PAD },
   vDots: { justifyContent: 'space-between', paddingVertical: 2, gap: 2 },
   vDot: { width: 2, height: 2 },
   list: { gap: 0 },
-  row: { paddingVertical: 4, gap: 8 },
+  row: { paddingVertical: 4, gap: 4, minHeight: 54 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1, fontSize: 15, lineHeight: 20 },

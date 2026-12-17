@@ -463,8 +463,8 @@ describe('목록', () => {
       const stem = one(child, 'dump-tree-v');
       const branch = one(child, 'dump-tree-h');
       expect(flat(stem).left).toBe(STEM_X - ITEM_ROW.childIndent);
-      expect(flat(branch)).toEqual(expect.objectContaining({ left: STEM_X - ITEM_ROW.childIndent, top: 19 }));
-      if (index === kids.length - 1) expect(flat(stem)).toEqual(expect.objectContaining({ top: 0, height: 21 }));
+      expect(flat(branch)).toEqual(expect.objectContaining({ left: STEM_X - ITEM_ROW.childIndent, top: 17 }));
+      if (index === kids.length - 1) expect(flat(stem)).toEqual(expect.objectContaining({ top: 0, height: 19 }));
       else expect(flat(stem)).toEqual(expect.objectContaining({ top: 0, bottom: 0 }));
     }
 

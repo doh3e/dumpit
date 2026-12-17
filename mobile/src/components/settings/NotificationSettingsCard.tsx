@@ -182,7 +182,6 @@ const styles = StyleSheet.create({
   thresholdGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 2,
   },
   thresholdCell: {
     width: '33.333%',

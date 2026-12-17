@@ -6,7 +6,7 @@ import PixelFrame from '../common/PixelFrame';
 import PixelMark from '../common/PixelMark';
 import TextLink from '../common/TextLink';
 
-/** 시안 dump_v1 B5 .phone .done: 위 44, 간격 16, 체크 상자 64 */
+/** 시안 dump_v1 B5 .phone .done: 위 48, 간격 16, 체크 상자 64 */
 export const DONE = { top: 48, gap: 16, box: 64 } as const;
 
 type Props = {

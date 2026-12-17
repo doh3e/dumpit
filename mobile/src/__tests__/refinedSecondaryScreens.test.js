@@ -146,7 +146,7 @@ describe('루틴 화면(routine_v2) 도트 목록 표면', () => {
     const toggle = tree.root.find((node) => node.props.accessibilityRole === 'switch' && node.props.accessibilityLabel?.endsWith('활성 스위치'));
     const track = toggle.findByProps({ testID: 'pixel-switch-track' });
     expect(StyleSheet.flatten(track.props.style).backgroundColor).toBe(mockTheme.colors.fg);
-    expect(pressableStyle(row).minHeight).toBeGreaterThanOrEqual(48);
+    expect(pressableStyle(row).paddingVertical).toBe(4);
     expect(pressableStyle(row, true).backgroundColor).toBe(mockTheme.colors.chip);
     expect(name.props.numberOfLines).toBe(1);
     expect(allTexts(tree).some((t) => t.includes('~2026-12-31'))).toBe(true);

@@ -377,7 +377,7 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
       expect(flat(title).lineHeight).toBe(HOME.rowTitleLine);
       const metaLine = row.find((n) => typeof n.type === 'string' && n.props.testID === 'task-meta');
       expect(flat(metaLine).height).toBe(HOME.rowMetaLine);
-      rowsHeight += 2 * flat(row).paddingVertical + flat(title).lineHeight + flat(metaLine).height;
+      rowsHeight += Math.max(flat(row).minHeight, 2 * flat(row).paddingVertical + flat(title).lineHeight + flat(metaLine).height);
     }
 
     // 행 사이 점선 높이도 HOME에서 온다(PixelDots 기본값에 기대지 않는다)
