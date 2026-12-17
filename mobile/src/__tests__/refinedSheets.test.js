@@ -110,11 +110,6 @@ jest.mock('../components/shell/ScreenHeader', () => {
   const { Text } = require('react-native');
   return { ScreenHeader: ({ title }) => <Text accessibilityRole="header">{title}</Text> };
 });
-jest.mock('../components/pomodoro/TimerRing', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  return { TimerRing: () => <View testID="timer-ring" /> };
-});
 jest.mock('../pomodoro/notifications', () => ({ requestNotificationPermission: jest.fn(async () => true), checkExactAlarm: jest.fn(async () => true), openAlarmSettings: jest.fn() }));
 jest.mock('../pomodoro/persistence', () => ({ loadSettings: jest.fn(async () => ({ focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, setsTarget: 4 })), saveSettings: jest.fn() }));
 jest.mock('../pomodoro/store', () => ({
@@ -1158,10 +1153,10 @@ describe('활동·알림 묶음의 도트 시각 조작', () => {
 });
 
 describe('뽀모도로 일반 조작', () => {
-  it('실제 화면에서 태스크 선택과 집중 시작이 48dp 조작으로 동작한다', async () => {
+  it('실제 화면에서 집중할 일 고르기와 시작이 48dp 조작으로 동작한다', async () => {
     const tree = await render(<PomodoroScreen />);
-    const picker = control(tree, '집중할 태스크 고르기');
-    const start = control(tree, '집중 시작');
+    const picker = control(tree, '집중할 일 선택 안 함');
+    const start = control(tree, '시작');
 
     expect(tree.root.find((node) => node.type === Text && node.props.accessibilityRole === 'header' && node.props.children === '뽀모도로')).toBeTruthy();
     expect(style(picker).minHeight).toBeGreaterThanOrEqual(48);

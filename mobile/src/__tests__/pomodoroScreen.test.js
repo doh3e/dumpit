@@ -8,16 +8,19 @@ let mockClock;
 let mockSheetProps;
 let mockStoreSession = null;
 let mockLoaded = true;
+let mockLoadedSettings;
 const mockStoreListeners = new Set();
 const mockInitPomodoro = jest.fn();
 let mockParams = {};
 const mockSetParams = jest.fn();
 const mockPresentSettings = jest.fn();
 const mockPresentPicker = jest.fn();
+const mockConfirm = jest.fn();
+const mockOnReset = jest.fn();
 
 jest.mock('../theme/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('../components/common/ConfirmDialogProvider', () => ({
-  useConfirm: () => jest.fn().mockResolvedValue(false),
+  useConfirm: () => mockConfirm,
 }));
 jest.mock('../api/client', () => ({ getApiErrorMessage: (e, f) => f }));
 jest.mock('../a11y/announce', () => ({ announce: jest.fn() }));
@@ -47,7 +50,7 @@ jest.mock('../pomodoro/notifications', () => ({
   checkExactAlarm: jest.fn(), openAlarmSettings: jest.fn(), requestNotificationPermission: jest.fn(),
 }));
 jest.mock('../pomodoro/persistence', () => ({
-  loadSettings: () => Promise.resolve(require('../pomodoro/engine').DEFAULT_SETTINGS),
+  loadSettings: () => Promise.resolve(mockLoadedSettings),
   saveSettings: jest.fn(),
 }));
 jest.mock('../pomodoro/store', () => ({
@@ -59,10 +62,11 @@ jest.mock('../pomodoro/store', () => ({
     return () => mockStoreListeners.delete(fn);
   },
 }));
-jest.mock('../pomodoro/useResetConfirm', () => ({ resetPomodoro: jest.fn(), useResetConfirm: () => jest.fn() }));
+jest.mock('../pomodoro/useResetConfirm', () => ({ resetPomodoro: jest.fn(), useResetConfirm: () => mockOnReset }));
 jest.mock('../components/common/PixelGlyph', () => ({
   __esModule: true,
   default: (props) => require('react').createElement('Glyph', props),
+  crispDp: (dp) => dp,
 }));
 jest.mock('../pomodoro/useSessionClock', () => ({ usePomodoroClock: () => mockClock }));
 
@@ -70,20 +74,29 @@ const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { DEFAULT_SETTINGS } = require('../pomodoro/engine');
 const { mirrorPomodoroIdle } = require('../widget/mirror');
-const { startSession } = require('../pomodoro/store');
+const { pauseSession, resumeSession, startSession } = require('../pomodoro/store');
+const { resetPomodoro } = require('../pomodoro/useResetConfirm');
 const notifications = require('../pomodoro/notifications');
+const { default: PixelFrame } = require('../components/common/PixelFrame');
 const PomodoroScreen = require('../../app/pomodoro').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 const NOW = 1_800_000_000_000;
+const MIN = 60_000;
+const FOUR_SETS = { ...DEFAULT_SETTINGS, setsTarget: 4 };
 
 function setTheme(equipments = null) {
   mockTheme = { ...composeTheme('light', equipments, { highContrast: false }), fonts: resolveFonts(false), scheme: 'light' };
 }
 
 function session(over = {}) {
-  return { settings: DEFAULT_SETTINGS, anchor: NOW - 60_000, pausedAt: null, taskId: null, taskTitle: null, lastSettled: 0, ...over };
+  return { settings: DEFAULT_SETTINGS, anchor: NOW - MIN, pausedAt: null, taskId: null, taskTitle: null, lastSettled: 0, ...over };
+}
+
+function setClock(s) {
+  mockStoreSession = s;
+  mockClock = { session: s, now: NOW };
 }
 
 async function render() {
@@ -95,17 +108,12 @@ async function render() {
 function button(tree, label) {
   return tree.root.findByProps({ accessibilityRole: 'button', accessibilityLabel: label });
 }
-const { default: PixelFrame } = require('../components/common/PixelFrame');
-function bandColor(control) {
-  const frame = control.findByType(PixelFrame);
-  const fill = StyleSheet.flatten(frame.props.children.props.style).backgroundColor;
-  expect(frame.props.color).toBe(fill);
-  return fill;
-}
+const hasButton = (tree, label) => tree.root.findAllByProps({ accessibilityRole: 'button', accessibilityLabel: label }).length > 0;
+const disabled = (node) => node.props.accessibilityState?.disabled === true;
+const texts = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
 const glyphNames = (tree) => tree.root.findAll((n) => n.type === 'Glyph').map((n) => n.props.name);
-const labelColor = (tree, label) => StyleSheet.flatten(
-  tree.root.find((n) => n.type === Text && n.props.children === label).props.style,
-).color;
+const modeLine = (tree) => tree.root.findByProps({ testID: 'pomodoro-mode' });
+const flat = (node) => StyleSheet.flatten(node.props.style);
 
 /** 저장 세션 읽기가 끝난 순간 — 스토어가 알린다 */
 async function finishLoad(storedSession = null) {
@@ -122,67 +130,149 @@ beforeEach(() => {
   mockClock = { session: null, now: NOW };
   mockStoreSession = null;
   mockLoaded = true;
+  mockLoadedSettings = FOUR_SETS;
   mockStoreListeners.clear();
   mockParams = {};
   jest.clearAllMocks();
+  mockConfirm.mockResolvedValue(false);
 });
 
-describe('뽀모도로 화면 색·아이콘', () => {
-  it('스킨 없으면 집중 시작이 accentFill·onAccent, pomo.ocean이면 #2E7D8A·#F4FBF9', async () => {
+describe('뽀모도로 플레이어 — 위젯·웹 사이드바와 같은 배치', () => {
+  it('대기: FOCUS 1/4, 25:00, 시작 버튼, 그만하기는 흐림, 옛 버튼 글자는 없다', async () => {
+    const tree = await render();
+    expect(modeLine(tree).props.children).toBe('FOCUS 1/4');
+    const all = texts(tree);
+    expect(all).toContain('25:00');
+    expect(all).toContain('00:00');
+    expect(all).toContain('집중 25분 · 휴식 5분 · 4세트');
+    expect(all).toContain('집중할 일');
+    expect(all).toContain('선택 안 함');
+    expect(all.some((t) => t.includes('집중 시작'))).toBe(false);
+    expect(all.some((t) => t.includes('타이머 설정'))).toBe(false);
+    expect(disabled(button(tree, '시작'))).toBe(false);
+    expect(disabled(button(tree, '그만하기'))).toBe(true);
+    expect(disabled(button(tree, '뽀모도로 설정'))).toBe(false);
+    expect(hasButton(tree, '일시정지')).toBe(false);
+    await act(async () => tree.unmount());
+  });
+
+  it('대기: 고르는 칸과 ⚙는 기존 시트를 연다', async () => {
+    const tree = await render();
+    const pick = button(tree, '집중할 일 선택 안 함');
+    expect(disabled(pick)).toBe(false);
+    await act(async () => pick.props.onPress());
+    expect(mockPresentPicker).toHaveBeenCalledTimes(1);
+    await act(async () => button(tree, '뽀모도로 설정').props.onPress());
+    expect(mockPresentSettings).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('무한 세트면 번호만, 요약은 ∞세트', async () => {
+    mockLoadedSettings = { ...DEFAULT_SETTINGS, setsTarget: 0 };
+    const tree = await render();
+    expect(modeLine(tree).props.children).toBe('FOCUS 1');
+    expect(texts(tree)).toContain('집중 25분 · 휴식 5분 · ∞세트');
+    await act(async () => tree.unmount());
+  });
+
+  it('집중 중: 일시정지 버튼, 설정은 흐림, 고르는 칸은 고른 일만 보이고 누를 수 없다', async () => {
+    setClock(session({ settings: FOUR_SETS, taskTitle: '보고서' }));
+    const tree = await render();
+    expect(modeLine(tree).props.children).toBe('FOCUS 1/4');
+    expect(texts(tree)).toEqual(expect.arrayContaining(['24:00', '01:00', '25:00', '보고서']));
+    expect(disabled(button(tree, '일시정지'))).toBe(false);
+    expect(disabled(button(tree, '뽀모도로 설정'))).toBe(true);
+    expect(disabled(button(tree, '그만하기'))).toBe(false);
+    expect(disabled(button(tree, '집중할 일 보고서'))).toBe(true);
+    expect(hasButton(tree, '시작')).toBe(false);
+    await act(async () => button(tree, '일시정지').props.onPress());
+    expect(pauseSession).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('집중 중에는 띠가 없다', async () => {
+    setClock(session({ settings: FOUR_SETS }));
+    const tree = await render();
+    expect(flat(modeLine(tree)).backgroundColor).toBeUndefined();
+    expect(flat(modeLine(tree)).color).toBe(mockTheme.colors.accentText);
+    await act(async () => tree.unmount());
+  });
+
+  it('휴식 중: BREAK 1/4 + 옅은 대표색 띠', async () => {
+    setClock(session({ settings: FOUR_SETS, anchor: NOW - 27 * MIN }));
+    const tree = await render();
+    const mode = modeLine(tree);
+    expect(mode.props.children).toBe('BREAK 1/4');
+    expect(flat(mode).backgroundColor).toBe(mockTheme.pomo.rest);
+    expect(flat(mode).color).toBe(mockTheme.pomo.restText);
+    expect(texts(tree)).toEqual(expect.arrayContaining(['03:00', '02:00', '05:00']));
+    expect(hasButton(tree, '일시정지')).toBe(true);
+    await act(async () => tree.unmount());
+  });
+
+  it('일시정지: PAUSE, 큰 버튼은 다시 시작', async () => {
+    setClock(session({ settings: FOUR_SETS, pausedAt: NOW - 1000 }));
+    const tree = await render();
+    expect(modeLine(tree).props.children).toBe('PAUSE');
+    expect(hasButton(tree, '일시정지')).toBe(false);
+    expect(glyphNames(tree)).toEqual(['tomato', 'stop', 'play', 'setting']);
+    await act(async () => button(tree, '다시 시작').props.onPress());
+    expect(resumeSession).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('완료: 버튼 줄 자리에 완료 한 줄과 타이머 정리(기존 정산 흐름)', async () => {
+    setClock(session({ settings: { ...DEFAULT_SETTINGS, setsTarget: 2 }, anchor: NOW - 10 * 60 * MIN }));
+    const tree = await render();
+    expect(modeLine(tree).props.children).toBe('DONE');
+    const all = texts(tree);
+    expect(all).toContain('모든 세트를 마쳤어요');
+    expect(all.some((t) => t.includes('!'))).toBe(false);
+    expect(hasButton(tree, '그만하기')).toBe(false);
+    expect(hasButton(tree, '일시정지')).toBe(false);
+    expect(hasButton(tree, '뽀모도로 설정')).toBe(false);
+    await act(async () => button(tree, '타이머 정리').props.onPress());
+    expect(resetPomodoro).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('그만하기는 기존 리셋 확인을 거친다', async () => {
+    setClock(session({ settings: FOUR_SETS }));
+    const tree = await render();
+    await act(async () => button(tree, '그만하기').props.onPress());
+    expect(mockOnReset).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+});
+
+describe('뽀모도로 플레이어 색·아이콘', () => {
+  const primaryFill = (tree, label) => button(tree, label).findByType(PixelFrame).props.color;
+  const primaryInk = (tree, label) => button(tree, label).find((n) => n.type === 'Glyph').props.color;
+
+  it('스킨 없으면 큰 버튼이 accentFill·onAccent, pomo.ocean이면 #2E7D8A·#F4FBF9', async () => {
     let tree = await render();
-    expect(bandColor(button(tree, '집중 시작'))).toBe(mockTheme.colors.accentFill);
-    expect(labelColor(tree, '집중 시작')).toBe(mockTheme.colors.onAccent);
+    expect(primaryFill(tree, '시작')).toBe(mockTheme.colors.accentFill);
+    expect(primaryInk(tree, '시작')).toBe(mockTheme.colors.onAccent);
     await act(async () => tree.unmount());
 
     setTheme({ POMODORO: 'pomo.ocean' });
     expect(mockTheme.pomo.focus).not.toBe(mockTheme.colors.accentFill);
     tree = await render();
-    expect(bandColor(button(tree, '집중 시작'))).toBe('#2E7D8A');
-    expect(labelColor(tree, '집중 시작')).toBe('#F4FBF9');
+    expect(primaryFill(tree, '시작')).toBe('#2E7D8A');
+    expect(primaryInk(tree, '시작')).toBe('#F4FBF9');
     await act(async () => tree.unmount());
   });
 
-  it('일시정지 중 재개 버튼도 pomo 색이고 글자에 ▶가 없다', async () => {
-    setTheme({ POMODORO: 'pomo.ocean' });
-    mockClock = { session: session({ pausedAt: NOW - 1000 }), now: NOW };
-    const tree = await render();
-    expect(button(tree, '재개').props.accessibilityLabel).toBe('재개');
-    expect(glyphNames(tree)).toEqual(['tomato', 'play']);
-    expect(bandColor(button(tree, '재개'))).toBe('#2E7D8A');
-    expect(labelColor(tree, '재개')).toBe('#F4FBF9');
-    expect(tree.root.findAll((n) => n.type === Text && String(n.props.children).includes('▶'))).toHaveLength(0);
-    await act(async () => tree.unmount());
-  });
-
-  it('화면에 옛 PNG Image가 없고 PixelGlyph tomato·target이 있다', async () => {
-    const tree = await render();
+  it('옛 PNG·점 고리 없이 도트 아이콘 stop·play·setting, 일시정지는 pause', async () => {
+    let tree = await render();
     expect(tree.root.findAllByType(Image)).toHaveLength(0);
-    expect(glyphNames(tree)).toEqual(['tomato', 'target']);
+    expect(glyphNames(tree)).toEqual(['tomato', 'stop', 'play', 'setting']);
+    expect(texts(tree).some((t) => t.includes('▶'))).toBe(false);
     await act(async () => tree.unmount());
-  });
 
-  it('진행 중 화면도 옛 PNG가 없고, 완료 문구에 !가 없다', async () => {
-    mockClock = { session: session({ settings: { ...DEFAULT_SETTINGS, setsTarget: 2 }, taskTitle: "보고서", anchor: NOW - 10 * 60 * 60_000 }), now: NOW };
-    const tree = await render();
-    expect(tree.root.findAllByType(Image)).toHaveLength(0);
-    const texts = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
-    expect(texts.some((t) => t.includes('모든 세트를 마쳤어요'))).toBe(true);
-    expect(texts.some((t) => t.includes('!'))).toBe(false);
-    await act(async () => tree.unmount());
-  });
-
-  it('진행 중이면 일시정지 버튼이 pause 아이콘과 접근성 이름을 갖는다', async () => {
-    mockClock = { session: session({ taskTitle: '보고서' }), now: NOW };
-    const tree = await render();
-    expect(button(tree, '일시정지').props.accessibilityLabel).toBe('일시정지');
-    expect(glyphNames(tree)).toEqual(['tomato', 'target', 'pause']);
-    await act(async () => tree.unmount());
-  });
-
-  it('모든 세트를 마친 DONE 상태에는 party가 링과 문구에 보인다', async () => {
-    mockClock = { session: session({ settings: { ...DEFAULT_SETTINGS, setsTarget: 2 }, anchor: NOW - 10 * 60 * 60_000 }), now: NOW };
-    const tree = await render();
-    expect(glyphNames(tree)).toEqual(['tomato', 'party', 'party']);
+    setClock(session({ settings: FOUR_SETS }));
+    tree = await render();
+    expect(glyphNames(tree)).toEqual(['tomato', 'stop', 'pause', 'setting']);
     await act(async () => tree.unmount());
   });
 });
@@ -197,8 +287,7 @@ describe('뽀모도로 설정 적용 미러', () => {
   });
 
   it('세션이 있으면 대기 미러를 보내지 않는다', async () => {
-    mockStoreSession = session();
-    mockClock = { session: mockStoreSession, now: NOW };
+    setClock(session());
     const tree = await render();
     await act(async () => mockSheetProps.onApply({ ...DEFAULT_SETTINGS, focusMin: 50 }));
     expect(mirrorPomodoroIdle).not.toHaveBeenCalled();
@@ -206,9 +295,9 @@ describe('뽀모도로 설정 적용 미러', () => {
   });
 });
 
-describe('집중 시작은 저장 세션을 읽은 뒤에만', () => {
+describe('시작은 저장 세션을 읽은 뒤에만, 권한·정확한 알람 흐름을 거쳐', () => {
   async function pressStart(tree) {
-    await act(async () => { await button(tree, '집중 시작').props.onPress(); });
+    await act(async () => { await button(tree, '시작').props.onPress(); });
   }
 
   // 권한이 모두 있으면 가드가 없을 때 곧장 startSession까지 간다
@@ -238,10 +327,34 @@ describe('집중 시작은 저장 세션을 읽은 뒤에만', () => {
     await act(async () => tree.unmount());
   });
 
-  it('읽었고 세션이 없으면 시작한다', async () => {
+  it('읽었고 세션이 없으면 알림 권한 → 정확한 알람 확인 뒤 시작한다', async () => {
     const tree = await render();
     await pressStart(tree);
+    expect(notifications.requestNotificationPermission).toHaveBeenCalledTimes(1);
+    expect(notifications.checkExactAlarm).toHaveBeenCalledTimes(1);
+    expect(mockConfirm).not.toHaveBeenCalled();
     expect(startSession).toHaveBeenCalledTimes(1);
+    expect(startSession).toHaveBeenCalledWith(FOUR_SETS, null);
+    await act(async () => tree.unmount());
+  });
+
+  it('정확한 알람이 없으면 확인창을 띄우고, 그냥 시작을 고르면 시작한다', async () => {
+    notifications.checkExactAlarm.mockResolvedValue(false);
+    const tree = await render();
+    await pressStart(tree);
+    expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: '정확한 알람 권한', cancelLabel: '그냥 시작' }));
+    expect(notifications.openAlarmSettings).not.toHaveBeenCalled();
+    expect(startSession).toHaveBeenCalledTimes(1);
+    await act(async () => tree.unmount());
+  });
+
+  it('확인창에서 설정 열기를 고르면 시작하지 않고 알람 설정을 연다', async () => {
+    notifications.checkExactAlarm.mockResolvedValue(false);
+    mockConfirm.mockResolvedValue(true);
+    const tree = await render();
+    await pressStart(tree);
+    expect(notifications.openAlarmSettings).toHaveBeenCalledTimes(1);
+    expect(startSession).not.toHaveBeenCalled();
     await act(async () => tree.unmount());
   });
 });
@@ -265,8 +378,7 @@ describe('위젯 딥링크 시트 파라미터', () => {
 
   it('세션이 있으면 열지 않고 지운다', async () => {
     mockParams = { sheet: 'task' };
-    mockStoreSession = session();
-    mockClock = { session: mockStoreSession, now: NOW };
+    setClock(session());
     await render();
     expect(mockPresentPicker).not.toHaveBeenCalled();
     expect(mockPresentSettings).not.toHaveBeenCalled();
@@ -296,7 +408,7 @@ describe('위젯 딥링크 시트 파라미터', () => {
     expect(mockPresentSettings).not.toHaveBeenCalled();
     expect(mockSetParams).toHaveBeenCalledTimes(1);
     expect(mockSetParams).toHaveBeenCalledWith({ sheet: undefined });
-    expect(() => button(tree, '집중 시작')).toThrow();
+    expect(hasButton(tree, '시작')).toBe(false);
     await act(async () => tree.unmount());
   });
 
