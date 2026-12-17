@@ -381,6 +381,7 @@ export default function IdeaDumpPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [convertingId, setConvertingId] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const deleteReasonId = useId()
   const busy = deleting || convertingId != null
   const [modalMode, setModalMode] = useState(null) // null | { type: 'new', parentIdeaId?, category? } | { type: 'edit', idea }
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -598,7 +599,7 @@ export default function IdeaDumpPage() {
                       className={`flex items-start gap-1.5 border-b-2 border-dotted border-[color:var(--px-dot)] py-2.5 pr-2 transition-colors ${
                         isSelected
                           ? 'bg-primary-soft text-on-primary-soft'
-                          : depth === 0 ? 'bg-card' : 'hover:bg-chip'
+                          : depth === 0 ? 'bg-card hover:bg-chip' : 'hover:bg-chip'
                       }`}
                       style={{ paddingLeft: 8 + Math.min(depth, 3) * 24 }}
                     >
@@ -813,13 +814,14 @@ export default function IdeaDumpPage() {
                       type="button"
                       onClick={() => setConfirmingDelete(true)}
                       disabled={busy || selectedChildCount > 0}
+                      aria-describedby={selectedChildCount > 0 ? deleteReasonId : undefined}
                       className="px-btn-sec px-btn-sec-danger ml-auto"
                     >
                       삭제
                     </button>
                   </div>
                   {selectedChildCount > 0 && (
-                    <p className="text-right text-xs text-sub">
+                    <p id={deleteReasonId} className="text-right text-xs text-sub">
                       하위 아이디어가 있으면 삭제할 수 없어요.
                     </p>
                   )}

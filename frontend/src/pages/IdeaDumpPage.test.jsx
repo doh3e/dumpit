@@ -217,11 +217,15 @@ describe('IdeaDumpPage', () => {
     expect(dialog.getByRole('button', { name: '건강' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('비용 안내는 버튼 밖에 두고 전환 중에는 한 번만 요청한다', async () => {
+  it('전환 버튼은 보조 버튼이고 비용 표시는 장식이며 전환 중에는 한 번만 요청한다', async () => {
     const pending = deferred()
     mocks.post.mockReturnValue(pending.promise)
     renderPage()
     const button = await screen.findByRole('button', { name: '태스크로 전환, AI 1점 사용' })
+    expect(button).toHaveClass('px-btn-sec')
+    const cost = within(button).getByText('1')
+    expect(cost).toHaveAttribute('aria-hidden', 'true')
+    expect(cost).toHaveTextContent(/^1$/)
     fireEvent.click(button)
     expect(screen.getByRole('button', { name: '전환 중' })).toBeDisabled()
     fireEvent.click(button)
@@ -277,6 +281,7 @@ describe('IdeaDumpPage', () => {
     const del = within(detailSection).getByRole('button', { name: '삭제' })
     expect(del).toHaveClass('px-btn-sec', 'px-btn-sec-danger')
     expect(del).toBeDisabled()
+    expect(del).toHaveAccessibleDescription('하위 아이디어가 있으면 삭제할 수 없어요.')
     expect(within(detailSection).getByText('하위 아이디어가 있으면 삭제할 수 없어요.')).toBeInTheDocument()
   })
 
