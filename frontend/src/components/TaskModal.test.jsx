@@ -268,7 +268,8 @@ describe('할 일 모달', () => {
     expect(screen.getByRole('slider', { name: '중요도' })).toHaveAttribute('aria-valuenow', '50')
 
     const deleteTrigger = screen.getByRole('button', { name: '삭제' })
-    expect(deleteTrigger).toHaveClass('px-tbtn')
+    expect(deleteTrigger).toHaveClass('px-btn-sec', 'px-btn-sec-danger')
+    expect(deleteTrigger).not.toHaveClass('px-tbtn')
     expect(screen.getByRole('button', { name: '저장' })).toHaveClass('px-btn')
 
     fireEvent.click(deleteTrigger)

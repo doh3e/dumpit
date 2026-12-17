@@ -234,6 +234,7 @@ describe('SettingsPage', () => {
     expect(within(account).getByText('tester@example.com')).toBeInTheDocument()
 
     // 1단계 ㉮ 확인창
+    expect(within(account).getByRole('button', { name: '회원 탈퇴' })).toHaveClass('px-btn-sec', 'px-btn-sec-danger')
     fireEvent.click(within(account).getByRole('button', { name: '회원 탈퇴' }))
     const dialog = screen.getByRole('dialog', { name: '회원 탈퇴' })
     expect(dialog.firstElementChild).toHaveClass('px-dlg')

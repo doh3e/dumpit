@@ -149,6 +149,7 @@ describe('RoutinePage', () => {
     expect(editDialog.firstElementChild).toHaveClass('px-dlg')
     expect(within(editDialog).getByLabelText('루틴명')).toHaveValue('아침 스트레칭')
 
+    expect(within(editDialog).getByRole('button', { name: '삭제' })).toHaveClass('px-btn-sec', 'px-btn-sec-danger')
     fireEvent.click(within(editDialog).getByRole('button', { name: '삭제' }))
     const confirmDialog = screen.getByRole('dialog', { name: '루틴 삭제' })
     expect(within(confirmDialog).getByText('이 루틴을 삭제할까요? 이미 생성된 태스크는 남아 있어요.')).toBeInTheDocument()

@@ -382,7 +382,6 @@ export default function IdeaDumpPage() {
   const [convertingId, setConvertingId] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const busy = deleting || convertingId != null
-  const costId = useId()
   const [modalMode, setModalMode] = useState(null) // null | { type: 'new', parentIdeaId?, category? } | { type: 'edit', idea }
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [guard] = useState(createMutationGuard)
@@ -599,7 +598,7 @@ export default function IdeaDumpPage() {
                       className={`flex items-start gap-1.5 border-b-2 border-dotted border-[color:var(--px-dot)] py-2.5 pr-2 transition-colors ${
                         isSelected
                           ? 'bg-primary-soft text-on-primary-soft'
-                          : depth === 0 && childCount ? 'bg-card' : 'hover:bg-chip'
+                          : depth === 0 ? 'bg-card' : 'hover:bg-chip'
                       }`}
                       style={{ paddingLeft: 8 + Math.min(depth, 3) * 24 }}
                     >
@@ -777,22 +776,29 @@ export default function IdeaDumpPage() {
                     {selectedIdea.convertedTaskId ? (
                       <span className="px-tag px-tag-soft">✓ 태스크 전환됨</span>
                     ) : (
-                      <div className="inline-flex flex-wrap items-center gap-x-2">
-                        <button
-                          type="button"
-                          onClick={convertToTask}
-                          disabled={busy || !hasEnoughAi}
-                          aria-busy={converting}
-                          aria-describedby={costId}
-                          className="px-tbtn inline-flex items-center gap-1.5 text-sm"
-                        >
-                          {converting && (
+                      <button
+                        type="button"
+                        onClick={convertToTask}
+                        disabled={busy || !hasEnoughAi}
+                        aria-busy={converting}
+                        aria-label={converting ? undefined : '태스크로 전환, AI 1점 사용'}
+                        className="px-btn-sec inline-flex items-center gap-2"
+                      >
+                        {converting ? (
+                          <>
                             <span aria-hidden="true" className="size-4 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" />
-                          )}
-                          {converting ? '전환 중' : '태스크로 전환'}
-                        </button>
-                        <span id={costId} className="font-dungeon text-xs text-sub">AI 1점 사용</span>
-                      </div>
+                            전환 중
+                          </>
+                        ) : (
+                          <>
+                            태스크로 전환
+                            <span aria-hidden="true" className="inline-flex items-center font-dungeon text-xs">
+                              <PixelIcon name="energy" size={24} />
+                              1
+                            </span>
+                          </>
+                        )}
+                      </button>
                     )}
 
                     <StickerPicker
@@ -807,7 +813,7 @@ export default function IdeaDumpPage() {
                       type="button"
                       onClick={() => setConfirmingDelete(true)}
                       disabled={busy || selectedChildCount > 0}
-                      className="px-tbtn px-tbtn-danger ml-auto text-sm"
+                      className="px-btn-sec px-btn-sec-danger ml-auto"
                     >
                       삭제
                     </button>

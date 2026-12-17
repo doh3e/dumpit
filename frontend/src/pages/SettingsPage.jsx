@@ -575,7 +575,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setShowWithdrawConfirm(true)}
-                  className="px-tbtn px-tbtn-danger !pl-0 text-sm"
+                  className="px-btn-sec px-btn-sec-danger"
                 >
                   회원 탈퇴
                 </button>

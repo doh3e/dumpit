@@ -711,7 +711,7 @@ function RoutineFormModal({
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
                 disabled={saving || deleting}
-                className="px-tbtn px-tbtn-danger"
+                className="px-btn-sec px-btn-sec-danger"
               >
                 삭제
               </button>

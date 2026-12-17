@@ -221,9 +221,7 @@ describe('IdeaDumpPage', () => {
     const pending = deferred()
     mocks.post.mockReturnValue(pending.promise)
     renderPage()
-    const button = await screen.findByRole('button', { name: '태스크로 전환' })
-    expect(screen.getByText('AI 1점 사용').closest('button')).toBeNull()
-    expect(button).toHaveAccessibleDescription('AI 1점 사용')
+    const button = await screen.findByRole('button', { name: '태스크로 전환, AI 1점 사용' })
     fireEvent.click(button)
     expect(screen.getByRole('button', { name: '전환 중' })).toBeDisabled()
     fireEvent.click(button)
@@ -235,7 +233,7 @@ describe('IdeaDumpPage', () => {
   it('전환에 실패해도 아이디어를 유지하고 다시 시도할 수 있다', async () => {
     mocks.post.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: { taskId: 99 } })
     renderPage()
-    const button = await screen.findByRole('button', { name: '태스크로 전환' })
+    const button = await screen.findByRole('button', { name: '태스크로 전환, AI 1점 사용' })
     fireEvent.click(button)
     await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith(expect.any(String), 'error'))
     expect(button).toBeEnabled()
@@ -256,7 +254,7 @@ describe('IdeaDumpPage', () => {
     renderPage()
     const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })
 
-    const convertBtn = within(detailSection).getByRole('button', { name: '태스크로 전환' })
+    const convertBtn = within(detailSection).getByRole('button', { name: '태스크로 전환, AI 1점 사용' })
     fireEvent.click(convertBtn)
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/ideas/1/convert-to-task'))
     expect(mocks.showToast).toHaveBeenCalledWith('태스크로 전환했어요.', 'success')
@@ -276,8 +274,29 @@ describe('IdeaDumpPage', () => {
     renderPage()
     const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })
 
-    expect(within(detailSection).getByRole('button', { name: '삭제' })).toBeDisabled()
+    const del = within(detailSection).getByRole('button', { name: '삭제' })
+    expect(del).toHaveClass('px-btn-sec', 'px-btn-sec-danger')
+    expect(del).toBeDisabled()
     expect(within(detailSection).getByText('하위 아이디어가 있으면 삭제할 수 없어요.')).toBeInTheDocument()
+  })
+
+  it('깊이 0 행은 하위 유무와 상관없이 같은 띠 클래스, 깊이 1 행에는 bg-card가 없다', async () => {
+    ideas = [
+      firstIdea,
+      { ...secondIdea, title: '하위 아이디어', parentIdeaId: firstIdea.ideaId },
+      { ...secondIdea, ideaId: 3, title: '하위 없는 최상위' },
+    ]
+    renderPage()
+    const list = await screen.findByRole('region', { name: '아이디어 목록' })
+    const rowOf = (re) => within(list).getByRole('button', { name: re }).parentElement
+    expect(rowOf(/하위 없는 최상위/)).toHaveClass('bg-card')
+    fireEvent.click(within(list).getByRole('button', { name: /하위 없는 최상위/ }))
+    expect(rowOf(/첫 번째 아이디어/)).toHaveClass('bg-card')
+    fireEvent.click(within(list).getAllByRole('button', { name: '하위 아이디어 펼치기' }).find((b) => !b.disabled))
+    expect(rowOf(/^하위 1단계/)).not.toHaveClass('bg-card')
+    fireEvent.click(within(list).getByRole('button', { name: /첫 번째 아이디어/ }))
+    fireEvent.click(within(list).getByRole('button', { name: /하위 없는 최상위/ }))
+    expect(rowOf(/하위 없는 최상위/)).not.toHaveClass('bg-card')
   })
 
   it('로딩·실패·빈 상태를 차분한 문구로 표시하고 다시 시도로 복구한다', async () => {

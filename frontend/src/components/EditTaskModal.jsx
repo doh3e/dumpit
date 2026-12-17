@@ -497,7 +497,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="px-tbtn !pl-0"
+              className="px-btn-sec px-btn-sec-danger"
             >
               삭제
             </button>
