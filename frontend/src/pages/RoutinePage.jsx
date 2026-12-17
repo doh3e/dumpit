@@ -697,7 +697,7 @@ function RoutineFormModal({
                       type="date"
                       value={form.endDate}
                       onChange={(e) => setForm((prev) => ({ ...prev, endDate: e.target.value }))}
-                      className="px-field font-dungeon"
+                      className="px-field font-dungeon relative"
                     />
                   </div>
                 </div>

@@ -103,6 +103,25 @@ describe('PixelDateTimeSplit', () => {
     fireEvent.change(dateInput, { target: { value: '2026-12-20' } })
     expect(onChange).toHaveBeenCalledWith('2026-12-20T23:59')
   })
+
+  it('시각 지우기는 이름표 줄 글자 링크이고, 겹친 44 영역이 아래 시각 칸 클릭을 가져가지 않게 시각 칸이 relative다', () => {
+    const onClear = vi.fn()
+    render(
+      <PixelDateTimeSplit
+        value="2026-12-14T07:20"
+        onChange={() => {}}
+        onClear={onClear}
+        dateLabel="마감 날짜"
+        timeLabel="마감 시각"
+      />,
+    )
+
+    const clear = screen.getByRole('button', { name: '지우기' })
+    expect(clear).toHaveClass('px-tbtn', 'px-tbtn-inline')
+    expect(screen.getByLabelText('마감 시각')).toHaveClass('relative')
+    fireEvent.click(clear)
+    expect(onClear).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('DraftRestoredStrip', () => {

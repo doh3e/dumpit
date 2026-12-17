@@ -590,7 +590,7 @@ body {
     justify-content: center;
     gap: 8px;
     min-height: 40px;
-    padding: 0 16px;
+    padding: 8px 16px;
     margin: 2px 2px 4px;
     border: 0;
     background: var(--accent-fill);
@@ -609,7 +609,7 @@ body {
     justify-content: center;
     gap: 8px;
     min-height: 40px;
-    padding: 0 16px;
+    padding: 8px 16px;
     margin: 2px 2px 4px;
     border: 0;
     background: var(--card);
@@ -632,7 +632,7 @@ body {
     justify-content: center;
     gap: 8px;
     min-height: 40px;
-    padding: 0 16px;
+    padding: 8px 16px;
     margin: 2px 2px 4px;
     border: 0;
     background: var(--card);
@@ -673,7 +673,9 @@ body {
   .px-tbtn-danger { color: var(--danger-text); text-decoration-color: var(--danger-text); }
   .px-tbtn-danger:hover:not(:disabled) { text-decoration-color: var(--danger-text); }
   /* 이름표 줄(text-xs 16)·36 띠 안의 글자 링크: 누르는 높이 44는 두고 흐름에서는 16만 차지한다.
-     옆 칸 이름표 줄과 높이가 같아야 두 칸의 입력 칸이 나란히 선다. 위아래 14씩 이웃에 겹친다(뒤 형제가 위에 그려진다) */
+     옆 칸 이름표 줄과 높이가 같아야 두 칸의 입력 칸이 나란히 선다.
+     함정: 위아래 14씩 이웃을 덮는다. 단추(flex 항목)는 위치 없는 블록·입력 칸보다 위에 그려져 겹친 자리의 클릭을 가져간다.
+     바로 아래 조작 요소(입력 칸·막대)에는 relative를 줘 그 요소가 위에 그려지게 한다(PixelDateTimeSplit·루틴 종료일·중요도 막대) */
   .px-tbtn-inline { margin-block: -14px; } /* spacing-ok: 터치 보정 음수 margin (44 - 16) / 2 */
 
   /* 타일(마이페이지 바로가기): 보조 버튼 모양의 세로 배치 */
@@ -1398,6 +1400,8 @@ body {
     border-top: 2px dotted var(--px-dot);
   }
   @media (min-width: 640px) { .dump-mkbar { margin-inline: -24px; } }
+  /* 높이 72는 .dump-ocol(184 = 96 + 72 + 16)·scroll-margin(88 = 72 + 16)에 들어 있다.
+     큰 버튼 바깥 상자 54(48 + 여백 2·4)가 위아래 8 안에 들어와야 72를 넘지 않는다 */
   .dump-mkbar-in {
     display: flex;
     flex-wrap: wrap;
@@ -1407,7 +1411,7 @@ body {
     max-width: 1072px;
     min-height: 72px;
     margin: 0 auto;
-    padding: 10px 24px;
+    padding: 8px 24px;
   }
   .dump-mkerr { flex: 1 1 12rem; min-width: 0; }
   /* 좁은 줄에서는 오류를 한 줄 위에 따로 둔다 — 요약·단추 옆에 끼면 몇 글자 폭으로 접힌다 */

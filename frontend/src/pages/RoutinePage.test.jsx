@@ -257,6 +257,23 @@ describe('RoutinePage', () => {
     })))
   })
 
+  it('종료일 지우기는 이름표 줄 글자 링크이고, 겹친 44 영역이 아래 종료일 칸 클릭을 가져가지 않게 칸이 relative다', async () => {
+    mocks.get.mockResolvedValue({ data: [] })
+    render(<RoutinePage />)
+    await screen.findByText('등록된 루틴이 없어요.')
+
+    fireEvent.click(screen.getByRole('button', { name: '+ 새 루틴' }))
+    const dialog = screen.getByRole('dialog', { name: '새 루틴' })
+    const endDate = within(dialog).getByLabelText(/종료일/)
+    fireEvent.change(endDate, { target: { value: '2026-10-15' } })
+
+    const clear = within(dialog).getByRole('button', { name: '종료일 지우기' })
+    expect(clear).toHaveClass('px-tbtn', 'px-tbtn-inline')
+    expect(endDate).toHaveClass('relative')
+    fireEvent.click(clear)
+    expect(endDate).toHaveValue('')
+  })
+
   it('월간 날짜와 주차 반복 칸과 말일 체크를 제공한다', async () => {
     mocks.get.mockResolvedValue({ data: [] })
     render(<RoutinePage />)

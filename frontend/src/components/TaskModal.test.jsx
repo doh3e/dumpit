@@ -147,6 +147,19 @@ describe('할 일 모달', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('AI 점수로 초기화는 이름표 줄 글자 링크이고, 겹친 44 영역이 아래 중요도 막대 클릭을 가져가지 않게 막대가 relative다', () => {
+    const task = {
+      taskId: 7, title: '일', description: '', deadline: null, startTime: null,
+      estimatedMinutes: null, category: 'WORK', aiPriorityScore: 0.5, userPriorityScore: 0.8, isLocked: false,
+    }
+    render(<EditTaskModal task={task} onClose={vi.fn()} onUpdated={vi.fn()} />)
+    const reset = screen.getByRole('button', { name: 'AI 점수로 초기화' })
+    expect(reset).toHaveClass('px-tbtn', 'px-tbtn-inline')
+    expect(screen.getByRole('slider').parentElement).toHaveClass('relative')
+    fireEvent.click(reset)
+    expect(screen.queryByRole('button', { name: 'AI 점수로 초기화' })).not.toBeInTheDocument()
+  })
+
   it('onStickerChange가 없으면 스티커 줄을 숨긴다', () => {
     const task = {
       taskId: 7, title: '일', description: '', deadline: null, startTime: null,

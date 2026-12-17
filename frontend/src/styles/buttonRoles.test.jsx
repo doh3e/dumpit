@@ -46,8 +46,7 @@ describe('버튼 역할 규격(스펙 §6.1)', () => {
     for (const selector of ['.px-btn', '.px-btn-sec', '.px-btn-danger']) {
       const d = declarationsFor(selector)
       expect(d['min-height'], selector).toBe('40px')
-      const [, right, , left] = sides(d.padding)
-      expect([left, right], selector).toEqual(['16px', '16px'])
+      expect(d.padding, `${selector} 두 줄로 접혀도 위아래 여백이 남는다`).toBe('8px 16px')
       expect(d['font-size'], selector).toBe('.9375rem')
       expect(d['font-family'], selector).toMatch(/^'DungGeunMo'/)
       expect(d.display, selector).toBe('inline-flex')
@@ -128,6 +127,33 @@ describe('버튼 역할 규격(스펙 §6.1)', () => {
 
   it('탭은 36 띠 안에 있다', () => {
     expect(declarationsFor('.px-strip').height).toBe('36px')
+  })
+
+  it('브레인덤프 토글(.dump-kt)은 치수를 갖지 않는다 — 치수는 .px-strip·.px-tab이 정한다', () => {
+    const offenders = []
+    stylesheet.walkRules((rule) => {
+      if (!rule.selectors.some((s) => /\.dump-kt\b/.test(s))) return
+      if (rule.selectors.some((s) => /\.dump-kt(-modes)?\s*>/.test(s) || s.includes('.dump-kt-modes'))) {
+        offenders.push(rule.selector)
+      }
+      for (const node of rule.nodes) {
+        if (node.type === 'decl' && /^(padding|margin|font-size|line-height|min-height|height)/.test(node.prop)) {
+          offenders.push(`${rule.selector} ${node.prop}`)
+        }
+      }
+    })
+    expect(offenders).toEqual([])
+  })
+
+  it('만들기 줄은 큰 버튼 바깥 상자(48 + 여백 2·4)를 넣고도 72를 넘지 않는다(.dump-ocol 184 계산)', () => {
+    const bar = declarationsFor('.dump-mkbar-in')
+    expect(bar['min-height']).toBe('72px')
+    const [top, , bottom] = sides(bar.padding).map((v) => Number.parseFloat(v))
+    const lg = Number.parseFloat(declarationsFor('.px-btn-lg')['min-height'])
+    const [mTop, , mBottom] = sides(declarationsFor('.px-btn').margin).map((v) => Number.parseFloat(v))
+    expect(top + lg + mTop + mBottom + bottom).toBeLessThanOrEqual(72)
+    const sticky = rulesFor('.dump-ocol').filter((rule) => rule.parent?.type !== 'atrule' || rule.parent.name === 'layer')
+    expect(sticky.flatMap((rule) => rule.nodes).some((node) => node.prop === 'max-height' && node.value.includes('184px'))).toBe(true)
   })
 
   it('브레인덤프·체험판 전용 버튼에 치수 규칙이 없다', () => {

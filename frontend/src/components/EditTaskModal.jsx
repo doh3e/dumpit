@@ -458,6 +458,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
                 setPriorityDirty(true)
                 setClearOverride(false)
               }}
+              className="relative"
             />
             <p className="px-field-help">
               마감 반영 실효 {Math.round(effectiveHint * 100)}점{pinnedMode ? ' · 지정값 기준' : ''}

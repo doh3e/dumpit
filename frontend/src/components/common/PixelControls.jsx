@@ -232,7 +232,7 @@ export function PixelDateTimeSplit({
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={error ? errorId : undefined}
             onChange={handleTimeChange}
-            className={fieldCls}
+            className={`${fieldCls} relative`}
           />
           <datalist id={listId}>
             {isCustomTime && <option value={time} />}
