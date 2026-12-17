@@ -185,7 +185,7 @@ function ActiveHoursDialog({ startHour, endHour, onClose, onSaved }) {
           AI 시간 배정과 지금 할 일 추천이 이 시간대를 기준으로 동작해요.
         </p>
 
-        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2.5">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
           <div className="min-w-0">
             <label htmlFor={startId} className="block text-xs font-bold text-sub mb-1">시작</label>
             <select
@@ -204,7 +204,7 @@ function ActiveHoursDialog({ startHour, endHour, onClose, onSaved }) {
               ))}
             </select>
           </div>
-          <span className="pb-2.5 font-dungeon text-sm text-sub">~</span>
+          <span className="pb-2 font-dungeon text-sm text-sub">~</span>
           <div className="min-w-0">
             <label htmlFor={endId} className="block text-xs font-bold text-sub mb-1">종료</label>
             <select
@@ -230,7 +230,7 @@ function ActiveHoursDialog({ startHour, endHour, onClose, onSaved }) {
         )}
 
         {confirmWrap && (
-          <div className="px-dots pt-3 space-y-1">
+          <div className="px-dots pt-2 space-y-1">
             <p className="text-xs font-bold text-dark">
               {start}시부터 다음날 새벽 {end}시까지로 설정돼요.
             </p>
@@ -482,7 +482,7 @@ function RoutineFormModal({
             {/* 오른쪽: 반복 · 시각 · 기간 */}
             <div className="space-y-4">
               <div>
-                <span className="block text-xs font-bold text-sub mb-1.5">반복</span>
+                <span className="block text-xs font-bold text-sub mb-2">반복</span>
                 <div role="group" aria-label="반복 주기" className="px-strip w-full">
                   {REPEAT_TABS.map((tab) => (
                     <button
@@ -498,7 +498,7 @@ function RoutineFormModal({
                 </div>
 
                 {form.repeatType === 'WEEKLY' && (
-                  <div className="mt-2.5 grid grid-cols-7 gap-1" role="group" aria-label="반복 요일">
+                  <div className="mt-2 grid grid-cols-7 gap-1" role="group" aria-label="반복 요일">
                     {WEEK_DAYS.map((day) => (
                       <button
                         key={day.value}
@@ -514,7 +514,7 @@ function RoutineFormModal({
                 )}
 
                 {form.repeatType === 'MONTHLY' && (
-                  <div className="mt-2.5 space-y-2.5">
+                  <div className="mt-2 space-y-2">
                     <div className="grid grid-cols-7 gap-1" role="group" aria-label="반복 날짜">
                       {MONTH_DAYS.map((day) => (
                         <button
@@ -528,7 +528,7 @@ function RoutineFormModal({
                         </button>
                       ))}
                     </div>
-                    <div className="inline-flex min-h-[36px] items-center gap-2.5">
+                    <div className="inline-flex min-h-[36px] items-center gap-2">
                       <PixelCheckbox
                         checked={form.runOnLastDayIfMissing}
                         label="없는 날짜는 말일에 실행"
@@ -540,7 +540,7 @@ function RoutineFormModal({
                 )}
 
                 {form.repeatType === 'MONTHLY_WEEKDAY' && (
-                  <div className="mt-2.5 space-y-2.5">
+                  <div className="mt-2 space-y-2">
                     <div>
                       <span className="block text-xs text-sub mb-1">몇째 주</span>
                       <div className="grid grid-cols-5 gap-1" role="group" aria-label="몇째 주">
@@ -580,10 +580,10 @@ function RoutineFormModal({
                 )}
               </div>
 
-              <div className="px-dots pt-3 space-y-2.5">
+              <div className="px-dots pt-2 space-y-2">
                 <span className="block text-xs font-bold text-sub">시각</span>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="min-w-0 space-y-1.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0 space-y-2">
                     <div className="inline-flex min-h-[32px] items-center gap-2">
                       <PixelCheckbox
                         checked={form.hasStartTime}
@@ -617,7 +617,7 @@ function RoutineFormModal({
                     </datalist>
                   </div>
 
-                  <div className="min-w-0 space-y-1.5">
+                  <div className="min-w-0 space-y-2">
                     <div className="inline-flex min-h-[32px] items-center gap-2">
                       <PixelCheckbox
                         checked={form.hasEndTime}
@@ -663,9 +663,9 @@ function RoutineFormModal({
                 )}
               </div>
 
-              <div className="px-dots pt-3">
-                <span className="block text-xs font-bold text-sub mb-1.5">기간</span>
-                <div className="grid grid-cols-2 gap-2.5">
+              <div className="px-dots pt-2">
+                <span className="block text-xs font-bold text-sub mb-2">기간</span>
+                <div className="grid grid-cols-2 gap-2">
                   <div className="min-w-0">
                     <label htmlFor={startDateId} className="block text-xs text-sub mb-1">시작일</label>
                     <input
@@ -793,15 +793,15 @@ function RoutineRow({ routine, onToggle, onEdit, dimmed = false }) {
 
   return (
     <div
-      className={`flex flex-wrap sm:flex-nowrap items-center gap-3 py-3.5 px-1 border-b-2 border-dotted border-[color:var(--px-dot)] ${
+      className={`flex flex-wrap sm:flex-nowrap items-center gap-2 py-4 px-1 border-b-2 border-dotted border-[color:var(--px-dot)] ${
         dimmed ? 'opacity-70' : ''
       }`}
     >
-      <div className="flex w-full min-w-0 items-center gap-3 sm:flex-1">
+      <div className="flex w-full min-w-0 items-center gap-2 sm:flex-1">
         <PixelIcon name={category.icon} cat={category.icon} size={24} className="flex-none" />
         <div className="min-w-0">
           <p className="break-words font-galmuri text-[0.9375rem] font-bold text-dark">{routine.name}</p>
-          <p className="mt-0.5 text-xs text-sub">{metaParts.join(' · ')}</p>
+          <p className="mt-1 text-xs text-sub">{metaParts.join(' · ')}</p>
         </div>
       </div>
       {routine.nextRunAt && routine.enabled && (
@@ -809,7 +809,7 @@ function RoutineRow({ routine, onToggle, onEdit, dimmed = false }) {
           다음 {formatDateTime(routine.nextRunAt)}
         </span>
       )}
-      <div className="flex items-center gap-3 flex-none ml-auto sm:ml-0">
+      <div className="flex items-center gap-2 flex-none ml-auto sm:ml-0">
         <PixelSwitch
           checked={Boolean(routine.enabled)}
           onChange={() => onToggle(routine)}
@@ -896,11 +896,11 @@ export default function RoutinePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-6">
       <h1 className="sr-only">루틴</h1>
 
       {/* E1: 활동 시간 한 줄 (궤도선 없음) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-dotted border-[color:var(--px-dot)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-dotted border-[color:var(--px-dot)]">
         <p className="flex items-center gap-2 text-sm text-dark">
           <span className="font-galmuri font-bold text-sub">활동 시간</span>
           <span className="font-dungeon text-base text-dark">
@@ -917,7 +917,7 @@ export default function RoutinePage() {
       </div>
 
       {/* 머리줄: 루틴 N + 새 루틴 버튼 */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <h2 className="font-galmuri text-base font-bold text-dark">루틴</h2>
           <span className="font-dungeon text-base text-sub">{routines.length}</span>

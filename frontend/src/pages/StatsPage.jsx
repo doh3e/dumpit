@@ -108,7 +108,7 @@ function CompletionHeatmap({ heatmap }) {
 
   return (
     <section aria-label="완료 기록" className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-1.5">
+      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2">
         <h2 className="font-galmuri text-lg font-bold text-dark">완료 기록</h2>
         <span className="inline-flex items-baseline whitespace-nowrap text-[0.8125rem] text-sub">
           <span>최근 28주 · </span>
@@ -153,19 +153,19 @@ function CompletionHeatmap({ heatmap }) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-sub">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-sub">
         {[
           ['없음', 'px-heat-0'],
           ['1개', 'px-heat-1'],
           ['2개', 'px-heat-2'],
           ['3개 이상', 'px-heat-3'],
         ].map(([label, cls]) => (
-          <span key={label} className="inline-flex items-center gap-1.5">
+          <span key={label} className="inline-flex items-center gap-2">
             <i aria-hidden="true" className={`block h-3 w-3 ${cls}`} />
             {label}
           </span>
         ))}
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           <i aria-hidden="true" className="block h-3 w-3 px-heat-0 px-heat-today" />
           오늘
         </span>
@@ -191,7 +191,7 @@ function CategoryBreakdown({ breakdown }) {
 
   return (
     <section aria-label="카테고리별 완료" className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-1.5">
+      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2">
         <h2 className="font-galmuri text-lg font-bold text-dark">카테고리별 완료</h2>
         {total > 0 && (
           <span className="inline-flex items-baseline whitespace-nowrap text-[0.8125rem] text-sub">
@@ -202,7 +202,7 @@ function CategoryBreakdown({ breakdown }) {
       </div>
 
       {items.length === 0 ? (
-        <p className="py-1.5 text-sm text-sub">할 일을 끝내면 여기에 카테고리별로 모여요.</p>
+        <p className="py-2 text-sm text-sub">할 일을 끝내면 여기에 카테고리별로 모여요.</p>
       ) : (
         <>
           <div
@@ -219,7 +219,7 @@ function CategoryBreakdown({ breakdown }) {
             ))}
           </div>
 
-          <ul className="mt-3.5 grid grid-cols-2 gap-x-6 gap-y-1.5">
+          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
             {items.map((item) => (
               <li key={item.code} className="flex items-center gap-2 text-[0.84375rem] min-w-0">
                 <i
@@ -236,7 +236,7 @@ function CategoryBreakdown({ breakdown }) {
             ))}
           </ul>
 
-          <p className="mt-3 text-xs leading-5 text-sub">
+          <p className="mt-2 text-xs leading-5 text-sub">
             루틴으로 끝낸 일은 그 루틴의 카테고리로 들어가요.
           </p>
         </>
@@ -251,25 +251,25 @@ function StatsSkeleton() {
       <p className="sr-only">불러오는 중</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="space-y-2.5">
+          <div key={i} className="space-y-2">
             <div className="h-3.5 w-16 bg-line" />
             <div className="h-7 w-14 bg-line" />
           </div>
         ))}
       </div>
       <div aria-hidden="true" className="px-dots" />
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-10 items-start">
-        <div className="space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-8 items-start">
+        <div className="space-y-2">
           <div className="h-5 w-28 bg-line" />
           {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3.5 border-t-2 border-dotted border-[color:var(--px-dot)] py-3.5">
+            <div key={i} className="flex items-center gap-4 border-t-2 border-dotted border-[color:var(--px-dot)] py-4">
               <div className="h-6 w-6 flex-none bg-line" />
               <div className="h-4 flex-1 bg-line" />
               <div className="h-3 w-28 bg-line" />
             </div>
           ))}
         </div>
-        <div className="space-y-5">
+        <div className="space-y-6">
           <div className="h-5 w-24 bg-line" />
           <div className="h-28 w-full bg-chip" />
           <div className="h-5 w-28 bg-line" />
@@ -369,12 +369,12 @@ export default function StatsPage() {
   }, [routineStats])
 
   const breadcrumb = (
-    <nav aria-label="위치" className="flex items-center gap-0.5 min-h-[40px] mb-6">
+    <nav aria-label="위치" className="flex items-center gap-1 min-h-[40px] mb-6">
       <Link to="/mypage" className="px-tbtn !pl-0 text-sm">
         마이페이지
       </Link>
       <PixelMark name="chevron" size={12} className="-rotate-90 text-sub" />
-      <span aria-current="page" className="ml-1.5 font-galmuri text-sm font-bold text-dark">
+      <span aria-current="page" className="ml-2 font-galmuri text-sm font-bold text-dark">
         통계
       </span>
     </nav>
@@ -395,7 +395,7 @@ export default function StatsPage() {
       <div>
         <h1 className="sr-only">통계</h1>
         {breadcrumb}
-        <div role="alert" className="py-24 text-center space-y-2">
+        <div role="alert" className="py-12 text-center space-y-2">
           <p className="font-galmuri text-base font-bold text-dark">통계를 불러오지 못했어요.</p>
           <p className="text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
           <button
@@ -453,21 +453,23 @@ export default function StatsPage() {
         {statItems.map((item, idx) => (
           <div
             key={item.label}
-            className={`min-w-0 pr-3 lg:px-4 ${
+            className={`min-w-0 pr-2 lg:px-4 ${
               idx === 0
                 ? 'lg:pl-0'
                 : 'lg:border-l-2 lg:border-dotted lg:border-[color:var(--px-dot)]'
             }`}
           >
             <p className="text-[0.8125rem] leading-[1.125rem] text-sub">{item.label}</p>
-            <p className="mt-1.5 flex items-center gap-1 whitespace-nowrap">
+            <p className="mt-2 flex items-center gap-1 whitespace-nowrap">
               {item.coin && <PixelIcon name="coin" size={24} className="flex-none" />}
-              <span className={`px-highlight font-dungeon text-[1.75rem] leading-[2.125rem] text-dark ${item.coin ? '' : '-ml-1.5'}`}>
+              <span
+                className={`px-highlight font-dungeon text-[1.75rem] leading-[2.125rem] text-dark ${item.coin ? '' : '-ml-1.5'}`} /* spacing-ok: px-highlight 칠 안쪽 여백 보정 음수 margin, 글자 시작을 열 선에 맞춘다 */
+              >
                 {item.value}
               </span>
             </p>
             {item.sub && (
-              <p className="mt-0.5 text-xs leading-[1.125rem] text-sub">{item.sub}</p>
+              <p className="mt-1 text-xs leading-[1.125rem] text-sub">{item.sub}</p>
             )}
           </div>
         ))}
@@ -476,10 +478,10 @@ export default function StatsPage() {
       <div aria-hidden="true" className="px-dots my-8" />
 
       {/* 2단 본문: 왼쪽 루틴 기록 | 오른쪽 완료 기록 + 카테고리별 완료 */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-10 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-8 items-start">
         {/* 왼쪽: 루틴 기록 */}
         <section aria-label="루틴 기록" className="min-w-0">
-          <div className="flex items-center justify-between flex-wrap gap-3 min-h-[40px] mb-3">
+          <div className="flex items-center justify-between flex-wrap gap-2 min-h-[40px] mb-2">
             <h2 className="font-galmuri text-lg font-bold text-dark">루틴 기록</h2>
             <div className="flex-none">
               <TabStrip
@@ -492,7 +494,7 @@ export default function StatsPage() {
           </div>
 
           {routineStatsFailed && !routineStats ? (
-            <div role="status" className="flex flex-wrap items-center gap-3 py-3 text-sm text-sub">
+            <div role="status" className="flex flex-wrap items-center gap-2 py-2 text-sm text-sub">
               <span>루틴 기록을 불러오지 못했어요.</span>
               <button
                 type="button"
@@ -503,16 +505,18 @@ export default function StatsPage() {
               </button>
             </div>
           ) : routineLoading && !routineStats ? (
-            <p className="py-3 text-sm text-sub">불러오는 중...</p>
+            <p className="py-2 text-sm text-sub">불러오는 중...</p>
           ) : sortedRoutines.length === 0 ? (
-            <p className="py-3 text-sm text-sub">아직 루틴 기록이 없어요.</p>
+            <p className="py-2 text-sm text-sub">아직 루틴 기록이 없어요.</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-start mt-1 mb-2.5">
+              <div className="flex flex-wrap items-start mt-1 mb-2">
                 <div className="pr-6">
                   <p className="text-[0.8125rem] text-sub whitespace-nowrap">총 완수 · 전체 누적</p>
                   <p className="mt-1">
-                    <span className="px-highlight -ml-1.5 font-dungeon text-2xl leading-[1.875rem] text-dark">
+                    <span
+                      className="px-highlight -ml-1.5 font-dungeon text-2xl leading-[1.875rem] text-dark" /* spacing-ok: px-highlight 칠 안쪽 여백 보정 음수 margin, 글자 시작을 열 선에 맞춘다 */
+                    >
                       {routineStats.totalCompleted}회
                     </span>
                   </p>
@@ -520,7 +524,9 @@ export default function StatsPage() {
                 <div className="pl-6 border-l-2 border-dotted border-[color:var(--px-dot)]">
                   <p className="text-[0.8125rem] text-sub whitespace-nowrap">평균 성공률 · {periodScopeLabel}</p>
                   <p className="mt-1">
-                    <span className="px-highlight -ml-1.5 font-dungeon text-2xl leading-[1.875rem] text-dark">
+                    <span
+                      className="px-highlight -ml-1.5 font-dungeon text-2xl leading-[1.875rem] text-dark" /* spacing-ok: px-highlight 칠 안쪽 여백 보정 음수 margin, 글자 시작을 열 선에 맞춘다 */
+                    >
                       {avgSuccessText}
                     </span>
                   </p>
@@ -538,7 +544,7 @@ export default function StatsPage() {
                     <li
                       key={r.routineId}
                       aria-label={`${r.name} ${percent == null ? '성공률 없음' : `성공률 ${percent}%`}`}
-                      className="grid grid-cols-[24px_minmax(0,1fr)_auto] sm:grid-cols-[24px_minmax(0,1fr)_138px_48px_96px] items-center gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 border-t-2 border-dotted border-[color:var(--px-dot)] py-2.5"
+                      className="grid grid-cols-[24px_minmax(0,1fr)_auto] sm:grid-cols-[24px_minmax(0,1fr)_138px_48px_96px] items-center gap-x-2 sm:gap-x-4 gap-y-2 border-t-2 border-dotted border-[color:var(--px-dot)] py-2"
                     >
                       <PixelIcon name={cat.icon} cat={cat.icon} size={24} className="flex-none" />
                       <div className="flex items-baseline gap-2 min-w-0">

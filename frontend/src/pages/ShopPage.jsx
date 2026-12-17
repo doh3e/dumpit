@@ -324,7 +324,7 @@ function BigItemPreview({ item, equipments, theme }) {
     const sprite = spriteFor(PLANET_SPRITES, item.code)
     return (
       <div
-        className="relative flex w-full aspect-[3/2] flex-col items-center justify-between bg-accent px-5 pt-5 pb-4"
+        className="relative flex w-full aspect-[3/2] flex-col items-center justify-between bg-accent px-4 pt-4 pb-4"
         role="img"
         aria-label={`${item.name} 행성 견본`}
       >
@@ -371,14 +371,14 @@ function BigItemPreview({ item, equipments, theme }) {
   const sprite = spriteFor(STICKER_SPRITES, item.code)
   return (
     <div
-      className="flex w-full aspect-[3/2] flex-col items-center justify-between bg-accent px-5 py-6"
+      className="flex w-full aspect-[3/2] flex-col items-center justify-between bg-accent px-4 py-6"
       role="img"
       aria-label={`${item.name} 스티커 견본`}
     >
       <div className="flex flex-1 items-center justify-center">
         <PixelSprite sprite={sprite} className="h-16 w-16 object-contain" />
       </div>
-      <div className="flex w-full items-center gap-2.5 border-y-2 border-dotted border-[color:var(--px-dot)] py-2.5">
+      <div className="flex w-full items-center gap-2 border-y-2 border-dotted border-[color:var(--px-dot)] py-2">
         <span aria-hidden="true" className="h-4 w-4 flex-none bg-card px-frame" />
         <span className="min-w-0 flex-1 truncate font-galmuri text-sm text-dark">발표 자료 초안 정리하기</span>
         <PixelSprite sprite={sprite} className="h-4 w-4 flex-none object-contain" />
@@ -395,14 +395,14 @@ function ShopRow({ item, theme, coinBalance, selected, tryingOn, onSelect }) {
       type="button"
       onClick={() => onSelect(item.code)}
       aria-pressed={selected}
-      className={`flex w-full items-center gap-3.5 border-b-2 border-dotted border-[color:var(--px-dot)] px-2.5 py-3 text-left transition-colors ${
+      className={`flex w-full items-center gap-4 border-b-2 border-dotted border-[color:var(--px-dot)] px-2 py-2 text-left transition-colors ${
         selected ? 'bg-primary-soft text-on-primary-soft' : 'hover:bg-chip'
       }`}
     >
       <SmallItemPreview item={item} theme={theme} />
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span
             className={`min-w-0 break-words font-galmuri text-sm font-bold leading-snug ${
               selected ? 'text-on-primary-soft' : 'text-dark'
@@ -425,7 +425,7 @@ function ShopRow({ item, theme, coinBalance, selected, tryingOn, onSelect }) {
       </div>
 
       {!item.owned && (
-        <div className="flex flex-none flex-col items-end gap-0.5">
+        <div className="flex flex-none flex-col items-end gap-1">
           <span className={`inline-flex items-center gap-1 font-dungeon text-sm ${shortfall > 0 ? 'text-sub' : 'text-dark'}`}>
             <PixelIcon name="coin" size={24} />
             {item.price}
@@ -453,15 +453,15 @@ function PurchaseConfirmModal({ item, theme, coinBalance, submitting, error, onC
       className="w-full max-w-sm"
     >
       <div className="space-y-4">
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-4">
           <SmallItemPreview item={item} theme={theme} />
           <div className="min-w-0 flex-1">
             <h3 className="break-words font-galmuri text-base font-bold text-dark">{item.name}</h3>
-            {usage && <p className="mt-0.5 text-xs text-sub">{usage}</p>}
+            {usage && <p className="mt-1 text-xs text-sub">{usage}</p>}
           </div>
         </div>
 
-        <dl className="border-y-2 border-dotted border-[color:var(--px-dot)] py-3 space-y-1.5 text-sm">
+        <dl className="border-y-2 border-dotted border-[color:var(--px-dot)] py-2 space-y-2 text-sm">
           <div className="flex items-center justify-between">
             <dt className="text-sub">내 코인</dt>
             <dd className="font-dungeon text-dark">{coinBalance}</dd>
@@ -686,7 +686,7 @@ export default function ShopPage() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm font-bold text-sub">
+      <div className="py-12 text-center text-sm font-bold text-sub">
         불러오는 중...
       </div>
     )
@@ -694,7 +694,7 @@ export default function ShopPage() {
 
   if (loadFailed && !catalog) {
     return (
-      <div role="status" className="py-16 text-center space-y-2">
+      <div role="status" className="py-12 text-center space-y-2">
         <p className="font-galmuri font-bold text-dark">상점을 불러오지 못했어요.</p>
         <p className="text-xs text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
         <button
@@ -719,7 +719,7 @@ export default function ShopPage() {
     .join(', ')
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <h1 className="sr-only">상점</h1>
 
       <div className="flex items-baseline gap-2">
@@ -734,7 +734,7 @@ export default function ShopPage() {
       />
 
       {activeTab === 'CELEBRATION' && (
-        <div className="space-y-0.5 text-xs">
+        <div className="space-y-1 text-xs">
           {reducedMotion ? (
             <>
               <p className="font-bold text-warn">
@@ -753,7 +753,7 @@ export default function ShopPage() {
       )}
 
       {groups.length === 0 ? (
-        <div className="py-16 text-center">
+        <div className="py-12 text-center">
           <p className="font-galmuri font-bold text-dark">이 탭에는 상품이 없어요.</p>
         </div>
       ) : (
@@ -797,7 +797,7 @@ export default function ShopPage() {
                 theme={theme}
               />
 
-              <div className="p-5 space-y-3.5">
+              <div className="p-4 space-y-4">
                 {selectedItem.slot === 'BACKGROUND' && (
                   <p className="text-xs text-sub">
                     뽀모도로 스킨이 없으면 뽀모도로도 이 색을 따라가요.
@@ -805,7 +805,7 @@ export default function ShopPage() {
                 )}
 
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="break-words font-galmuri text-base font-bold text-dark">
                       {selectedItem.name}
                     </h2>
@@ -840,7 +840,7 @@ export default function ShopPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="flex items-center gap-2">
                     {LIVE_PREVIEW_SLOTS.includes(selectedItem.slot) && !selectedItem.equipped && (
                       <button
@@ -863,7 +863,7 @@ export default function ShopPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 ml-auto">
+                  <div className="flex items-center gap-2 ml-auto">
                     {!selectedItem.owned && (
                       selectedShortfall > 0 ? (
                         <button type="button" disabled className="px-btn-sec">
@@ -935,7 +935,7 @@ export default function ShopPage() {
       {/* 입혀 보기 하단 띠 — 중복 '구매' 버튼 없이 '원래대로'만 */}
       {Object.keys(previews).length > 0 && (
         <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2">
-          <div className="px-pop flex items-center gap-3 px-4 py-2">
+          <div className="px-pop flex items-center gap-2 px-4 py-2">
             <p className="min-w-0 flex-1 truncate text-xs font-bold text-dark">
               입혀 보는 중 · {tryOnNames} · 아직 장착되지 않았어요
             </p>

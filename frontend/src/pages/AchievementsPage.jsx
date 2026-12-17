@@ -100,7 +100,7 @@ export default function AchievementsPage() {
   const achievedAchievements = items.filter((a) => a.achieved)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <nav aria-label="위치" className="flex items-center gap-2">
         <Link to="/mypage" className="px-tbtn !pl-0 text-sm">마이페이지</Link>
         <PixelMark name="chevron" size={12} className="-rotate-90 text-sub" />
@@ -120,11 +120,11 @@ export default function AchievementsPage() {
         </p>
 
         {achievementsLoading ? (
-          <div aria-busy="true" className="py-4 space-y-3">
+          <div aria-busy="true" className="py-4 space-y-2">
             <p className="text-sm text-sub">업적을 불러오는 중...</p>
           </div>
         ) : achievementsFailed && !achievements ? (
-          <div role="status" className="flex flex-wrap items-center gap-3 py-4 text-sm text-sub">
+          <div role="status" className="flex flex-wrap items-center gap-2 py-4 text-sm text-sub">
             <span>업적을 불러오지 못했어요.</span>
             <button
               type="button"
@@ -138,7 +138,7 @@ export default function AchievementsPage() {
           <div>
             {inProgressAchievements.length > 0 && (
               <div>
-                <p className="flex items-baseline gap-2 pt-3 pb-1 font-galmuri text-sm font-bold text-sub">
+                <p className="flex items-baseline gap-2 pt-2 pb-1 font-galmuri text-sm font-bold text-sub">
                   <span>진행 중</span>
                   <span className="font-dungeon text-[0.8125rem] font-normal">{inProgressAchievements.length}</span>
                 </p>
@@ -148,7 +148,7 @@ export default function AchievementsPage() {
                     return (
                       <li
                         key={item.code}
-                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-3.5 gap-y-1.5 min-h-[52px] py-2.5 ${
+                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-4 gap-y-2 min-h-[52px] py-2 ${
                           idx > 0 ? 'border-t-2 border-dotted border-[color:var(--px-dot)]' : ''
                         }`}
                       >
@@ -156,7 +156,7 @@ export default function AchievementsPage() {
                         <p className="min-w-0 font-galmuri text-[0.9375rem] text-dark truncate">
                           {item.title}
                         </p>
-                        <div className="col-start-2 sm:col-start-auto flex items-center gap-2.5 sm:justify-end">
+                        <div className="col-start-2 sm:col-start-auto flex items-center gap-2 sm:justify-end">
                           <ProgressCells
                             current={item.current}
                             target={item.target}
@@ -181,8 +181,8 @@ export default function AchievementsPage() {
             )}
 
             {achievedAchievements.length > 0 && (
-              <div className={inProgressAchievements.length > 0 ? 'mt-3' : ''}>
-                <p className="flex items-baseline gap-2 pt-3 pb-1 font-galmuri text-sm font-bold text-sub">
+              <div className={inProgressAchievements.length > 0 ? 'mt-2' : ''}>
+                <p className="flex items-baseline gap-2 pt-2 pb-1 font-galmuri text-sm font-bold text-sub">
                   <span>이룬 업적</span>
                   <span className="font-dungeon text-[0.8125rem] font-normal">{achievedAchievements.length}</span>
                 </p>
@@ -202,7 +202,7 @@ export default function AchievementsPage() {
                     return (
                       <li
                         key={item.code}
-                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-3.5 gap-y-1 min-h-[52px] py-2.5 ${
+                        className={`grid grid-cols-[24px_minmax(0,1fr)_32px] sm:grid-cols-[24px_minmax(0,1fr)_auto_32px] items-center gap-x-4 gap-y-1 min-h-[52px] py-2 ${
                           idx > 0 ? 'border-t-2 border-dotted border-[color:var(--px-dot)]' : ''
                         }`}
                       >
@@ -213,7 +213,7 @@ export default function AchievementsPage() {
                             <p className="text-xs text-sub truncate">{rewardName}</p>
                           )}
                         </div>
-                        <div className="col-start-2 sm:col-start-auto flex flex-wrap items-center gap-2.5 sm:justify-end">
+                        <div className="col-start-2 sm:col-start-auto flex flex-wrap items-center gap-2 sm:justify-end">
                           <span className="font-dungeon text-[0.8125rem] text-sub whitespace-nowrap">
                             {formatAchievedDate(item.achievedAt)}
                           </span>

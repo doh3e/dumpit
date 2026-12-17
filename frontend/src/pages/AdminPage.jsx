@@ -113,16 +113,16 @@ function UserStatusCell({ user }) {
 
 function StatRow({ items }) {
   return (
-    <div className="px-dots border-b-2 border-dotted border-[color:var(--px-dot)] py-3">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="px-dots border-b-2 border-dotted border-[color:var(--px-dot)] py-2">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
         {items.map(({ label, value, unit }) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-sub">{label}</dt>
-            <dd className="mt-0.5 text-base font-bold text-dark">
+            <dd className="mt-1 text-base font-bold text-dark">
               <span className="font-dungeon font-normal">
                 {typeof value === 'number' ? value.toLocaleString('ko-KR') : value}
               </span>
-              {unit && value !== '-' && <span className="ml-0.5 text-xs font-normal">{unit}</span>}
+              {unit && value !== '-' && <span className="ml-1 text-xs font-normal">{unit}</span>}
             </dd>
           </div>
         ))}
@@ -137,7 +137,7 @@ function ListSkeleton({ rows = 4 }) {
       <p role="status" className="mb-2 font-dungeon text-xs text-sub">불러오는 중</p>
       <div aria-hidden="true" className="px-dots">
         {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className={`flex items-center justify-between gap-4 py-3.5 ${i > 0 ? 'px-dots' : ''}`}>
+          <div key={i} className={`flex items-center justify-between gap-4 py-4 ${i > 0 ? 'px-dots' : ''}`}>
             <div className="flex-1 space-y-2">
               <span className="block h-4 w-2/3 bg-chip" />
               <span className="block h-3 w-1/3 bg-chip" />
@@ -152,10 +152,10 @@ function ListSkeleton({ rows = 4 }) {
 
 function ErrorState({ message, onRetry }) {
   return (
-    <div role="alert" className="px-dots py-14 text-center">
+    <div role="alert" className="px-dots py-12 text-center">
       <p className="font-galmuri text-base font-bold text-dark">{message}</p>
-      <p className="mt-1.5 text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
-      <button type="button" onClick={onRetry} className="px-tbtn mt-3">
+      <p className="mt-2 text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
+      <button type="button" onClick={onRetry} className="px-tbtn mt-2">
         다시 시도
       </button>
     </div>
@@ -293,7 +293,7 @@ function UserManageModal({ user, accountKey, working, onClose, onUserUpdated, on
 
         <StatRow items={statItems} />
 
-        <div className="mt-5 space-y-5">
+        <div className="mt-6 space-y-6">
           {user.status === 'ACTIVE' && (
             <div>
               <p className="mb-2 text-xs font-bold text-sub">이벤트 코인 지급</p>
@@ -340,7 +340,7 @@ function UserManageModal({ user, accountKey, working, onClose, onUserUpdated, on
           {user.status === 'BANNED' ? (
             <div>
               {user.banReason && (
-                <div className="bg-chip px-3.5 py-3">
+                <div className="bg-chip px-4 py-2">
                   <p className="text-xs font-bold text-sub">밴 사유</p>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-dark">{user.banReason}</p>
                 </div>
@@ -435,7 +435,7 @@ function UserManageModal({ user, accountKey, working, onClose, onUserUpdated, on
             {user.email} 회원을 밴할까요?
           </p>
           {banReasonInput.trim() && (
-            <p className="mt-3 bg-chip px-3 py-2 text-xs text-dark whitespace-pre-wrap">
+            <p className="mt-2 bg-chip px-4 py-2 text-xs text-dark whitespace-pre-wrap">
               사유: {banReasonInput.trim()}
             </p>
           )}
@@ -584,7 +584,7 @@ function NoticeEditorModal({ editingNotice, accountKey, onClose, onSaved }) {
                   <label htmlFor={contentId} className="text-xs font-bold text-sub">
                     내용
                   </label>
-                  <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="마크다운 도구">
+                  <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="마크다운 도구">
                     {MARKDOWN_TOOLS.map((tool) => (
                       <button
                         key={tool.label}
@@ -619,8 +619,8 @@ function NoticeEditorModal({ editingNotice, accountKey, onClose, onSaved }) {
 
             <div className="min-w-0 space-y-4">
               <div>
-                <p className="mb-1.5 text-xs font-bold text-sub">미리보기</p>
-                <div className="px-dots border-b-2 border-dotted border-[color:var(--px-dot)] min-h-[150px] max-h-[220px] overflow-y-auto py-3">
+                <p className="mb-2 text-xs font-bold text-sub">미리보기</p>
+                <div className="px-dots border-b-2 border-dotted border-[color:var(--px-dot)] min-h-[150px] max-h-[220px] overflow-y-auto py-2">
                   {form.content.trim() ? (
                     <MarkdownRenderer content={form.content} />
                   ) : (
@@ -648,7 +648,7 @@ function NoticeEditorModal({ editingNotice, accountKey, onClose, onSaved }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-6 pt-1">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <PixelCheckbox
                     checked={form.pinned}
                     onChange={(checked) => setForm((prev) => ({ ...prev, pinned: checked }))}
@@ -656,7 +656,7 @@ function NoticeEditorModal({ editingNotice, accountKey, onClose, onSaved }) {
                   />
                   <span className="text-sm text-dark">상단 고정</span>
                 </div>
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <PixelCheckbox
                     checked={form.popup}
                     onChange={(checked) => setForm((prev) => ({ ...prev, popup: checked }))}
@@ -923,7 +923,7 @@ export default function AdminPage() {
   ]
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <h1 className="sr-only">관리자</h1>
 
       <StatRow items={todayStatItems} />
@@ -941,7 +941,7 @@ export default function AdminPage() {
         ) : inquiriesFailed ? (
           <ErrorState message="문의를 불러오지 못했어요." onRetry={fetchInquiries} />
         ) : inquiries.length === 0 ? (
-          <div className="px-dots py-14 text-center">
+          <div className="px-dots py-12 text-center">
             <p className="font-galmuri text-base font-bold text-dark">접수된 문의가 없어요.</p>
           </div>
         ) : (
@@ -956,7 +956,7 @@ export default function AdminPage() {
                         type="button"
                         onClick={() => handleSelectInquiry(inquiry)}
                         aria-current={isSelected ? 'true' : undefined}
-                        className={`flex min-h-[44px] w-full min-w-0 items-start justify-between gap-3 px-3 py-3 text-left transition-colors ${
+                        className={`flex min-h-[44px] w-full min-w-0 items-start justify-between gap-2 px-4 py-2 text-left transition-colors ${
                           isSelected
                             ? 'bg-primary-soft text-on-primary-soft font-bold'
                             : 'text-dark hover:bg-chip'
@@ -966,18 +966,18 @@ export default function AdminPage() {
                           <span className="block truncate font-galmuri text-sm leading-snug">
                             {inquiry.subject}
                           </span>
-                          <span className={`mt-0.5 block truncate text-xs font-normal ${
+                          <span className={`mt-1 block truncate text-xs font-normal ${
                             isSelected ? 'text-on-primary-soft/90' : 'text-sub'
                           }`}>
                             {inquiry.userEmail}
                           </span>
-                          <span className={`mt-0.5 block font-dungeon text-xs font-normal ${
+                          <span className={`mt-1 block font-dungeon text-xs font-normal ${
                             isSelected ? 'text-on-primary-soft/90' : 'text-sub'
                           }`}>
                             {formatDate(inquiry.createdAt)}
                           </span>
                         </span>
-                        <span className="shrink-0 pt-0.5">
+                        <span className="shrink-0 pt-1">
                           <InquiryStatusBadge status={inquiry.status} />
                         </span>
                       </button>
@@ -987,14 +987,14 @@ export default function AdminPage() {
               </div>
             </section>
 
-            <section aria-label="문의 상세" className="px-frame min-w-0 bg-card p-5">
+            <section aria-label="문의 상세" className="px-frame min-w-0 bg-card p-4">
               {!selectedInquiry ? (
                 <div className="py-12 text-center">
                   <p className="text-sm text-sub">목록에서 문의를 선택해 주세요.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-galmuri text-base font-bold text-dark break-words">
@@ -1021,7 +1021,7 @@ export default function AdminPage() {
                   </div>
 
                   <div className="px-dots pt-4">
-                    <p className="mb-1.5 text-xs font-bold text-sub">문의 내용</p>
+                    <p className="mb-2 text-xs font-bold text-sub">문의 내용</p>
                     <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-dark">
                       {selectedInquiry.message}
                     </pre>
@@ -1029,10 +1029,10 @@ export default function AdminPage() {
 
                   {selectedInquiry.status === 'REPLIED' && selectedInquiry.adminReply && (
                     <div className="px-dots pt-4">
-                      <p className="mb-1.5 text-xs font-bold text-sub">
+                      <p className="mb-2 text-xs font-bold text-sub">
                         이전 답변 ({formatDate(selectedInquiry.repliedAt)})
                       </p>
-                      <pre className="bg-chip px-3.5 py-3 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-dark">
+                      <pre className="bg-chip px-4 py-2 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-dark">
                         {selectedInquiry.adminReply}
                       </pre>
                     </div>
@@ -1078,8 +1078,8 @@ export default function AdminPage() {
 
       {tab === 'users' && (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <TabStrip
                 tabs={userFilterTabs}
                 value={userStatusFilter}
@@ -1120,11 +1120,11 @@ export default function AdminPage() {
           ) : usersFailed ? (
             <ErrorState message="회원 목록을 불러오지 못했어요." onRetry={fetchUsers} />
           ) : users.length === 0 ? (
-            <div className="px-dots py-14 text-center">
+            <div className="px-dots py-12 text-center">
               <p className="font-galmuri text-base font-bold text-dark">회원이 없어요.</p>
             </div>
           ) : visibleUsers.length === 0 ? (
-            <div className="px-dots py-14 text-center">
+            <div className="px-dots py-12 text-center">
               <p className="font-galmuri text-base font-bold text-dark">조건에 맞는 회원이 없어요.</p>
             </div>
           ) : (
@@ -1132,16 +1132,16 @@ export default function AdminPage() {
               <table className="w-full min-w-[900px] border-collapse text-left">
                 <thead>
                   <tr className="border-b-2 border-dotted border-[color:var(--px-dot)] text-xs text-sub">
-                    <th className="py-2.5 pr-3 font-galmuri font-bold">회원</th>
-                    <th className="px-2.5 py-2.5 font-galmuri font-bold">상태</th>
-                    <th className="px-2.5 py-2.5 text-right font-galmuri font-bold">코인</th>
-                    <th className="px-2.5 py-2.5 text-right font-galmuri font-bold">AI 잔여</th>
-                    <th className="px-2.5 py-2.5 text-right font-galmuri font-bold">할 일</th>
-                    <th className="px-2.5 py-2.5 text-right font-galmuri font-bold">루틴</th>
-                    <th className="px-2.5 py-2.5 text-right font-galmuri font-bold">아이디어</th>
-                    <th className="px-2.5 py-2.5 font-galmuri font-bold">가입일</th>
-                    <th className="px-2.5 py-2.5 font-galmuri font-bold">사유</th>
-                    <th className="py-2.5 pl-2.5 text-right font-galmuri font-bold">관리</th>
+                    <th className="py-2 pr-2 font-galmuri font-bold">회원</th>
+                    <th className="px-2 py-2 font-galmuri font-bold">상태</th>
+                    <th className="px-2 py-2 text-right font-galmuri font-bold">코인</th>
+                    <th className="px-2 py-2 text-right font-galmuri font-bold">AI 잔여</th>
+                    <th className="px-2 py-2 text-right font-galmuri font-bold">할 일</th>
+                    <th className="px-2 py-2 text-right font-galmuri font-bold">루틴</th>
+                    <th className="px-2 py-2 text-right font-galmuri font-bold">아이디어</th>
+                    <th className="px-2 py-2 font-galmuri font-bold">가입일</th>
+                    <th className="px-2 py-2 font-galmuri font-bold">사유</th>
+                    <th className="py-2 pl-2 text-right font-galmuri font-bold">관리</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1156,8 +1156,8 @@ export default function AdminPage() {
                           isWithdrawn ? 'opacity-60' : ''
                         }`}
                       >
-                        <td className="py-3 pr-3">
-                          <div className="flex items-center gap-2.5">
+                        <td className="py-2 pr-2">
+                          <div className="flex items-center gap-2">
                             {u.picture ? (
                               <img
                                 src={u.picture}
@@ -1177,31 +1177,31 @@ export default function AdminPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-2.5 py-3">
+                        <td className="px-2 py-2">
                           <UserStatusCell user={u} />
                         </td>
-                        <td className="px-2.5 py-3 text-right font-dungeon text-xs text-dark">
+                        <td className="px-2 py-2 text-right font-dungeon text-xs text-dark">
                           {(u.coinBalance ?? 0).toLocaleString('ko-KR')}
                         </td>
-                        <td className="px-2.5 py-3 text-right font-dungeon text-xs text-sub">
+                        <td className="px-2 py-2 text-right font-dungeon text-xs text-sub">
                           {aiUsage ? `${aiUsage.remaining}/${aiUsage.limit}` : '-'}
                         </td>
-                        <td className="px-2.5 py-3 text-right font-dungeon text-xs text-sub">
+                        <td className="px-2 py-2 text-right font-dungeon text-xs text-sub">
                           {activity.taskCount ?? 0}
                         </td>
-                        <td className="px-2.5 py-3 text-right font-dungeon text-xs text-sub">
+                        <td className="px-2 py-2 text-right font-dungeon text-xs text-sub">
                           {activity.routineCount ?? 0}
                         </td>
-                        <td className="px-2.5 py-3 text-right font-dungeon text-xs text-sub">
+                        <td className="px-2 py-2 text-right font-dungeon text-xs text-sub">
                           {activity.ideaCount ?? 0}
                         </td>
-                        <td className="px-2.5 py-3 font-dungeon text-xs text-sub whitespace-nowrap">
+                        <td className="px-2 py-2 font-dungeon text-xs text-sub whitespace-nowrap">
                           {formatDate(u.createdAt)}
                         </td>
-                        <td className="max-w-[200px] px-2.5 py-3 text-xs text-sub">
+                        <td className="max-w-[200px] px-2 py-2 text-xs text-sub">
                           <span className="line-clamp-2">{u.banReason || '-'}</span>
                         </td>
-                        <td className="py-3 pl-2.5 text-right">
+                        <td className="py-2 pl-2 text-right">
                           <button
                             type="button"
                             onClick={() => setManagingUser(u)}
@@ -1222,7 +1222,7 @@ export default function AdminPage() {
 
       {tab === 'notices' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-sub">
               게시 <span className="font-dungeon text-dark">{noticeStats.published}</span>
               {' · '}
@@ -1244,7 +1244,7 @@ export default function AdminPage() {
           ) : noticesFailed ? (
             <ErrorState message="공지 목록을 불러오지 못했어요." onRetry={fetchNotices} />
           ) : notices.length === 0 ? (
-            <div className="px-dots py-14 text-center">
+            <div className="px-dots py-12 text-center">
               <p className="font-galmuri text-base font-bold text-dark">등록된 공지가 없어요.</p>
             </div>
           ) : (
@@ -1252,12 +1252,12 @@ export default function AdminPage() {
               {notices.map((notice, idx) => (
                 <article
                   key={notice.noticeId}
-                  className={`flex flex-col gap-2 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${
+                  className={`flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${
                     idx > 0 ? 'px-dots' : ''
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {notice.pinned && (
                         <span className="px-tag font-dungeon">고정</span>
                       )}
@@ -1271,7 +1271,7 @@ export default function AdminPage() {
                     <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs leading-relaxed text-sub">
                       {notice.content}
                     </p>
-                    <p className="mt-1.5 text-xs text-sub">
+                    <p className="mt-2 text-xs text-sub">
                       <span>{NOTICE_STATUS_LABEL[notice.status] || notice.status}</span>
                       {' · '}
                       <span className="font-dungeon">{formatDate(notice.publishAt)}</span>

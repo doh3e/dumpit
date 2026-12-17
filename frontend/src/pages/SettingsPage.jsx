@@ -342,7 +342,7 @@ export default function SettingsPage() {
           <section aria-labelledby={displayHeadingId} className="space-y-1">
             <div className="pb-2 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <h2 id={displayHeadingId} className="font-galmuri text-base font-bold text-dark">화면</h2>
-              <p className="mt-0.5 text-xs text-sub">선택하면 바로 적용되고 이 기기에 저장돼요.</p>
+              <p className="mt-1 text-xs text-sub">선택하면 바로 적용되고 이 기기에 저장돼요.</p>
             </div>
 
             {localFeedback?.section === 'device' && (
@@ -350,7 +350,7 @@ export default function SettingsPage() {
             )}
 
             {/* 테마 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <span className="text-sm font-bold text-dark">테마</span>
               <div role="group" aria-label="테마" className="px-strip shrink-0">
                 {THEME_OPTIONS.map(({ value, label }) => (
@@ -368,7 +368,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 글자 크기 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <span className="text-sm font-bold text-dark">글자 크기</span>
               <div role="group" aria-label="글자 크기" className="px-strip shrink-0">
                 {Object.entries(FONT_SCALES).map(([value, { label }]) => (
@@ -386,10 +386,10 @@ export default function SettingsPage() {
             </div>
 
             {/* 대비 */}
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-dark">대비</p>
-                <p className="mt-0.5 text-xs text-sub">&apos;시스템&apos;은 기기의 고대비 설정을 따라요.</p>
+                <p className="mt-1 text-xs text-sub">&apos;시스템&apos;은 기기의 고대비 설정을 따라요.</p>
               </div>
               <div role="group" aria-label="대비" className="px-strip shrink-0">
                 {CONTRAST_OPTIONS.map(({ value, label }) => (
@@ -407,7 +407,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 굵은 글자 */}
-            <div className="flex items-center justify-between gap-3 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <span className="text-sm font-bold text-dark">굵은 글자</span>
               <PixelSwitch
                 checked={boldText}
@@ -433,10 +433,10 @@ export default function SettingsPage() {
               </div>
 
               {hasLaunchAtLoginBridge && (
-                <div className="flex items-center justify-between gap-4 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+                <div className="flex items-center justify-between gap-4 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-dark">시작프로그램 등록</p>
-                    <p className="mt-0.5 text-xs text-sub">
+                    <p className="mt-1 text-xs text-sub">
                       {launchAtLogin === null && '상태를 확인하지 못했어요.'}
                       {launchAtLogin === true && '컴퓨터를 켜면 트레이에서 조용히 시작해요.'}
                       {launchAtLogin === false && '꺼져 있어요. 켜면 부팅 시 자동으로 시작해요.'}
@@ -451,10 +451,10 @@ export default function SettingsPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-4 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+              <div className="flex items-center justify-between gap-4 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-dark">덤핏 데스크톱</p>
-                  <p className="mt-0.5 font-dungeon text-xs text-sub">v{appInfo?.version || '-'}</p>
+                  <p className="mt-1 font-dungeon text-xs text-sub">v{appInfo?.version || '-'}</p>
                 </div>
                 <button
                   type="button"
@@ -479,7 +479,7 @@ export default function SettingsPage() {
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <div>
                 <h2 id={notifyHeadingId} className="font-galmuri text-base font-bold text-dark">알림</h2>
-                <p className="mt-0.5 text-xs text-sub">바꾸면 바로 계정에 저장되고 로그인한 기기에 적용돼요.</p>
+                <p className="mt-1 text-xs text-sub">바꾸면 바로 계정에 저장되고 로그인한 기기에 적용돼요.</p>
               </div>
               {settingsStatus !== 'loading' && settingsStatus !== 'error' && (
                 <button
@@ -506,10 +506,10 @@ export default function SettingsPage() {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-4 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+                <div className="flex items-center justify-between gap-4 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-dark">마감 임박 알림</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-sub">
+                    <p className="mt-1 text-xs leading-relaxed text-sub">
                       {permission === 'unsupported' && '이 브라우저에서는 지원하지 않아요.'}
                       {permission === 'denied' && '브라우저 설정에서 알림 차단을 해제해야 해요.'}
                       {permission === 'default' && '허용하면 마감 24시간 전에 팝업으로 알려드려요.'}
@@ -525,16 +525,16 @@ export default function SettingsPage() {
                 </div>
 
                 {permission !== 'unsupported' && (
-                  <div className="py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)] space-y-3">
+                  <div className="py-4 border-b-2 border-dotted border-[color:var(--px-dot)] space-y-2">
                     <div>
                       <p className="text-sm font-bold text-dark">알림 시점</p>
-                      <p className="mt-0.5 text-xs text-sub">
+                      <p className="mt-1 text-xs text-sub">
                         처음 감지 시는 항상 알려드려요. 추가로 받을 시점을 선택해 주세요.
                       </p>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">
                       {THRESHOLDS.map(({ min, label }) => (
-                        <div key={min} className="inline-flex min-h-[44px] items-center gap-2.5">
+                        <div key={min} className="inline-flex min-h-[44px] items-center gap-2">
                           <PixelCheckbox
                             checked={selectedThresholds.includes(min)}
                             disabled={notificationBusy}
@@ -565,12 +565,12 @@ export default function SettingsPage() {
               <h2 id={accountHeadingId} className="font-galmuri text-base font-bold text-dark">계정</h2>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <span className="text-sm font-bold text-dark">구글 계정</span>
               <span className="text-sm text-sub break-all">{user?.email || '-'}</span>
             </div>
 
-            <div className="py-3.5 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               {!withdrawStep2 ? (
                 <button
                   type="button"
@@ -580,7 +580,7 @@ export default function SettingsPage() {
                   회원 탈퇴
                 </button>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   <p className="text-xs font-bold text-danger">
                     정말 탈퇴하시려면 아래에 &quot;탈퇴&quot;를 입력해 주세요.
                   </p>
@@ -595,7 +595,7 @@ export default function SettingsPage() {
                     placeholder="탈퇴"
                     className="px-field px-field-on-bg"
                   />
-                  <div className="flex gap-3">
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       disabled={withdrawing}
@@ -636,7 +636,7 @@ export default function SettingsPage() {
             setWithdrawStep2(true)
           }}
         >
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <p className="text-sm font-bold text-dark">탈퇴 전 확인해 주세요.</p>
             <p className="text-xs leading-relaxed text-sub">
               탈퇴하면 바로 서비스를 이용할 수 없고, 작성한 할 일·루틴·아이디어·브레인덤프도 볼 수 없어요.
