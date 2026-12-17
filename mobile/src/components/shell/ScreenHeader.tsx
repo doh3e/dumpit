@@ -71,7 +71,7 @@ export function ScreenHeader({
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center',
-    paddingBottom: 10,
+    paddingBottom: 8,
     borderBottomWidth: 1.5, gap: 8,
   },
   // 머리줄 규칙: ←의 보이는 왼쪽이 본문 16 선에 오게 48 상자를 당긴다
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   back: { fontSize: 22 },
-  titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   title: { fontSize: 18, textAlign: 'center', flexShrink: 1 },
   right: { minWidth: 22, alignItems: 'flex-end' },
 });

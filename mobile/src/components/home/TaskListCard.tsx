@@ -12,7 +12,7 @@ import TextLink, { TEXT_LINK_INK, TEXT_LINK_PAD } from '../common/TextLink';
 import { TaskRow } from './TaskRow';
 
 // 끝낸 일 글자 링크의 글자 x — 목록 행 안쪽(TaskRow INSET)과 같다
-const MORE_X = 18;
+const MORE_X = 16;
 
 type Props = {
   sections: PlanningSections;
@@ -107,11 +107,11 @@ export function TaskListCard({ sections, onToggle, onPressTask, onOpenCalendar, 
 
 const styles = StyleSheet.create({
   root: { marginHorizontal: -16 },
-  // 보이는 높이 = 48 − 9 − 9 = HOME.listHeadHeight
+  // 보이는 높이 = 48 − 8 − 8 = HOME.listHeadHeight
   head: {
     height: MIN_TOUCH,
-    marginTop: HOME.listHeadTop - 9,
-    marginBottom: -9,
+    marginTop: HOME.listHeadTop - 8,
+    marginBottom: -8,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -121,11 +121,11 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'baseline' },
   headText: { fontSize: 16, lineHeight: 21 },
   count: { marginLeft: 8 },
-  calendar: { width: MIN_TOUCH, height: MIN_TOUCH, marginRight: -7, alignItems: 'center', justifyContent: 'center' },
+  calendar: { width: MIN_TOUCH, height: MIN_TOUCH, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   // 48dp 스크롤러에서 시안 띠 32(HOME.tabBand) 바깥 8씩을 뺀다. TabStrip이 그리는 띠는 36이라 위아래 2씩 더 보인다.
   tabs: { marginTop: HOME.tabTop - 8, marginBottom: HOME.tabBottom - 8, marginHorizontal: 16 },
   dots: { marginHorizontal: 16 },
-  empty: { paddingVertical: 14, paddingHorizontal: 18 },
+  empty: { paddingVertical: 16, paddingHorizontal: 16 },
   emptyText: { fontSize: 13, lineHeight: 19 },
   // 시안 .more는 행 아래 8에 글자가 온다 — 48dp 상자 가운데 글자에 맞춰 위로 당긴다
   more: {

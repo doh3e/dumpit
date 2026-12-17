@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   canvas: { position: 'relative', overflow: 'hidden', alignSelf: 'center' },
   orbitNow: { position: 'absolute', fontSize: 12, lineHeight: 16 },
   orbitEnd: { position: 'absolute', fontSize: 12, lineHeight: 16 },
-  stickerTaskWrap: { position: 'absolute', gap: 6 },
+  stickerTaskWrap: { position: 'absolute', gap: 8 },
   stickerTaskRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 4 },
   fakeCheck: { width: 14, height: 14 },
   fakeTaskTitle: { flex: 1, fontSize: 13, lineHeight: 18 },

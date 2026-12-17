@@ -20,7 +20,7 @@ export default function Highlighter({ text, fontFamily, fontSize = 16, lineHeigh
       <View testID={testID ? `${testID}-mid` : undefined} style={[styles.bar, { left: 2, right: 2, top, height, backgroundColor: bg }]} />
       <View testID={testID ? `${testID}-left` : undefined} style={[styles.bar, { left: 0, width: 2, top: top + 2, height: height - 4, backgroundColor: bg }]} />
       <View testID={testID ? `${testID}-right` : undefined} style={[styles.bar, { right: 0, width: 2, top: top + 2, height: height - 4, backgroundColor: bg }]} />
-      <Text numberOfLines={1} style={{ fontFamily, fontSize, lineHeight, color, paddingHorizontal: 6, includeFontPadding: false }}>
+      <Text numberOfLines={1} style={{ fontFamily, fontSize, lineHeight, color, paddingHorizontal: 4, includeFontPadding: false }}>
         {text}
       </Text>
     </View>

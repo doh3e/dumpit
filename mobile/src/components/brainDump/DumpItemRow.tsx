@@ -27,19 +27,19 @@ import DumpItemEditor, {
 
 /**
  * 시안 dump_v1 B3 .phone .it·.ih·.gh 치수.
- * checkTop: 체크 상자(16) 위 끝이 첫 줄 위에서 떨어진 거리(시안 .chk margin 5). childIndent: 묶음 자식 들여쓰기.
+ * checkTop: 체크 상자(16) 위 끝이 첫 줄 위에서 떨어진 거리(24 줄 가운데). childIndent: 묶음 자식 들여쓰기.
  */
 export const ITEM_ROW = {
-  padY: 10,
+  padY: 8,
   padX: 4,
   gap: 8,
   checkCol: 20,
-  checkTop: 5,
+  checkTop: 4,
   icon: 24,
   titleLine: 24,
-  metaLine: 18,
+  metaLine: 16,
   childIndent: 32,
-  groupPadY: 7,
+  groupPadY: 8,
 } as const;
 
 const BOX = 16;
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     gap: ITEM_ROW.gap,
   },
   check: { position: 'absolute', left: ITEM_ROW.padX + ITEM_ROW.checkCol / 2 - MIN_TOUCH / 2 },
-  icon: { marginTop: 1 },
+  icon: { marginTop: 0 },
   main: { flex: 1, minWidth: 0 },
   title: { fontSize: 14.5, lineHeight: ITEM_ROW.titleLine },
   shrink: { flexShrink: 1 },
@@ -274,6 +274,6 @@ const styles = StyleSheet.create({
   tagBox: { marginTop: 4 },
   bothLines: { gap: 4 },
   bothLine: { flexDirection: 'row', alignItems: 'flex-start', gap: ITEM_ROW.gap },
-  bothTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  bothTitle: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   stem: { width: DOT, gap: DOT, overflow: 'hidden' },
 });

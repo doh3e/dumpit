@@ -452,9 +452,9 @@ describe('목록', () => {
     const group = one(tree.root, 'dump-group-i3');
     expect(texts(group)).toEqual(expect.arrayContaining([titleOf('i3'), '아이디어 · 3개']));
     expect(flat(group)).toEqual(expect.objectContaining({ paddingVertical: ITEM_ROW.groupPadY }));
-    expect(ITEM_ROW.groupPadY).toBe(7);
+    expect(ITEM_ROW.groupPadY).toBe(8);
     expect(STEM_X).toBe(13);
-    expect(flat(one(group, 'dump-tree-stem'))).toEqual(expect.objectContaining({ position: 'absolute', left: STEM_X, top: 31, bottom: 0 }));
+    expect(flat(one(group, 'dump-tree-stem'))).toEqual(expect.objectContaining({ position: 'absolute', left: STEM_X, top: 32, bottom: 0 }));
 
     const kids = ['i4', 'i5', 'i6'];
     for (const [index, key] of kids.entries()) {
@@ -463,8 +463,8 @@ describe('목록', () => {
       const stem = one(child, 'dump-tree-v');
       const branch = one(child, 'dump-tree-h');
       expect(flat(stem).left).toBe(STEM_X - ITEM_ROW.childIndent);
-      expect(flat(branch)).toEqual(expect.objectContaining({ left: STEM_X - ITEM_ROW.childIndent, top: 22 }));
-      if (index === kids.length - 1) expect(flat(stem)).toEqual(expect.objectContaining({ top: 0, height: 24 }));
+      expect(flat(branch)).toEqual(expect.objectContaining({ left: STEM_X - ITEM_ROW.childIndent, top: 19 }));
+      if (index === kids.length - 1) expect(flat(stem)).toEqual(expect.objectContaining({ top: 0, height: 21 }));
       else expect(flat(stem)).toEqual(expect.objectContaining({ top: 0, bottom: 0 }));
     }
 
@@ -748,7 +748,7 @@ describe('만들기와 완료', () => {
     const tree = await renderResult();
     const bar = one(tree.root, 'dump-make-bar');
     expect(texts(bar)).toEqual(['할 일 5 · 아이디어 6', '만들기 (10)']);
-    expect(flat(one(tree.root, 'dump-make-row'))).toEqual(expect.objectContaining({ height: 60, paddingLeft: 16, paddingRight: 14 }));
+    expect(flat(one(tree.root, 'dump-make-row'))).toEqual(expect.objectContaining({ height: 60, paddingLeft: 16, paddingRight: 16 }));
     expect(flat(textNode(bar, '할 일 5 · 아이디어 6'))).toEqual(expect.objectContaining({ fontFamily: mockTheme.fonts.chrome, fontSize: 12.5 }));
 
     await press(checkbox(tree.root, titleOf('i1')));
@@ -780,7 +780,7 @@ describe('만들기와 완료', () => {
 
     const done = one(tree.root, 'dump-done');
     expect(texts(done)).toEqual(['할 일 5 · 아이디어 6 만들었어요', '할 일 보기', '아이디어 보기', '새로 쓰기']);
-    expect(flat(done)).toEqual(expect.objectContaining({ marginTop: 44, gap: 16 }));
+    expect(flat(done)).toEqual(expect.objectContaining({ marginTop: 48, gap: 16 }));
     expect(mockAnnounce).toHaveBeenCalledWith('정리했어요. 할 일 5 · 아이디어 6 만들었어요');
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: keys.planning });
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: keys.ideas });

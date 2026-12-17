@@ -190,9 +190,9 @@ export const SubtaskProposalSheet = forwardRef<SubtaskProposalSheetHandle, Props
 
 const styles = StyleSheet.create({
   parent: { fontSize: 12, lineHeight: 18 },
-  loading: { alignItems: 'center', gap: 8, paddingVertical: 28 },
+  loading: { alignItems: 'center', gap: 8, paddingVertical: 32 },
   loadingText: { fontSize: 13 },
-  item: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 6 },
+  item: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 8 },
   itemBody: { flex: 1, gap: 4 },
   itemInput: { fontSize: 13 },
   itemDesc: { fontSize: 12, lineHeight: 16 },

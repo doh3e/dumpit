@@ -116,7 +116,7 @@ const visibleTexts = (tree) => (stripOf(tree) ? textsIn(stripOf(tree)).map(textO
 const fillOf = (tree) => stripOf(tree).findByProps({ testID: 'pomodoro-strip-fill' });
 const trackOf = (tree) => stripOf(tree).findByProps({ testID: 'pomodoro-strip-bar' });
 const toastWrap = (tree) => tree.root.findAll(
-  (n) => n.type === View && flat(n.props.style).position === 'absolute' && flat(n.props.style).left === 24,
+  (n) => n.type === View && flat(n.props.style).position === 'absolute' && flat(n.props.style).left === 16,
 )[0];
 
 beforeEach(() => {

@@ -142,15 +142,15 @@ describe('할 일 목록', () => {
     const head = byTestID(tree.root, 'home-tasks-head');
     expect(flat(head)).toEqual(expect.objectContaining({
       height: 48,
-      marginTop: HOME.listHeadTop - 9,
-      marginBottom: -9,
+      marginTop: HOME.listHeadTop - 8,
+      marginBottom: -8,
       paddingHorizontal: 16,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     }));
-    expect(48 + flat(head).marginBottom - 9).toBe(HOME.listHeadHeight);
-    // 머리줄 아래 11dp는 탭 띠 스크롤러와 겹친다 — 달력 버튼이 위에 오고 나머지 머리줄은 탭에 넘긴다
+    expect(48 + flat(head).marginBottom - 8).toBe(HOME.listHeadHeight);
+    // 머리줄 아래는 탭 띠 스크롤러와 겹친다 — 달력 버튼이 위에 오고 나머지 머리줄은 탭에 넘긴다
     expect(flat(head).zIndex).toBe(1);
     expect(head.props.pointerEvents).toBe('box-none');
 
@@ -167,7 +167,7 @@ describe('할 일 목록', () => {
     const calendar = byLabel(tree, '달력 보기');
     expect(calendar.props.accessibilityRole).toBe('button');
     expect(touchExtent({ props: { style: styleOf(calendar) } })).toEqual({ width: 48, height: 48 });
-    expect(styleOf(calendar).marginRight).toBe(-7);
+    expect(styleOf(calendar).marginRight).toBe(-8);
     expect(styleOf(calendar, true).backgroundColor).toBe(colors.chip);
     expect(calendar.props.hitSlop).toBeUndefined();
     expect(calendar.findByType(PixelGlyph).props).toEqual(expect.objectContaining({ name: 'calendar', size: 24 }));
@@ -251,7 +251,7 @@ describe('할 일 목록', () => {
     const row = byTestID(tree.root, 'task-row-r1');
     const rowStyle = flat(row);
     expect(rowStyle).toEqual(expect.objectContaining({
-      flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: HOME.rowPadV, paddingLeft: 18,
+      flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: HOME.rowPadV, paddingLeft: 16,
     }));
     // 행 자신은 터치를 받지 않는다 — 위아래 여백이 이웃(탭 띠·끝낸 일 버튼)의 누름 영역을 덮지 않게
     expect(row.props.pointerEvents).toBe('box-none');
@@ -269,8 +269,8 @@ describe('할 일 목록', () => {
     expect(ext.width + flat(slot).marginLeft + flat(slot).marginRight).toBe(18);
     expect(ext.height + 2 * flat(slot).marginVertical).toBe(HOME.rowTitleLine + HOME.rowMetaLine);
     expect(check.findByType(PixelFrame).props.style).toEqual(expect.objectContaining({ width: 16, height: 16 }));
-    // 16dp 상자 왼쪽은 시안 x20(행 왼쪽 18 + 2)
-    expect(rowStyle.paddingLeft + flat(slot).marginLeft + (ext.width - 16) / 2).toBe(20);
+    // 16dp 상자 왼쪽은 행 왼쪽 16 + 2(바깥 테두리 2가 16 선에 온다)
+    expect(rowStyle.paddingLeft + flat(slot).marginLeft + (ext.width - 16) / 2).toBe(18);
 
     const icon = byTestID(row, 'task-cat');
     expect(icon.props.pointerEvents).toBe('none');
@@ -303,7 +303,7 @@ describe('할 일 목록', () => {
     const coin = byTestID(meta, 'task-coin');
     const coinGlyph = coin.findByType(PixelGlyph);
     expect(coinGlyph.props).toEqual(expect.objectContaining({ name: 'coin', size: 24 }));
-    expect(flat(coinGlyph.parent)).toEqual(expect.objectContaining({ marginVertical: -6 }));
+    expect(flat(coinGlyph.parent)).toEqual(expect.objectContaining({ marginVertical: -8 }));
     // 코인 그림과 +n 사이 2(시안)
     expect(flat(coin)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 2 }));
     expect(flat(textNode(coin, '+38'))).toEqual(expect.objectContaining({
@@ -394,7 +394,7 @@ describe('할 일 목록', () => {
     });
     const tree = await renderRow({ task: current, overdue: true, child: true });
 
-    expect(flat(byTestID(tree.root, 'task-row-r2')).paddingLeft).toBe(18 + 24);
+    expect(flat(byTestID(tree.root, 'task-row-r2')).paddingLeft).toBe(16 + 24);
     const [body] = bodies(tree.root);
     const meta = byTestID(body, 'task-meta');
     // 서브 태스크는 코인이 없다(calcCompletionCoins 0)
@@ -446,7 +446,7 @@ describe('할 일 목록', () => {
 
     const empty = textNode(tree.root, '이 칸엔 할 일이 없어요.');
     expect(flat(empty)).toEqual(expect.objectContaining({ fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.sub }));
-    expect(flat(empty.parent)).toEqual(expect.objectContaining({ paddingVertical: 14, paddingHorizontal: 18 }));
+    expect(flat(empty.parent)).toEqual(expect.objectContaining({ paddingVertical: 16, paddingHorizontal: 16 }));
     expect(heading(tree).props.accessibilityLabel).toBe('해야 할 일 0');
 
     const more = byLabel(tree, '오늘 끝낸 일 1개 보기');
@@ -454,7 +454,7 @@ describe('할 일 목록', () => {
     expect(more.props.accessibilityState).toEqual({ disabled: false, expanded: false });
     expect(touchExtent({ props: { style: styleOf(more) } }).height).toBeGreaterThanOrEqual(48);
     // 글자 링크(TextLink): 글자 x는 행 안쪽 18과 같다(상자 안쪽 8 + 바깥 10)
-    expect(styleOf(more).marginLeft + styleOf(more).paddingHorizontal).toBe(18);
+    expect(styleOf(more).marginLeft + styleOf(more).paddingHorizontal).toBe(16);
     expect(flat(textNode(more, '오늘 끝낸 일 1개 보기'))).toEqual(expect.objectContaining({
       fontFamily: fonts.display, fontSize: 14, lineHeight: 20, color: colors.fg,
     }));

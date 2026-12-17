@@ -122,6 +122,6 @@ export function MiniCalendar({ tasks, importStateOf, onImport }: Props) {
 }
 
 const styles = StyleSheet.create({
-  hintDots: { marginTop: 12 },
-  hint: { fontSize: 12, lineHeight: 17, marginTop: 10, marginBottom: 4 },
+  hintDots: { marginTop: 16 },
+  hint: { fontSize: 12, lineHeight: 17, marginTop: 8, marginBottom: 4 },
 });

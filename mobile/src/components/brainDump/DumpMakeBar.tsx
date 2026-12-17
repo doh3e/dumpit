@@ -5,7 +5,7 @@ import PixelDots from '../common/PixelDots';
 import PixelGlyph from '../common/PixelGlyph';
 
 /** 시안 dump_v1 B3 .phone .mk: 화면 맨 아래(제스처 영역 위) 띠 */
-export const MAKE_BAR = { height: 60, padLeft: 16, padRight: 14 } as const;
+export const MAKE_BAR = { height: 60, padLeft: 16, padRight: 16 } as const;
 
 type Props = {
   counts: { tasks: number; ideas: number; selected: number };
@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
     paddingRight: MAKE_BAR.padRight,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   sum: { flex: 1, fontSize: 12.5, lineHeight: 18 },
   error: { paddingTop: 8, paddingHorizontal: MAKE_BAR.padLeft, fontSize: 12.5, lineHeight: 18 },

@@ -106,13 +106,13 @@ export function useToast(): ToastApi {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   normalToast: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 0,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 8,
     maxWidth: 420,
   },
   errorToast: {
@@ -122,13 +122,13 @@ const styles = StyleSheet.create({
   errorInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingLeft: 16,
     paddingRight: 4,
     paddingVertical: 4,
   },
   text: { fontSize: 13, lineHeight: 19, textAlign: 'center', flexShrink: 1 },
-  errorText: { textAlign: 'left', paddingVertical: 6 },
+  errorText: { textAlign: 'left', paddingVertical: 8 },
   close: {
     minWidth: MIN_TOUCH_TIGHT,
     minHeight: MIN_TOUCH_TIGHT,

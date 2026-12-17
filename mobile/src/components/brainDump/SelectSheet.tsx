@@ -111,6 +111,6 @@ const styles = StyleSheet.create({
   close: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 13, lineHeight: 18 },
   rows: { gap: 2, marginTop: 4 },
-  row: { height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 },
+  row: { height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
   rowText: { flex: 1, fontSize: 15, lineHeight: 20 },
 });

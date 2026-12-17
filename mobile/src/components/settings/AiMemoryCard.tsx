@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   linkStart: { marginLeft: -TEXT_LINK_PAD },
   hint: { fontSize: 12, lineHeight: 18 },
-  editWrap: { gap: 10 },
+  editWrap: { gap: 8 },
   editor: { maxHeight: 108 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   memory: { fontSize: 14, lineHeight: 21 },

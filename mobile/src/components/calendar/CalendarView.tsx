@@ -269,7 +269,7 @@ export function CalendarView({
 
 const styles = StyleSheet.create({
   // 48dp 줄이 터치 높이를 갖고 36dp chip 띠는 그 안에서 그림만 맡는다(F3). 띠 아래 6dp가 격자 위 여백이다.
-  head: { height: HEAD, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 10 },
+  head: { height: HEAD, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 8 },
   band: { position: 'absolute', left: 0, right: 0, top: (HEAD - BAND) / 2, height: BAND },
   monthLabel: { fontSize: 14, lineHeight: 18 },
   nav: { flexDirection: 'row' },
@@ -285,17 +285,17 @@ const styles = StyleSheet.create({
   dayNumber: { fontSize: 12, lineHeight: 14 },
   dots: { position: 'absolute', left: 0, right: 0, bottom: 2, flexDirection: 'row', justifyContent: 'center', gap: 2 },
   dot: { width: 4, height: 4 },
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 8 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendSquare: { width: 6, height: 6 },
   legendText: { fontSize: 12, lineHeight: 17 },
-  listDots: { marginTop: 12 },
-  listHead: { fontSize: 14, lineHeight: 20, marginTop: 10, marginBottom: 2 },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7 },
-  rowDot: { width: 6, height: 6, marginTop: 6 },
+  listDots: { marginTop: 16 },
+  listHead: { fontSize: 14, lineHeight: 20, marginTop: 8, marginBottom: 0 },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 8 },
+  rowDot: { width: 6, height: 6, marginTop: 8 },
   rowBody: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: 13.5, lineHeight: 19 },
   rowTime: { fontSize: 12, lineHeight: 16 },
-  importButton: { minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginBottom: -7 },
+  importButton: { minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginBottom: -8 },
   importText: { fontSize: 12.5, lineHeight: 18 },
 });

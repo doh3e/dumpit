@@ -283,13 +283,13 @@ const styles = StyleSheet.create({
   },
   card: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
-    gap: 12,
+    paddingTop: 16,
+    paddingBottom: 16,
+    gap: 8,
     borderRadius: 0,
   },
   summaryBlock: {
-    gap: 6,
+    gap: 8,
   },
   headerRow: {
     flexDirection: 'row',

@@ -254,7 +254,7 @@ describe('OrbitLine', () => {
     const frame = tree.root.findByType(PixelFrame);
     expect(frame.props.color).toBe(colors.pxLine);
     expect(frame.props.drop).toEqual({ color: colors.pxLine, height: 6, opacity: 0.18 });
-    expect(flat(frame)).toEqual(expect.objectContaining({ backgroundColor: colors.card, paddingVertical: 8, paddingHorizontal: 12 }));
+    expect(flat(frame)).toEqual(expect.objectContaining({ backgroundColor: colors.card, paddingVertical: 8, paddingHorizontal: 8 }));
 
     // 재기 전에는 보이지 않는다
     expect(flat(host(tree, 'orbit-tip')).opacity).toBe(0);

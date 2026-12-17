@@ -31,8 +31,8 @@ export const PANEL = {
   bodyTop: 8,
   body: 212,
   frame: 2,
-  textPadTop: 10,
-  textPadX: 12,
+  textPadTop: 8,
+  textPadX: 16,
   fade: 22,
   scrollGap: 24,
 } as const;
@@ -270,7 +270,7 @@ export default function DumpOriginalPanel({
 
 const styles = StyleSheet.create({
   panel: { paddingTop: PANEL.padTop, paddingBottom: PANEL.padBottom },
-  head: { height: PANEL.head, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 8 },
+  head: { height: PANEL.head, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 8 },
   headTitle: { fontSize: 14, lineHeight: 20 },
   count: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
   toggle: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 },

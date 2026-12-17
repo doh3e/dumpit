@@ -616,11 +616,24 @@ describe('첫 화면', () => {
 
 describe('이름', () => {
   it('app·src 문자열에 쏟아내기가 없다(서버 문구를 따른 나눠서 쏟아내 주세요는 제외)', () => {
-    const { execSync } = require('child_process');
-    const root = `${__dirname}/../..`;
-    // 일치가 없으면 git grep이 1로 끝나므로 || true로 받는다.
-    const hits = execSync('git grep -n "쏟아내기" -- app src || true', { cwd: root }).toString().split('\n')
-      .filter((line) => line && !line.includes('__tests__'));
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.join(__dirname, '..', '..');
+    const hits = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (!/\.test\.[^/\\]+$/.test(entry.name)) {
+          fs.readFileSync(full, 'utf8').split(/\r?\n/).forEach((line, i) => {
+            if (line.includes('쏟아내기')) hits.push(`${path.relative(root, full)}:${i + 1}`);
+          });
+        }
+      }
+    };
+    walk(path.join(root, 'app'));
+    walk(path.join(root, 'src'));
     expect(hits).toEqual([]);
   });
 });

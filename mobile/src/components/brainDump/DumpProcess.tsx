@@ -17,8 +17,8 @@ const CELL_GAP = 2;
  * retryPull: 시안 .retry{margin-top:-36px}가 다시 시도를 로그 최소 높이 안으로 올리는 양
  */
 export const PROCESS = {
-  top: 28,
-  gap: 14,
+  top: 24,
+  gap: 16,
   labelLine: 22,
   cell: CELL,
   cellGap: CELL_GAP,
@@ -157,12 +157,12 @@ const styles = StyleSheet.create({
   block: { alignItems: 'center', marginTop: PROCESS.top, gap: PROCESS.gap },
   label: { fontSize: 15, lineHeight: PROCESS.labelLine },
   barBox: { width: PROCESS.barWidth, maxWidth: '100%' },
-  log: { width: PROCESS.barWidth, maxWidth: '100%', paddingTop: 3, gap: 3 },
+  log: { width: PROCESS.barWidth, maxWidth: '100%', paddingTop: 4, gap: 4 },
   logLine: { fontSize: 13, lineHeight: 20.8 },
-  retry: { alignSelf: 'stretch', alignItems: 'center', gap: 10 },
+  retry: { alignSelf: 'stretch', alignItems: 'center', gap: 8 },
   note: { fontSize: 12.5, lineHeight: 19, textAlign: 'center' },
   stopped: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  keepLabel: { fontSize: 15, lineHeight: 22, marginTop: 28, marginBottom: 8 },
-  keep: { margin: 2, paddingVertical: 12, paddingHorizontal: 14 },
-  keepText: { fontSize: 14, lineHeight: 24.5 },
+  keepLabel: { fontSize: 15, lineHeight: 22, marginTop: 24, marginBottom: 8 },
+  keep: { margin: 2, paddingVertical: 8, paddingHorizontal: 16 },
+  keepText: { fontSize: 14, lineHeight: 24 },
 });

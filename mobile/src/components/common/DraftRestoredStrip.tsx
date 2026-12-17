@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    paddingLeft: 12,
+    paddingLeft: 16,
     paddingRight: 4,
     borderRadius: 0,
   },

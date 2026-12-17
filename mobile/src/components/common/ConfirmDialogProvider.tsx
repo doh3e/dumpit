@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     padding: 16,
-    gap: 10,
+    gap: 8,
   },
   title: {
     fontSize: 16,
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 6,
+    gap: 8,
+    marginTop: 8,
   },
 });

@@ -279,11 +279,11 @@ const styles = StyleSheet.create({
   overlay: { alignItems: 'center', justifyContent: 'center', zIndex: 80, overflow: 'hidden' },
   part: { position: 'absolute' },
   banner: {
-    paddingHorizontal: 22, paddingVertical: 16,
+    paddingHorizontal: 24, paddingVertical: 16,
     alignItems: 'center', gap: 8,
   },
   bannerText: { fontSize: 22, textAlign: 'center' },
-  staticRow: { flexDirection: 'row', gap: 12 },
+  staticRow: { flexDirection: 'row', gap: 16 },
   staticSprite: { width: 40, height: 40 },
 });
 

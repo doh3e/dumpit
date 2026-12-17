@@ -410,16 +410,16 @@ export const AddTaskSheet = forwardRef<BottomSheetModal>(function AddTaskSheet(_
 });
 
 const styles = StyleSheet.create({
-  section: { gap: 6 },
+  section: { gap: 8 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 12, lineHeight: 16 },
   labelValue: { fontSize: 12, lineHeight: 16 },
   moreToggle: { marginLeft: -TEXT_LINK_PAD },
-  more: { gap: 10 },
-  checkBlock: { gap: 6 },
+  more: { gap: 8 },
+  checkBlock: { gap: 8 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   checkLabel: { fontSize: 14, lineHeight: 20, marginRight: 8 },
-  estimateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  estimateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   estimateWrap: { width: 84 },
   estimateInput: { textAlign: 'center' },
   unit: { fontSize: 13 },
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginTop: 6,
+    marginTop: 8,
   },
   cost: { fontSize: 12 },
 });

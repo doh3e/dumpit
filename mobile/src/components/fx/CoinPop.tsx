@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    columnGap: 3,
+    columnGap: 4,
     zIndex: 35,
   },
   amount: { fontSize: 22, lineHeight: LINE },

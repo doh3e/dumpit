@@ -10,7 +10,7 @@ export function MarkdownView({ children }: { children: string }) {
         body: { color: colors.fg, fontFamily: fonts.body, fontSize: 14, lineHeight: 21 },
         heading1: { color: colors.fg, fontFamily: fonts.displayBold, fontSize: 20, marginTop: 8, marginBottom: 4 },
         heading2: { color: colors.fg, fontFamily: fonts.displayBold, fontSize: 17, marginTop: 8, marginBottom: 4 },
-        heading3: { color: colors.fg, fontFamily: fonts.displayBold, fontSize: 15, marginTop: 6, marginBottom: 3 },
+        heading3: { color: colors.fg, fontFamily: fonts.displayBold, fontSize: 15, marginTop: 8, marginBottom: 4 },
         strong: { fontFamily: fonts.bodyBold },
         link: { color: colors.accentText, textDecorationLine: 'underline' },
         bullet_list: { marginVertical: 4 },
@@ -21,15 +21,15 @@ export function MarkdownView({ children }: { children: string }) {
         },
         code_block: {
           backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.chrome,
-          padding: 10, borderRadius: 0, fontSize: 12, borderWidth: 1, borderColor: colors.line,
+          padding: 8, borderRadius: 0, fontSize: 12, borderWidth: 1, borderColor: colors.line,
         },
         fence: {
           backgroundColor: colors.chip, color: colors.fg, fontFamily: fonts.chrome,
-          padding: 10, borderRadius: 0, fontSize: 12, borderWidth: 1, borderColor: colors.line,
+          padding: 8, borderRadius: 0, fontSize: 12, borderWidth: 1, borderColor: colors.line,
         },
         blockquote: {
           backgroundColor: colors.chip, borderLeftWidth: 3, borderLeftColor: colors.line,
-          paddingHorizontal: 10, paddingVertical: 4,
+          paddingHorizontal: 8, paddingVertical: 4,
         },
         hr: { backgroundColor: colors.line, height: 1.5 },
       }}

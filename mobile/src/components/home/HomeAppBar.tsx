@@ -43,5 +43,5 @@ export function HomeAppBar({ me, aiUsage }: { me: MeResponse | null; aiUsage: Ai
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  resources: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
+  resources: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
 });

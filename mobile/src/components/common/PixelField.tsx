@@ -256,8 +256,8 @@ const styles = StyleSheet.create({
   count: { fontSize: 12, lineHeight: 16 },
   box: {
     borderRadius: 0,
-    paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingHorizontal: 16,
+    paddingTop: 8,
   },
   input: {
     fontSize: 14,
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingTop: 8,
   },
   pickerTextCol: {

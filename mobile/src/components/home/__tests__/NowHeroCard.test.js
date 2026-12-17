@@ -418,8 +418,8 @@ describe('NowHeroCard', () => {
     expect(frames[0].props.testID).toBe('home-hero');
     expect(flat(frames[0])).toEqual(expect.objectContaining({
       backgroundColor: mockTheme.colors.card,
-      paddingTop: 12, paddingRight: 12, paddingBottom: 12, paddingLeft: 14,
-      flexDirection: 'row', columnGap: 10,
+      paddingTop: 16, paddingRight: 16, paddingBottom: 16, paddingLeft: 16,
+      flexDirection: 'row', columnGap: 8,
     }));
     expect(flat(group(tree))).toEqual(expect.objectContaining({ flex: 1, minWidth: 0 }));
     for (const node of tree.root.findAll((n) => typeof n.type === 'string')) {
@@ -529,7 +529,7 @@ describe('UndoToast', () => {
     const toast = flat(toastOf(tree));
     expect(toast).toEqual(expect.objectContaining({
       position: 'absolute', bottom: 14, alignSelf: 'center', maxWidth: 360 - 32,
-      backgroundColor: colors.fg, flexDirection: 'row', alignItems: 'center', columnGap: 14, paddingHorizontal: 14,
+      backgroundColor: colors.fg, flexDirection: 'row', alignItems: 'center', columnGap: 16, paddingHorizontal: 16,
     }));
     expect(toast.borderRadius ?? 0).toBe(0);
     const message = textOf(tree, '발표 자료 최종 검토 완료');

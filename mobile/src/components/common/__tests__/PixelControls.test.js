@@ -171,15 +171,15 @@ describe('BigCheckButton', () => {
     act(() => tree.unmount());
   });
 
-  it('테두리 2·받침 6(2px 규칙), 상자 아래와 "완료하기" 사이 13(시안), 열 높이는 시안 78', () => {
+  it('테두리 2·받침 6(2px 규칙), 상자 아래와 "완료하기" 사이 16, 열 높이 80', () => {
     const tree = render(<BigCheckButton onPress={jest.fn()} />);
     const frame = tree.root.find((n) => n.type === PixelFrame && n.props.testID === 'big-check-box');
     expect(frame.props.thickness ?? 2).toBe(2);
     expect(frame.props.drop).toEqual({ color: mockTheme.colors.accentDrop, height: 6 });
     const wrap = flat(host(tree, 'big-check-wrap'));
     const label = tree.root.find((n) => n.type === Text && n.props.children === '완료하기');
-    expect(wrap.gap).toBe(13);
-    expect(wrap.paddingTop + 44 + wrap.gap + flat(label).lineHeight + wrap.paddingBottom).toBe(78);
+    expect(wrap.gap).toBe(16);
+    expect(wrap.paddingTop + 44 + wrap.gap + flat(label).lineHeight + wrap.paddingBottom).toBe(80);
     act(() => tree.unmount());
   });
 

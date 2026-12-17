@@ -177,7 +177,7 @@ export const PixelSheet = forwardRef<BottomSheetModal, PixelSheetProps>(
 );
 
 const styles = StyleSheet.create({
-  body: { gap: 10 },
+  body: { gap: 8 },
   headingRow: {
     minHeight: MIN_TOUCH,
     flexDirection: 'row',
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  titleWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 16, lineHeight: 22, flexShrink: 1 },
   close: {
     minWidth: MIN_TOUCH,

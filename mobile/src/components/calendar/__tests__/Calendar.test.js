@@ -318,7 +318,7 @@ describe('CalendarView', () => {
     const tree = await renderView();
     const { colors, fonts } = mockTheme;
     const legend = byTestId(tree.root, 'cal-legend');
-    expect(flat(legend)).toMatchObject({ marginTop: 10, justifyContent: 'center', gap: 12 });
+    expect(flat(legend)).toMatchObject({ marginTop: 8, justifyContent: 'center', gap: 16 });
     expect(texts(legend)).toEqual(['태스크', '구글 캘린더']);
     for (const t of legend.findAllByType(Text)) expect(flat(t)).toMatchObject({ fontFamily: fonts.body, fontSize: 12, color: colors.sub });
     expect(flat(byTestId(legend, 'cal-legend-task'))).toMatchObject({ width: 6, height: 6, backgroundColor: colors.accentFill });

@@ -12,7 +12,7 @@ import { MIN_TOUCH, pressOrigin, type PressOrigin } from '../common/hit';
 import { PixelCheckbox } from '../common/PixelCheckbox';
 import PixelGlyph from '../common/PixelGlyph';
 
-const INSET = 18;
+const INSET = 16;
 const CHILD_INDENT = 24;
 const CHECK_SLOT = 18;
 const CONTENT = HOME.rowTitleLine + HOME.rowMetaLine;
@@ -139,7 +139,7 @@ export const TaskRow = memo(function TaskRow({ task, overdue = false, child = fa
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: HOME.rowPadV, paddingLeft: INSET },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: HOME.rowPadV, paddingLeft: INSET },
   child: { paddingLeft: INSET + CHILD_INDENT },
   // 48dp 누름 상자를 18dp 칸·44dp 줄 안에 음수 여백으로 넣는다 — 행 높이·간격은 시안 그대로다.
   // 16dp 상자는 시안 x20(칸 왼쪽 + 2)이라 누름 상자를 1 오른쪽으로 옮긴다. 칸이 차지하는 폭은 18 그대로다.
@@ -158,10 +158,10 @@ const styles = StyleSheet.create({
     paddingRight: INSET,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   main: { flex: 1, minWidth: 0 },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { flexShrink: 1, fontSize: 15, lineHeight: HOME.rowTitleLine },
   struck: { textDecorationLine: 'line-through' },
   // 낱말 간격 4 + 가운뎃점 + 4 ≈ 시안 간격 10. 코인은 점 없이 10을 띄운다.
@@ -169,8 +169,8 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, lineHeight: 17 },
   word: { flexShrink: 1 },
   fixed: { flexShrink: 0 },
-  coin: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 6, flexShrink: 0 },
-  coinGlyph: { marginVertical: -6 },
+  coin: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 8, flexShrink: 0 },
+  coinGlyph: { marginVertical: -8 },
   coinText: { fontSize: 14, lineHeight: 21 },
   due: { flexShrink: 0, fontSize: 14, lineHeight: 21 },
 });

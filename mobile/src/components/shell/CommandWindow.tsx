@@ -113,9 +113,9 @@ export function CommandWindow({ open, onClose, items, bottom }: Props) {
 const styles = StyleSheet.create({
   layer: { position: 'absolute', left: 0, right: 0, top: 0 },
   window: { position: 'absolute', bottom: 14, width: WIDTH, alignSelf: 'center', zIndex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, minHeight: 48 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16, minHeight: 48 },
   text: { flex: 1 },
-  title: { fontSize: 15, lineHeight: 20 },
+  title: { fontSize: 15, lineHeight: 24 },
   desc: { fontSize: 12, lineHeight: 16 },
   tail: { position: 'absolute' },
 });

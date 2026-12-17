@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   now: { position: 'absolute', top: NOW_TOP, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   hit: { position: 'absolute', top: HIT_TOP, height: MIN_TOUCH },
   tipLayer: { position: 'absolute', left: -SIDE, right: -SIDE, bottom: TIP_BOTTOM, alignItems: 'flex-start' },
-  tipBox: { paddingVertical: 8, paddingHorizontal: 12 },
+  tipBox: { paddingVertical: 8, paddingHorizontal: 8 },
   tipTitle: { fontSize: 14, lineHeight: 20 },
   tipMeta: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   tipRow: { flexDirection: 'row', alignItems: 'center', columnGap: 8 },

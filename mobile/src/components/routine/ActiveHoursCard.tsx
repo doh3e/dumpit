@@ -243,9 +243,9 @@ const styles = StyleSheet.create({
   lineText: { fontSize: 14, lineHeight: 20, flex: 1, flexShrink: 1 },
   rangeText: { fontSize: 13, lineHeight: 20 },
   change: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
-  sheetBody: { gap: 10 },
+  sheetBody: { gap: 8 },
   sheetTitle: { fontSize: 14, marginTop: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   hourTarget: { minHeight: MIN_TOUCH, justifyContent: 'center' },
   hourCell: {
     minWidth: 56,

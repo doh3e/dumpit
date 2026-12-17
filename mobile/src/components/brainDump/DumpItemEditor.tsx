@@ -30,7 +30,7 @@ import DeadlineModeRow from './DeadlineModeRow';
  * 시안 dump_v1 B3-2·B4 .phone .ed: 이름 열 56, 줄 간격 6, 칸 사이 8, 머리줄 아래 10.
  * field: 칸 모양 높이(시안 .fld 32). 누르는 자리는 위아래로 넓혀 48dp다.
  */
-export const EDITOR = { labelCol: 56, rowGap: 6, colGap: 8, top: 10, field: 32, frame: 2, subGap: 12 } as const;
+export const EDITOR = { labelCol: 56, rowGap: 8, colGap: 8, top: 8, field: 32, frame: 2, subGap: 16 } as const;
 const PULL = (MIN_TOUCH - EDITOR.field) / 2;
 /** 머리줄 칸(제목 칸 + 테두리 위아래) 높이 */
 export const EDITOR_HEAD = EDITOR.field + 2 * EDITOR.frame;
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tag: { flexShrink: 0, fontSize: 12, lineHeight: 16, paddingVertical: 1, paddingHorizontal: 5 },
+  tag: { flexShrink: 0, fontSize: 12, lineHeight: 18, paddingVertical: 0, paddingHorizontal: 4 },
   fields: { marginTop: EDITOR.top, gap: EDITOR.rowGap },
   toggle: { height: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 2 },
   toggleBand: { position: 'absolute', left: 0, right: 0, top: (MIN_TOUCH - TAB.band) / 2, height: TAB.band },
@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
     height: MIN_TOUCH,
     marginVertical: -PULL,
     paddingVertical: 0,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     textAlignVertical: 'center',
   },
   select: {
@@ -485,11 +485,11 @@ const styles = StyleSheet.create({
     marginVertical: -PULL,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingLeft: 10,
-    paddingRight: 10,
+    gap: 8,
+    paddingLeft: 8,
+    paddingRight: 8,
   },
-  selectGlyph: { gap: 6, paddingLeft: 6 },
+  selectGlyph: { gap: 4, paddingLeft: 4 },
   selectText: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
   unit: { fontSize: 12, lineHeight: 16 },
   error: { fontSize: 12.5, lineHeight: 18 },

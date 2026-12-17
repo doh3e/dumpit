@@ -398,7 +398,7 @@ describe('DumpProcess', () => {
     expect(byTestId(tree.root, 'dump-log-line')).toHaveLength(0);
     // 시안 .phone .keep 14px × 1.75
     const kept = tree.root.findAllByType(Text).find((n) => n.props.children === '회의 자료 만들기\n운동 가기');
-    expect(flat(kept)).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 24.5 }));
+    expect(flat(kept)).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 24 }));
     const restart = byLabel(tree.root, '처음부터 다시 (5점)');
     expect(flat(restart).alignSelf).toBe('stretch');
     act(() => restart.props.onPress());

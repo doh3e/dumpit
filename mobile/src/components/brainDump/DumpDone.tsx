@@ -7,7 +7,7 @@ import PixelMark from '../common/PixelMark';
 import TextLink from '../common/TextLink';
 
 /** 시안 dump_v1 B5 .phone .done: 위 44, 간격 16, 체크 상자 64 */
-export const DONE = { top: 44, gap: 16, box: 64 } as const;
+export const DONE = { top: 48, gap: 16, box: 64 } as const;
 
 type Props = {
   done: { tasks: number; ideas: number };
@@ -49,6 +49,6 @@ const styles = StyleSheet.create({
   boxWrap: { paddingTop: 2, paddingHorizontal: 2, paddingBottom: 8 },
   box: { width: DONE.box, height: DONE.box, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  actions: { alignSelf: 'stretch', gap: 12 },
+  actions: { alignSelf: 'stretch', gap: 8 },
   again: { alignSelf: 'center' },
 });

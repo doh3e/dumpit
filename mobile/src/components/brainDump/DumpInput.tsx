@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 },
   hint: { flex: 1, fontSize: 12.5, lineHeight: 19 },
   count: { fontSize: 13, lineHeight: 20 },
-  action: { marginTop: 16, marginHorizontal: 2 },
+  action: { marginTop: 18, marginHorizontal: 2 }, // spacing-ok: 버튼 바깥 테두리 2 보정, 보이는 간격 16
   costMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   costText: { fontSize: 12, lineHeight: 16 },
 });

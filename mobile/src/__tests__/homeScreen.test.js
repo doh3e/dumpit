@@ -357,12 +357,12 @@ describe('홈 — 설계 §4.1 고정 순서', () => {
     const orbit = flat(host(tree, 'home-orbit'));
     expect(orbit).toEqual(expect.objectContaining({ height: HOME.orbitHeight, marginTop: HOME.orbitTop }));
 
-    // 궤도선 아래 ~ 머리줄 글자 위는 시안 10(궤도선 6과 머리줄 10이 겹친다). 48dp 머리줄의 글자는 9 아래에서 시작한다
+    // 궤도선 아래 ~ 머리줄 글자 위는 HOME.listHeadTop. 48dp 머리줄의 글자는 8 아래에서 시작한다
     const head = flat(host(tree, 'home-tasks-head'));
     const headInset = (MIN_TOUCH - HOME.listHeadHeight) / 2;
-    expect((orbit.marginBottom ?? 0) + head.marginTop + headInset).toBe(10);
+    expect((orbit.marginBottom ?? 0) + head.marginTop + headInset).toBe(HOME.listHeadTop);
     expect((orbit.marginBottom ?? 0) + head.marginTop + head.height + head.marginBottom).toBe(HOME.listHeadTop + HOME.listHeadHeight);
-    expect(head.height - headInset + head.marginBottom).toBe(30);
+    expect(head.height - headInset + head.marginBottom).toBe(HOME.listHeadHeight);
 
     const tabs = flat(host(tree, 'home-tabs'));
     const scroller = flat(host(tree, 'tab-scroller'));

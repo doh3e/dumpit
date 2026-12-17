@@ -166,17 +166,17 @@ export function NowHeroCard({
 const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
-    columnGap: 10,
+    columnGap: 8,
     paddingTop: HOME.heroPad,
     paddingRight: HOME.heroPad,
     paddingBottom: HOME.heroPad,
-    paddingLeft: 14,
+    paddingLeft: HOME.heroPad,
   },
   text: { flex: 1, minWidth: 0 },
   label: { fontSize: 12.5, lineHeight: HOME.heroLabelLine },
   title: { fontSize: 20, lineHeight: HOME.heroTitleLine, marginTop: HOME.heroGap },
   due: { fontSize: 14, lineHeight: HOME.heroDueLine, marginTop: HOME.heroGap },
   desc: { fontSize: 12.5, lineHeight: HOME.heroDescLine, marginTop: HOME.heroGap },
-  side: { justifyContent: 'center', alignItems: 'center', gap: 6 },
+  side: { justifyContent: 'center', alignItems: 'center', gap: 8 },
   struck: { textDecorationLine: 'line-through' },
 });

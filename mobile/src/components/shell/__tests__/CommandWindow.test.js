@@ -95,7 +95,7 @@ describe('CommandWindow', () => {
     const { colors, fonts } = mockTheme;
     for (const [i, [, style]] of textsOf(tree).entries()) {
       if (i % 2 === 0) {
-        expect(style).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 20, color: colors.fg });
+        expect(style).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 24, color: colors.fg });
       } else {
         expect(style).toMatchObject({ fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.sub });
       }
@@ -194,7 +194,7 @@ describe('CommandWindow', () => {
         const rows = buttons(tree).slice(0, 3);
         for (const row of rows) {
           expect(touchExtent({ props: { style: styleOf(row) } }).height).toBeGreaterThanOrEqual(48);
-          expect(styleOf(row)).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 });
+          expect(styleOf(row)).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16 });
           expect(styleOf(row).height).toBeUndefined();
           for (let p = row.parent; p; p = p.parent) {
             if (typeof p.type === 'string') expect(flat(p.props.style).overflow).not.toBe('hidden');

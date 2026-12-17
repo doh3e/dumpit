@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxHeight: '78%',
     padding: 16,
-    gap: 10,
+    gap: 8,
     borderRadius: 0,
   },
   header: {
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
     marginTop: 2,
   },
   linkStart: { marginLeft: -TEXT_LINK_PAD },

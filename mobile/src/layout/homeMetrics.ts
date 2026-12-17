@@ -4,11 +4,11 @@
  * 궤도선에는 아래 여백을 두지 않고 listHeadTop 하나로 쓴다.
  */
 export const HOME = {
-  appBar: 50, contentPadTop: 10, dayTitleLine: 24, dayTitleGap: 14,
-  heroPad: 12, heroLabelLine: 19, heroTitleLine: 25, heroGap: 4, heroDueLine: 21, heroDescLine: 19,
-  orbitHeight: 74, orbitTop: 20,
-  listHeadHeight: 30, listHeadTop: 10, tabBand: 32, tabTop: 6, tabBottom: 2,
-  rowPadV: 9, rowTitleLine: 23, rowMetaLine: 21, rowDivider: 2,
+  appBar: 50, contentPadTop: 8, dayTitleLine: 24, dayTitleGap: 16,
+  heroPad: 16, heroLabelLine: 19, heroTitleLine: 25, heroGap: 4, heroDueLine: 21, heroDescLine: 19,
+  orbitHeight: 74, orbitTop: 24,
+  listHeadHeight: 32, listHeadTop: 8, tabBand: 32, tabTop: 8, tabBottom: 8,
+  rowPadV: 4, rowTitleLine: 24, rowMetaLine: 22, rowDivider: 2,
 } as const;
 
 /** stackHeader: 탭바 없는 쌓인 화면(brain-dump)의 ← + 제목 머리줄(시안 dump_v1 .phone .hdr) */

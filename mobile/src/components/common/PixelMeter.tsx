@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   stepBtn: {
     minWidth: MIN_TOUCH,
