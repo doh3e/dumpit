@@ -52,6 +52,8 @@ const { useTheme } = require('../theme/useTheme');
 const { palettes } = require('../theme/tokens');
 const { mirrorTheme } = require('../widget/mirror');
 const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
+const { default: PixelButton } = require('../components/common/PixelButton');
+const { default: PixelFrame } = require('../components/common/PixelFrame');
 const SettingsScreen = require('../../app/settings').default;
 const { ActiveHoursCard } = require('../components/routine/ActiveHoursCard');
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
@@ -651,6 +653,23 @@ describe('설정 화면 저장·취소 의미', () => {
     });
     expect(withdrawalInputs()).toHaveLength(0);
     expect(control(tree, '회원 탈퇴')).toBeTruthy();
+    await act(async () => tree.unmount());
+  });
+
+  it('탈퇴 입력 단계의 영구 탈퇴는 확인 단계의 파괴 동작이라 위험색 계단 테두리(danger)를 쓰고 입력 전에는 막힌다', async () => {
+    mockAuthState.me = { email: 'a@example.com' };
+    const client = makeClient();
+    const tree = await renderWithProviders(client, <SettingsScreen />);
+
+    await act(async () => control(tree, '회원 탈퇴').props.onPress());
+    await act(async () => dialogButton(tree, '계속').props.onPress());
+    const withdraw = tree.root.find((node) => node.type === PixelButton && node.props.label === '영구 탈퇴');
+    expect(withdraw.props.danger).toBe(true);
+    expect(withdraw.props.dangerText).toBeFalsy();
+    const ink = StyleSheet.flatten(withdraw.findByType(Text).props.style).color;
+    expect(withdraw.findByType(PixelFrame).props.color).toBe(ink);
+    expect(withdraw.findByType(PixelFrame).props.drop).toBeUndefined();
+    expect(control(tree, '영구 탈퇴').props.onPress).toBeUndefined();
     await act(async () => tree.unmount());
   });
 

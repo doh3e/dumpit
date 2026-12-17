@@ -88,7 +88,7 @@ function WithdrawalControls({
             />
             <PixelButton
               label="영구 탈퇴"
-              dangerText
+              danger
               onPress={() => { void doWithdraw(); }}
               busy={withdrawing}
               disabled={confirmText.trim() !== '탈퇴'}
