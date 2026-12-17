@@ -1,7 +1,7 @@
 const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Alert, Keyboard, Platform, StyleSheet, Text, TextInput, View } = require('react-native');
+const { Alert, Image, Keyboard, Platform, StyleSheet, Text, TextInput, View } = require('react-native');
 
 Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
 
@@ -13,6 +13,7 @@ const mockProposeSplit = jest.fn();
 const mockConfirmSplit = jest.fn();
 const mockDeleteTask = jest.fn();
 const mockSetSticker = jest.fn();
+const mockRouterPush = jest.fn();
 const mockPatchTask = jest.fn();
 const mockToastError = jest.fn();
 const mockToastShow = jest.fn();
@@ -99,7 +100,7 @@ jest.mock('../query/routineHooks', () => ({
 }));
 jest.mock('../components/common/ToastProvider', () => ({ useToast: () => ({ show: mockToastShow, error: mockToastError }) }));
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), replace: jest.fn() },
+  router: { back: jest.fn(), replace: jest.fn(), push: (...args) => mockRouterPush(...args) },
   useFocusEffect: (effect) => effect(),
   useLocalSearchParams: () => ({}),
 }));
@@ -136,10 +137,11 @@ const { ActiveHoursCard } = require('../components/routine/ActiveHoursCard');
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
 const { AddTaskSheet } = require('../components/task/AddTaskSheet');
 const { SubtaskProposalSheet } = require('../components/task/SubtaskProposalSheet');
-const { StickerPicker } = require('../components/task/StickerPicker');
+const { StickerSlot } = require('../components/task/StickerSlot');
+const { StickerTray } = require('../components/task/StickerTray');
 const { TaskDetailSheet } = require('../components/task/TaskDetailSheet');
 const { default: PixelButton } = require('../components/common/PixelButton');
-const { TEXT_LINK_DISABLED_OPACITY } = require('../components/common/TextLink');
+const { default: TextLink, TEXT_LINK_DISABLED_OPACITY } = require('../components/common/TextLink');
 const { AI_COSTS } = require('../tasks/constants');
 const PomodoroScreen = require('../../app/pomodoro').default;
 const IdeaEditScreen = require('../../app/idea-edit').default;
@@ -218,6 +220,7 @@ beforeEach(() => {
   mockConfirmSplit.mockReset();
   mockDeleteTask.mockReset();
   mockSetSticker.mockReset();
+  mockRouterPush.mockReset();
   mockPatchTask.mockReset();
   mockToastError.mockReset();
   mockToastShow.mockReset();
@@ -818,16 +821,160 @@ describe('sheet의 제목·닫기·보조 조작', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
   });
 
-  it('스티커 선택과 떼기는 실제 선택 핸들러만 호출하고 48dp 표면을 유지한다', async () => {
-    const onSelect = jest.fn();
-    const tree = await render(<StickerPicker current="sticker.star" onSelect={onSelect} />);
-    const sticker = control(tree, '스티커 별');
-    expect(style(sticker).minHeight).toBeGreaterThanOrEqual(48);
-    await act(async () => sticker.props.onPress());
-    expect(onSelect).toHaveBeenCalledWith('sticker.star');
-    await act(async () => control(tree, '스티커 떼기').props.onPress());
-    expect(onSelect).toHaveBeenCalledWith(null);
-    await act(async () => tree.unmount());
+  describe('스티커 슬롯과 펼침 목록(스펙 §5.3)', () => {
+    const texts = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+    const hostByTestId = (tree, id) => tree.root.find((n) => typeof n.type === 'string' && n.props.testID === id);
+    const DETAIL_TASK = {
+      taskId: 'task-1', title: '스티커 붙일 일', description: '', deadline: null, startTime: null,
+      estimatedMinutes: null, category: 'OTHER', userPriorityScore: null, aiPriorityScore: 0.5,
+      isLocked: false, stickerCode: null, parentTaskId: null,
+    };
+
+    it("빈 슬롯은 도트 점선 원 + '+'의 '스티커 붙이기' 버튼이고 누르는 영역 48, 누르면 onToggle", async () => {
+      const onToggle = jest.fn();
+      const tree = await render(<StickerSlot current={null} open={false} onToggle={onToggle} />);
+      const slot = control(tree, '스티커 붙이기');
+      expect(style(slot).minWidth).toBeGreaterThanOrEqual(48);
+      expect(style(slot).minHeight).toBeGreaterThanOrEqual(48);
+      expect(slot.props.accessibilityState).toMatchObject({ expanded: false });
+      const rings = slot.findAll((n) => n.type === 'Svg');
+      expect(rings).toHaveLength(1);
+      expect(rings[0].props.importantForAccessibility).toBe('no-hide-descendants');
+      // 둥근 선 없이 정수 좌표 사각형 도트만
+      const d = rings[0].findAll((n) => n.type === 'Path').map((n) => n.props.d).join('');
+      expect(d).toMatch(/^(M\d+ \d+h\d+v\d+h-\d+z)+$/);
+      expect(slot.findAllByType(Image)).toHaveLength(0);
+      const box = StyleSheet.flatten(hostByTestId(tree, 'sticker-slot-box').props.style);
+      expect(box).toMatchObject({ width: 44, height: 44 });
+      expect(box.borderRadius ?? 0).toBe(0);
+      await act(async () => slot.props.onPress());
+      expect(onToggle).toHaveBeenCalledTimes(1);
+      await act(async () => tree.unmount());
+    });
+
+    it('붙은 스티커는 32 그림과 부착된 스티커 이름, 열리면 expanded와 옅은 대표색 바탕', async () => {
+      const tree = await render(<StickerSlot current="sticker.star" open onToggle={jest.fn()} />);
+      const slot = control(tree, '부착된 스티커: 별');
+      expect(slot.props.accessibilityState).toMatchObject({ expanded: true });
+      expect(slot.findAll((n) => n.type === 'Svg')).toHaveLength(0);
+      expect(StyleSheet.flatten(slot.findByType(Image).props.style)).toMatchObject({ width: 32, height: 32 });
+      expect(StyleSheet.flatten(hostByTestId(tree, 'sticker-slot-box').props.style).backgroundColor)
+        .toBe(mockTheme.colors.accentSoft);
+      await act(async () => tree.unmount());
+    });
+
+    it('disabled 슬롯은 눌러도 onToggle이 불리지 않는다', async () => {
+      const onToggle = jest.fn();
+      const tree = await render(<StickerSlot current={null} open={false} onToggle={onToggle} disabled />);
+      const slot = control(tree, '스티커 붙이기');
+      expect(slot.props.accessibilityState).toMatchObject({ disabled: true });
+      await act(async () => slot.props.onPress?.());
+      expect(onToggle).not.toHaveBeenCalled();
+      await act(async () => tree.unmount());
+    });
+
+    it("트레이 머리에 '스티커'가 있고, 떼기는 붙어 있을 때만 보이며 onSelect(null), 상점에서 더 보기는 상점으로", async () => {
+      const onSelect = jest.fn();
+      const bare = await render(<StickerTray current={null} onSelect={onSelect} />);
+      expect(texts(bare)).toContain('스티커');
+      expect(bare.root.findAll((n) => n.props.accessibilityLabel === '스티커 떼기')).toHaveLength(0);
+      await act(async () => bare.unmount());
+
+      const tree = await render(<StickerTray current="sticker.star" onSelect={onSelect} />);
+      const tray = StyleSheet.flatten(hostByTestId(tree, 'sticker-tray').props.style);
+      expect(tray).toMatchObject({ backgroundColor: mockTheme.colors.chip, padding: 8 });
+      const head = tree.root.find((n) => n.type === Text && n.props.children === '스티커');
+      expect(head.props.accessibilityRole).toBe('header');
+      expect(StyleSheet.flatten(head.props.style).fontFamily).toBe(mockTheme.fonts.displayBold);
+      const remove = tree.root.find((n) => n.type === TextLink && n.props.label === '떼기');
+      expect(remove.props.danger).toBe(true);
+      await act(async () => control(tree, '스티커 떼기').props.onPress());
+      expect(onSelect).toHaveBeenCalledWith(null);
+      await act(async () => control(tree, '상점에서 더 보기').props.onPress());
+      expect(mockRouterPush).toHaveBeenCalledWith('/shop');
+      await act(async () => tree.unmount());
+    });
+
+    it('고르면 onSelect(code), 칸은 보이는 44에 32 스티커·누르는 48, 고른 칸은 옅은 대표색 + 안쪽 2 테두리', async () => {
+      mockQueryData = ['sticker.star', 'sticker.heart'];
+      const onSelect = jest.fn();
+      const tree = await render(<StickerTray current="sticker.star" onSelect={onSelect} />);
+      const heart = control(tree, '스티커 하트');
+      expect(style(heart)).toMatchObject({ width: 48, height: 48 });
+      const cell = (code) => StyleSheet.flatten(hostByTestId(tree, `sticker-cell-${code}`).props.style);
+      expect(cell('sticker.star')).toMatchObject({
+        width: 44, height: 44, backgroundColor: mockTheme.colors.accentSoft, borderWidth: 2, borderColor: mockTheme.colors.onAccentSoft,
+      });
+      expect(cell('sticker.heart')).toMatchObject({ width: 44, height: 44, backgroundColor: mockTheme.colors.card });
+      expect(cell('sticker.heart').borderWidth ?? 0).toBe(0);
+      expect(control(tree, '스티커 별').props.accessibilityState.selected).toBe(true);
+      for (const img of tree.root.findAllByType(Image)) {
+        expect(StyleSheet.flatten(img.props.style)).toMatchObject({ width: 32, height: 32 });
+      }
+      await act(async () => heart.props.onPress());
+      expect(onSelect).toHaveBeenCalledWith('sticker.heart');
+      await act(async () => tree.unmount());
+    });
+
+    it('disabled면 칸과 떼기를 눌러도 onSelect가 불리지 않는다', async () => {
+      const onSelect = jest.fn();
+      const tree = await render(<StickerTray current="sticker.star" onSelect={onSelect} disabled />);
+      const star = control(tree, '스티커 별');
+      expect(star.props.accessibilityState.disabled).toBe(true);
+      await act(async () => star.props.onPress?.());
+      const remove = control(tree, '스티커 떼기');
+      expect(remove.props.accessibilityState.disabled).toBe(true);
+      await act(async () => remove.props.onPress?.());
+      expect(onSelect).not.toHaveBeenCalled();
+      await act(async () => tree.unmount());
+    });
+
+    it('가진 스티커가 없으면 지금의 빈 안내를 보여 준다', async () => {
+      mockQueryData = [];
+      const tree = await render(<StickerTray current={null} onSelect={jest.fn()} />);
+      expect(texts(tree)).toContain('상점에서 스티커를 구매할 수 있어요');
+      await act(async () => tree.unmount());
+    });
+
+    it("TaskDetailSheet에 '스티커' 이름표가 없고 제목 칸 옆 슬롯이 있으며, 고르거나 시트가 닫히면 목록이 접힌다", async () => {
+      mockSetSticker.mockResolvedValue({ ...DETAIL_TASK, stickerCode: 'sticker.star' });
+      const ref = React.createRef();
+      const tree = await render(<TaskDetailSheet ref={ref} />);
+      await act(async () => ref.current.present(DETAIL_TASK));
+      expect(texts(tree)).not.toContain('스티커');
+
+      const row = hostByTestId(tree, 'task-title-row');
+      expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
+      expect(row.findAll((n) => n.type === TextInput && n.props.accessibilityLabel === '제목')).toHaveLength(1);
+      expect(row.findAll((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '스티커 붙이기').length)
+        .toBeGreaterThan(0);
+
+      await act(async () => control(tree, '스티커 붙이기').props.onPress());
+      expect(control(tree, '스티커 붙이기').props.accessibilityState.expanded).toBe(true);
+      expect(texts(tree)).toContain('스티커');
+      await act(async () => control(tree, '스티커 별').props.onPress());
+      expect(mockSetSticker).toHaveBeenCalledWith('task-1', 'sticker.star');
+      expect(texts(tree)).not.toContain('스티커');
+      expect(control(tree, '부착된 스티커: 별').props.accessibilityState.expanded).toBe(false);
+
+      await act(async () => control(tree, '부착된 스티커: 별').props.onPress());
+      expect(texts(tree)).toContain('스티커');
+      await act(async () => control(tree, '태스크 상세 닫기').props.onPress());
+      expect(mockDismiss).toHaveBeenCalled();
+      expect(texts(tree)).not.toContain('스티커');
+      await act(async () => tree.unmount());
+    });
+
+    it('시트 안의 상점에서 더 보기는 시트를 닫고 상점으로 간다(시트가 화면 위에 남지 않게)', async () => {
+      const ref = React.createRef();
+      const tree = await render(<TaskDetailSheet ref={ref} />);
+      await act(async () => ref.current.present(DETAIL_TASK));
+      await act(async () => control(tree, '스티커 붙이기').props.onPress());
+      await act(async () => control(tree, '상점에서 더 보기').props.onPress());
+      expect(mockDismiss).toHaveBeenCalled();
+      expect(mockRouterPush).toHaveBeenCalledWith('/shop');
+      await act(async () => tree.unmount());
+    });
   });
 
   it('태스크 선택 시트의 닫기와 빈 선택은 각각 실제 dismiss와 pick 핸들러를 호출한다', async () => {

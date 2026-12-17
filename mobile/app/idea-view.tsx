@@ -1,4 +1,3 @@
-import { type BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -15,20 +14,20 @@ import PixelDots from '../src/components/common/PixelDots';
 import PixelGlyph from '../src/components/common/PixelGlyph';
 import { PixelIcon } from '../src/components/common/PixelIcon';
 import PixelMark from '../src/components/common/PixelMark';
-import { PixelSheet } from '../src/components/common/PixelSheet';
 import TextLink, { TEXT_LINK_PAD } from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { AppBackground } from '../src/components/shell/AppBackground';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
-import { StickerPicker } from '../src/components/task/StickerPicker';
+import { StickerSlot } from '../src/components/task/StickerSlot';
+import { StickerTray } from '../src/components/task/StickerTray';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { invalidateAfterAi, useAiUsage } from '../src/query/hooks';
 import { keys } from '../src/query/keys';
 import { AI_COSTS, getCategory } from '../src/tasks/constants';
 import { parseDate } from '../src/tasks/dates';
-import { SpriteImage } from '../src/components/shop/SpriteImage';
-import { STICKER_SPRITES } from '../src/tasks/stickers';
 import { useTheme } from '../src/theme/useTheme';
+
+const DELETE_BLOCKED_REASON = '하위 아이디어가 있으면 삭제할 수 없어요.';
 
 function formatUpdated(iso: string | null | undefined): string | null {
   const d = parseDate(iso);
@@ -37,7 +36,7 @@ function formatUpdated(iso: string | null | undefined): string | null {
 }
 
 /**
- * 아이디어 읽기 화면(idea_v2) — 점선 구획 + 머리 단일 '편집' + 하단 한 줄 동작(태스크로 전환 · 스티커 · 삭제).
+ * 아이디어 읽기 화면(idea_v2) — 점선 구획 + 머리 단일 '편집' + 제목 옆 스티커 자리 + 하단 한 줄 동작(태스크로 전환 · 삭제).
  */
 export default function IdeaViewScreen() {
   const { colors, fonts } = useTheme();
@@ -53,7 +52,8 @@ export default function IdeaViewScreen() {
   const [busy, setBusy] = useState(false);
   const [converting, setConverting] = useState(false);
   const confirmingConversion = useRef(false);
-  const stickerSheet = useRef<BottomSheetModal>(null);
+  // 열린 아이디어 id로 들고 있어 다른 아이디어로 바뀌면 저절로 접힌다
+  const [stickerOpenFor, setStickerOpenFor] = useState<string | null>(null);
 
   const idea = useMemo(
     () => ideas.data?.find((i) => i.ideaId === ideaId) ?? null,
@@ -96,7 +96,7 @@ export default function IdeaViewScreen() {
     );
   }
 
-  const sticker = idea.stickerCode ? STICKER_SPRITES[idea.stickerCode] : null;
+  const stickerOpen = stickerOpenFor === idea.ideaId;
   const category = idea.category ? getCategory(idea.category) : null;
   const updatedLabel = formatUpdated(idea.updatedAt);
   const hasChildren = children.length > 0;
@@ -134,7 +134,6 @@ export default function IdeaViewScreen() {
     try {
       await setIdeaSticker(idea.ideaId, code);
       qc.invalidateQueries({ queryKey: keys.ideas });
-      stickerSheet.current?.dismiss();
     } catch (e) {
       toast.error(getApiErrorMessage(e, '스티커를 바꾸지 못했어요.'));
     } finally {
@@ -216,12 +215,30 @@ export default function IdeaViewScreen() {
             <Text style={[styles.title, { color: colors.fg, fontFamily: fonts.displayBold }]}>
               {idea.title}
             </Text>
-            {sticker ? <SpriteImage sprite={sticker} size={32} /> : null}
+            <StickerSlot
+              current={idea.stickerCode}
+              open={stickerOpen}
+              onToggle={() => setStickerOpenFor(stickerOpen ? null : idea.ideaId)}
+              disabled={busy}
+            />
           </View>
+          {stickerOpen ? (
+            <StickerTray
+              current={idea.stickerCode}
+              onSelect={(code) => {
+                void applySticker(code);
+                setStickerOpenFor(null);
+              }}
+              disabled={busy}
+            />
+          ) : null}
 
           {parent ? (
             <Pressable
-              onPress={() => router.push({ pathname: '/idea-view', params: { ideaId: parent.ideaId } } as never)}
+              onPress={() => {
+                setStickerOpenFor(null);
+                router.push({ pathname: '/idea-view', params: { ideaId: parent.ideaId } } as never);
+              }}
               accessibilityRole="button"
               accessibilityLabel={`상위 아이디어 ${parent.title} 열기`}
               style={({ pressed }) => [
@@ -278,7 +295,10 @@ export default function IdeaViewScreen() {
                   <Fragment key={child.ideaId}>
                     {idx > 0 ? <PixelDots /> : null}
                     <Pressable
-                      onPress={() => router.push({ pathname: '/idea-view', params: { ideaId: child.ideaId } } as never)}
+                      onPress={() => {
+                        setStickerOpenFor(null);
+                        router.push({ pathname: '/idea-view', params: { ideaId: child.ideaId } } as never);
+                      }}
                       accessibilityRole="button"
                       accessibilityLabel={`${child.title} 열기`}
                       style={({ pressed }) => [
@@ -307,7 +327,7 @@ export default function IdeaViewScreen() {
 
         <PixelDots />
 
-        {/* 결정 1: 보기 아래 한 줄 동작 모음(태스크로 전환 · 스티커 · 삭제) */}
+        {/* 결정 1: 보기 아래 한 줄 동작 모음(태스크로 전환 · 삭제) */}
         <View style={styles.actionBlock}>
           <View style={styles.actionRow}>
             {idea.convertedTaskId ? (
@@ -337,45 +357,21 @@ export default function IdeaViewScreen() {
               />
             )}
 
-            <Pressable
-              onPress={busy ? undefined : () => stickerSheet.current?.present()}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel="스티커"
-              accessibilityState={{ disabled: busy }}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                { backgroundColor: pressed && !busy ? colors.chip : 'transparent', opacity: busy ? 0.45 : 1 },
-              ]}
-            >
-              <Text style={[styles.actionLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                스티커
-              </Text>
-            </Pressable>
-
             <PixelButton
               label="삭제"
               dangerText
               disabled={hasChildren || busy}
+              accessibilityHint={hasChildren ? DELETE_BLOCKED_REASON : undefined}
               onPress={() => { void confirmDelete(); }}
             />
           </View>
           {hasChildren ? (
             <Text style={[styles.deleteHint, { color: colors.sub, fontFamily: fonts.body }]}>
-              하위 아이디어가 있으면 삭제할 수 없어요.
+              {DELETE_BLOCKED_REASON}
             </Text>
           ) : null}
         </View>
       </ScrollView>
-
-      <PixelSheet
-        ref={stickerSheet}
-        title="스티커"
-        closeLabel="스티커 닫기"
-        maxHeightRatio={0.62}
-      >
-        <StickerPicker current={idea.stickerCode} onSelect={(code) => { void applySticker(code); }} disabled={busy} />
-      </PixelSheet>
     </View>
   );
 }
@@ -402,7 +398,7 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, lineHeight: 16 },
   tag: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 0 },
   tagText: { fontSize: 12, lineHeight: 16 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   title: { fontSize: 18, lineHeight: 26, flex: 1, flexShrink: 1 },
   parentLink: {
     flexDirection: 'row',
@@ -447,15 +443,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   convertedText: { fontSize: 13, lineHeight: 18 },
-  actionBtn: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 0,
-  },
-  costMark: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  costMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   costNum: { fontSize: 15, lineHeight: 20 },
-  actionLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   deleteHint: { fontSize: 12, lineHeight: 18 },
 });

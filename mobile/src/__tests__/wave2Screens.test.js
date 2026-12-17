@@ -262,6 +262,8 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     expect(convertBtn.props.secondary).toBe(true);
     expect(convertBtn.props.accessibilityLabel).toBe('태스크로 전환, AI 1점 사용');
     expect(allTexts(tree)).toContain('하위 아이디어가 있으면 삭제할 수 없어요.');
+    // 보이는 사유를 TalkBack도 삭제 버튼에서 읽는다
+    expect(button(tree, '삭제').props.accessibilityHint).toBe('하위 아이디어가 있으면 삭제할 수 없어요.');
 
     // 태스크로 전환 확인창 → 토스트(느낌표 없음)
     let finish;
@@ -274,10 +276,35 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     await act(async () => finish({}));
     expect(mockToast.show).toHaveBeenCalledWith('태스크로 전환했어요');
 
-    // 스티커 시트 열기 및 적용
-    await act(async () => button(tree, '스티커').props.onPress());
+    // '스티커' 버튼 대신 제목 옆 슬롯: 누르면 제목 아래 목록이 펼쳐지고, 고르면 접힌다
+    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === '스티커')).toHaveLength(0);
+    const slot = () => button(tree, '부착된 스티커: 별');
+    expect(slot().props.accessibilityState.expanded).toBe(false);
+    expect(allTexts(tree)).not.toContain('스티커');
+    await act(async () => slot().props.onPress());
+    expect(slot().props.accessibilityState.expanded).toBe(true);
+    expect(allTexts(tree)).toContain('스티커');
     await act(async () => button(tree, '스티커 별').props.onPress());
     expect(mockSetIdeaSticker).toHaveBeenCalledWith('i1', 'sticker.star');
+    expect(slot().props.accessibilityState.expanded).toBe(false);
+    expect(allTexts(tree)).not.toContain('스티커');
+
+    // 떼기도 고른 뒤처럼 접힌다
+    await act(async () => slot().props.onPress());
+    await act(async () => button(tree, '스티커 떼기').props.onPress());
+    expect(mockSetIdeaSticker).toHaveBeenLastCalledWith('i1', null);
+    expect(slot().props.accessibilityState.expanded).toBe(false);
+
+    // 다른 아이디어로 가면 접힌다
+    await act(async () => slot().props.onPress());
+    await act(async () => button(tree, '하위 항목 열기').props.onPress());
+    expect(mockRouterPush).toHaveBeenCalledWith(expect.objectContaining({ params: { ideaId: 'i2' } }));
+    expect(slot().props.accessibilityState.expanded).toBe(false);
+    await act(async () => slot().props.onPress());
+    mockParams = { ideaId: 'i2' };
+    await act(async () => tree.update(<ConfirmDialogProvider><IdeaViewScreen /></ConfirmDialogProvider>));
+    expect(button(tree, '스티커 붙이기').props.accessibilityState.expanded).toBe(false);
+    expect(allTexts(tree)).not.toContain('스티커');
     await act(async () => tree.unmount());
 
     // 하위가 없는 아이디어는 도트 확인창으로 삭제

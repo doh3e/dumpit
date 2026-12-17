@@ -10,6 +10,8 @@ type Props = {
   disabled?: boolean;
   busy?: boolean;
   accessibilityLabel?: string;
+  /** 비활성 사유처럼 화면에 보이는 설명을 TalkBack이 버튼에서 함께 읽게 한다 */
+  accessibilityHint?: string;
   /** 칸 너비 전체를 쓴다 */
   block?: boolean;
   /** 글 뒤에 붙는 도트 아이콘(시안 pxbtn의 ▶) */
@@ -35,7 +37,7 @@ const SIZES = {
 const DROP = 4;
 
 export default function PixelButton({
-  label, onPress, disabled, busy, accessibilityLabel, block, icon, size = 'md', secondary, dangerText, danger, pomo, style,
+  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, size = 'md', secondary, dangerText, danger, pomo, style,
 }: Props) {
   const { colors, fonts, pomo: timer } = useTheme();
   const inactive = disabled || busy;
@@ -48,6 +50,7 @@ export default function PixelButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       onPress={inactive ? undefined : onPress}
       style={[styles.target, block && styles.block, style]}

@@ -116,7 +116,7 @@ jest.mock('@tanstack/react-query', () => ({
 
 const { ThemeProvider } = require('../theme/ThemeProvider');
 const { palettes } = require('../theme/tokens');
-const { StickerPicker } = require('../components/task/StickerPicker');
+const { StickerTray } = require('../components/task/StickerTray');
 const { STICKER_SPRITES } = require('../tasks/stickers');
 const { STICKER_NAMES } = require('../tasks/constants');
 const { PLANET_SPRITES, spriteFor } = require('../shop/spriteRegistry');
@@ -516,7 +516,7 @@ describe('StatsScreen (mypage_v2 F1·F2)', () => {
   });
 });
 
-describe('업적 전용 보상 에셋 및 StickerPicker 통합', () => {
+describe('업적 전용 보상 에셋 및 StickerTray 통합', () => {
   it('전용 스티커 8종과 전용 행성 4종이 모두 레지스트리에 등록돼 있다', () => {
     const stickerCodes = [
       'sticker.ach.sprout',
@@ -545,11 +545,10 @@ describe('업적 전용 보상 에셋 및 StickerPicker 통합', () => {
     }
   });
 
-  it('StickerPicker가 보유 중인 업적 전용 스티커를 렌더링하고 선택할 수 있다', async () => {
+  it('업적 전용 스티커가 트레이에 보이고 고를 수 있다', async () => {
     const onSelect = jest.fn();
-    const tree = await renderWithTheme(<StickerPicker current={null} onSelect={onSelect} />);
-    expect(hasText(tree, '새싹 배지')).toBe(true);
-    expect(hasText(tree, '트로피')).toBe(true);
+    const tree = await renderWithTheme(<StickerTray current={null} onSelect={onSelect} />);
+    expect(hasText(tree, '스티커')).toBe(true);
     expect(tree.root.findAllByType(Image)).toHaveLength(1);
     for (const name of ['새싹 배지', '트로피']) {
       const badge = findButton(tree, '스티커 ' + name);

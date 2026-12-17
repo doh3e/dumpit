@@ -33,7 +33,8 @@ import TabStrip from '../common/TabStrip';
 import TextLink, { TEXT_LINK_DISABLED_OPACITY, TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 import { DateTimeField } from './DateTimeField';
-import { StickerPicker } from './StickerPicker';
+import { StickerSlot } from './StickerSlot';
+import { openStickerShop, StickerTray } from './StickerTray';
 import { SubtaskProposalSheet, type SubtaskProposalSheetHandle } from './SubtaskProposalSheet';
 
 export type TaskDetailSheetHandle = { present(task: TaskResponse): void };
@@ -141,6 +142,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
   const [priorityDirty, setPriorityDirty] = useState(false);
   const [clearOverride, setClearOverride] = useState(false);
   const [stickerBusy, setStickerBusy] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -198,6 +200,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
       presentedIdRef.current = target.taskId;
       setMinDate(new Date());
       setStickerBusy(false);
+      setStickerOpen(false);
       setReanalyzing(false);
       setSaving(false);
       setTask(target);
@@ -213,11 +216,19 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
 
   const handleDismiss = useCallback(() => {
     setIsOpen(false);
+    setStickerOpen(false);
     resetKeyboardOverlap();
   }, [resetKeyboardOverlap]);
 
   const handleRequestDismiss = useCallback(() => {
     void requestClose(() => sheetRef.current?.dismiss());
+  }, [requestClose]);
+
+  const openShopFromSheet = useCallback(() => {
+    void requestClose(() => {
+      sheetRef.current?.dismiss();
+      openStickerShop();
+    });
   }, [requestClose]);
 
   const handleClearRestored = useCallback(() => {
@@ -387,15 +398,35 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
         ) : null}
         {restored ? <DraftRestoredStrip onClear={handleClearRestored} /> : null}
 
-        {/* 한글 IME 조합 보호 — uncontrolled, 태스크·복원 버전에만 key 교체 */}
-        <PixelField
-          key={`title-${task?.taskId ?? 'none'}-${inputVersion}`}
-          inSheet
-          defaultValue={initialTitle}
-          onChangeText={setTitle}
-          maxLength={200}
-          accessibilityLabel="제목"
-        />
+        <View testID="task-title-row" style={styles.titleRow}>
+          {/* 한글 IME 조합 보호 — uncontrolled, 태스크·복원 버전에만 key 교체 */}
+          <PixelField
+            key={`title-${task?.taskId ?? 'none'}-${inputVersion}`}
+            inSheet
+            defaultValue={initialTitle}
+            onChangeText={setTitle}
+            maxLength={200}
+            accessibilityLabel="제목"
+            style={styles.titleField}
+          />
+          <StickerSlot
+            current={task?.stickerCode ?? null}
+            open={stickerOpen}
+            onToggle={() => setStickerOpen((v) => !v)}
+            disabled={stickerBusy}
+          />
+        </View>
+        {stickerOpen ? (
+          <StickerTray
+            current={task?.stickerCode ?? null}
+            onSelect={(code) => {
+              void applySticker(code);
+              setStickerOpen(false);
+            }}
+            disabled={stickerBusy}
+            onOpenShop={openShopFromSheet}
+          />
+        ) : null}
         <PixelField
           key={`memo-${task?.taskId ?? 'none'}-${inputVersion}`}
           inSheet
@@ -613,9 +644,6 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
           )}
         </View>
 
-        <Text style={[styles.label, { color: colors.sub, fontFamily: fonts.chrome }]}>스티커</Text>
-        <StickerPicker current={task?.stickerCode ?? null} onSelect={applySticker} disabled={stickerBusy} />
-
         <View style={styles.footer}>
           <PixelButton dangerText label="삭제" onPress={() => { void confirmDelete(); }} />
           <PixelButton
@@ -633,6 +661,8 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
 });
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  titleField: { flex: 1 },
   section: { gap: 6 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontSize: 12, lineHeight: 16, marginTop: 2 },
