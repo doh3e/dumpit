@@ -180,7 +180,7 @@ export default function SandboxToday({ picked, now: nowProp }) {
           </div>
 
           <section aria-labelledby={calendarHeadingId} className="sbx-cal">
-            <div className="flex min-h-[40px] items-center justify-between gap-3">
+            <div className="flex min-h-[40px] items-center justify-between gap-3" /* spacing-ok: components/landing은 간격 척도 예외(스펙 §6.2 랜딩 장식) */>
               <h2 id={calendarHeadingId} className="font-galmuri text-[1.125rem] font-bold text-dark">달력</h2>
             </div>
             {/* DashboardPage 달력 칸과 같은 식 — 목록 탭 띠와 달력 머리 띠(36px)의 위 끝을 맞춘다 */}

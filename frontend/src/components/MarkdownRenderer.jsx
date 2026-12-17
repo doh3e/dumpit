@@ -11,7 +11,7 @@ function renderInline(raw) {
   let text = escapeHtml(raw)
   const code = []
   text = text.replace(/`([^`]+)`/g, (_, value) => {
-    code.push(`<code class="bg-chip px-1 py-0.5 font-mono text-[0.9em]">${value}</code>`)
+    code.push(`<code class="bg-chip px-1 font-mono text-[0.9em]">${value}</code>`)
     return `@@CODE${code.length - 1}@@`
   })
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -35,7 +35,7 @@ export default function MarkdownRenderer({ content = '', className = '' }) {
   for (const line of lines) {
     if (!line.trim()) {
       closeList()
-      html.push('<div class="h-3"></div>')
+      html.push('<div class="h-2"></div>')
       continue
     }
 
@@ -44,14 +44,14 @@ export default function MarkdownRenderer({ content = '', className = '' }) {
       closeList()
       const level = heading[1].length
       const size = level === 1 ? 'text-lg' : level === 2 ? 'text-base' : 'text-sm'
-      html.push(`<h${level} class="mt-3 first:mt-0 ${size} font-black text-dark">${renderInline(heading[2])}</h${level}>`)
+      html.push(`<h${level} class="mt-4 first:mt-0 ${size} font-black text-dark">${renderInline(heading[2])}</h${level}>`)
       continue
     }
 
     const item = /^\s*[-*]\s+(.+)$/.exec(line)
     if (item) {
       if (!listOpen) {
-        html.push('<ul class="my-2 list-disc space-y-1 pl-5">')
+        html.push('<ul class="my-2 list-disc space-y-1 pl-6">')
         listOpen = true
       }
       html.push(`<li>${renderInline(item[1])}</li>`)
@@ -61,7 +61,7 @@ export default function MarkdownRenderer({ content = '', className = '' }) {
     const quote = /^>\s+(.+)$/.exec(line)
     if (quote) {
       closeList()
-      html.push(`<blockquote class="my-2 border-l-4 border-primary bg-accent px-3 py-2 text-sub">${renderInline(quote[1])}</blockquote>`)
+      html.push(`<blockquote class="my-2 border-l-4 border-primary bg-accent px-4 py-2 text-sub">${renderInline(quote[1])}</blockquote>`)
       continue
     }
 

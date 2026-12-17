@@ -84,7 +84,7 @@ export default function NowHeroCard({ state, task, dueText, overdue, description
         <p
           ref={titleRef}
           tabIndex={-1}
-          className={`mt-[6px] break-words font-galmuri text-[1.625rem] font-bold leading-[1.25] ${checking ? 'line-through text-sub' : 'text-dark'}`}
+          className={`mt-2 break-words font-galmuri text-[1.625rem] font-bold leading-[1.25] ${checking ? 'line-through text-sub' : 'text-dark'}`}
         >
           {title}
         </p>
@@ -93,7 +93,7 @@ export default function NowHeroCard({ state, task, dueText, overdue, description
             {view.overdue ? `${view.dueText} 마감 지남` : `${view.dueText} 마감`}
           </p>
         )}
-        {subLine && <p className="mt-[6px] truncate text-sm text-sub">{subLine}</p>}
+        {subLine && <p className="mt-2 truncate text-sm text-sub">{subLine}</p>}
       </div>
       <div className="hero-side">
         {viewState === 'done' ? (

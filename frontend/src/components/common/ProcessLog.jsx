@@ -1,6 +1,6 @@
 import SegmentBar from './SegmentBar'
 
-const BASE = "my-[3px] before:content-['·_']"
+const BASE = "my-1 before:content-['·_']"
 const TONE_CLASS = {
   run: `${BASE} log-run text-sub before:text-primary`,
   err: `${BASE} log-err text-[color:var(--warn-text)] before:text-[color:var(--warn-text)]`,
@@ -11,7 +11,7 @@ const TONE_CLASS = {
 // live=false: 호출하는 화면이 announce()로 같은 단계를 이미 알리면 이중 낭독을 막으려고 끈다.
 export default function ProcessLog({ steps, filled, total = 20, label = '정리하는 중', live = true, top, warn, blinkHead, children }) {
   return (
-    <div className="process-log mt-10 flex flex-col items-center gap-4">
+    <div className="process-log mt-8 flex flex-col items-center gap-4">
       {top}
       <span className="font-galmuri text-[.9375rem] font-bold">{label}</span>
       <SegmentBar total={total} filled={filled} label={label} warn={warn} blinkHead={blinkHead} />

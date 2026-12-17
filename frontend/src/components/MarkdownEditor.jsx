@@ -48,7 +48,7 @@ export default function MarkdownEditor({
   }
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="편집 모드" className="px-strip shrink-0">
           {[{ key: false, label: '쓰기' }, { key: true, label: '미리보기' }].map(({ key, label }) => (
@@ -65,7 +65,7 @@ export default function MarkdownEditor({
         </div>
 
         {!previewing && (
-          <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="마크다운 서식">
+          <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="마크다운 서식">
             {TOOLBAR.map(({ action, label, title, className = '' }) => (
               <button
                 key={action}
@@ -84,7 +84,7 @@ export default function MarkdownEditor({
       </div>
 
       {previewing ? (
-        <div className="min-h-36 bg-accent px-3 py-2.5 shadow-[inset_0_-2px_0_0_var(--sub)]">
+        <div className="min-h-36 bg-accent px-4 py-2 shadow-[inset_0_-2px_0_0_var(--sub)]">
           {value.trim() ? (
             <MarkdownView>{value}</MarkdownView>
           ) : (

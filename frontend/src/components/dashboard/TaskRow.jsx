@@ -34,7 +34,7 @@ export default function TaskRow({
       />
       <PixelIcon name={cat.icon} cat={cat.icon} size={24} className="task-row-cat" />
       <div className="task-row-main">
-        <div className="flex min-w-0 items-center gap-[6px]">
+        <div className="flex min-w-0 items-center gap-2">
           <span className={`truncate font-galmuri text-base leading-[1.25] ${done ? 'line-through text-sub' : 'text-dark'}`}>
             {isSub && <span className="sr-only">서브태스크 </span>}
             {task.title}

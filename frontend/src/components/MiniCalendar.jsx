@@ -170,7 +170,7 @@ export default function MiniCalendar({ tasks = [], onTaskAdded, syncKey }) {
       />
 
       {calendarActionRequired && (
-        <div className="px-dots mt-[12px] pt-[10px]">
+        <div className="px-dots mt-2 pt-2">
           <p className="text-xs text-dark">
             {calendarActionRequired === 'GOOGLE_CALENDAR_RECONNECT_REQUIRED'
               ? 'Google Calendar 권한 갱신이 필요해요.'

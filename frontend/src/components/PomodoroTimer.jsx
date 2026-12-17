@@ -468,8 +468,8 @@ export default function PomodoroTimer({ tasks = [], recommendedTaskId = '' }) {
         </span>
       </div>
 
-      <div className={`relative m-[2px] flex items-center justify-between gap-1 py-[6px] pr-[4px] pl-[8px] bg-card px-frame [--px-c:var(--line)] has-[:focus-visible]:[outline:var(--focus-w)_solid_var(--accent-text)] has-[:focus-visible]:[outline-offset:2px] ${hasTasks ? 'hover:[--px-c:var(--px-line)]' : ''}`}>
-        <span aria-hidden="true" className="flex min-w-0 flex-col gap-px">
+      <div className={`relative m-[2px] flex items-center justify-between gap-1 py-2 pr-[4px] pl-[8px] bg-card px-frame [--px-c:var(--line)] has-[:focus-visible]:[outline:var(--focus-w)_solid_var(--accent-text)] has-[:focus-visible]:[outline-offset:2px] ${hasTasks ? 'hover:[--px-c:var(--px-line)]' : ''}`}>
+        <span aria-hidden="true" className="flex min-w-0 flex-col">
           <span className="text-xs text-sub">집중할 일</span>
           <span className={`font-galmuri text-[.8125rem] font-bold leading-[1.35] px-clamp2 ${selectedTask ? 'text-dark' : 'text-sub'}`}>
             {selectedTask?.title ?? emptyTaskLabel}

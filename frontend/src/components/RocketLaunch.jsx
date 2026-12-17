@@ -29,7 +29,7 @@ export default function RocketLaunch({ onDone, codeOverride }) {
         ))}
       <div className="celebration-banner px-frame bg-card font-dungeon text-xl md:text-2xl" role="status">
         {reducedMotion && (
-          <div className="flex justify-center gap-3 mb-2" aria-hidden="true">
+          <div className="flex justify-center gap-2 mb-2" aria-hidden="true">
             {[0, 1, 2].map((i) => (
               <img
                 key={i}

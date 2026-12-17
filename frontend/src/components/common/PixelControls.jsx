@@ -192,7 +192,7 @@ export function PixelDateTimeSplit({
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2">
         <div className="min-w-0">
           <div className="flex items-center justify-between mb-1">
             <label htmlFor={dateId} className="text-xs font-bold text-sub">{dateLabel}</label>

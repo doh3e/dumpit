@@ -79,11 +79,11 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
         </p>
 
         {loading ? (
-          <div className="text-center py-10">
+          <div className="text-center py-8">
             <p className="font-bold text-sub text-sm">AI가 쪼개는 중...</p>
           </div>
         ) : error ? (
-          <div className="text-center py-10">
+          <div className="text-center py-8">
             <p role="alert" className="px-field-err">{error}</p>
           </div>
         ) : (
@@ -92,13 +92,13 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
               저장하면 각 항목이 '{task.title}'의 하위 태스크로 만들어져요. 체크 해제하면 제외돼요.
             </p>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {subtasks.map((s, idx) => (
                 <div
                   key={idx}
-                  className={`${idx > 0 ? 'px-dots pt-3' : ''} ${s.include ? '' : 'opacity-50'}`.trim()}
+                  className={`${idx > 0 ? 'px-dots pt-4' : ''} ${s.include ? '' : 'opacity-50'}`.trim()}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2">
                     <div className="pt-2">
                       <PixelCheckbox
                         checked={s.include}

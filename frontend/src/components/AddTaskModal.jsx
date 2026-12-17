@@ -178,7 +178,7 @@ export default function AddTaskModal({ onClose, onCreated }) {
         className="w-full max-w-md"
         initialFocusRef={titleRef}
       >
-        <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {guard.restored && <DraftRestoredStrip onDiscard={guard.discardDraft} />}
 
           <div>
@@ -218,7 +218,7 @@ export default function AddTaskModal({ onClose, onCreated }) {
 
           <div aria-hidden="true" className="px-dots" />
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             <DeadlineModeField
               mode={deadlineMode}
               onModeChange={handleModeChange}
@@ -232,7 +232,7 @@ export default function AddTaskModal({ onClose, onCreated }) {
             />
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <div className="inline-flex min-h-[40px] items-center gap-2.5">
+              <div className="inline-flex min-h-[40px] items-center gap-2">
                 <PixelCheckbox
                   checked={useStartTime}
                   label="시작 시간 입력"
@@ -245,7 +245,7 @@ export default function AddTaskModal({ onClose, onCreated }) {
                 />
                 <span className="text-sm text-dark">시작 시간 입력</span>
               </div>
-              <div className="inline-flex min-h-[40px] items-center gap-2.5">
+              <div className="inline-flex min-h-[40px] items-center gap-2">
                 <PixelCheckbox
                   checked={useEstimatedMinutes}
                   label="예상 시간 직접 입력"

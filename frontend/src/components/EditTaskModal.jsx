@@ -291,7 +291,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
         className="w-full max-w-md"
         initialFocusRef={titleRef}
       >
-        <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {!task.routineId && !task.parentTaskId && <TaskIdeaSource key={task.taskId} taskId={task.taskId} />}
           {guard.restored && <DraftRestoredStrip onDiscard={guard.discardDraft} />}
 
@@ -355,7 +355,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
 
           <div aria-hidden="true" className="px-dots" />
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             <DeadlineModeField
               mode={deadlineMode}
               onModeChange={handleModeChange}
@@ -369,7 +369,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
             />
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <div className="inline-flex min-h-[40px] items-center gap-2.5">
+              <div className="inline-flex min-h-[40px] items-center gap-2">
                 <PixelCheckbox
                   checked={useStartTime}
                   label="시작 시간 입력"
@@ -381,7 +381,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
                 />
                 <span className="text-sm text-dark">시작 시간 입력</span>
               </div>
-              <div className="inline-flex min-h-[40px] items-center gap-2.5">
+              <div className="inline-flex min-h-[40px] items-center gap-2">
                 <PixelCheckbox
                   checked={useEstimatedMinutes}
                   label="예상 시간 직접 입력"
@@ -428,7 +428,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
             </div>
             {task.routineId ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-dark">
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-dark">
                   <PixelIcon name={lockedCategory.icon} cat={lockedCategory.icon} size={24} />
                   {lockedCategory.label}
                 </span>
@@ -487,7 +487,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
           </div>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-2">
               <button
                 type="button"
                 disabled={reanalyzing || !aiUsage.hasEnough(1)}
@@ -500,7 +500,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
             </span>
 
             {!task.parentTaskId && (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowSplit(true)}

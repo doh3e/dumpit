@@ -253,18 +253,18 @@ export default function DashboardTour({ open, onFinish, onSkip }) {
         className="px-pop px-tour-bubble"
         style={layout.bubbleStyle}
       >
-        <div className="flex items-baseline justify-between gap-2.5">
+        <div className="flex items-baseline justify-between gap-2">
           <h2 className="font-galmuri text-base font-bold text-dark">{step.title}</h2>
           <span className="font-dungeon text-xs text-sub whitespace-nowrap">
             {stepIndex + 1} / {TOUR_STEPS.length}
           </span>
         </div>
 
-        <p id={descId} className="mt-1.5 text-[0.90625rem] leading-relaxed text-dark">
+        <p id={descId} className="mt-2 text-[0.90625rem] leading-relaxed text-dark">
           {step.body}
         </p>
 
-        <div className="mt-3.5 flex items-center gap-2">
+        <div className="mt-4 flex items-center gap-2">
           {isLast ? (
             <span className="text-xs text-sub">다시 보기: 도움말</span>
           ) : (
