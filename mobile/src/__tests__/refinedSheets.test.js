@@ -23,6 +23,7 @@ const mockResumeSession = jest.fn();
 let mockWindowWidth = 320;
 let mockWindowHeight = 800;
 let mockQueryData = ['sticker.star'];
+let mockAiRemaining = 100;
 let mockKeyboardMetrics = null;
 let mockSheetViewportFrame = { x: 0, y: 100, width: 320, height: 700 };
 let mockDeferViewportMeasurement = false;
@@ -80,7 +81,7 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 jest.mock('../query/hooks', () => ({
   usePlanning: () => ({ data: { tasks: [] } }),
-  useAiUsage: () => ({ data: { remaining: 100 } }),
+  useAiUsage: () => ({ data: { remaining: mockAiRemaining } }),
   invalidateAfterAi: jest.fn(),
 }));
 jest.mock('../api/tasks', () => ({
@@ -137,6 +138,9 @@ const { AddTaskSheet } = require('../components/task/AddTaskSheet');
 const { SubtaskProposalSheet } = require('../components/task/SubtaskProposalSheet');
 const { StickerPicker } = require('../components/task/StickerPicker');
 const { TaskDetailSheet } = require('../components/task/TaskDetailSheet');
+const { default: PixelButton } = require('../components/common/PixelButton');
+const { TEXT_LINK_DISABLED_OPACITY } = require('../components/common/TextLink');
+const { AI_COSTS } = require('../tasks/constants');
 const PomodoroScreen = require('../../app/pomodoro').default;
 const IdeaEditScreen = require('../../app/idea-edit').default;
 
@@ -205,6 +209,7 @@ async function emitKeyboard(eventName, metrics = null) {
 beforeEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
   resetAllFormDraftsForTest();
+  mockAiRemaining = 100;
   setTheme();
   mockOnChange.mockReset();
   mockDismiss.mockReset();
@@ -528,6 +533,23 @@ describe('sheet의 제목·닫기·보조 조작', () => {
     }
   });
 
+  it('AI 점수가 모자라 재분석 링크가 꺼지면 옆 점수 글자도 같은 만큼 흐려진다', async () => {
+    mockAiRemaining = 0;
+    const ref = React.createRef();
+    const tree = await render(<TaskDetailSheet ref={ref} />);
+    await act(async () => ref.current.present({
+      taskId: 'task-1', title: '태스크', description: '', deadline: null, startTime: null,
+      estimatedMinutes: null, category: 'OTHER', userPriorityScore: null, aiPriorityScore: 0.5,
+      isLocked: false, stickerCode: null, parentTaskId: null,
+    }));
+    const link = control(tree, `AI 재분석 (${AI_COSTS.TASK_REANALYZE}점)`);
+    expect(link.props.accessibilityState.disabled).toBe(true);
+    const cost = tree.root.find((node) => node.type === Text && node.props.testID === 'reanalyze-cost');
+    expect(StyleSheet.flatten(cost.props.style).opacity).toBe(TEXT_LINK_DISABLED_OPACITY);
+    expect(StyleSheet.flatten(link.props.style).opacity).toBe(TEXT_LINK_DISABLED_OPACITY);
+    await act(async () => tree.unmount());
+  });
+
   it('태스크 상세 저장 실패는 실제 오류 경로를 보이고, 닫기는 저장하지 않는다', async () => {
     mockPatchTask.mockRejectedValue(new Error('저장 실패'));
     const ref = React.createRef();
@@ -555,6 +577,16 @@ describe('sheet의 제목·닫기·보조 조작', () => {
     await act(async () => control(tree, '저장').props.onPress());
     expect(mockPatchTask).toHaveBeenCalledWith('task-1', expect.objectContaining({ title: '수정할 태스크' }));
     expect(mockToastError).toHaveBeenCalledWith(expect.stringContaining('저장에 실패했어요.'));
+    // 확인창으로 이어지는 삭제는 위험 버튼(보조 모양 + 위험색 글자)
+    const del = tree.root.find((node) => node.type === PixelButton && node.props.label === '삭제');
+    expect(del.props.dangerText).toBe(true);
+    expect(del.props.danger).toBeFalsy();
+    // AI 동작 옆 점수는 링크 이름에 이미 있어 읽기에서 숨긴다
+    for (const id of ['reanalyze-cost', 'split-cost']) {
+      const cost = tree.root.find((node) => node.type === Text && node.props.testID === id);
+      expect(cost.props.accessibilityElementsHidden).toBe(true);
+      expect(cost.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
     await act(async () => control(tree, '삭제').props.onPress());
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(tree.root.find((node) => node.type === Text && node.props.children === '할 일 삭제')).toBeTruthy();
@@ -837,6 +869,18 @@ describe('sheet의 제목·닫기·보조 조작', () => {
     expect(modal.props.maxDynamicContentSize).toBe(744);
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(Array.isArray(scroll.props.contentContainerStyle)).toBe(false);
+    await act(async () => tree.unmount());
+  });
+
+  it.each([
+    ['타이머 설정', (ref) => <PomodoroSettingsSheet ref={ref} initial={{ focusMin: 25, breakMin: 5, longBreakMin: 15, longBreakEvery: 4, setsTarget: 4 }} onApply={jest.fn()} />],
+    ['집중할 일 고르기', (ref) => <TaskPickerSheet ref={ref} onPick={jest.fn()} />],
+  ])('%s 시트의 실제 안쪽은 위 16·좌우 16(safe-area 왼쪽 12 더함)', async (_name, make) => {
+    const ref = React.createRef();
+    const tree = await render(make(ref));
+    await act(async () => ref.current.present());
+    const s = style(tree.root.findByProps({ testID: 'bottom-sheet-scroll-content' }));
+    expect([s.paddingTop ?? s.paddingVertical ?? s.padding, s.paddingLeft, s.paddingRight]).toEqual([16, 12 + 16, 16]);
     await act(async () => tree.unmount());
   });
 

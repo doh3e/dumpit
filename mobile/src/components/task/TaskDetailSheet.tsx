@@ -30,7 +30,7 @@ import { PixelIcon } from '../common/PixelIcon';
 import { PixelMeter } from '../common/PixelMeter';
 import { PixelSheet } from '../common/PixelSheet';
 import TabStrip from '../common/TabStrip';
-import TextLink, { TEXT_LINK_PAD } from '../common/TextLink';
+import TextLink, { TEXT_LINK_DISABLED_OPACITY, TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 import { DateTimeField } from './DateTimeField';
 import { StickerPicker } from './StickerPicker';
@@ -145,6 +145,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
   const [saving, setSaving] = useState(false);
 
   const remaining = aiUsage.data?.remaining ?? Infinity;
+  const reanalyzeOff = reanalyzing || remaining < AI_COSTS.TASK_REANALYZE;
 
   const currentSnapshot = useMemo<TaskEditDraft>(() => ({
     title,
@@ -570,10 +571,19 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
             <TextLink
               label={reanalyzing ? '재분석 중…' : 'AI 재분석'}
               accessibilityLabel={reanalyzing ? '재분석 중…' : `AI 재분석 (${AI_COSTS.TASK_REANALYZE}점)`}
-              disabled={reanalyzing || remaining < AI_COSTS.TASK_REANALYZE}
+              disabled={reanalyzeOff}
               onPress={() => { void confirmReanalyze(); }}
             />
-            <Text style={[styles.costInline, { color: colors.sub, fontFamily: fonts.chrome }]}>
+            {/* 점수는 링크 이름에 이미 있다 — 두 번 읽히지 않게 숨긴다 */}
+            <Text
+              testID="reanalyze-cost"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.costInline,
+                { color: colors.sub, fontFamily: fonts.chrome, opacity: reanalyzeOff ? TEXT_LINK_DISABLED_OPACITY : 1 },
+              ]}
+            >
               <PixelIcon name="token" size={11} /> {AI_COSTS.TASK_REANALYZE}점
             </Text>
           </View>
@@ -591,7 +601,12 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
                   splitRef.current?.present(task);
                 }}
               />
-              <Text style={[styles.costInline, { color: colors.sub, fontFamily: fonts.chrome }]}>
+              <Text
+                testID="split-cost"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={[styles.costInline, { color: colors.sub, fontFamily: fonts.chrome }]}
+              >
                 <PixelIcon name="token" size={11} /> {AI_COSTS.SUBTASK_PROPOSAL}점
               </Text>
             </View>
@@ -602,7 +617,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
         <StickerPicker current={task?.stickerCode ?? null} onSelect={applySticker} disabled={stickerBusy} />
 
         <View style={styles.footer}>
-          <TextLink label="삭제" onPress={() => { void confirmDelete(); }} style={styles.linkStart} />
+          <PixelButton dangerText label="삭제" onPress={() => { void confirmDelete(); }} />
           <PixelButton
             label="저장"
             onPress={save}

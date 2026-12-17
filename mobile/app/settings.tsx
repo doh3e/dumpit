@@ -96,7 +96,7 @@ function WithdrawalControls({
           </View>
         </View>
       ) : (
-        <TextLink danger label="회원 탈퇴" onPress={() => { void startWithdraw(); }} style={styles.linkStart} />
+        <PixelButton dangerText label="회원 탈퇴" onPress={() => { void startWithdraw(); }} />
       )}
     </View>
   );
@@ -291,7 +291,6 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, lineHeight: 18 },
   feedback: { fontSize: 12, lineHeight: 18, fontWeight: '700', marginTop: 2 },
   accountText: { flex: 1, minWidth: 0, gap: 2 },
-  linkStart: { marginLeft: -TEXT_LINK_PAD },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   withdrawWrap: { paddingVertical: 4 },
   withdrawStage: { gap: 10, paddingVertical: 6 },

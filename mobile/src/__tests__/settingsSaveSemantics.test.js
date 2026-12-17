@@ -656,10 +656,16 @@ describe('설정 화면 저장·취소 의미', () => {
     await act(async () => tree.unmount());
   });
 
-  it('탈퇴 입력 단계의 영구 탈퇴는 확인 단계의 파괴 동작이라 위험색 계단 테두리(danger)를 쓰고 입력 전에는 막힌다', async () => {
+  it('회원 탈퇴는 위험 버튼, 입력 단계의 영구 탈퇴는 확인 단계의 파괴 동작이라 위험색 계단 테두리(danger)를 쓰고 입력 전에는 막힌다', async () => {
     mockAuthState.me = { email: 'a@example.com' };
     const client = makeClient();
     const tree = await renderWithProviders(client, <SettingsScreen />);
+
+    // 확인창으로 이어지는 회원 탈퇴는 위험 버튼(보조 모양 + 위험색 글자 + 아래 4 그림자)
+    const start = tree.root.find((node) => node.type === PixelButton && node.props.label === '회원 탈퇴');
+    expect(start.props.dangerText).toBe(true);
+    expect(start.props.danger).toBeFalsy();
+    expect(start.findByType(PixelFrame).props.drop).toEqual(expect.objectContaining({ height: 4 }));
 
     await act(async () => control(tree, '회원 탈퇴').props.onPress());
     await act(async () => dialogButton(tree, '계속').props.onPress());

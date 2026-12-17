@@ -19,6 +19,8 @@ type Props = {
 
 /** 글자를 가장자리 선에 맞출 때 쓰는 음수 margin 크기 — 누르는 상자 안쪽 좌우 여백과 같다 */
 export const TEXT_LINK_PAD = 8;
+/** 비활성 흐림 — 링크 옆에 붙는 보조 글자도 같은 값으로 흐린다 */
+export const TEXT_LINK_DISABLED_OPACITY = 0.5;
 const LINE = 20;
 const RULE = 2;
 /** 보이는 높이: 글자 줄 + 밑줄 */
@@ -45,7 +47,7 @@ export default function TextLink({
         <View style={{ backgroundColor: pressed && !disabled ? colors.chip : 'transparent' }}>
           <Text style={[styles.label, { color: ink, fontFamily: fonts.display }]}>{label}</Text>
           <View
-            testID="text-link-underline"
+            testID={testID ? `${testID}-underline` : undefined}
             style={[styles.underline, { backgroundColor: pressed && !disabled ? ink : rule }]}
           />
         </View>
@@ -64,7 +66,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabled: { opacity: 0.5 },
+  disabled: { opacity: TEXT_LINK_DISABLED_OPACITY },
   label: { fontSize: 14, lineHeight: LINE },
   underline: { height: RULE },
 });

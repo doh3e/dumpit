@@ -103,6 +103,7 @@ jest.mock('../components/common/ToastProvider', () => ({ useToast: () => mockToa
 const { composeTheme } = require('../theme/compose');
 const { resolveFonts } = require('../theme/typography');
 const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
+const { default: PixelButton } = require('../components/common/PixelButton');
 const { resetAllFormDraftsForTest, writeFormDraft } = require('../draft/formDraft');
 const RoutineEditScreen = require('../../app/routine-edit').default;
 const IdeaViewScreen = require('../../app/idea-view').default;
@@ -221,6 +222,10 @@ describe('루틴 추가·편집(routine_v2) 도트 폼·임시저장·확인창'
       expect.any(Object),
     );
 
+    // 확인창으로 이어지는 삭제는 글자 링크가 아니라 위험 버튼(스펙 §6.1)
+    const remove = tree.root.find((n) => n.type === PixelButton && n.props.label === '삭제');
+    expect(remove.props.dangerText).toBe(true);
+    expect(remove.props.danger).toBeFalsy();
     await act(async () => button(tree, '삭제').props.onPress());
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(allTexts(tree)).toContain('루틴 삭제');

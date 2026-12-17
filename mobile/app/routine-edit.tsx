@@ -15,7 +15,6 @@ import { PixelField, PixelPickerField } from '../src/components/common/PixelFiel
 import PixelFrame from '../src/components/common/PixelFrame';
 import { PixelIcon } from '../src/components/common/PixelIcon';
 import TabStrip from '../src/components/common/TabStrip';
-import TextLink from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
 import { TimeField } from '../src/components/task/TimeField';
@@ -595,8 +594,8 @@ function RoutineEditForm({ editing }: { editing: RoutineResponse | null }) {
             disabled={save.isPending || remove.isPending || newRequiredMissing}
           />
           {editing ? (
-            <TextLink
-              danger
+            <PixelButton
+              dangerText
               label="삭제"
               disabled={remove.isPending || save.isPending}
               onPress={() => { void onDelete(); }}

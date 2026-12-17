@@ -77,7 +77,7 @@ export const TaskPickerSheet = forwardRef<BottomSheetModal, Props>(
 );
 
 const styles = StyleSheet.create({
-  body: { padding: 20, gap: 0 },
+  body: { gap: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -126,7 +126,7 @@ export const PomodoroSettingsSheet = forwardRef<BottomSheetModal, Props>(
 );
 
 const styles = StyleSheet.create({
-  body: { padding: 20, gap: 8 },
+  body: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TOUCH },
   rowLabel: { fontSize: 14 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },

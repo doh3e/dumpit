@@ -429,8 +429,9 @@ describe('TextLink', () => {
   it('터치 48×48 이상, Galmuri 14/20 fg 글자, 점선색 2 밑줄, hitSlop 없음', () => {
     const { colors, fonts } = mockTheme;
     const onPress = jest.fn();
-    const tree = render(<TextLink label="모두 보기" onPress={onPress} />);
+    const tree = render(<TextLink label="모두 보기" onPress={onPress} testID="all" />);
     const link = linkOf(tree);
+    expect(link.props.testID).toBe('all');
     expect(link.props.accessibilityRole).toBe('button');
     expect(link.props.accessibilityLabel).toBe('모두 보기');
     expect(link.props.hitSlop).toBeUndefined();
@@ -440,7 +441,7 @@ describe('TextLink', () => {
     expect(flat(link.findByType(Text))).toEqual(expect.objectContaining({
       fontFamily: fonts.display, fontSize: 14, lineHeight: 20, color: colors.fg,
     }));
-    expect(flat(host(tree, 'text-link-underline'))).toEqual(expect.objectContaining({ height: 2, backgroundColor: colors.pxDot }));
+    expect(flat(host(tree, 'all-underline'))).toEqual(expect.objectContaining({ height: 2, backgroundColor: colors.pxDot }));
     act(() => link.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
@@ -448,15 +449,27 @@ describe('TextLink', () => {
 
   it('danger는 글자·밑줄 모두 dangerText, 누르는 동안 밑줄이 글자색', () => {
     const { colors } = mockTheme;
-    const tree = render(<TextLink danger label="회원 탈퇴" onPress={jest.fn()} />);
+    const tree = render(<TextLink danger label="삭제" onPress={jest.fn()} testID="del" />);
     expect(flat(tree.root.findByType(Text)).color).toBe(colors.dangerText);
-    expect(flat(host(tree, 'text-link-underline')).backgroundColor).toBe(colors.dangerText);
+    expect(flat(host(tree, 'del-underline')).backgroundColor).toBe(colors.dangerText);
     act(() => tree.unmount());
 
-    const plain = render(<TextLink label="수정" onPress={jest.fn()} />);
+    const plain = render(<TextLink label="수정" onPress={jest.fn()} testID="edit" />);
     const pressed = render(linkOf(plain).props.children({ pressed: true }));
-    expect(flat(host(pressed, 'text-link-underline')).backgroundColor).toBe(colors.fg);
+    expect(flat(host(pressed, 'edit-underline')).backgroundColor).toBe(colors.fg);
     act(() => { pressed.unmount(); plain.unmount(); });
+  });
+
+  it('testID가 없으면 밑줄에도 testID가 없어 한 화면의 여러 링크가 부딪치지 않는다', () => {
+    const tree = render(
+      <>
+        <TextLink label="수정" onPress={jest.fn()} />
+        <TextLink label="다시 시도" onPress={jest.fn()} />
+      </>,
+    );
+    const ids = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID != null).map((n) => n.props.testID);
+    expect(ids.filter((id) => id.endsWith('underline'))).toEqual([]);
+    act(() => tree.unmount());
   });
 
   it('disabled면 onPress가 없고 상태를 알린다, 이름·역할·펼침 상태를 넘길 수 있다', () => {
@@ -506,6 +519,9 @@ describe('PixelTile', () => {
 });
 
 describe('PixelSheet', () => {
+  // RN은 paddingTop > paddingVertical > padding 순으로 적용한다
+  const top = (s) => s.paddingTop ?? s.paddingVertical ?? s.padding;
+
   it('안쪽 여백은 늘 16 — 시트마다 덮어쓰지 않는다', () => {
     const tree = render(
       <PixelSheet title="스티커" contentPad={20}>
@@ -513,7 +529,19 @@ describe('PixelSheet', () => {
       </PixelSheet>,
     );
     const scroll = flat(host(tree, 'bottom-sheet-scroll-content'));
-    expect([scroll.paddingLeft, scroll.paddingRight, scroll.paddingTop ?? scroll.padding]).toEqual([16, 16, 16]);
+    expect([scroll.paddingLeft, scroll.paddingRight, top(scroll)]).toEqual([16, 16, 16]);
+    act(() => tree.unmount());
+  });
+
+  it('contentStyle의 padding도 위·좌우 16을 덮지 못하고, gap 같은 나머지는 그대로 쓴다', () => {
+    const tree = render(
+      <PixelSheet title="타이머 설정" contentStyle={{ padding: 20, paddingVertical: 24, gap: 8 }}>
+        <Text>내용</Text>
+      </PixelSheet>,
+    );
+    const scroll = flat(host(tree, 'bottom-sheet-scroll-content'));
+    expect([scroll.paddingLeft, scroll.paddingRight, top(scroll)]).toEqual([16, 16, 16]);
+    expect(scroll.gap).toBe(8);
     act(() => tree.unmount());
   });
 });

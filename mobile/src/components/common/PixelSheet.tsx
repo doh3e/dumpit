@@ -46,6 +46,8 @@ export type PixelSheetProps = {
   children: ReactNode;
 };
 
+const SHEET_PAD = 16;
+
 /**
  * 공용 도트 바텀시트 프레임(설계 §4 · CalendarSheet 기준).
  * 0px 모서리 · 위쪽 2px pxLine 테두리 · 40×4 도트 손잡이 · 단일 × 닫기 버튼 · TalkBack·뒤로가기 연동.
@@ -77,8 +79,7 @@ export const PixelSheet = forwardRef<BottomSheetModal, PixelSheetProps>(
   ) {
     const { colors, fonts } = useTheme();
     const insets = useSafeAreaInsets();
-    // 시트 안쪽은 늘 16(스펙 §6.3) — 시트마다 덮어쓰지 않는다
-    const frame = useContentFrame(16);
+    const frame = useContentFrame(SHEET_PAD);
     const { height: windowHeight } = useWindowDimensions();
     const topInset = insets.top + 12;
     const availableHeight = Math.max(0, windowHeight - topInset - insets.bottom - 12);
@@ -134,11 +135,12 @@ export const PixelSheet = forwardRef<BottomSheetModal, PixelSheetProps>(
           onLayout={onScrollViewportLayout}
           accessibilityViewIsModal
           keyboardShouldPersistTaps="handled"
+          // 시트 안쪽은 늘 16(스펙 §6.3) — contentStyle의 padding이 위·좌우를 덮지 못하게 맨 뒤에 둔다
           contentContainerStyle={StyleSheet.flatten([
             styles.body,
             contentStyle,
             frame,
-            { paddingBottom: insets.bottom + 24 + extraBottomPadding },
+            { paddingTop: SHEET_PAD, paddingBottom: insets.bottom + 24 + extraBottomPadding },
           ])}
         >
           <View style={styles.headingRow}>
@@ -175,7 +177,7 @@ export const PixelSheet = forwardRef<BottomSheetModal, PixelSheetProps>(
 );
 
 const styles = StyleSheet.create({
-  body: { padding: 16, gap: 10 },
+  body: { gap: 10 },
   headingRow: {
     minHeight: MIN_TOUCH,
     flexDirection: 'row',
