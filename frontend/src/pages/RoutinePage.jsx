@@ -793,7 +793,7 @@ function RoutineRow({ routine, onToggle, onEdit, dimmed = false }) {
 
   return (
     <div
-      className={`flex flex-wrap sm:flex-nowrap items-center gap-2 min-h-14 py-2 px-1 border-b-2 border-dotted border-[color:var(--px-dot)] ${
+      className={`flex flex-wrap sm:flex-nowrap items-center gap-2 min-h-14 py-1 px-1 border-b-2 border-dotted border-[color:var(--px-dot)] ${
         dimmed ? 'opacity-70' : ''
       }`}
     >
