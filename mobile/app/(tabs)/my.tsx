@@ -370,7 +370,7 @@ export default function MyScreen() {
                 <PixelTile
                   testID="my-achievements-entry"
                   style={styles.tileCell}
-                  icon={<PixelGlyph name="target" size={24} />}
+                  icon={<PixelGlyph name="sparkle" size={24} />}
                   name="업적"
                   value={achData ? `${achData.achievedCount} / ${achData.totalCount}` : '—'}
                   onPress={() => router.push('/achievements' as Href)}
