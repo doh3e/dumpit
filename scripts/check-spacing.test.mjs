@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { scanWeb, scanCss, scanMobile } from './check-spacing.mjs'
 
 const values = (fs) => fs.map((f) => f.value)
@@ -54,4 +56,23 @@ test('mobile: spacing-ok', () => {
   assert.equal(scanMobile('{ padding: 10 } // spacing-ok: 줄높이 20 + 10×2 = 40', 'a.tsx').length, 0)
   assert.equal(scanMobile('{ padding: 10 } // spacing-ok:', 'a.tsx').length, 1)
   assert.equal(scanMobile('{ padding: 10 } // spacing-ok:   ', 'a.tsx').length, 1)
+})
+
+test('css: !important 붙은 값도 판정', () => {
+  assert.deepEqual(values(scanCss('.a{padding:10px!important}', 'i.css')), ['10px'])
+  assert.deepEqual(values(scanCss('.a{margin:12px ! important}', 'i.css')), ['12px'])
+})
+
+const cli = (...args) =>
+  spawnSync(process.execPath, [fileURLToPath(new URL('./check-spacing.mjs', import.meta.url)), ...args], { encoding: 'utf8' })
+
+test('cli: 없는 경로는 exit 2', () => {
+  const r = cli('--web', 'no/such/path')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /경로 없음/)
+})
+
+test('cli: 스캔 파일 0개면 exit 2', () => {
+  const r = cli('--web', fileURLToPath(new URL('./check-spacing.test.mjs', import.meta.url)))
+  assert.equal(r.status, 2)
 })

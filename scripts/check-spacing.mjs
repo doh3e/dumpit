@@ -77,7 +77,7 @@ export function scanCss(text, file) {
       if (/calc\(|var\(/.test(d[2])) continue
       const no = lineAt(bodyStart + d.index)
       if (hasException(lines[no - 1] ?? '')) continue
-      for (const tok of d[2].trim().split(/\s+/)) {
+      for (const tok of d[2].replace(/!\s*important/gi, '').trim().split(/\s+/)) {
         const m = /^(-?\d*\.?\d+)px$/.exec(tok)
         if (m && !PX_SCALE.has(Math.abs(Number(m[1])))) out.push({ file, line: no, value: tok })
       }
@@ -114,7 +114,19 @@ function main() {
     : web
       ? [path.join(root, 'frontend/src')]
       : [path.join(root, 'mobile/app'), path.join(root, 'mobile/src')]
-  const files = roots.flatMap((r) => walk(r, [...exts, ...(web ? ['.css'] : [])]))
+  const missing = roots.filter((r) => !fs.existsSync(r))
+  if (missing.length) {
+    console.error(`경로 없음: ${missing.join(', ')}`)
+    process.exit(2)
+  }
+  const files = roots
+    .flatMap((r) => walk(r, [...exts, ...(web ? ['.css'] : [])]))
+    .filter((f) => !f.endsWith('.d.ts'))
+    .filter((f) => web || !f.split(path.sep).join('/').includes('/mobile/app/') || f.endsWith('.tsx'))
+  if (!files.length) {
+    console.error('스캔한 파일이 0개: 경로나 확장자를 확인하세요')
+    process.exit(2)
+  }
   const findings = []
   for (const f of files) {
     const rel = path.relative(root, f).split(path.sep).join('/')
