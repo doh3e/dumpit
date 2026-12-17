@@ -25,6 +25,8 @@ type Props = {
   /** 확인창 안의 파괴 동작 전용(스펙 §6.1): 카드 바탕 + 위험색 계단 테두리 + 위험색 글자. 화면에서는 dangerText를 쓴다 */
   danger?: boolean;
   pomo?: boolean;
+  /** 테마와 무관한 고정색 바탕(밤하늘 로그인 등)에서 채움·글자·테두리·눌림 테두리 색을 덮어쓴다. 크기·터치 영역은 그대로 */
+  palette?: { fill: string; ink: string; frame?: string; pressedFrame?: string };
   style?: StyleProp<ViewStyle>;
 };
 
@@ -37,15 +39,16 @@ const SIZES = {
 const DROP = 4;
 
 export default function PixelButton({
-  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, size = 'md', secondary, dangerText, danger, pomo, style,
+  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, size = 'md', secondary, dangerText, danger, pomo, palette, style,
 }: Props) {
   const { colors, fonts, pomo: timer } = useTheme();
   const inactive = disabled || busy;
   const raised = secondary || dangerText;
   const { padV, font } = SIZES[size];
-  const fill = danger || raised ? colors.card : pomo ? timer.focus : colors.accentFill;
-  const ink = danger || dangerText ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent;
-  const frameColor = danger ? colors.dangerText : raised ? colors.pxLine : fill;
+  const fill = palette?.fill ?? (danger || raised ? colors.card : pomo ? timer.focus : colors.accentFill);
+  const ink = palette?.ink ?? (danger || dangerText ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent);
+  const frameColor = palette ? (palette.frame ?? fill) : danger ? colors.dangerText : raised ? colors.pxLine : fill;
+  const pressedFrame = palette?.pressedFrame ?? colors.fg;
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,7 +60,7 @@ export default function PixelButton({
     >
       {({ pressed }) => (
         <PixelFrame
-          color={pressed && !inactive ? colors.fg : frameColor}
+          color={pressed && !inactive ? pressedFrame : frameColor}
           drop={raised ? { color: colors.pxLine, height: DROP } : undefined}
           style={{ opacity: disabled ? 0.5 : 1 }}
         >

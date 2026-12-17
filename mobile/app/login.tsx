@@ -55,7 +55,7 @@ const STATIC_STARS: readonly StarSpec[] = [
 
 // 문구는 웹 랜딩(frontend/src/pages/HomePage.jsx)과 글자 단위로 같아야 한다 — 바꿀 때 양쪽 동시 수정
 export default function LoginScreen() {
-  const { colors, fonts } = useTheme();
+  const { fonts } = useTheme();
   const insets = useSafeAreaInsets();
   const frame = useContentFrame();
   const { signInWithGoogle } = useAuth();
@@ -123,6 +123,7 @@ export default function LoginScreen() {
 
         <PixelButton
           size="lg"
+          palette={{ fill: NIGHT_SKY.btnBg, ink: NIGHT_SKY.btnInk, frame: NIGHT_SKY.btnBg, pressedFrame: NIGHT_SKY.btnPressed }}
           label="Google로 시작하기"
           accessibilityLabel={busy ? '로그인 중' : 'Google로 시작하기'}
           disabled={busy}
@@ -130,7 +131,7 @@ export default function LoginScreen() {
           icon={
             busy ? (
               <PixelLoadingDots
-                color={colors.onAccent}
+                color={NIGHT_SKY.btnInk}
                 size={6}
                 gap={6}
                 accessibilityLabel="로그인 중"

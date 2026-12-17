@@ -5,7 +5,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoutineStats, fetchStats } from '../src/api/profile';
 import type { RoutineStatsPeriod } from '../src/api/types';
-import Highlighter from '../src/components/common/Highlighter';
+import Highlighter, { HIGHLIGHT_PAD } from '../src/components/common/Highlighter';
 import PixelButton from '../src/components/common/PixelButton';
 import PixelDots from '../src/components/common/PixelDots';
 import PixelGlyph from '../src/components/common/PixelGlyph';
@@ -463,8 +463,7 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: 2,
   },
-  // Highlighter.tsx의 paddingHorizontal과 같은 값이어야 글자 시작이 라벨과 맞는다
-  hlOffset: { marginLeft: -4 },
+  hlOffset: { marginLeft: -HIGHLIGHT_PAD },
   statSub: { fontSize: 12, lineHeight: 17 },
   vDots: { justifyContent: 'space-between', paddingVertical: 2, gap: 2 },
   vDot: { width: 2, height: 2 },

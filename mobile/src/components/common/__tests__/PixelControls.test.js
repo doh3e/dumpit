@@ -387,6 +387,17 @@ describe('PixelButton 역할 규격(스펙 §6.1)', () => {
     act(() => tree.unmount());
   });
 
+  it('palette는 채움·글자·테두리·눌림 테두리를 덮어쓰고 크기는 그대로', () => {
+    const palette = { fill: '#FFFDF6', ink: '#33271E', frame: '#FFFDF6', pressedFrame: '#F2EBDC' };
+    const tree = render(<PixelButton size="lg" palette={palette} label="시작" onPress={jest.fn()} />);
+    expect(frameOf(tree).props.color).toBe('#FFFDF6');
+    expect(flat(bandOf(tree))).toEqual(expect.objectContaining({ backgroundColor: '#FFFDF6', minHeight: 44 }));
+    expect(flat(labelText(tree)).color).toBe('#33271E');
+    const pressed = render(byRole(tree, 'button')[0].props.children({ pressed: true }));
+    expect(pressed.root.findByType(PixelFrame).props.color).toBe('#F2EBDC');
+    act(() => { pressed.unmount(); tree.unmount(); });
+  });
+
   it('secondary는 card 바탕·pxLine 테두리에 아래 4 pxLine 그림자', () => {
     const { colors } = mockTheme;
     const tree = render(<PixelButton secondary label="취소" onPress={jest.fn()} />);

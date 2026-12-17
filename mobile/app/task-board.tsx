@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   // 머리줄 규칙: ←(아이콘 자리 24)의 보이는 왼쪽이 본문 16 선에 오게 48 상자를 당긴다
-  back: { minWidth: 48, minHeight: 48, marginLeft: -12, borderRadius: 0, alignItems: 'center', justifyContent: 'center' }, // spacing-ok: 48 상자 안 24 아이콘의 여백 12를 상쇄하는 터치 보정 음수 margin
+  back: { minWidth: 48, minHeight: 48, marginLeft: -12, borderRadius: 0, alignItems: 'center', justifyContent: 'center' }, // spacing-ok: 48 상자 가운데 놓인 ← 글자(fontSize 20, 24 칸)의 좌우 여백을 상쇄하는 터치 보정 음수 margin
   backText: { fontSize: 20 },
   title: { fontSize: 17, flex: 1, minWidth: 0 },
   sort: { gap: 4, paddingHorizontal: 16 },

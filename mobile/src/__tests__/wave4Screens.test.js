@@ -364,7 +364,9 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
 
     const gBtn = tree.root.findByType(PixelButton);
     expect(gBtn.props.size).toBe('lg');
-    expect(flat(tree.root.findByType(PixelFrame)).borderRadius ?? 0).toBe(0);
+    const gFrame = tree.root.findByType(PixelFrame);
+    expect(gFrame.props.color).toBe('#FFFDF6');
+    expect(gFrame.findAll((n) => typeof n.type === 'string' && flat(n).backgroundColor === '#FFFDF6').length).toBeGreaterThan(0);
     const consentNode = tree.root.findAllByType(Text).find((n) => textOf(n).includes('만 14세 이상'));
     expect(flat(consentNode).fontSize).toBeGreaterThanOrEqual(12);
     expect(contrastRatio(NIGHT_SKY.sub, NIGHT_SKY.bg)).toBeGreaterThanOrEqual(4.5);
@@ -378,6 +380,8 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
     await act(async () => {
       tree.root.findByType(PixelButton).props.onPress();
     });
+    expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1);
+    expect(tree.root.findByType(PixelButton).props.disabled).toBe(true);
     expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
     expect(tree.root.findAllByType(PixelLoadingDots)).toHaveLength(1);
 

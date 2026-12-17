@@ -1,6 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/useTheme';
 
+/** 글자 좌우 안쪽 여백. 이 값을 쓰는 화면이 첫 글자를 라벨에 맞추려고 음수 margin으로 상쇄한다 */
+export const HIGHLIGHT_PAD = 4;
+
 type Props = {
   text: string;
   fontFamily: string;
@@ -20,7 +23,7 @@ export default function Highlighter({ text, fontFamily, fontSize = 16, lineHeigh
       <View testID={testID ? `${testID}-mid` : undefined} style={[styles.bar, { left: 2, right: 2, top, height, backgroundColor: bg }]} />
       <View testID={testID ? `${testID}-left` : undefined} style={[styles.bar, { left: 0, width: 2, top: top + 2, height: height - 4, backgroundColor: bg }]} />
       <View testID={testID ? `${testID}-right` : undefined} style={[styles.bar, { right: 0, width: 2, top: top + 2, height: height - 4, backgroundColor: bg }]} />
-      <Text numberOfLines={1} style={{ fontFamily, fontSize, lineHeight, color, paddingHorizontal: 4, includeFontPadding: false }}>
+      <Text numberOfLines={1} style={{ fontFamily, fontSize, lineHeight, color, paddingHorizontal: HIGHLIGHT_PAD, includeFontPadding: false }}>
         {text}
       </Text>
     </View>
