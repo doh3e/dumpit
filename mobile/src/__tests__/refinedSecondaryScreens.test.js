@@ -191,6 +191,25 @@ describe('아이디어 탭(idea_v2) 도트 트리 목록과 브레인덤프 입�
     await act(async () => tree.unmount());
   });
 
+  it('깊이 0 행은 하위 유무와 상관없이 card 바탕, 깊이 1 행은 바탕 없음', async () => {
+    const base = { content: null, category: 'WORK', pinned: false, convertedAt: null, convertedTaskId: null, stickerCode: null, createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-01T00:00:00' };
+    mockIdeasResult = {
+      data: [
+        { ...base, ideaId: 'p1', parentIdeaId: null, title: '상위' },
+        { ...base, ideaId: 'p2', parentIdeaId: null, title: '홀로' },
+        { ...base, ideaId: 'c1', parentIdeaId: 'p1', title: '하위' },
+      ],
+      isLoading: false, isError: false, refetch: jest.fn(() => Promise.resolve()),
+    };
+    const tree = await render(<IdeasScreen />);
+    await act(async () => tree.root.find((n) => n.props.accessibilityLabel === '하위 1개 펼치기').props.onPress());
+    const bg = (label) => StyleSheet.flatten(tree.root.findByProps({ accessibilityLabel: label }).parent.props.style).backgroundColor;
+    expect(bg('상위 열기')).toBe(mockTheme.colors.card);
+    expect(bg('홀로 열기')).toBe(mockTheme.colors.card);
+    expect(bg('하위 1단계, 하위 열기')).toBeUndefined();
+    await act(async () => tree.unmount());
+  });
+
   it('트리 접기·펼치기와 하위 들여쓰기·연결선, 16px 스티커, 오류 다시 시도를 지원한다', async () => {
     mockIdeasResult = {
       data: [

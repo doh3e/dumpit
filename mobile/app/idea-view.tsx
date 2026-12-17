@@ -12,6 +12,7 @@ import { MIN_TOUCH } from '../src/components/common/hit';
 import { MarkdownView } from '../src/components/common/MarkdownView';
 import PixelButton from '../src/components/common/PixelButton';
 import PixelDots from '../src/components/common/PixelDots';
+import PixelGlyph from '../src/components/common/PixelGlyph';
 import { PixelIcon } from '../src/components/common/PixelIcon';
 import PixelMark from '../src/components/common/PixelMark';
 import { PixelSheet } from '../src/components/common/PixelSheet';
@@ -316,28 +317,24 @@ export default function IdeaViewScreen() {
                 </Text>
               </View>
             ) : (
-              <View>
-                <Pressable
-                  onPress={convertDisabled ? undefined : () => { void confirmConvert(); }}
-                  disabled={convertDisabled}
-                  accessibilityRole="button"
-                  accessibilityLabel={converting ? '전환 중' : '태스크로 전환'}
-                  accessibilityHint={`AI ${AI_COSTS.IDEA_CONVERT}점 사용`}
-                  accessibilityState={{ disabled: convertDisabled, busy: converting }}
-                  style={({ pressed }) => [
-                    styles.actionBtn, styles.convertBtn,
-                    { backgroundColor: pressed ? colors.chip : 'transparent', opacity: convertDisabled && !converting ? 0.45 : 1 },
-                  ]}
-                >
-                  {converting && <ActivityIndicator size="small" color={colors.accentText} />}
-                  <Text style={[styles.actionLabel, { color: colors.fg, fontFamily: fonts.displayBold }]}>
-                    {converting ? '전환 중' : '태스크로 전환'}
-                  </Text>
-                </Pressable>
-                <Text style={[styles.cost, { color: colors.sub, fontFamily: fonts.chrome }]}>
-                  AI {AI_COSTS.IDEA_CONVERT}점 사용
-                </Text>
-              </View>
+              <PixelButton
+                label={converting ? '전환 중' : '태스크로 전환'}
+                accessibilityLabel={converting ? '전환 중' : `태스크로 전환, AI ${AI_COSTS.IDEA_CONVERT}점 사용`}
+                secondary
+                busy={converting}
+                disabled={convertDisabled && !converting}
+                onPress={() => { void confirmConvert(); }}
+                icon={(
+                  <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={styles.costMark}
+                  >
+                    <PixelGlyph name="energy" size={24} />
+                    <Text style={[styles.costNum, { color: colors.fg, fontFamily: fonts.chrome }]}>{AI_COSTS.IDEA_CONVERT}</Text>
+                  </View>
+                )}
+              />
             )}
 
             <Pressable
@@ -356,24 +353,12 @@ export default function IdeaViewScreen() {
               </Text>
             </Pressable>
 
-            <Pressable
-              onPress={hasChildren || busy ? undefined : () => { void confirmDelete(); }}
+            <PixelButton
+              label="삭제"
+              dangerText
               disabled={hasChildren || busy}
-              accessibilityRole="button"
-              accessibilityLabel="삭제"
-              accessibilityState={{ disabled: hasChildren || busy }}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                {
-                  backgroundColor: pressed && !hasChildren && !busy ? colors.chip : 'transparent',
-                  opacity: hasChildren || busy ? 0.45 : 1,
-                },
-              ]}
-            >
-              <Text style={[styles.actionLabel, { color: colors.dangerText, fontFamily: fonts.displayBold }]}>
-                삭제
-              </Text>
-            </Pressable>
+              onPress={() => { void confirmDelete(); }}
+            />
           </View>
           {hasChildren ? (
             <Text style={[styles.deleteHint, { color: colors.sub, fontFamily: fonts.body }]}>
@@ -469,8 +454,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 0,
   },
-  convertBtn: { flexDirection: 'row', gap: 6 },
-  cost: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  costMark: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  costNum: { fontSize: 15, lineHeight: 20 },
   actionLabel: { fontSize: 13, lineHeight: 18, textDecorationLine: 'underline' },
   deleteHint: { fontSize: 12, lineHeight: 18 },
 });

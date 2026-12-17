@@ -257,13 +257,16 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     expect(allTexts(tree)).not.toContain('아이디어 목록');
     // 하위가 있으면 삭제 비활성 + 안내
     expect(button(tree, '삭제').props.accessibilityState.disabled).toBe(true);
+    expect(tree.root.findAllByType(PixelButton).find((n) => n.props.label === '삭제').props.dangerText).toBe(true);
+    const convertBtn = tree.root.findAllByType(PixelButton).find((n) => n.props.label === '태스크로 전환');
+    expect(convertBtn.props.secondary).toBe(true);
+    expect(convertBtn.props.accessibilityLabel).toBe('태스크로 전환, AI 1점 사용');
     expect(allTexts(tree)).toContain('하위 아이디어가 있으면 삭제할 수 없어요.');
 
     // 태스크로 전환 확인창 → 토스트(느낌표 없음)
-    expect(allTexts(tree)).toContain('AI 1점 사용');
     let finish;
     mockConvertIdea.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    await act(async () => button(tree, '태스크로 전환').props.onPress());
+    await act(async () => button(tree, '태스크로 전환, AI 1점 사용').props.onPress());
     expect(Alert.alert).not.toHaveBeenCalled();
     await act(async () => dialogButton(tree, '전환').props.onPress());
     expect(mockConvertIdea).toHaveBeenCalledWith('i1');
@@ -293,11 +296,11 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     mockIdeasData = [{ ideaId: 'i1', title: '다시 시도', category: 'WORK', updatedAt: '2026-12-01T00:00:00' }];
     mockConvertIdea.mockRejectedValueOnce(new Error('offline'));
     const tree = await render(<IdeaViewScreen />);
-    await act(async () => button(tree, '태스크로 전환').props.onPress());
+    await act(async () => button(tree, '태스크로 전환, AI 1점 사용').props.onPress());
     await act(async () => dialogButton(tree, '전환').props.onPress());
     expect(mockToast.error).toHaveBeenCalledTimes(1);
-    expect(button(tree, '태스크로 전환').props.accessibilityState).toMatchObject({ disabled: false, busy: false });
-    await act(async () => button(tree, '태스크로 전환').props.onPress());
+    expect(button(tree, '태스크로 전환, AI 1점 사용').props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+    await act(async () => button(tree, '태스크로 전환, AI 1점 사용').props.onPress());
     await act(async () => dialogButton(tree, '전환').props.onPress());
     expect(mockConvertIdea).toHaveBeenCalledTimes(2);
     expect(mockToast.show).toHaveBeenCalledWith('태스크로 전환했어요');

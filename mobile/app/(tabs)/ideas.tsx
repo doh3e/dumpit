@@ -148,7 +148,7 @@ export default function IdeasScreen() {
                   <View style={[
                     styles.row,
                     { paddingLeft: Math.min(depth, 3) * 20 },
-                    !depth && childCount > 0 && { backgroundColor: colors.card },
+                    !depth && { backgroundColor: colors.card },
                   ]}>
                     {depth > 0 ? (
                       <View style={[styles.branchConnector, { borderColor: colors.sub }]} />
