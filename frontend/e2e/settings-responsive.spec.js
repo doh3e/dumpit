@@ -98,7 +98,7 @@ for (const width of [320, 360, 1280]) {
     await expect(page.getByRole('heading', { name: '브레인덤프' })).toBeVisible()
     await expectNoHorizontalOverflow(page)
 
-    await page.getByRole('textbox', { name: '쏟아내기' }).fill(DUMP_SAMPLE.text)
+    await page.getByRole('textbox', { name: '브레인덤프' }).fill(DUMP_SAMPLE.text)
     await page.getByRole('button', { name: '정리하기' }).click()
     const firstTitle = DUMP_SAMPLE.items[0].task.title
     const expand = page.getByRole('button', { name: `${firstTitle} 편집` })

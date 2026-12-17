@@ -18,7 +18,7 @@ async function openBrainDump(page) {
 }
 
 async function pourOut(page, text = DUMP_SAMPLE.text) {
-  await page.getByRole('textbox', { name: '쏟아내기' }).fill(text)
+  await page.getByRole('textbox', { name: '브레인덤프' }).fill(text)
   await page.getByRole('button', { name: '정리하기' }).click()
 }
 
@@ -88,7 +88,7 @@ test('새로고침하면 결과 초안(종류 바꿈)이 서버 항목 위에 �
   await page.reload()
   await expect(page.getByText('항목 10개')).toBeVisible()
   await expect(makeBar(page)).toContainText('할 일 6 · 아이디어 5')
-  await expect(page.getByRole('textbox', { name: '쏟아내기' })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: '브레인덤프' })).toHaveCount(0)
 
   const dumpId = app.state.dumps.keys().next().value
   // 개발 서버의 StrictMode가 복원 effect를 두 번 돌려 GET이 두 번일 수 있다. 다시 뽑지 않는 것이 요점이다.
@@ -99,7 +99,7 @@ test('새로고침하면 결과 초안(종류 바꿈)이 서버 항목 위에 �
 
 test('1,501자는 정리하기가 막히고 1,500자가 되면 열린다', async ({ page, app }) => {
   await openBrainDump(page)
-  const box = page.getByRole('textbox', { name: '쏟아내기' })
+  const box = page.getByRole('textbox', { name: '브레인덤프' })
   const go = page.getByRole('button', { name: '정리하기' })
 
   await box.fill('가'.repeat(1501))
@@ -121,5 +121,5 @@ test('아이디어 화면의 "브레인덤프 — 여러 개를 한꺼번에 적
 
   await page.getByRole('link', { name: '브레인덤프 — 여러 개를 한꺼번에 적기' }).click()
   await expect(page).toHaveURL('/brain-dump')
-  await expect(page.getByRole('textbox', { name: '쏟아내기' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: '브레인덤프' })).toBeVisible()
 })

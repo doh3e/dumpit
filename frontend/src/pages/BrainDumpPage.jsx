@@ -204,7 +204,7 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
             disabled={phase === 'confirming'}
             className="px-tbtn"
           >
-            새로 쏟아내기
+            새로 쓰기
           </button>
         )}
       </div>
@@ -231,10 +231,10 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
       {phase === 'done' && state.done && <DumpDone done={state.done} onReset={startOver} />}
       {askReset && (
         <ConfirmDialog
-          title="새로 쏟아내기"
+          title="새로 쓰기"
           body="정리한 항목은 저장되지 않아요."
           cancelLabel="닫기"
-          confirmLabel="새로 쏟아내기"
+          confirmLabel="새로 쓰기"
           onCancel={() => setAskReset(false)}
           onConfirm={startOver}
         />

@@ -23,7 +23,7 @@ function setReducedMotion(reduce) {
 }
 
 function stepButton(n) {
-  return screen.getByRole('button', { name: ['', '1단계 쏟아내기', '2단계 AI 정리', '3단계 오늘 하루'][n] })
+  return screen.getByRole('button', { name: ['', '1단계 브레인덤프', '2단계 AI 정리', '3단계 오늘 하루'][n] })
 }
 
 function openResult() {
@@ -51,13 +51,22 @@ describe('LandingSandbox 단계 버튼', () => {
     expect(stepButton(1)).toHaveAttribute('aria-pressed', 'true')
     expect(stepButton(2)).toHaveAttribute('aria-pressed', 'false')
     expect(stepButton(3)).toHaveAttribute('aria-pressed', 'false')
-    expect(stepButton(1)).toHaveTextContent('1쏟아내기')
+    expect(stepButton(1)).toHaveTextContent('1브레인덤프')
     expect(stepButton(1).textContent).not.toMatch(/[①②③]/)
     expect(screen.getByText('덤핏 체험')).toBeInTheDocument()
   })
+
+  it("단계 이름에 '브레인덤프'가 있고 '쏟아내기'가 없다", () => {
+    const { container } = render(<LandingSandbox now={NOW} />)
+    const steps = screen.getByRole('group', { name: '체험 단계' })
+    expect(steps).toHaveTextContent('브레인덤프')
+    expect(screen.getByRole('group', { name: '1단계 브레인덤프' })).toBeInTheDocument()
+    expect(container.textContent).not.toContain('쏟아내기')
+    for (const el of container.querySelectorAll('[aria-label]')) expect(el.getAttribute('aria-label')).not.toContain('쏟아내기')
+  })
 })
 
-describe('① 쏟아내기', () => {
+describe('① 브레인덤프', () => {
   it('예시 글은 읽기 전용이다(입력칸 없음)', () => {
     render(<LandingSandbox now={NOW} />)
     expect(screen.queryByRole('textbox')).toBeNull()

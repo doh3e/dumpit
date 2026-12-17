@@ -37,6 +37,15 @@ const TEXT = mock.text
 const NOW = new Date(mock.now)
 const HINT = '할 일과 아이디어로 나뉘어 정리되며, 결과 화면에서 항목마다 바꿀 수 있어요.'
 const OVER_NOTICE = '1,500자까지 쓸 수 있어요. 나눠서 쏟아내 주세요.'
+const PLACEHOLDER = [
+  '떠오르는 대로 적어 보세요.',
+  '',
+  '예)',
+  '내일 오전까지 기획서 초안 보내기',
+  '금요일에 엄마 생신 선물 사기',
+  '주말에 대청소',
+  '여행 사진으로 블로그 연재를 해 보면 어떨까',
+].join('\n')
 
 const classified = (over = {}) => ({
   dumpId: 'd1',
@@ -90,9 +99,9 @@ function page() {
 }
 const renderPage = () => render(page())
 
-const input = () => screen.getByRole('textbox', { name: '쏟아내기' })
+const input = () => screen.getByRole('textbox', { name: '브레인덤프' })
 const type = (value) => fireEvent.change(input(), { target: { value } })
-const goButton = () => screen.getByRole('button', { name: '정리하기' })
+const goButton = () => screen.getByRole('button', { name: /^정리하기/ })
 const heading = () => screen.getByRole('heading', { name: '브레인덤프', level: 1 })
 const bar = () => screen.getByRole('progressbar')
 const cellsWith = (attr) => Array.from(bar().children).flatMap((cell, i) => (cell.hasAttribute(attr) ? [i + 1] : []))
@@ -144,6 +153,44 @@ afterEach(() => {
 })
 
 describe('입력', () => {
+  it('입력_칸_이름은_브레인덤프이고_화면에_쏟아내기가_없다', () => {
+    renderPage()
+    expect(input()).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('쏟아내기')
+    expect(document.querySelectorAll('label')).toHaveLength(0)
+    for (const el of document.querySelectorAll('[aria-label]')) expect(el.getAttribute('aria-label')).not.toContain('쏟아내기')
+  })
+
+  it('placeholder가_예시_네_줄을_담는다', () => {
+    renderPage()
+    expect(input()).toHaveAttribute('placeholder', PLACEHOLDER)
+  })
+
+  it('정리하기_버튼은_px-btn-lg이고_이름에_5점이_있다', () => {
+    renderPage()
+    const button = goButton()
+    expect(button).toHaveClass('px-btn', 'px-btn-lg')
+    expect(button).toHaveAccessibleName('정리하기, AI 5점 사용')
+    expect(button).toHaveTextContent(/^정리하기5점$/)
+    const cost = within(button).getByText('5점')
+    expect(cost).toHaveAttribute('aria-hidden', 'true')
+    expect(cost).toHaveClass('text-xs')
+    const icons = button.querySelectorAll('svg')
+    expect(icons).toHaveLength(1)
+    expect(icons[0]).toHaveAttribute('viewBox', '0 0 16 16')
+    expect(icons[0]).toHaveAttribute('width', '16')
+  })
+
+  it('글자_수는_안내_줄_오른쪽_끝이고_정리하기는_그_아래_줄이다', () => {
+    renderPage()
+    const count = screen.getByText('0/1,500')
+    const hint = screen.getByText(HINT)
+    expect(count.parentElement).toBe(hint.parentElement)
+    expect(count.parentElement.lastElementChild).toBe(count)
+    expect(count.parentElement).not.toContainElement(goButton())
+    expect(count.parentElement.compareDocumentPosition(goButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('입력칸에_maxLength가_없고_글자수_n/1,500', () => {
     renderPage()
     expect(input()).not.toHaveAttribute('maxlength')
@@ -650,7 +697,7 @@ describe('결과', () => {
     expect(readResultDraft(ACCOUNT)).toBeNull()
     await waitFor(() => expect(heading()).toHaveFocus())
 
-    fireEvent.click(screen.getByRole('button', { name: '새로 쏟아내기' }))
+    fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(input()).toHaveValue('')
   })
@@ -712,7 +759,7 @@ describe('결과', () => {
     expect(within(rowOf('회의 안건 정리하기')).getByRole('button', { name: '아이디어' })).toBeDisabled()
     expect(screen.getByRole('button', { name: "'아 졸려' 항목으로" })).toBeDisabled()
     expect(screen.getByRole('button', { name: '전체 해제' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '새로 쏟아내기' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '새로 쓰기' })).toBeDisabled()
     expect(makeButton()).toBeDisabled()
 
     await act(async () => { pending.reject(httpError(500, { error: '요청을 처리하지 못했어요.' })) })
@@ -730,10 +777,10 @@ describe('결과', () => {
     expect(makeButton()).toBeEnabled()
   })
 
-  it('새로_쏟아내기는_확인창을_거친다', async () => {
+  it('새로_쓰기는_확인창을_거친다', async () => {
     await toResult()
-    fireEvent.click(screen.getByRole('button', { name: '새로 쏟아내기' }))
-    const dialog = screen.getByRole('dialog', { name: '새로 쏟아내기' })
+    fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }))
+    const dialog = screen.getByRole('dialog', { name: '새로 쓰기' })
     expect(within(dialog).getByText('정리한 항목은 저장되지 않아요.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: '닫기' })).toHaveFocus()
 
@@ -742,8 +789,8 @@ describe('결과', () => {
     expect(screen.getByText('항목 10개')).toBeInTheDocument()
     expect(readResultDraft(ACCOUNT)).not.toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: '새로 쏟아내기' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '새로 쏟아내기' }))
+    fireEvent.click(screen.getByRole('button', { name: '새로 쓰기' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '새로 쓰기' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(input()).toHaveValue('')
     expect(readResultDraft(ACCOUNT)).toBeNull()

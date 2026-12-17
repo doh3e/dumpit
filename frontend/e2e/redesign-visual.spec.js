@@ -184,7 +184,7 @@ for (const mode of MODES) {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openAt(page, '/', mode)
       await expect(page.getByRole('heading', { level: 1, name: '머릿속 일을 적으면, 할 일로 정리해 줘요' })).toBeVisible()
-      await expect(page.getByRole('button', { name: '1단계 쏟아내기' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('button', { name: '1단계 브레인덤프' })).toHaveAttribute('aria-pressed', 'true')
       await expectNoHorizontalOverflow(page)
       await capture(page, testInfo, `landing-1280-${mode.name}`)
 

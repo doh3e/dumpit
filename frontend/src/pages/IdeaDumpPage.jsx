@@ -836,7 +836,7 @@ export default function IdeaDumpPage() {
                           <>
                             태스크로 전환
                             <span aria-hidden="true" className="inline-flex items-center font-dungeon text-xs">
-                              <PixelIcon name="energy" size={24} />
+                              <PixelIcon name="energy-sm" size={16} />
                               1
                             </span>
                           </>

@@ -1218,13 +1218,16 @@ body {
   /* 시안 상자는 글만큼 자란다. field-sizing이 없는 브라우저는 384px 안에서 스크롤한다 */
   @supports (field-sizing: content) { .dump-box { field-sizing: content; resize: none; } }
   .dump-box.is-over { height: 384px; field-sizing: fixed; resize: none; }
-  .dump-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 16px; }
+  .dump-box::placeholder { color: var(--sub); opacity: 1; }
+  /* 정리하기는 칸 너비 전체다(시안 dump-foot-h1 ㉯). w-full은 버튼 바깥 여백 2px씩만큼 넘쳐 계단 테두리가 입력 칸보다
+     4px 나간다 — 세로 flex가 여백을 뺀 너비로 늘인다 */
+  .dump-foot { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+  .dump-hint { display: flex; align-items: baseline; gap: 16px; }
   .dump-note { margin: 0; color: var(--sub); font-size: .8125rem; line-height: 1.5; }
   .dump-note.is-warn { color: var(--warn-text); font-weight: 600; }
-  .dump-foot > .dump-note { flex: 1 1 16rem; min-width: 0; }
-  .dump-count { margin-left: auto; color: var(--sub); font-size: .8125rem; white-space: nowrap; }
+  .dump-hint > .dump-note { flex: 1; min-width: 0; }
+  .dump-count { flex: none; margin-left: auto; color: var(--sub); font-size: .8125rem; white-space: nowrap; }
   .dump-count.is-over { color: var(--warn-text); }
-  .dump-cost { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 32px; padding: 0 9px 0 5px; background: var(--chip); font-size: .875rem; }
   /* 임시 저장 복원 GET(최대 35초) 동안 처리 블록 자리에 로그 글씨로 한 줄 */
   .dump-loading { margin: 40px 0 0; color: var(--sub); font-size: .875rem; line-height: 1.6; text-align: center; }
   .dump-proc .process-log > ul { line-height: 1.6; }

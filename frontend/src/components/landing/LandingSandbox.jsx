@@ -10,7 +10,7 @@ import { demoTasks } from './sandboxAdapter'
 import { demoNow } from './sandboxData'
 
 const STEPS = [
-  { n: 1, label: '쏟아내기' },
+  { n: 1, label: '브레인덤프' },
   { n: 2, label: 'AI 정리' },
   { n: 3, label: '오늘 하루' },
 ]

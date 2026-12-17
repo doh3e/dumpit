@@ -31,7 +31,7 @@ async function open(page, url, mode, size) {
 }
 
 async function pourOut(page, text = DUMP_SAMPLE.text) {
-  await page.getByRole('textbox', { name: '쏟아내기' }).fill(text)
+  await page.getByRole('textbox', { name: '브레인덤프' }).fill(text)
   await page.getByRole('button', { name: '정리하기' }).click()
 }
 
@@ -59,14 +59,14 @@ const STATES = [
   {
     name: '입력',
     run: async (page) => {
-      await page.getByRole('textbox', { name: '쏟아내기' }).fill(DUMP_SAMPLE.text)
+      await page.getByRole('textbox', { name: '브레인덤프' }).fill(DUMP_SAMPLE.text)
       await expect(page.getByRole('button', { name: '정리하기' })).toBeEnabled()
     },
   },
   {
     name: '한도넘김',
     run: async (page) => {
-      await page.getByRole('textbox', { name: '쏟아내기' }).fill('가'.repeat(1501))
+      await page.getByRole('textbox', { name: '브레인덤프' }).fill('가'.repeat(1501))
       await expect(page.getByRole('button', { name: '정리하기' })).toBeDisabled()
     },
   },
