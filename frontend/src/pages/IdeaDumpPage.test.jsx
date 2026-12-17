@@ -96,6 +96,8 @@ describe('IdeaDumpPage', () => {
 
   beforeEach(() => {
     sessionStorage.clear()
+    // 스티커 목록 모듈 캐시를 비워 테스트마다 /shop/catalog 응답을 새로 쓴다
+    window.dispatchEvent(new Event('dumpit:catalog-updated'))
     ideas = [firstIdea, secondIdea]
     mocks.get.mockReset().mockImplementation((url) => {
       if (url === '/ideas') return Promise.resolve({ data: ideas })
@@ -283,6 +285,53 @@ describe('IdeaDumpPage', () => {
     expect(del).toBeDisabled()
     expect(del).toHaveAccessibleDescription('하위 아이디어가 있으면 삭제할 수 없어요.')
     expect(within(detailSection).getByText('하위 아이디어가 있으면 삭제할 수 없어요.')).toBeInTheDocument()
+  })
+
+  it('스티커를 고르면 트레이가 닫히고 슬롯에 스티커 이름이 보인다', async () => {
+    mocks.get.mockImplementation((url) => {
+      if (url === '/ideas') return Promise.resolve({ data: ideas })
+      if (url === '/shop/catalog') {
+        return Promise.resolve({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
+      }
+      return Promise.reject(new Error(`예상하지 못한 GET ${url}`))
+    })
+    mocks.put.mockResolvedValue({ data: { stickerCode: 'sticker.star' } })
+    renderPage()
+    const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })
+    expect(within(detailSection).queryByRole('button', { name: '스티커' })).not.toBeInTheDocument()
+
+    const slot = within(detailSection).getByRole('button', { name: '스티커 붙이기' })
+    const heading = within(detailSection).getByRole('heading', { level: 3, name: '첫 번째 아이디어' })
+    expect(slot.parentElement).toContainElement(heading)
+    fireEvent.click(slot)
+    expect(slot).toHaveAttribute('aria-expanded', 'true')
+    const tray = within(detailSection).getByRole('group', { name: '스티커' })
+    expect(slot).toHaveAttribute('aria-controls', tray.id)
+    expect(slot.compareDocumentPosition(tray) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(await within(tray).findByRole('button', { name: '별' }))
+    expect(mocks.put).toHaveBeenCalledWith('/ideas/1/sticker', { code: 'sticker.star' })
+    expect(within(detailSection).queryByRole('group', { name: '스티커' })).not.toBeInTheDocument()
+    expect(slot).toHaveFocus()
+    const filled = await within(detailSection).findByRole('button', { name: '부착된 스티커: 별' })
+    expect(filled).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('다른 아이디어를 고르면 열린 트레이가 닫힌다', async () => {
+    renderPage()
+    const detailSection = await screen.findByRole('region', { name: '아이디어 상세' })
+    fireEvent.click(within(detailSection).getByRole('button', { name: '스티커 붙이기' }))
+    expect(within(detailSection).getByRole('group', { name: '스티커' })).toBeInTheDocument()
+
+    const listSection = screen.getByRole('region', { name: '아이디어 목록' })
+    fireEvent.click(within(listSection).getByRole('button', { name: /두 번째 아이디어/ }))
+    expect(within(detailSection).getByRole('heading', { level: 3, name: '두 번째 아이디어' })).toBeInTheDocument()
+    expect(within(detailSection).queryByRole('group', { name: '스티커' })).not.toBeInTheDocument()
+    expect(within(detailSection).getByRole('button', { name: '스티커 붙이기' })).toHaveAttribute('aria-expanded', 'false')
+
+    // 되돌아가도 닫힌 채다
+    fireEvent.click(within(listSection).getByRole('button', { name: /첫 번째 아이디어/ }))
+    expect(within(detailSection).queryByRole('group', { name: '스티커' })).not.toBeInTheDocument()
   })
 
   it('깊이 0 행은 하위 유무와 상관없이 같은 띠 클래스, 깊이 1 행에는 bg-card가 없다', async () => {

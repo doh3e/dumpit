@@ -9,7 +9,7 @@ import useDraftGuard from '../hooks/useDraftGuard'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { TASK_CATEGORIES, getCategory } from '../constants/categories'
 import MarkdownEditor, { MarkdownView } from '../components/MarkdownEditor'
-import StickerPicker from '../components/StickerPicker'
+import { StickerSlot, StickerTray } from '../components/sticker/StickerSlot'
 import Dialog from '../components/Dialog'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import { DraftRestoredStrip } from '../components/common/PixelControls'
@@ -386,6 +386,20 @@ export default function IdeaDumpPage() {
   const [modalMode, setModalMode] = useState(null) // null | { type: 'new', parentIdeaId?, category? } | { type: 'edit', idea }
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [guard] = useState(createMutationGuard)
+  const stickerTrayId = useId()
+  const stickerSlotRef = useRef(null)
+  const [stickerOpen, setStickerOpen] = useState(false)
+  // 고른 아이디어가 바뀌면(목록·상위·하위 선택, 삭제 뒤 재조회) 열린 스티커 목록을 닫는다
+  const [stickerIdeaId, setStickerIdeaId] = useState(selectedId)
+  if (stickerIdeaId !== selectedId) {
+    setStickerIdeaId(selectedId)
+    setStickerOpen(false)
+  }
+
+  const closeStickerTray = () => {
+    setStickerOpen(false)
+    stickerSlotRef.current?.focus()
+  }
 
   const showToast = useCallback((message, type = 'error') => {
     if (toast?.showToast) toast.showToast(message, type)
@@ -695,13 +709,31 @@ export default function IdeaDumpPage() {
                   </button>
                 </div>
 
-                {/* 제목 + 32px 스티커 */}
-                <div className="flex items-start gap-2.5">
+                {/* 제목 + 스티커 슬롯, 바로 아래 펼침 목록 */}
+                <div className="flex items-center gap-4">
                   <h3 className="flex-1 min-w-0 break-words font-galmuri text-lg font-bold text-dark leading-snug">
                     {selectedIdea.title}
                   </h3>
-                  <StickerBadge stickerCode={selectedIdea.stickerCode} size={32} />
+                  <StickerSlot
+                    ref={stickerSlotRef}
+                    trayId={stickerTrayId}
+                    current={selectedIdea.stickerCode}
+                    open={stickerOpen}
+                    onToggle={() => setStickerOpen((open) => !open)}
+                  />
                 </div>
+                {stickerOpen && (
+                  <StickerTray
+                    id={stickerTrayId}
+                    current={selectedIdea.stickerCode}
+                    disabled={busy}
+                    onSelect={(code) => {
+                      handleStickerSelect(selectedIdea, code)
+                      closeStickerTray()
+                    }}
+                    onClose={closeStickerTray}
+                  />
+                )}
 
                 {/* 상위 아이디어 링크 */}
                 {parentIdea && (
@@ -801,14 +833,6 @@ export default function IdeaDumpPage() {
                         )}
                       </button>
                     )}
-
-                    <StickerPicker
-                      variant="text"
-                      label="스티커"
-                      current={selectedIdea.stickerCode}
-                      onSelect={(code) => handleStickerSelect(selectedIdea, code)}
-                      align="start"
-                    />
 
                     <button
                       type="button"

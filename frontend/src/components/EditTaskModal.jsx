@@ -10,7 +10,7 @@ import PixelIcon from './common/PixelIcon'
 import SubtaskProposalModal from './SubtaskProposalModal'
 import { EstimatedMinutesField } from './TaskTimeInputs'
 import DeadlineModeField from './DeadlineModeField'
-import StickerPicker from './StickerPicker'
+import { StickerSlot, StickerTray } from './sticker/StickerSlot'
 import { getTodayDeadline } from '../utils/deadlineMode'
 import useAiUsage, { dispatchAiUsed } from '../hooks/useAiUsage'
 import { useAuth } from '../hooks/useAuth'
@@ -55,6 +55,9 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
   const descriptionId = useId()
   const priorityLabelId = useId()
   const titleRef = useRef(null)
+  const stickerTrayId = useId()
+  const stickerSlotRef = useRef(null)
+  const [stickerOpen, setStickerOpen] = useState(false)
   const [showSplit, setShowSplit] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -246,6 +249,11 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
     deadline: hintDeadline,
   })
 
+  const closeStickerTray = () => {
+    setStickerOpen(false)
+    stickerSlotRef.current?.focus()
+  }
+
   const handleDelete = async () => {
     setDeleting(true)
     try {
@@ -289,22 +297,47 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
 
           <div>
             <label htmlFor={titleId} className="block text-xs font-bold text-sub mb-1">할 일</label>
-            <input
-              id={titleId}
-              ref={titleRef}
-              type="text"
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value)
-                clearError('title')
-              }}
-              maxLength={200}
-              aria-invalid={fieldErrors.title ? 'true' : undefined}
-              aria-describedby={fieldErrors.title ? titleErrorId : undefined}
-              className="px-field"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                id={titleId}
+                ref={titleRef}
+                type="text"
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value)
+                  clearError('title')
+                }}
+                maxLength={200}
+                aria-invalid={fieldErrors.title ? 'true' : undefined}
+                aria-describedby={fieldErrors.title ? titleErrorId : undefined}
+                className="px-field min-w-0 flex-1"
+              />
+              {/* 폼 상태로 복사하지 않는다 — 열린 동안 부모가 바꾼 stickerCode(낙관 갱신·롤백)를 그대로 보여야 한다 */}
+              {onStickerChange && (
+                <StickerSlot
+                  ref={stickerSlotRef}
+                  trayId={stickerTrayId}
+                  current={task.stickerCode}
+                  open={stickerOpen}
+                  onToggle={() => setStickerOpen((open) => !open)}
+                />
+              )}
+            </div>
             {fieldErrors.title && (
               <p id={titleErrorId} role="alert" className="px-field-err">{fieldErrors.title}</p>
+            )}
+            {onStickerChange && stickerOpen && (
+              <div className="mt-2">
+                <StickerTray
+                  id={stickerTrayId}
+                  current={task.stickerCode}
+                  onSelect={(code) => {
+                    onStickerChange({ taskId: task.taskId, stickerCode: code })
+                    closeStickerTray()
+                  }}
+                  onClose={closeStickerTray}
+                />
+              </div>
             )}
           </div>
 
@@ -319,18 +352,6 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
               className="px-field px-field-area"
             />
           </div>
-
-          {onStickerChange && (
-            <div className="flex items-center gap-4">
-              <span className="text-xs font-bold text-sub">스티커</span>
-              {/* 폼 상태로 복사하지 않는다 — 열린 동안 부모가 바꾼 stickerCode(낙관 갱신·롤백)를 그대로 보여야 한다 */}
-              <StickerPicker
-                current={task.stickerCode}
-                onSelect={(code) => onStickerChange({ taskId: task.taskId, stickerCode: code })}
-                align="start"
-              />
-            </div>
-          )}
 
           <div aria-hidden="true" className="px-dots" />
 

@@ -6,7 +6,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AddTaskModal from './AddTaskModal'
 import EditTaskModal from './EditTaskModal'
-import StickerPicker from './StickerPicker'
 import SubtaskProposalModal from './SubtaskProposalModal'
 
 const mocks = vi.hoisted(() => ({
@@ -44,7 +43,7 @@ beforeEach(() => {
   mocks.patch.mockReset().mockResolvedValue({ data: {} })
   mocks.delete.mockReset().mockResolvedValue({ data: {} })
   mocks.dispatchAiUsed.mockReset()
-  // StickerPicker의 모듈 캐시를 비워 테스트마다 /shop/catalog를 새로 부르게 한다
+  // 스티커 목록 모듈 캐시를 비워 테스트마다 /shop/catalog를 새로 부르게 한다
   window.dispatchEvent(new Event('dumpit:catalog-updated'))
 })
 
@@ -87,7 +86,7 @@ describe('할 일 모달', () => {
     expect(mocks.patch.mock.calls[0][1]).toHaveProperty('category', 'WORK')
   })
 
-  it('onStickerChange가 있으면 메모 아래 스티커 줄에서 고른 스티커를 { taskId, stickerCode }로만 넘긴다', async () => {
+  it("'스티커' 이름표 행이 없고 제목 칸 옆에 슬롯이 있다", async () => {
     mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
     const task = {
       taskId: 6, title: '스티커 붙일 일', description: '', deadline: null, startTime: null,
@@ -101,20 +100,28 @@ describe('할 일 모달', () => {
       </MemoryRouter>,
     )
 
-    const label = screen.getByText('스티커')
-    const memo = screen.getByRole('textbox', { name: '메모 (선택)' })
-    expect(memo.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('스티커')).not.toBeInTheDocument()
+    const titleInput = screen.getByRole('textbox', { name: '할 일' })
+    const slot = screen.getByRole('button', { name: '스티커 붙이기' })
+    expect(slot).toHaveClass('px-sticker-slot')
+    expect(titleInput.parentElement).toContainElement(slot)
 
-    fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
-    const star = await screen.findByRole('button', { name: '별' })
-    // 모달 <dialog> 밖(body)으로 띄우면 inert라 눌리지 않는다 — 대화상자 안에 떠야 한다
+    fireEvent.click(slot)
+    const tray = screen.getByRole('group', { name: '스티커' })
+    expect(slot).toHaveAttribute('aria-controls', tray.id)
+    expect(slot.compareDocumentPosition(tray) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tray.compareDocumentPosition(screen.getByRole('textbox', { name: '메모 (선택)' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const star = await within(tray).findByRole('button', { name: '별' })
+    // 모달 <dialog> 밖(body)에 그리면 inert라 눌리지 않는다 — 대화상자 안에 있어야 한다
     expect(screen.getByRole('dialog', { name: '태스크 수정' })).toContainElement(star)
     fireEvent.click(star)
     expect(onStickerChange).toHaveBeenCalledWith({ taskId: 6, stickerCode: 'sticker.star' })
     expect(mocks.patch).not.toHaveBeenCalled()
+    expect(screen.queryByRole('group', { name: '스티커' })).not.toBeInTheDocument()
+    expect(slot).toHaveFocus()
   })
 
-  it('수정 모달 안 스티커 팝오버: 트리거 바로 뒤에 열리고 첫 스티커로 포커스, Esc는 팝오버만 닫고 트리거로 돌아간다', async () => {
+  it('수정 모달 안 스티커 목록: Esc는 목록만 닫고 슬롯으로 돌아간다', async () => {
     mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
     const task = {
       taskId: 10, title: '키보드로 붙일 일', description: '', deadline: null, startTime: null,
@@ -128,23 +135,18 @@ describe('할 일 모달', () => {
       </MemoryRouter>,
     )
 
-    const trigger = screen.getByRole('button', { name: '스티커 붙이기' })
-    fireEvent.click(trigger)
+    const slot = screen.getByRole('button', { name: '스티커 붙이기' })
+    fireEvent.click(slot)
     const star = await screen.findByRole('button', { name: '별' })
-    expect(trigger.compareDocumentPosition(star) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(star.compareDocumentPosition(screen.getByRole('button', { name: '저장' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await waitFor(() => expect(star).toHaveFocus())
+    star.focus()
 
     // preventDefault가 네이티브 <dialog>의 Esc 닫기(cancel)를 막는다
     expect(fireEvent.keyDown(star, { key: 'Escape' })).toBe(false)
     expect(screen.queryByRole('button', { name: '별' })).not.toBeInTheDocument()
-    expect(trigger).toHaveFocus()
+    expect(slot).toHaveFocus()
+    expect(slot).toHaveAttribute('aria-expanded', 'false')
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog', { name: '태스크 수정' })).toBeInTheDocument()
-
-    fireEvent.click(trigger)
-    fireEvent.click(await screen.findByRole('button', { name: '별' }))
-    expect(trigger).toHaveFocus()
   })
 
   it('AI 점수로 초기화는 이름표 줄 글자 링크이고, 겹친 44 영역이 아래 중요도 막대 클릭을 가져가지 않게 막대가 relative다', () => {
@@ -160,7 +162,7 @@ describe('할 일 모달', () => {
     expect(screen.queryByRole('button', { name: 'AI 점수로 초기화' })).not.toBeInTheDocument()
   })
 
-  it('onStickerChange가 없으면 스티커 줄을 숨긴다', () => {
+  it('onStickerChange가 없으면 스티커 슬롯을 숨긴다', () => {
     const task = {
       taskId: 7, title: '일', description: '', deadline: null, startTime: null,
       estimatedMinutes: null, category: 'WORK', aiPriorityScore: 0.5, userPriorityScore: null, isLocked: false,
@@ -170,7 +172,7 @@ describe('할 일 모달', () => {
     expect(screen.queryByRole('button', { name: '스티커 붙이기' })).not.toBeInTheDocument()
   })
 
-  it('스티커 줄은 열린 동안에도 props의 지금 stickerCode를 보인다', async () => {
+  it('스티커 슬롯은 열린 동안에도 props의 지금 stickerCode를 보인다', async () => {
     mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
     const task = {
       taskId: 8, title: '스티커 바뀌는 일', description: '', deadline: null, startTime: null,
@@ -292,76 +294,5 @@ describe('할 일 모달', () => {
     expect(screen.getByRole('dialog', { name: '태스크 쪼개기' }).firstElementChild).toHaveClass('px-dlg')
     expect(screen.getByRole('textbox', { name: '서브태스크 제목' })).toHaveClass('px-field')
     expect(screen.getByRole('button', { name: '선택한 항목 저장' })).toHaveClass('px-btn')
-  })
-})
-
-describe('StickerPicker', () => {
-  it('스프라이트 크기는 유지하고 트리거·선택지 조작 영역만 확대한다', async () => {
-    mocks.get.mockResolvedValue({
-      data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] },
-    })
-    render(
-      <MemoryRouter>
-        <StickerPicker current={null} onSelect={vi.fn()} />
-      </MemoryRouter>,
-    )
-
-    const trigger = screen.getByRole('button', { name: '스티커 붙이기' })
-    expect(trigger).toHaveClass('px-cat-btn', 'px-hit')
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(trigger)
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/shop/catalog'))
-    const sticker = await screen.findByRole('button', { name: '별' })
-    expect(sticker).toHaveClass('px-cell')
-    expect(sticker).toHaveAttribute('aria-pressed', 'false')
-    expect(within(sticker).getByRole('img')).toHaveClass('h-8', 'w-8')
-    expect(sticker.parentElement).toHaveClass('gap-1.5')
-  })
-
-  it('보유한 스티커가 없으면 권유형 없이 상점 링크를 보이고 그 링크로 포커스한다', async () => {
-    mocks.get.mockResolvedValue({ data: { items: [] } })
-    render(
-      <MemoryRouter>
-        <StickerPicker current={null} onSelect={vi.fn()} />
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
-    const link = await screen.findByRole('link', { name: '상점에서 스티커를 살 수 있어요' })
-    await waitFor(() => expect(link).toHaveFocus())
-    expect(document.body).not.toHaveTextContent(/해보세요/)
-  })
-
-  it('대화상자 밖에서는 팝오버를 body에 띄운다', async () => {
-    mocks.get.mockResolvedValue({ data: { items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }] } })
-    const { container } = render(
-      <MemoryRouter>
-        <StickerPicker current={null} onSelect={vi.fn()} />
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
-    const sticker = await screen.findByRole('button', { name: '별' })
-    expect(container).not.toContainElement(sticker)
-    expect(document.body).toContainElement(sticker)
-  })
-
-  it('업적으로 획득한 전용 스티커도 ownedStickers 목록에서 표시한다', async () => {
-    mocks.get.mockResolvedValue({
-      data: {
-        items: [{ type: 'STICKER', owned: true, code: 'sticker.star' }],
-        ownedStickers: ['sticker.star', 'sticker.ach.sprout', 'sticker.ach.medal'],
-      },
-    })
-    render(
-      <MemoryRouter>
-        <StickerPicker current={null} onSelect={vi.fn()} />
-      </MemoryRouter>,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: '스티커 붙이기' }))
-    expect(await screen.findByRole('button', { name: '별' })).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '새싹 배지' })).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '백 개 메달' })).toBeInTheDocument()
   })
 })
