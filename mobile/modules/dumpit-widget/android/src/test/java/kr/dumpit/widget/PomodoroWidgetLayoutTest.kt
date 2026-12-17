@@ -175,6 +175,21 @@ class PomodoroWidgetLayoutTest {
     }
 
     @Test
+    fun `넓은 변형이 들지 않는 작은 변형은 큰 글자에서 이름 줄을 빼고, 그래도 넘치면 크기 안내다`() {
+        val w = pomodoroMinWidth(PomodoroLayout.Compact).value
+        val h = pomodoroContentHeight(PomodoroLayout.Compact).value
+        assertEquals(PomodoroLayout.Compact, pomodoroLayoutFor(size(w, h)))
+        // 2.0(선형): 이름 줄이 있으면 214 − 50 + 30.45 + 1 + 37.7 = 233.15 > 214, 빼면 214 − 66 + max(48, 37.7 + 16) = 201.7
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, false), plan(w, h, 2.0f))
+        assertEquals(201.7f, pomoCompactNoLabelHeight(pomoLineDp(POMO_PICK_TITLE_SP * 2.0f)).value, 0.001f)
+        // 3.0: 이름 줄을 빼도 214 − 66 + 56.55 + 16 = 220.55 > 214
+        assertEquals(PomodoroLayout.ResizeRequired, plan(w, h, 3.0f).layout)
+        // 100%·1.3은 그대로 이름 줄이 있다
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 2, true), plan(w, h, 1.0f))
+        assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, true), plan(w, h, 1.3f))
+    }
+
+    @Test
     fun `한 줄도 세로 배치에 들지 않으면 큰 시간을 빼고 작은 변형이다`() {
         assertEquals(PomodoroPlan(PomodoroLayout.Compact, 1, true), plan(180f, 260f, 2.0f))
     }

@@ -173,14 +173,18 @@ class WidgetRenderTest {
         }
     }
 
+    /** PomodoroContent와 같은 방식으로 잰 줄 높이(dp) */
+    private fun lineDp(sp: Float): Float {
+        val metrics = context.resources.displayMetrics
+        return pomoLineDp(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density)
+    }
+
     @Test
     @Config(fontScale = 1.3f)
     fun `뽀모도로 fontScale 1·3 Tall — 버튼 줄이 안에 있다`() = runTest {
         val fontScale = context.resources.configuration.fontScale
         assertEquals(1.3f, fontScale, 0.001f)
         val effective = DpSize(pomodoroMinWidth(PomodoroLayout.Tall), pomodoroContentHeight(PomodoroLayout.Tall))
-        val metrics = context.resources.displayMetrics
-        fun lineDp(sp: Float) = pomoLineDp(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density)
         val labelLineDp = lineDp(POMO_PICK_LABEL_SP)
         val titleLineDp = lineDp(POMO_PICK_TITLE_SP)
         val plan = pomodoroPlanFor(effective, fontScale, labelLineDp, titleLineDp)
@@ -192,5 +196,23 @@ class WidgetRenderTest {
         assertPomodoroInside(root, PomodoroLayout.Tall)
         val picker = assertFound(root, pickerDescription(pomoView))
         assertEquals("고르는 칸 높이(px)", px(box).toFloat(), picker.height.toFloat(), 1f)
+    }
+
+    @Test
+    @Config(fontScale = 2.0f)
+    fun `뽀모도로 fontScale 2 Compact 최소 크기 — 이름 줄을 빼고 버튼 줄이 안에 있다`() = runTest {
+        val fontScale = context.resources.configuration.fontScale
+        assertEquals(2.0f, fontScale, 0.001f)
+        val effective = DpSize(pomodoroMinWidth(PomodoroLayout.Compact), pomodoroContentHeight(PomodoroLayout.Compact))
+        val titleLineDp = lineDp(POMO_PICK_TITLE_SP)
+        assertEquals(
+            PomodoroPlan(PomodoroLayout.Compact, 1, false),
+            pomodoroPlanFor(effective, fontScale, lineDp(POMO_PICK_LABEL_SP), titleLineDp),
+        )
+
+        val root = renderPomodoro(effective)
+        assertPomodoroInside(root, PomodoroLayout.Compact)
+        val picker = assertFound(root, pickerDescription(pomoView))
+        assertEquals("고르는 칸 높이(px)", px(pomoPickBoxNoLabelDp(titleLineDp).dp).toFloat(), picker.height.toFloat(), 1f)
     }
 }

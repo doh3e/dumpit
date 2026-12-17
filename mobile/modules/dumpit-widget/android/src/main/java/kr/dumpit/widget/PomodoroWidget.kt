@@ -169,6 +169,8 @@ private val NO_PICKER_PLAN = PomodoroPlan(PomodoroLayout.WideShort, 0, false)
 
 private fun mockTitleLines(layout: PomodoroLayout): Int = if (layout == PomodoroLayout.Wide) 1 else 2
 
+private val RESIZE_PLAN = PomodoroPlan(PomodoroLayout.ResizeRequired, mockTitleLines(PomodoroLayout.ResizeRequired), true)
+
 /** 집중할 일 칸의 시안 줄 높이를 실제 줄 높이로 바꾼 단계 높이 */
 private fun pomoNeededHeight(
     layout: PomodoroLayout, labelLineDp: Float, titleLineDp: Float, titleLines: Int, pickLabel: Boolean,
@@ -194,9 +196,15 @@ internal fun pomoPickBoxHeight(fontScale: Float, lines: Int, labelLineDp: Float,
             (labelLineDp + POMO_PICK_LINE_GAP.value + titleLineDp * lines).dp
     }
 
+/** 이름 줄을 뺀 단계 전체 높이 — 칸에는 제목 한 줄만 든다 */
+private fun pomoNoLabelHeight(layout: PomodoroLayout, titleLineDp: Float): Dp =
+    pomodoroContentHeight(layout) - pomoPickHeight(mockTitleLines(layout)) + POMO_PICK_TOP + pomoPickBoxNoLabelDp(titleLineDp).dp
+
 /** 이름 줄을 뺀 넓은 변형 전체 높이 */
-internal fun pomoWideNoLabelHeight(titleLineDp: Float): Dp =
-    pomodoroContentHeight(PomodoroLayout.Wide) - pomoPickHeight(1) + POMO_PICK_TOP + pomoPickBoxNoLabelDp(titleLineDp).dp
+internal fun pomoWideNoLabelHeight(titleLineDp: Float): Dp = pomoNoLabelHeight(PomodoroLayout.Wide, titleLineDp)
+
+/** 이름 줄을 뺀 작은 변형 전체 높이 */
+internal fun pomoCompactNoLabelHeight(titleLineDp: Float): Dp = pomoNoLabelHeight(PomodoroLayout.Compact, titleLineDp)
 
 internal fun pomoTitleLines(layout: PomodoroLayout, effectiveHeight: Dp, labelLineDp: Float, titleLineDp: Float): Int =
     if (layout != PomodoroLayout.Wide && pomoNeededHeight(layout, labelLineDp, titleLineDp, 2, true) <= effectiveHeight) 2 else 1
@@ -204,6 +212,7 @@ internal fun pomoTitleLines(layout: PomodoroLayout, effectiveHeight: Dp, labelLi
 /**
  * 글자를 키운 기기에서만 칸을 줄인다 — 100%는 시안 그대로다. 줄 높이는 그리는 쪽이 TypedValue(안드로이드 14 비선형 확대 포함)로 잰다.
  * 세로 배치에 제목 한 줄도 들지 않으면 큰 시간을 뺀 작은 변형, 넓은 변형은 이름 줄("집중할 일")을 빼고 그래도 넘치면 칸을 뺀다.
+ * 작은 변형은 이름 줄을 빼고 그래도 넘치면 크기 안내다 — 칸을 글자보다 낮게 줄이지 않는다.
  */
 internal fun pomodoroPlanFor(effective: DpSize, fontScale: Float, labelLineDp: Float, titleLineDp: Float): PomodoroPlan {
     val layout = pomodoroLayoutFor(effective)
@@ -216,11 +225,13 @@ internal fun pomodoroPlanFor(effective: DpSize, fontScale: Float, labelLineDp: F
     } else {
         layout
     }
-    // 작은 변형은 더 줄일 단계가 없다 — 제목 한 줄도 넘치는데 넓은 변형이 들면 넓은 변형 쪽 줄이기로 넘긴다(100% 글자는 위에서 이미 돌아갔다)
-    if (fitted == PomodoroLayout.Compact && pomoNeededHeight(fitted, labelLineDp, titleLineDp, 1, true) > height &&
-        fits(effective, PomodoroLayout.Wide)
-    ) {
-        return widePlan(height, labelLineDp, titleLineDp)
+    // 넓은 변형이 들면 넓은 변형 쪽 줄이기가 먼저다(100% 글자는 위에서 이미 돌아갔다)
+    if (fitted == PomodoroLayout.Compact && pomoNeededHeight(fitted, labelLineDp, titleLineDp, 1, true) > height) {
+        return when {
+            fits(effective, PomodoroLayout.Wide) -> widePlan(height, labelLineDp, titleLineDp)
+            pomoCompactNoLabelHeight(titleLineDp) <= height -> PomodoroPlan(PomodoroLayout.Compact, 1, false)
+            else -> RESIZE_PLAN
+        }
     }
     return PomodoroPlan(fitted, pomoTitleLines(fitted, height, labelLineDp, titleLineDp), true)
 }
