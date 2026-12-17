@@ -350,7 +350,7 @@ export default function SettingsPage() {
             )}
 
             {/* 테마 */}
-            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]" /* spacing-ok: 컨트롤 행, 높이는 px-strip이 정한다(목록 행 아님) */>
               <span className="text-sm font-bold text-dark">테마</span>
               <div role="group" aria-label="테마" className="px-strip shrink-0">
                 {THEME_OPTIONS.map(({ value, label }) => (
@@ -368,7 +368,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 글자 크기 */}
-            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]" /* spacing-ok: 컨트롤 행, 높이는 px-strip이 정한다(목록 행 아님) */>
               <span className="text-sm font-bold text-dark">글자 크기</span>
               <div role="group" aria-label="글자 크기" className="px-strip shrink-0">
                 {Object.entries(FONT_SCALES).map(([value, { label }]) => (
@@ -386,7 +386,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 대비 */}
-            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]" /* spacing-ok: 컨트롤 행, 높이는 px-strip이 정한다(목록 행 아님) */>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-dark">대비</p>
                 <p className="mt-1 text-xs text-sub">&apos;시스템&apos;은 기기의 고대비 설정을 따라요.</p>
@@ -407,7 +407,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 굵은 글자 */}
-            <div className="flex items-center justify-between gap-2 min-h-12 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
+            <div className="flex items-center justify-between gap-2 py-4 border-b-2 border-dotted border-[color:var(--px-dot)]">
               <span className="text-sm font-bold text-dark">굵은 글자</span>
               <PixelSwitch
                 checked={boldText}

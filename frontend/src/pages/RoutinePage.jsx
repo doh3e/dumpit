@@ -528,7 +528,7 @@ function RoutineFormModal({
                         </button>
                       ))}
                     </div>
-                    <div className="inline-flex min-h-[36px] items-center gap-2">{/* spacing-ok: 체크박스·입력 한 줄 높이를 입력칸 36에 맞춘다 */}
+                    <div className="inline-flex min-h-[40px] items-center gap-2" /* spacing-ok: 체크박스 줄 높이를 .px-field 최소 높이 40에 맞춘다 */>
                       <PixelCheckbox
                         checked={form.runOnLastDayIfMissing}
                         label="없는 날짜는 말일에 실행"
@@ -793,7 +793,7 @@ function RoutineRow({ routine, onToggle, onEdit, dimmed = false }) {
 
   return (
     <div
-      className={`flex flex-wrap sm:flex-nowrap items-center gap-2 min-h-14 py-4 px-1 border-b-2 border-dotted border-[color:var(--px-dot)] ${
+      className={`flex flex-wrap sm:flex-nowrap items-center gap-2 min-h-14 py-2 px-1 border-b-2 border-dotted border-[color:var(--px-dot)] ${
         dimmed ? 'opacity-70' : ''
       }`}
     >

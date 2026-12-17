@@ -108,11 +108,7 @@ function CompletionHeatmap({ heatmap }) {
 
   return (
     <section aria-label="완료 기록" className="min-w-0">
-      <div
-
-        className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 높이를 주 버튼 40에 맞춘다 */
-
-      >
+      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 40, MyPage와 같은 높이 */>
         <h2 className="font-galmuri text-lg font-bold text-dark">완료 기록</h2>
         <span className="inline-flex items-baseline whitespace-nowrap text-[0.8125rem] text-sub">
           <span>최근 28주 · </span>
@@ -195,11 +191,7 @@ function CategoryBreakdown({ breakdown }) {
 
   return (
     <section aria-label="카테고리별 완료" className="min-w-0">
-      <div
-
-        className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 높이를 주 버튼 40에 맞춘다 */
-
-      >
+      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 40, MyPage와 같은 높이 */>
         <h2 className="font-galmuri text-lg font-bold text-dark">카테고리별 완료</h2>
         {total > 0 && (
           <span className="inline-flex items-baseline whitespace-nowrap text-[0.8125rem] text-sub">
@@ -377,13 +369,7 @@ export default function StatsPage() {
   }, [routineStats])
 
   const breadcrumb = (
-    <nav
-
-      aria-label="위치"
-
-      className="flex items-center gap-1 min-h-[40px] mb-6" /* spacing-ok: 제목 띠 높이를 주 버튼 40에 맞춘다 */
-
-    >
+    <nav aria-label="위치" className="flex items-center gap-1 mb-6">
       <Link to="/mypage" className="px-tbtn !pl-0 text-sm">
         마이페이지
       </Link>
@@ -495,11 +481,7 @@ export default function StatsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-8 items-start">
         {/* 왼쪽: 루틴 기록 */}
         <section aria-label="루틴 기록" className="min-w-0">
-          <div
-
-            className="flex items-center justify-between flex-wrap gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 높이를 주 버튼 40에 맞춘다 */
-
-          >
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
             <h2 className="font-galmuri text-lg font-bold text-dark">루틴 기록</h2>
             <div className="flex-none">
               <TabStrip
