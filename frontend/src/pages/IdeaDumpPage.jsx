@@ -625,7 +625,7 @@ export default function IdeaDumpPage() {
                       {depth > 0 && (
                         <span
                           aria-hidden="true"
-                          className="mt-2 inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
+                          className="mt-1 inline-block h-4 w-3 flex-none border-l-2 border-b-2 border-current"
                         />
                       )}
                       <button
@@ -637,7 +637,7 @@ export default function IdeaDumpPage() {
                         disabled={childCount === 0}
                         aria-expanded={childCount > 0 ? isExpanded : undefined}
                         aria-label={isExpanded ? '하위 아이디어 접기' : '하위 아이디어 펼치기'}
-                        className="px-hit mt-1 inline-flex h-6 w-6 flex-none items-center justify-center bg-transparent p-0 text-current disabled:invisible"
+                        className="px-hit inline-flex h-6 w-6 flex-none self-center items-center justify-center bg-transparent p-0 text-current disabled:invisible"
                       >
                         <PixelMark
                           name="chevron"
@@ -650,7 +650,7 @@ export default function IdeaDumpPage() {
                         type="button"
                         aria-current={isSelected || undefined}
                         onClick={() => setSelectedId(idea.ideaId)}
-                        className="min-h-11 min-w-0 flex-1 flex items-start gap-2 text-left"
+                        className="min-h-11 min-w-0 flex-1 flex items-center self-stretch gap-2 text-left"
                       >
                         <span className="flex-none">
                           <PixelIcon name={category.icon} cat={category.icon} size={24} />

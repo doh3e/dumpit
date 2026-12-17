@@ -187,7 +187,7 @@ export default function Header({ onOpenDrawer }) {
                 {AI_COST_ROWS.map(([label, cost, isTotal], idx) => (
                   <div
                     key={label}
-                    className={`flex items-center justify-between px-4 py-2 ${idx > 0 ? 'px-dots' : ''} ${isTotal ? 'bg-chip' : ''}`}
+                    className={`flex items-center justify-between px-4 py-2 ${idx > 0 ? 'px-dots' : ''} ${isTotal ? 'bg-chip' : ''}`} /* spacing-ok: 팝오버 안의 줄이지 목록 행이 아니며 48로 하면 7줄 팝오버가 늘어진다 */
                   >
                     <span className={`text-xs ${isTotal ? 'font-black text-dark' : 'font-semibold text-sub'}`}>{label}</span>
                     <span className="text-xs font-black text-dark">{cost}</span>
