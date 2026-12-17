@@ -159,10 +159,10 @@ describe('MyPage (mypage_v2)', () => {
     expect(achLink).toHaveAttribute('href', '/mypage/achievements')
     expect(screen.queryByText('이룬 업적')).not.toBeInTheDocument()
     const memory = screen.getByRole('region', { name: 'AI 메모리' })
-    expect(memory.compareDocumentPosition(profileSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(profileSection.compareDocumentPosition(memory) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const statsLink = screen.getByRole('link', { name: /통계/ })
     expect(statsLink).toHaveAttribute('href', '/mypage/stats')
-    expect(statsLink).toHaveTextContent('완료 기록 · 카테고리별 완료 · 루틴 기록')
+    expect(statsLink).toHaveTextContent('기록 보기')
 
     expect(screen.getByText('기한 지난 할 일이 없어요.')).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('훌륭해요')
@@ -170,6 +170,45 @@ describe('MyPage (mypage_v2)', () => {
     expect(document.body.textContent).not.toContain('회원 탈퇴')
     expect(document.body.textContent).not.toContain('AI가 기억할 내용')
     expect(document.body.textContent).not.toContain('대시보드에서 더 보기')
+  })
+
+  it('섹션 순서: 내 정보 → AI 메모리 → 통계·업적 타일 → 기한 지난 할 일', async () => {
+    renderPage()
+    const profileSection = await screen.findByRole('region', { name: '프로필' })
+    const memory = screen.getByRole('region', { name: 'AI 메모리' })
+    const stats = screen.getByRole('link', { name: /통계/ })
+    const ach = screen.getByRole('link', { name: /업적/ })
+    const overdueSection = screen.getByRole('region', { name: '기한 지난 할 일' })
+    const chain = [profileSection, memory, stats, ach, overdueSection]
+    for (let i = 0; i < chain.length - 1; i += 1) {
+      expect(chain[i].compareDocumentPosition(chain[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(stats).toHaveClass('px-tile')
+    expect(ach).toHaveClass('px-tile')
+  })
+
+  it("업적 타일 값은 '{achDoneCount} / {achTotal}'이다", async () => {
+    renderPage()
+    const ach = await screen.findByRole('link', { name: /업적/ })
+    await waitFor(() => expect(within(ach).getByText('2 / 12')).toHaveClass('px-tile-value'))
+  })
+
+  it("업적을 못 불러오면 값은 '—'이고 링크는 동작한다", async () => {
+    const base = mocks.get.getMockImplementation()
+    mocks.get.mockImplementation((url, ...rest) => (
+      url === '/me/achievements' ? Promise.reject(new Error('boom')) : base(url, ...rest)
+    ))
+    renderPage()
+    await screen.findByText('업적을 불러오지 못했어요.')
+    const ach = screen.getByRole('link', { name: /업적/ })
+    expect(within(ach).getByText('—')).toBeInTheDocument()
+    expect(ach).toHaveAttribute('href', '/mypage/achievements')
+  })
+
+  it('상점 타일이 없다', async () => {
+    renderPage()
+    await screen.findByRole('region', { name: '프로필' })
+    expect(screen.queryByRole('link', { name: /상점/ })).not.toBeInTheDocument()
   })
 
   it('자기소개가 비어 있으면 권유 문구 없이 자기소개가 없어요를 표시하고 인라인 ㉯ 편집을 지원한다', async () => {

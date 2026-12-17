@@ -9,7 +9,6 @@ import useLiveRefresh, { createMutationGuard } from '../hooks/useLiveRefresh'
 import { getCategory } from '../constants/categories'
 import useAchievements from '../hooks/useAchievements'
 import PixelIcon from '../components/common/PixelIcon'
-import PixelMark from '../components/common/PixelMark'
 import { PixelCheckbox } from '../components/common/PixelCheckbox'
 
 const OVERDUE_COIN = 5
@@ -30,33 +29,30 @@ function MyPageSkeleton() {
   return (
     <div aria-busy="true" className="space-y-6">
       <p className="sr-only">불러오는 중</p>
-      <div className="px-frame bg-card p-6 flex items-center gap-4">
+      <div className="px-frame bg-card p-4 sm:p-6 flex items-center gap-4">
         <div className="h-16 w-16 flex-none bg-line" />
-        <div className="flex-1 space-y-2.5">
+        <div className="flex-1 space-y-2">
           <div className="h-5 w-36 bg-line" />
-          <div className="h-3.5 w-52 bg-line" />
+          <div className="h-4 w-52 bg-line" />
         </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_394px] gap-10 items-start">
-        <div className="space-y-3">
-          <div className="h-5 w-28 bg-line" />
-          {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3.5 border-t-2 border-dotted border-[color:var(--px-dot)] py-3.5">
-              <div className="h-6 w-6 flex-none bg-line" />
-              <div className="h-4 flex-1 bg-line" />
-              <div className="h-3 w-28 bg-line" />
-            </div>
-          ))}
-        </div>
-        <div className="space-y-3">
-          <div className="h-5 w-28 bg-line" />
-          {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3 border-t-2 border-dotted border-[color:var(--px-dot)] py-3.5">
-              <div className="h-6 w-6 flex-none bg-line" />
-              <div className="h-4 flex-1 bg-line" />
-            </div>
-          ))}
-        </div>
+      <div className="space-y-2">
+        <div className="h-5 w-28 bg-line" />
+        <div className="h-4 w-full bg-line" />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="h-24 bg-line" />
+        <div className="h-24 bg-line" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-5 w-28 bg-line" />
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="flex items-center gap-4 py-2">
+            <div className="h-6 w-6 flex-none bg-line" />
+            <div className="h-4 flex-1 bg-line" />
+            <div className="h-4 w-24 bg-line" />
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -205,7 +201,7 @@ export default function MyPage() {
 
   if (pageFailed && !profile) {
     return (
-      <div role="alert" className="py-24 text-center space-y-2">
+      <div role="alert" className="py-12 text-center space-y-2">
         <h1 className="sr-only">마이페이지</h1>
         <p className="font-galmuri text-base font-bold text-dark">마이페이지를 불러오지 못했어요.</p>
         <p className="text-sm text-sub">연결을 확인한 뒤 다시 시도해 주세요.</p>
@@ -221,103 +217,13 @@ export default function MyPage() {
   }
 
   return (
-    <div className="space-y-8 md:space-y-10">
+    <div className="space-y-6">
       <h1 className="sr-only">마이페이지</h1>
-
-      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,38%)] lg:gap-12">
-        <section aria-label="AI 메모리" className="min-w-0">
-          <div className="flex items-center justify-between gap-2 min-h-[40px] mb-1">
-            <h2 className="font-galmuri text-lg font-bold text-dark">AI 메모리</h2>
-            {!editingAiMemory && (
-              <button
-                type="button"
-                onClick={() => { setAiMemoryInput(aiMemory); setEditingAiMemory(true) }}
-                className="px-tbtn flex-none !pr-0"
-              >
-                수정
-              </button>
-            )}
-          </div>
-          <p className="text-[0.8125rem] leading-relaxed text-sub mb-2">
-            우선순위 기준, 자주 쓰는 용어, 생활 패턴을 적어두면 AI가 할 일과 아이디어를 분석할 때 참고해요.
-          </p>
-          {editingAiMemory ? (
-            <div className="space-y-2">
-              <textarea
-                ref={aiMemoryRef}
-                aria-label="AI 메모리"
-                value={aiMemoryInput}
-                onChange={(e) => setAiMemoryInput(e.target.value)}
-                maxLength={500}
-                rows={4}
-                placeholder={'예) 운동 관련 일이 나에게 제일 중요해요.\n예) "펌"은 회사 프로젝트를 뜻해요.'}
-                className="px-field px-field-on-bg px-field-area resize-none"
-              />
-              <div className="flex items-center gap-2">
-                <span className="font-dungeon text-xs text-sub">{aiMemoryInput.length} / 500</span>
-                <span className="flex-1" />
-                <button
-                  type="button"
-                  onClick={() => { setEditingAiMemory(false); setAiMemoryInput(aiMemory) }}
-                  disabled={savingAiMemory}
-                  className="px-tbtn"
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveAiMemory}
-                  disabled={savingAiMemory}
-                  className="px-btn"
-                >
-                  {savingAiMemory ? '저장 중...' : '저장'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className={`max-h-36 overflow-auto text-sm leading-relaxed break-words whitespace-pre-wrap ${aiMemory ? 'text-dark' : 'text-sub'}`}>
-              {aiMemory || '저장된 AI 메모리가 없어요'}
-            </p>
-          )}
-        </section>
-        <nav aria-label="내 기록" className="min-w-0">
-          <Link
-            to="/mypage/stats"
-            aria-label="통계 — 완료 기록, 카테고리별 완료, 루틴 기록"
-            className="group grid grid-cols-[minmax(0,1fr)_24px] grid-rows-[auto_auto] items-center gap-x-2 py-1.5 text-dark hover:bg-chip/40 focus-visible:outline-2"
-          >
-            <span className="font-galmuri text-lg font-bold leading-snug text-dark">통계</span>
-            <span className="row-start-2 text-[0.8125rem] leading-5 text-sub">
-              완료 기록 · 카테고리별 완료 · 루틴 기록
-            </span>
-            <span className="col-start-2 row-span-2 grid place-items-center text-sub group-hover:text-dark">
-              <PixelMark name="chevron" size={12} className="-rotate-90" />
-            </span>
-          </Link>
-          <div aria-hidden="true" className="px-dots my-4" />
-          <Link
-            to="/mypage/achievements"
-            className="group flex items-center justify-between gap-2 py-1.5 text-dark hover:bg-chip/40 focus-visible:outline-2"
-          >
-            <span className="font-galmuri text-lg font-bold">업적</span>
-            {achievements && <span className="ml-auto font-dungeon text-sm text-sub">{achDoneCount} / {achTotal}</span>}
-            <span className="grid w-6 place-items-center text-sub group-hover:text-dark">
-              <PixelMark name="chevron" size={12} className="-rotate-90" />
-            </span>
-          </Link>
-          {achievementsFailed && (
-            <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-sub">
-              <span>업적을 불러오지 못했어요.</span>
-              <button type="button" onClick={() => loadAchievements()} className="px-tbtn">다시 시도</button>
-            </div>
-          )}
-        </nav>
-      </div>
 
       {/* 화면의 유일한 테두리 상자(.px-frame) — 프로필 */}
       <section
         aria-label="프로필"
-        className="px-frame bg-card p-5 sm:p-6 grid grid-cols-1 md:grid-cols-[minmax(0,330px)_minmax(0,1fr)] gap-5 md:gap-7 items-center"
+        className="px-frame bg-card p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[minmax(0,330px)_minmax(0,1fr)] gap-4 md:gap-8 items-center"
       >
         <div className="flex items-center gap-4 min-w-0">
           {profile?.picture ? (
@@ -342,7 +248,7 @@ export default function MyPage() {
           </div>
         </div>
 
-        <div className="min-w-0 md:self-stretch md:border-l-2 md:border-dotted md:border-[color:var(--px-dot)] md:pl-7 flex items-center">
+        <div className="min-w-0 md:self-stretch md:border-l-2 md:border-dotted md:border-[color:var(--px-dot)] md:pl-8 flex items-center">
           {editingBio ? (
             <div className="w-full space-y-2">
               <textarea
@@ -393,6 +299,81 @@ export default function MyPage() {
         </div>
       </section>
 
+      <section aria-label="AI 메모리" className="min-w-0">
+        <div className="flex items-center justify-between gap-2 min-h-[40px] mb-1">
+          <h2 className="font-galmuri text-lg font-bold text-dark">AI 메모리</h2>
+          {!editingAiMemory && (
+            <button
+              type="button"
+              onClick={() => { setAiMemoryInput(aiMemory); setEditingAiMemory(true) }}
+              className="px-tbtn flex-none !pr-0"
+            >
+              수정
+            </button>
+          )}
+        </div>
+        <p className="text-[0.8125rem] leading-relaxed text-sub mb-2">
+          우선순위 기준, 자주 쓰는 용어, 생활 패턴을 적어두면 AI가 할 일과 아이디어를 분석할 때 참고해요.
+        </p>
+        {editingAiMemory ? (
+          <div className="space-y-2">
+            <textarea
+              ref={aiMemoryRef}
+              aria-label="AI 메모리"
+              value={aiMemoryInput}
+              onChange={(e) => setAiMemoryInput(e.target.value)}
+              maxLength={500}
+              rows={4}
+              placeholder={'예) 운동 관련 일이 나에게 제일 중요해요.\n예) "펌"은 회사 프로젝트를 뜻해요.'}
+              className="px-field px-field-on-bg px-field-area resize-none"
+            />
+            <div className="flex items-center gap-2">
+              <span className="font-dungeon text-xs text-sub">{aiMemoryInput.length} / 500</span>
+              <span className="flex-1" />
+              <button
+                type="button"
+                onClick={() => { setEditingAiMemory(false); setAiMemoryInput(aiMemory) }}
+                disabled={savingAiMemory}
+                className="px-tbtn"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAiMemory}
+                disabled={savingAiMemory}
+                className="px-btn"
+              >
+                {savingAiMemory ? '저장 중...' : '저장'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className={`max-h-36 overflow-auto text-sm leading-relaxed break-words whitespace-pre-wrap ${aiMemory ? 'text-dark' : 'text-sub'}`}>
+            {aiMemory || '저장된 AI 메모리가 없어요'}
+          </p>
+        )}
+      </section>
+
+      <nav aria-label="내 기록" className="grid grid-cols-2 gap-4">
+        <Link to="/mypage/stats" className="px-tile">
+          <PixelIcon name="calendar" size={24} />
+          <span className="px-tile-name">통계</span>
+          <span className="px-tile-value">기록 보기</span>
+        </Link>
+        <Link to="/mypage/achievements" className="px-tile">
+          <PixelIcon name="sparkle" size={24} />
+          <span className="px-tile-name">업적</span>
+          <span className="px-tile-value">{achievements ? `${achDoneCount} / ${achTotal}` : '—'}</span>
+        </Link>
+      </nav>
+      {achievementsFailed && (
+        <div role="status" className="flex flex-wrap items-center gap-4 text-sm text-sub">
+          <span>업적을 불러오지 못했어요.</span>
+          <button type="button" onClick={() => loadAchievements()} className="px-tbtn">다시 시도</button>
+        </div>
+      )}
+
       <section aria-label="기한 지난 할 일" className="min-w-0">
         <div className="flex items-baseline gap-2 min-h-[40px] mb-1">
           <h2 className="font-galmuri text-lg font-bold text-dark">기한 지난 할 일</h2>
@@ -400,7 +381,7 @@ export default function MyPage() {
         </div>
 
         {overdue.length === 0 ? (
-          <p className="py-1.5 text-sm text-sub">기한 지난 할 일이 없어요.</p>
+          <p className="py-2 text-sm text-sub">기한 지난 할 일이 없어요.</p>
         ) : (
           <ul>
             {overdue.map((task, idx) => {
@@ -412,7 +393,7 @@ export default function MyPage() {
               return (
                 <li
                   key={task.taskId}
-                  className={`grid grid-cols-[20px_24px_minmax(0,1fr)_auto] items-center gap-x-2.5 py-2.5 ${
+                  className={`grid grid-cols-[20px_24px_minmax(0,1fr)_auto] items-center gap-x-2 py-2 ${
                     idx > 0 ? 'border-t-2 border-dotted border-[color:var(--px-dot)]' : ''
                   }`}
                 >
@@ -440,7 +421,7 @@ export default function MyPage() {
                     <span
                       role="img"
                       aria-label={`완료하면 코인 ${OVERDUE_COIN}개`}
-                      className="inline-flex items-center gap-0.5 font-dungeon text-xs text-dark"
+                      className="inline-flex items-center gap-1 font-dungeon text-xs text-dark"
                     >
                       <PixelIcon name="coin" size={24} />
                       +{OVERDUE_COIN}
