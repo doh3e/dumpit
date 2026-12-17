@@ -197,9 +197,9 @@ export default function InquiryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  body: { padding: 16, gap: 14 },
+  body: { padding: 16, gap: 16 },
   infoLine: { fontSize: 13, lineHeight: 19 },
-  form: { gap: 12 },
+  form: { gap: 16 },
   textarea: { minHeight: 160, textAlignVertical: 'top' },
   hint: { fontSize: 12, lineHeight: 18 },
   link: { textDecorationLine: 'underline' },

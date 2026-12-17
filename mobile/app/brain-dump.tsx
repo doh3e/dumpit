@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   // 판(sticky)은 스크롤 영역 맨 위에 붙는다 — 본문 위 여백 4는 스크롤 영역 밖에 둔다(시안 .pc 4 + .op 2)
   resultScroll: { marginTop: DUMP_SCREEN.bodyTop },
   resultBody: { paddingBottom: 16 },
-  listHead: { marginTop: 10, marginBottom: 4, fontSize: 15, lineHeight: 22 },
-  note: { marginTop: 6, fontSize: 12.5, lineHeight: 18 },
-  loading: { marginTop: 40, fontSize: 14, lineHeight: 22, textAlign: 'center' },
+  listHead: { marginTop: 8, marginBottom: 4, fontSize: 15, lineHeight: 22 },
+  note: { marginTop: 8, fontSize: 12.5, lineHeight: 18 },
+  loading: { marginTop: 48, fontSize: 14, lineHeight: 22, textAlign: 'center' },
 });

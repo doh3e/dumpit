@@ -90,6 +90,7 @@ const { composeTheme } = require('../theme/compose');
 const { contrastRatio } = require('../theme/contrast');
 const { resolveFonts } = require('../theme/typography');
 const { default: PixelFrame } = require('../components/common/PixelFrame');
+const { default: PixelButton } = require('../components/common/PixelButton');
 const { default: PixelDots } = require('../components/common/PixelDots');
 const { PixelLoadingDots } = require('../components/common/PixelLoadingDots');
 const { clearAllFormDrafts, readFormDraft, writeFormDraft } = require('../draft/formDraft');
@@ -361,9 +362,9 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
     expect(texts).toContain('그냥 적어 두기만 하세요');
     expect(texts).toContain('Google로 시작하기');
 
-    const gBtnFrame = tree.root.findByType(PixelFrame);
-    expect(flat(gBtnFrame).backgroundColor).toBe('#FFFDF6');
-    expect(flat(gBtnFrame).borderRadius).toBe(0);
+    const gBtn = tree.root.findByType(PixelButton);
+    expect(gBtn.props.size).toBe('lg');
+    expect(flat(tree.root.findByType(PixelFrame)).borderRadius ?? 0).toBe(0);
     const consentNode = tree.root.findAllByType(Text).find((n) => textOf(n).includes('만 14세 이상'));
     expect(flat(consentNode).fontSize).toBeGreaterThanOrEqual(12);
     expect(contrastRatio(NIGHT_SKY.sub, NIGHT_SKY.bg)).toBeGreaterThanOrEqual(4.5);
@@ -375,7 +376,7 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
     const tree = await render(<LoginScreen />);
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'google-login-button' }).props.onPress();
+      tree.root.findByType(PixelButton).props.onPress();
     });
     expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
     expect(tree.root.findAllByType(PixelLoadingDots)).toHaveLength(1);

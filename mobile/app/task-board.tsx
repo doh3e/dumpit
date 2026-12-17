@@ -164,14 +164,14 @@ export default function TaskBoardScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   titleRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 16,
   },
   // 머리줄 규칙: ←(아이콘 자리 24)의 보이는 왼쪽이 본문 16 선에 오게 48 상자를 당긴다
-  back: { minWidth: 48, minHeight: 48, marginLeft: -12, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
+  back: { minWidth: 48, minHeight: 48, marginLeft: -12, borderRadius: 0, alignItems: 'center', justifyContent: 'center' }, // spacing-ok: 48 상자 안 24 아이콘의 여백 12를 상쇄하는 터치 보정 음수 margin
   backText: { fontSize: 20 },
   title: { fontSize: 17, flex: 1, minWidth: 0 },
   sort: { gap: 4, paddingHorizontal: 16 },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 8,
     paddingVertical: 8,
-    gap: 6,
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -188,12 +188,12 @@ const styles = StyleSheet.create({
   },
   sortLabel: { fontSize: 12 },
   sortMarker: { width: 18, height: 2 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 4 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, marginBottom: 4 },
   sectionTitle: { fontSize: 14 },
   sectionCount: { fontSize: 12 },
   emptyBox: {
     borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 0,
-    paddingVertical: 14, alignItems: 'center',
+    paddingVertical: 16, alignItems: 'center',
   },
   emptyText: { fontSize: 12 },
 });

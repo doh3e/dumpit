@@ -79,14 +79,14 @@ export default function HelpScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: 16, gap: 14 },
+  body: { padding: 16, gap: 24 },
   replayStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     minHeight: MIN_TOUCH,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 0,
   },
   replayText: {
@@ -98,13 +98,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 60,
-    paddingVertical: 10,
+    gap: 16,
+    minHeight: 56,
+    paddingVertical: 8,
     paddingHorizontal: 4,
     borderRadius: 0,
   },
-  rowText: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { fontSize: 15, lineHeight: 22 },
-  rowSummary: { fontSize: 12.5, lineHeight: 18 },
+  rowText: { flex: 1, minWidth: 0, gap: 4 },
+  rowTitle: { fontSize: 15, lineHeight: 20 },
+  rowSummary: { fontSize: 12.5, lineHeight: 16 },
 });

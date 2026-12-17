@@ -37,5 +37,5 @@ export default function RoutineScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { paddingHorizontal: 16, gap: 12 },
+  body: { paddingHorizontal: 16, gap: 16 },
 });

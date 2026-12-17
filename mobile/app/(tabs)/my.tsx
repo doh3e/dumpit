@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     gap: 24,
   },
-  skeletonWrap: { gap: 16 },
+  skeletonWrap: { gap: 24 },
   skeletonTextCol: { flex: 1, gap: 8 },
   skeletonLine: { borderRadius: 0 },
   skeletonMemory: { height: 96 },

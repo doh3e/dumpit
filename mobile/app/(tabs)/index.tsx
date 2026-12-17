@@ -391,6 +391,6 @@ const styles = StyleSheet.create({
   content: { paddingTop: HOME.contentPadTop, paddingBottom: 24 },
   dayTitle: { marginBottom: HOME.dayTitleGap },
   loading: { paddingVertical: 48 },
-  failed: { paddingVertical: 24, rowGap: 12 },
+  failed: { paddingVertical: 24, rowGap: 16 },
   failedText: { fontSize: 13, lineHeight: 19 },
 });
