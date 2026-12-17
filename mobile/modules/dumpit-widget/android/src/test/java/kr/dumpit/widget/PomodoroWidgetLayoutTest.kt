@@ -217,6 +217,20 @@ class PomodoroWidgetLayoutTest {
     }
 
     @Test
+    fun `이름 줄이 있는 칸 높이는 100%에서 시안 줄 높이, 1·3에서 실제 줄 높이다`() {
+        val label100 = pomoLineDp(POMO_PICK_LABEL_SP)
+        val title100 = pomoLineDp(POMO_PICK_TITLE_SP)
+        // 시안: 틀 4 + 여백 12 + 이름 14 + 사이 1 + 제목 17.5×줄
+        assertEquals(66f, pomoPickBoxHeight(1f, 2, label100, title100).value, 0.001f)
+        assertEquals(48.5f, pomoPickBoxHeight(1f, 1, label100, title100).value, 0.001f)
+        // 1.3: 이름 10.5×1.3×1.45 = 19.7925, 제목 13×1.3×1.45 = 24.505
+        val label = pomoLineDp(POMO_PICK_LABEL_SP * 1.3f)
+        val title = pomoLineDp(POMO_PICK_TITLE_SP * 1.3f)
+        assertEquals(4f + 12f + 19.7925f + 1f + 24.505f, pomoPickBoxHeight(1.3f, 1, label, title).value, 0.001f)
+        assertEquals(4f + 12f + 19.7925f + 1f + 24.505f * 2, pomoPickBoxHeight(1.3f, 2, label, title).value, 0.001f)
+    }
+
+    @Test
     fun `재생바 이미지 높이 상수는 BarGeometry 높이와 같다`() {
         assertEquals(POMO_BAR_H.value.toInt(), barGeometry(226, 1f, 0.5f).heightPx)
     }

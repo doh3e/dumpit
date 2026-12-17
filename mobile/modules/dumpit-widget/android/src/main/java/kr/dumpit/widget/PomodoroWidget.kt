@@ -182,6 +182,18 @@ private fun pomoNeededHeight(
 internal fun pomoPickBoxNoLabelDp(titleLineDp: Float): Float =
     max(WIDGET_TOUCH_SIZE.value, titleLineDp + (POMO_PICK_FRAME * 2 + POMO_PICK_PAD_TOP + POMO_PICK_PAD_BOTTOM).value)
 
+/**
+ * 이름 줄이 있는 칸 높이(틀 포함). 100% 이하는 시안 줄 높이, 글자를 키우면 실제 줄 높이다 — 시안 높이로 두면 제목이 잘린다.
+ * pomoNeededHeight가 잡아 두는 칸 높이와 같아야 한다(바꾸면 함께 고친다)
+ */
+internal fun pomoPickBoxHeight(fontScale: Float, lines: Int, labelLineDp: Float, titleLineDp: Float): Dp =
+    if (fontScale <= 1f) {
+        pomoPickHeight(lines) - POMO_PICK_TOP
+    } else {
+        POMO_PICK_FRAME * 2 + POMO_PICK_PAD_TOP + POMO_PICK_PAD_BOTTOM +
+            (labelLineDp + POMO_PICK_LINE_GAP.value + titleLineDp * lines).dp
+    }
+
 /** 이름 줄을 뺀 넓은 변형 전체 높이 */
 internal fun pomoWideNoLabelHeight(titleLineDp: Float): Dp =
     pomodoroContentHeight(PomodoroLayout.Wide) - pomoPickHeight(1) + POMO_PICK_TOP + pomoPickBoxNoLabelDp(titleLineDp).dp
@@ -364,8 +376,10 @@ internal fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, eff
     val resources = LocalContext.current.resources
     val metrics = resources.displayMetrics
     fun lineDp(sp: Float) = pomoLineDp(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density)
+    val labelLineDp = lineDp(POMO_PICK_LABEL_SP)
     val titleLineDp = lineDp(POMO_PICK_TITLE_SP)
-    val plan = pomodoroPlanFor(effective, resources.configuration.fontScale, lineDp(POMO_PICK_LABEL_SP), titleLineDp)
+    val fontScale = resources.configuration.fontScale
+    val plan = pomodoroPlanFor(effective, fontScale, labelLineDp, titleLineDp)
     val layout = plan.layout
     if (layout == PomodoroLayout.ResizeRequired) {
         WidgetResizeNotice(theme, actionStartActivity(deepLinkIntent(DEEPLINK_POMODORO)))
@@ -379,7 +393,11 @@ internal fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, eff
             PomoTopBar(view, theme, innerWidthDp)
             Spacer(GlanceModifier.defaultWeight())
             if (layout != PomodoroLayout.WideShort) {
-                val pickBoxHeight = if (plan.pickLabel) pomoPickHeight(plan.titleLines) - POMO_PICK_TOP else pomoPickBoxNoLabelDp(titleLineDp).dp
+                val pickBoxHeight = if (plan.pickLabel) {
+                    pomoPickBoxHeight(fontScale, plan.titleLines, labelLineDp, titleLineDp)
+                } else {
+                    pomoPickBoxNoLabelDp(titleLineDp).dp
+                }
                 PomoPicker(view, p, plan.titleLines, plan.pickLabel, pickBoxHeight)
                 Spacer(GlanceModifier.defaultWeight())
             }

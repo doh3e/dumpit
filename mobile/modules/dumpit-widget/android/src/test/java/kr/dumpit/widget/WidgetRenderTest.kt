@@ -1,6 +1,7 @@
 package kr.dumpit.widget
 
 import android.content.Context
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -175,8 +176,21 @@ class WidgetRenderTest {
     @Test
     @Config(fontScale = 1.3f)
     fun `뽀모도로 fontScale 1·3 Tall — 버튼 줄이 안에 있다`() = runTest {
-        assertEquals(1.3f, context.resources.configuration.fontScale, 0.001f)
+        val fontScale = context.resources.configuration.fontScale
+        assertEquals(1.3f, fontScale, 0.001f)
         val effective = DpSize(pomodoroMinWidth(PomodoroLayout.Tall), pomodoroContentHeight(PomodoroLayout.Tall))
-        assertPomodoroInside(renderPomodoro(effective), PomodoroLayout.Tall)
+        val metrics = context.resources.displayMetrics
+        fun lineDp(sp: Float) = pomoLineDp(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density)
+        val labelLineDp = lineDp(POMO_PICK_LABEL_SP)
+        val titleLineDp = lineDp(POMO_PICK_TITLE_SP)
+        val plan = pomodoroPlanFor(effective, fontScale, labelLineDp, titleLineDp)
+        assertEquals(PomodoroLayout.Tall, plan.layout)
+        val box = pomoPickBoxHeight(fontScale, plan.titleLines, labelLineDp, titleLineDp)
+        assertTrue("실제 줄 높이 $box > 시안 줄 높이", box > pomoPickHeight(plan.titleLines) - POMO_PICK_TOP)
+
+        val root = renderPomodoro(effective)
+        assertPomodoroInside(root, PomodoroLayout.Tall)
+        val picker = assertFound(root, pickerDescription(pomoView))
+        assertEquals("고르는 칸 높이(px)", px(box).toFloat(), picker.height.toFloat(), 1f)
     }
 }
