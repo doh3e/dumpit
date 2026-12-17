@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
@@ -83,15 +84,33 @@ internal fun NotchedPanel(
     }
 }
 
-/** 크기를 주지 않으면 내용 + 2×thickness다 */
+/**
+ * 크기를 꼭 받는다 — 층이 fillMaxSize라, 높이·폭을 비우면 Glance normalizeSizes가 상자를 fillMaxHeight·fillMaxWidth로
+ * 올려 내용 크기가 아니라 남은 높이·폭을 다 차지한다. size는 틀(2×thickness)을 포함한다
+ */
 @Composable
 internal fun SteppedBox(
     frame: Color,
     fill: Color,
+    size: DpSize,
     modifier: GlanceModifier = GlanceModifier,
     thickness: Dp = 2.dp,
     content: @Composable () -> Unit,
-) {
+) = SteppedLayers(frame, fill, modifier.size(size.width, size.height), thickness, content)
+
+/** 가득 폭 × height — height는 틀을 포함한다 */
+@Composable
+internal fun SteppedBox(
+    frame: Color,
+    fill: Color,
+    height: Dp,
+    modifier: GlanceModifier = GlanceModifier,
+    thickness: Dp = 2.dp,
+    content: @Composable () -> Unit,
+) = SteppedLayers(frame, fill, modifier.fillMaxWidth().height(height), thickness, content)
+
+@Composable
+private fun SteppedLayers(frame: Color, fill: Color, modifier: GlanceModifier, thickness: Dp, content: @Composable () -> Unit) {
     Box(modifier = modifier) {
         NotchedCross(frame, thickness)
         Box(modifier = GlanceModifier.fillMaxSize().padding(thickness)) {

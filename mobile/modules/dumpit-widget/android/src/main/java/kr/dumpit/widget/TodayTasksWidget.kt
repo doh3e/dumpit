@@ -249,7 +249,7 @@ class TodayTasksWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun TodayContent(
+internal fun TodayContent(
     presentation: TodayPresentation,
     snapshot: TodaySnapshot?,
     theme: WTheme,
@@ -307,7 +307,7 @@ private fun TodayHero(view: TodayView?, showDoneNext: Boolean, innerWidthDp: Flo
         view.state == TodayState.Done -> dotImageSizeDp(FINISH_GRID, FINISH_DP, density)
         else -> bigCheckWidthDp(density)
     }
-    SteppedBox(frame = p.pxLine, fill = p.card, modifier = GlanceModifier.fillMaxWidth()) {
+    SteppedBox(frame = p.pxLine, fill = p.card, height = TODAY_HERO_H) {
         Row(
             modifier = GlanceModifier.fillMaxWidth()
                 .padding(start = HERO_PAD_START, top = HERO_PAD_V, end = HERO_PAD_END, bottom = HERO_PAD_V),
@@ -378,7 +378,7 @@ private fun BigCheck(view: TodayView, widthDp: Float, p: WPalette) {
         .semantics { contentDescription = "${task.title} 완료" }
         .clickable(actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to task.taskId)))
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        SteppedBox(frame = tone(p.accentFill), fill = p.card, modifier = GlanceModifier.size(BIG_CHECK_BOX)) {
+        SteppedBox(frame = tone(p.accentFill), fill = p.card, size = DpSize(BIG_CHECK_BOX, BIG_CHECK_BOX)) {
             DotImage("w_m_check", 12, 24f, tone(mixColor(p.accentFill, p.card, CHECK_MARK_OPACITY)))
         }
         Box(modifier = GlanceModifier.size(BIG_CHECK_DROP_W, BIG_CHECK_DROP_H).background(tone(p.accentDrop))) {}
@@ -425,7 +425,7 @@ private fun TodayRow(task: WidgetTask, innerWidthDp: Float, p: WPalette, home: A
                     .clickable(actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TaskIdParam to task.taskId))),
                 contentAlignment = Alignment.Center,
             ) {
-                SteppedBox(frame = p.pxLine, fill = p.card, modifier = GlanceModifier.size(ROW_CHECK_BOX)) {}
+                SteppedBox(frame = p.pxLine, fill = p.card, size = DpSize(ROW_CHECK_BOX, ROW_CHECK_BOX)) {}
             }
             Spacer(GlanceModifier.width(ROW_GAP))
             DotImage("w_i_cat_${task.category}", 24, 24f, null)

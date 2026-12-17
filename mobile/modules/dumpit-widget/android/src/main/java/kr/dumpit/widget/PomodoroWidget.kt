@@ -360,7 +360,7 @@ class PomodoroWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, effective: DpSize) {
+internal fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, effective: DpSize) {
     val resources = LocalContext.current.resources
     val metrics = resources.displayMetrics
     fun lineDp(sp: Float) = pomoLineDp(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density)
@@ -379,7 +379,8 @@ private fun PomodoroContent(view: PomodoroView, theme: WTheme, nowMs: Long, effe
             PomoTopBar(view, theme, innerWidthDp)
             Spacer(GlanceModifier.defaultWeight())
             if (layout != PomodoroLayout.WideShort) {
-                PomoPicker(view, p, plan.titleLines, plan.pickLabel, if (plan.pickLabel) null else pomoPickBoxNoLabelDp(titleLineDp))
+                val pickBoxHeight = if (plan.pickLabel) pomoPickHeight(plan.titleLines) - POMO_PICK_TOP else pomoPickBoxNoLabelDp(titleLineDp).dp
+                PomoPicker(view, p, plan.titleLines, plan.pickLabel, pickBoxHeight)
                 Spacer(GlanceModifier.defaultWeight())
             }
             if (layout == PomodoroLayout.Wide || layout == PomodoroLayout.WideShort) {
@@ -434,15 +435,15 @@ private fun TopBand(color: Color) {
 
 /** 위젯은 목록을 펼칠 수 없어 칸 전체가 앱의 할 일 고르기 시트를 연다 */
 @Composable
-private fun PomoPicker(view: PomodoroView, p: WPalette, lines: Int, showLabel: Boolean, boxHeightDp: Float?) {
+private fun PomoPicker(view: PomodoroView, p: WPalette, lines: Int, showLabel: Boolean, boxHeight: Dp) {
     val description = pickerDescription(view)
-    val box = GlanceModifier.fillMaxWidth()
     Box(modifier = GlanceModifier.fillMaxWidth().padding(start = POMO_PAD_H, top = POMO_PICK_TOP, end = POMO_PAD_H)) {
         SteppedBox(
             frame = p.line,
             fill = p.card,
+            height = boxHeight,
             thickness = POMO_PICK_FRAME,
-            modifier = (if (boxHeightDp == null) box else box.height(boxHeightDp.dp))
+            modifier = GlanceModifier
                 .semantics { contentDescription = description }
                 .clickable(actionStartActivity(deepLinkIntent(DEEPLINK_POMODORO_TASK))),
         ) {
@@ -601,7 +602,8 @@ private fun PlayButton(buttons: PomodoroButtons, pomo: WPomo) {
     SteppedBox(
         frame = pomo.focus,
         fill = pomo.focus,
-        modifier = GlanceModifier.size(POMO_PLAY).semantics { contentDescription = buttons.primaryLabel }.clickable(action),
+        size = DpSize(POMO_PLAY, POMO_PLAY),
+        modifier = GlanceModifier.semantics { contentDescription = buttons.primaryLabel }.clickable(action),
     ) {
         DotImage(buttons.primaryIcon, ICON_GRID, ICON_DP, pomo.onFocus)
     }
