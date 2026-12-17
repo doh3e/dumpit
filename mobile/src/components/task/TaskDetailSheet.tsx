@@ -33,7 +33,7 @@ import TabStrip from '../common/TabStrip';
 import TextLink, { TEXT_LINK_DISABLED_OPACITY, TEXT_LINK_PAD } from '../common/TextLink';
 import { useToast } from '../common/ToastProvider';
 import { DateTimeField } from './DateTimeField';
-import { StickerSlot } from './StickerSlot';
+import { StickerSlot, useStickerSlotFocus } from './StickerSlot';
 import { openStickerShop, StickerTray } from './StickerTray';
 import { SubtaskProposalSheet, type SubtaskProposalSheetHandle } from './SubtaskProposalSheet';
 
@@ -143,6 +143,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
   const [clearOverride, setClearOverride] = useState(false);
   const [stickerBusy, setStickerBusy] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const { slotRef, focusSlot } = useStickerSlotFocus();
   const [reanalyzing, setReanalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -410,6 +411,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
             style={styles.titleField}
           />
           <StickerSlot
+            ref={slotRef}
             current={task?.stickerCode ?? null}
             open={stickerOpen}
             onToggle={() => setStickerOpen((v) => !v)}
@@ -422,6 +424,7 @@ export const TaskDetailSheet = forwardRef<TaskDetailSheetHandle>(function TaskDe
             onSelect={(code) => {
               void applySticker(code);
               setStickerOpen(false);
+              focusSlot();
             }}
             disabled={stickerBusy}
             onOpenShop={openShopFromSheet}

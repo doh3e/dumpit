@@ -18,7 +18,7 @@ import TextLink, { TEXT_LINK_PAD } from '../src/components/common/TextLink';
 import { useToast } from '../src/components/common/ToastProvider';
 import { AppBackground } from '../src/components/shell/AppBackground';
 import { ScreenHeader } from '../src/components/shell/ScreenHeader';
-import { StickerSlot } from '../src/components/task/StickerSlot';
+import { StickerSlot, useStickerSlotFocus } from '../src/components/task/StickerSlot';
 import { StickerTray } from '../src/components/task/StickerTray';
 import { useContentFrame } from '../src/layout/useContentFrame';
 import { invalidateAfterAi, useAiUsage } from '../src/query/hooks';
@@ -54,6 +54,7 @@ export default function IdeaViewScreen() {
   const confirmingConversion = useRef(false);
   // 열린 아이디어 id로 들고 있어 다른 아이디어로 바뀌면 저절로 접힌다
   const [stickerOpenFor, setStickerOpenFor] = useState<string | null>(null);
+  const { slotRef, focusSlot } = useStickerSlotFocus();
 
   const idea = useMemo(
     () => ideas.data?.find((i) => i.ideaId === ideaId) ?? null,
@@ -133,7 +134,7 @@ export default function IdeaViewScreen() {
     setBusy(true);
     try {
       await setIdeaSticker(idea.ideaId, code);
-      qc.invalidateQueries({ queryKey: keys.ideas });
+      await qc.invalidateQueries({ queryKey: keys.ideas });
     } catch (e) {
       toast.error(getApiErrorMessage(e, '스티커를 바꾸지 못했어요.'));
     } finally {
@@ -216,6 +217,7 @@ export default function IdeaViewScreen() {
               {idea.title}
             </Text>
             <StickerSlot
+              ref={slotRef}
               current={idea.stickerCode}
               open={stickerOpen}
               onToggle={() => setStickerOpenFor(stickerOpen ? null : idea.ideaId)}
@@ -228,6 +230,7 @@ export default function IdeaViewScreen() {
               onSelect={(code) => {
                 void applySticker(code);
                 setStickerOpenFor(null);
+                focusSlot();
               }}
               disabled={busy}
             />

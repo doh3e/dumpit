@@ -48,13 +48,13 @@ export function StickerTray({ current, onSelect, disabled = false, onOpenShop = 
             onPress={() => onSelect(null)}
           />
         ) : null}
-        <TextLink label="상점에서 더 보기" onPress={onOpenShop} style={styles.linkEnd} />
+        {codes.length > 0 ? (
+          <TextLink label="상점에서 더 보기" onPress={onOpenShop} style={styles.linkEnd} />
+        ) : null}
       </View>
 
       {owned.isLoading ? null : codes.length === 0 ? (
-        <Text style={[styles.empty, { color: colors.subOnChip, fontFamily: fonts.body }]}>
-          상점에서 스티커를 구매할 수 있어요
-        </Text>
+        <TextLink label="상점에서 스티커를 구매할 수 있어요" onPress={onOpenShop} style={styles.emptyLink} />
       ) : (
         <View style={styles.grid}>
           {codes.map((code) => {
@@ -103,5 +103,6 @@ const styles = StyleSheet.create({
   cellTarget: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   cell: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: TEXT_LINK_DISABLED_OPACITY },
-  empty: { fontSize: 13, lineHeight: 19 },
+  // 머리 줄처럼 아래 안쪽 여백 8을 겹쳐 쓰고, 글자를 안쪽 8 선에 맞춘다
+  emptyLink: { marginLeft: -TEXT_LINK_PAD, marginBottom: -8 },
 });

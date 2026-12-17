@@ -1,7 +1,8 @@
 const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Alert, Image, Keyboard, Platform, StyleSheet, Text, TextInput, View } = require('react-native');
+const ReactNative = require('react-native');
+const { AccessibilityInfo, Alert, Image, Keyboard, Platform, StyleSheet, Text, TextInput, View } = ReactNative;
 
 Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
 
@@ -836,6 +837,8 @@ describe('sheet의 제목·닫기·보조 조작', () => {
       const slot = control(tree, '스티커 붙이기');
       expect(style(slot).minWidth).toBeGreaterThanOrEqual(48);
       expect(style(slot).minHeight).toBeGreaterThanOrEqual(48);
+      // 보이는 44 상자가 줄 끝·제목 간격 선에 오도록 누르는 48의 남는 폭을 겹친다
+      expect(style(slot).marginHorizontal).toBe(-2);
       expect(slot.props.accessibilityState).toMatchObject({ expanded: false });
       const rings = slot.findAll((n) => n.type === 'Svg');
       expect(rings).toHaveLength(1);
@@ -929,10 +932,14 @@ describe('sheet의 제목·닫기·보조 조작', () => {
       await act(async () => tree.unmount());
     });
 
-    it('가진 스티커가 없으면 지금의 빈 안내를 보여 준다', async () => {
+    it('가진 스티커가 없으면 머리의 상점 링크 대신 빈 안내가 상점으로 가는 글자 링크다', async () => {
       mockQueryData = [];
       const tree = await render(<StickerTray current={null} onSelect={jest.fn()} />);
-      expect(texts(tree)).toContain('상점에서 스티커를 구매할 수 있어요');
+      expect(tree.root.findAll((n) => n.props.accessibilityLabel === '상점에서 더 보기')).toHaveLength(0);
+      const empty = tree.root.find((n) => n.type === TextLink && n.props.label === '상점에서 스티커를 구매할 수 있어요');
+      expect(empty).toBeTruthy();
+      await act(async () => control(tree, '상점에서 스티커를 구매할 수 있어요').props.onPress());
+      expect(mockRouterPush).toHaveBeenCalledWith('/shop');
       await act(async () => tree.unmount());
     });
 
@@ -963,6 +970,27 @@ describe('sheet의 제목·닫기·보조 조작', () => {
       expect(mockDismiss).toHaveBeenCalled();
       expect(texts(tree)).not.toContain('스티커');
       await act(async () => tree.unmount());
+    });
+
+    it('고르면 목록이 빠진 뒤 TalkBack 초점이 슬롯으로 돌아온다', async () => {
+      const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => {});
+      // jest의 View는 mock 클래스라 createNodeMock이 닿지 않는다. 받은 ref가 슬롯인지로 태그를 정한다.
+      const handle = jest.spyOn(ReactNative, 'findNodeHandle', 'get').mockReturnValue(
+        (inst) => (/^(부착된 스티커|스티커 붙이기)/.test(String(inst?.props?.accessibilityLabel ?? '')) ? 101 : 999),
+      );
+      mockSetSticker.mockResolvedValue({ ...DETAIL_TASK, stickerCode: 'sticker.star' });
+      const ref = React.createRef();
+      const tree = await render(<TaskDetailSheet ref={ref} />);
+      await act(async () => ref.current.present(DETAIL_TASK));
+      await act(async () => control(tree, '스티커 붙이기').props.onPress());
+      focus.mockClear();
+      await act(async () => control(tree, '스티커 별').props.onPress());
+      expect(focus).not.toHaveBeenCalled();
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+      expect(focus).toHaveBeenLastCalledWith(101);
+      await act(async () => tree.unmount());
+      handle.mockRestore();
+      focus.mockRestore();
     });
 
     it('시트 안의 상점에서 더 보기는 시트를 닫고 상점으로 간다(시트가 화면 위에 남지 않게)', async () => {

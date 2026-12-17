@@ -1,7 +1,8 @@
 const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const { Alert, BackHandler, Text, TextInput } = require('react-native');
+const ReactNative = require('react-native');
+const { AccessibilityInfo, Alert, BackHandler, Text, TextInput } = ReactNative;
 
 let mockTheme;
 let mockParams = {};
@@ -289,11 +290,19 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     expect(slot().props.accessibilityState.expanded).toBe(false);
     expect(allTexts(tree)).not.toContain('스티커');
 
-    // 떼기도 고른 뒤처럼 접힌다
+    // 떼기도 고른 뒤처럼 접히고, 사라진 링크 대신 슬롯으로 TalkBack 초점이 돌아온다
+    const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => {});
+    const handle = jest.spyOn(ReactNative, 'findNodeHandle', 'get').mockReturnValue(
+      (inst) => (inst?.props?.accessibilityLabel === '부착된 스티커: 별' ? 101 : 999),
+    );
     await act(async () => slot().props.onPress());
     await act(async () => button(tree, '스티커 떼기').props.onPress());
     expect(mockSetIdeaSticker).toHaveBeenLastCalledWith('i1', null);
     expect(slot().props.accessibilityState.expanded).toBe(false);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+    expect(focus).toHaveBeenLastCalledWith(101);
+    handle.mockRestore();
+    focus.mockRestore();
 
     // 다른 아이디어로 가면 접힌다
     await act(async () => slot().props.onPress());
