@@ -1,4 +1,4 @@
-"""도트 아이콘 원본 SVG에서 웹·모바일 공용 24칸 경로 데이터를, art.py 그림에서 PIXEL_ART를 만든다.
+"""도트 아이콘 원본 SVG·art.py 그림에서 웹·모바일 공용 경로 데이터(PIXEL_ICONS·PIXEL_ART)를 만든다.
 
 실행: python -I frontend/scripts/pixel/gen_pixel_icons.py
 """
@@ -26,6 +26,7 @@ CAT_FILL_MIX = (42, "#FFFFFF")
 # 목록 순서가 출력 순서다. cat 8개는 frontend/src/constants/categories.js의 icon 순서와 같아야 한다.
 # kind 자리의 (선색, 채움색)은 테마와 무관한 고정색이며 art 두 층 [선, 채움]으로 낸다.
 # 원본이 "art:이름"이면 art.py가 직접 그린 그림이다.
+# 칸 수가 24가 아닌 그림(energy-sm 16칸)은 항목에 grid를 붙인다. PixelIcon은 크기를 그 칸 수의 배수로만 받는다.
 ICONS = [
     ("work", "cat", "hackernoon/regular/briefcase.svg"),
     ("study", "cat", "hackernoon/regular/book-bookmark.svg"),
@@ -36,6 +37,7 @@ ICONS = [
     ("hobby", "cat", "hackernoon/regular/music.svg"),
     ("other", "cat", "hackernoon/regular/grid.svg"),
     ("energy", "gold", "hackernoon/regular/bolt.svg"),
+    ("energy-sm", "gold", "art:energy-sm"),
     ("clock", "warn", "hackernoon/regular/clock.svg"),
     ("setting", "mono", "hackernoon/solid/cog-solid.svg"),
     ("plus", "mono", "hackernoon/solid/plus-solid.svg"),
@@ -85,7 +87,8 @@ def load_layers(src):
 def load_mask(src):
     if src.startswith("art:"):
         masks = [mask for _, mask in art.draw(src[4:])]
-        return [[any(mask[r][c] for mask in masks) for c in range(pixelate.GRID)] for r in range(pixelate.GRID)]
+        n = len(masks[0])
+        return [[any(mask[r][c] for mask in masks) for c in range(n)] for r in range(n)]
     text = (SOURCES / src).read_text(encoding="utf-8")
     if src.startswith("streamline/"):
         view = float(re.search(r'viewBox="0 0 ([\d.]+) \1"', text).group(1))
@@ -98,17 +101,18 @@ def build_icons():
     icons = {}
     for key, kind, src in ICONS:
         if kind == "art":
-            layers = [{"d": pixelate.path_d(mask), "color": color} for color, mask in load_layers(src)]
-            icons[key] = {"kind": kind, "layers": layers}
+            source = load_layers(src)
+            layers = [{"d": pixelate.path_d(mask), "color": color} for color, mask in source]
+            icons[key] = {"kind": kind, "grid": len(source[0][1]), "layers": layers}
             continue
         mask = load_mask(src)
         if isinstance(kind, tuple):
             line, fill = kind
             layers = [(line, mask), (fill, pixelate.interior(mask))]
-            icons[key] = {"kind": "art", "layers": [{"d": pixelate.path_d(m), "color": c} for c, m in layers]}
+            icons[key] = {"kind": "art", "grid": len(mask), "layers": [{"d": pixelate.path_d(m), "color": c} for c, m in layers]}
             continue
         fill = None if kind == "mono" else pixelate.path_d(pixelate.interior(mask)) or None
-        icons[key] = {"kind": kind, "line": pixelate.path_d(mask), "fill": fill}
+        icons[key] = {"kind": kind, "grid": len(mask), "line": pixelate.path_d(mask), "fill": fill}
     return icons
 
 
@@ -148,10 +152,12 @@ def layers_text(layers):
 
 
 def entry(key, icon):
+    name = key if key.isidentifier() else f"'{key}'"
+    grid = "" if icon["grid"] == pixelate.GRID else f"grid: {icon['grid']}, "
     if icon["kind"] == "art":
-        return f"  {key}: {{ kind: 'art', layers: [{layers_text(icon['layers'])}] }},"
+        return f"  {name}: {{ kind: 'art', {grid}layers: [{layers_text(icon['layers'])}] }},"
     fill = "null" if icon["fill"] is None else f"'{icon['fill']}'"
-    return f"  {key}: {{ kind: '{icon['kind']}', line: '{icon['line']}', fill: {fill} }},"
+    return f"  {name}: {{ kind: '{icon['kind']}', {grid}line: '{icon['line']}', fill: {fill} }},"
 
 
 def render():
@@ -173,9 +179,10 @@ def render():
         "export type PixelIconKind = 'cat' | 'gold' | 'warn' | 'mono' | 'art'\n"
         "// art는 원본 색을 그대로 쓰는 그림이다. layers는 그리는 순서이고 color는 테마와 무관하다.\n"
         "export type PixelArtLayer = { d: string; color: string }\n"
+        "// grid가 없으면 PIXEL_GRID칸이다. 있으면 viewBox와 크기 배수를 그 칸 수로 맞춰야 칸이 번지지 않는다.\n"
         "export type PixelIconData =\n"
-        "  | { kind: Exclude<PixelIconKind, 'art'>; line: string; fill: string | null }\n"
-        "  | { kind: 'art'; layers: PixelArtLayer[] }\n\n"
+        "  | { kind: Exclude<PixelIconKind, 'art'>; grid?: number; line: string; fill: string | null }\n"
+        "  | { kind: 'art'; grid?: number; layers: PixelArtLayer[] }\n\n"
         f"export const PIXEL_GRID = {pixelate.GRID}\n\n"
         f"export const PIXEL_ICONS = {icons} satisfies Record<string, PixelIconData>\n\n"
         "export type PixelIconName = keyof typeof PIXEL_ICONS\n\n"

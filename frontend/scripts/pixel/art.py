@@ -1,6 +1,6 @@
 """직접 그린 도트를 색 층 [(color, mask)]으로 그린다.
 
-24칸 아이콘(토마토·붓 팔레트·펼치기 꺾쇠)과 32칸 완주 그림(결승 깃발 꽂은 행성)이다.
+24칸 아이콘(토마토·붓 팔레트·펼치기 꺾쇠), 16칸 작은 번개, 32칸 완주 그림(결승 깃발 꽂은 행성)이다.
 그림은 사용자가 확인한 시안과 칸 단위로 같아야 한다.
 """
 import math
@@ -129,6 +129,35 @@ def corner(open_):
     return cv.layers()
 
 
+def bolt_small():
+    """버튼 안 비용 표시용 16칸 번개(energy-sm). 24칸 energy를 2/3로 다시 찍은 외곽선이고 energy처럼 점대칭이다.
+    16은 24의 정수배가 아니라 energy를 줄여 쓰면 칸이 번진다. 색·채움은 ICONS의 kind(gold)가 정한다."""
+    rows = [
+        "................",
+        "..........#.....",
+        ".........##.....",
+        "........###.....",
+        ".......##.#.....",
+        "......##..#.....",
+        ".....##...####..",
+        "....##.....##...",
+        "...##.....##....",
+        "..####...##.....",
+        ".....#..##......",
+        ".....#.##.......",
+        ".....###........",
+        ".....##.........",
+        ".....#..........",
+        "................",
+    ]
+    cv = Canvas(len(rows))
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                cv.set(x, y, "currentColor")
+    return cv.layers()
+
+
 def brush():
     """pixelarticons brush에 칠한 팔레트: 붓털 흰색, 쇠고리 회색, 손잡이 나무색."""
     cv = Canvas()
@@ -231,6 +260,7 @@ DRAWINGS = {
     "palette": brush,
     "expand": lambda: corner(True),
     "collapse": lambda: corner(False),
+    "energy-sm": bolt_small,
 }
 
 # 24칸 아이콘 세트와 칸 수가 달라 PIXEL_ICONS가 아닌 PIXEL_ART로 낸다. 격자 크기는 층 마스크 크기다.

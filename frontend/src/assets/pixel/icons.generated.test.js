@@ -5,7 +5,7 @@ import webText from './icons.generated.js?raw'
 import mobileText from '../../../../mobile/src/assets/pixel/icons.generated.ts?raw'
 
 const KEYS = (
-  'work study appointment chore routine health hobby other energy clock setting plus edit dump ' +
+  'work study appointment chore routine health hobby other energy energy-sm clock setting plus edit dump ' +
   'play pause stop calendar home idea user coin laptop android ' +
   'pin sparkle moon party scissors bulb chat clipboard menu download sprout target megaphone sun phone eye ' +
   'palette tomato expand collapse'
@@ -34,14 +34,15 @@ function objectText(text, name) {
 }
 
 describe('PIXEL_ICONS 생성 데이터', () => {
-  it('확정 키 44개를 정해진 순서로 담는다', () => {
+  it('확정 키 45개를 정해진 순서로 담는다', () => {
     expect(PIXEL_GRID).toBe(24)
     expect(Object.keys(PIXEL_ICONS)).toEqual(KEYS)
   })
 
-  it('모든 경로는 0~24 정수 좌표의 행 단위 런이다', () => {
+  it('모든 경로는 0~칸 수(기본 24) 정수 좌표의 행 단위 런이다', () => {
     for (const [key, icon] of Object.entries(PIXEL_ICONS)) {
       expect(['cat', 'gold', 'warn', 'mono', 'art'], key).toContain(icon.kind)
+      const grid = icon.grid ?? PIXEL_GRID
       const paths = icon.kind === 'art' ? icon.layers.map((layer) => layer.d) : [icon.line, icon.fill]
       for (const d of paths) {
         if (d === null) continue
@@ -49,11 +50,17 @@ describe('PIXEL_ICONS 생성 데이터', () => {
         for (const [, x, y, w, back] of d.matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
           expect(back, key).toBe(w)
           expect(Number(w), key).toBeGreaterThan(0)
-          expect(Number(x) + Number(w), key).toBeLessThanOrEqual(PIXEL_GRID)
-          expect(Number(y), key).toBeLessThan(PIXEL_GRID)
+          expect(Number(x) + Number(w), key).toBeLessThanOrEqual(grid)
+          expect(Number(y), key).toBeLessThan(grid)
         }
       }
     }
+  })
+
+  it('energy-sm만 16칸 gold이고 나머지 아이콘은 grid 없이 24칸이다', () => {
+    expect(PIXEL_ICONS['energy-sm']).toMatchObject({ kind: 'gold', grid: 16, line: expect.stringMatching(/^M/), fill: expect.stringMatching(/^M/) })
+    const gridded = Object.keys(PIXEL_ICONS).filter((key) => 'grid' in PIXEL_ICONS[key])
+    expect(gridded).toEqual(['energy-sm'])
   })
 
   it('mono 아이콘은 한 겹이다', () => {

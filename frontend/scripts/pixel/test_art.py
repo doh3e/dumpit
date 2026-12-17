@@ -61,6 +61,12 @@ class ArtTest(unittest.TestCase):
         self.assertGreaterEqual(len(colors), 6)
         color_at(layers)
 
+    def test_energy_sm_is_closed_16_grid_outline(self):
+        (_, mask), = art.draw("energy-sm")
+        self.assertEqual(len(mask), 16)
+        self.assertEqual({len(row) for row in mask}, {16})
+        self.assertTrue(cells(pixelate.interior(mask)))
+
     def test_layers_follow_first_appearance_row_major(self):
         for name, draw in ALL.items():
             first = {}

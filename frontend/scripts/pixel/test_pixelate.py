@@ -47,6 +47,7 @@ class PixelateTest(unittest.TestCase):
         for x, y, w in pixelate.runs(pixelate.mask_of(svg('<path d="M3 2h5v1H3z"/>'))):
             self.assertTrue(all(isinstance(v, int) for v in (x, y, w)))
         for key, icon in gen_pixel_icons.build_icons().items():
+            n = icon["grid"]
             paths = [layer["d"] for layer in icon["layers"]] if icon["kind"] == "art" else [icon["line"], icon["fill"]]
             for d in paths:
                 if d is None:
@@ -55,7 +56,22 @@ class PixelateTest(unittest.TestCase):
                 for x, y, w, back in RUN.findall(d):
                     x, y, w = int(x), int(y), int(w)
                     self.assertEqual(w, int(back), key)
-                    self.assertTrue(0 <= x and x + w <= 24 and 0 <= y < 24 and w >= 1, key)
+                    self.assertTrue(0 <= x and x + w <= n and 0 <= y < n and w >= 1, key)
+
+    def test_energy_sm_is_16_grid_gold_and_others_stay_24(self):
+        icons = gen_pixel_icons.build_icons()
+        small = icons["energy-sm"]
+        self.assertEqual((small["kind"], small["grid"]), ("gold", 16))
+        line, fill = cells_of(small["line"]), cells_of(small["fill"])
+        self.assertTrue(line and fill)
+        self.assertFalse(line & fill)
+        self.assertEqual({(15 - r, 15 - c) for r, c in line}, line)
+        self.assertEqual({key: icon["grid"] for key, icon in icons.items() if key != "energy-sm"},
+                         {key: 24 for key in icons if key != "energy-sm"})
+        web, mobile = gen_pixel_icons.render()
+        for text in (web, mobile):
+            self.assertIn("  'energy-sm': { kind: 'gold', grid: 16, line: 'M10 1h1v1h-1z", text)
+            self.assertEqual(text.count("grid: 16"), 1)
 
     def test_committed_outputs_match_generator(self):
         web, mobile = gen_pixel_icons.render()

@@ -151,6 +151,28 @@ describe('PixelIcon', () => {
     expect(err).toHaveBeenCalledWith('PixelIcon: size must be a multiple of 24')
   })
 
+  it('16칸 energy-sm은 16칸 viewBox로 16·32에 그리고 크기 검사도 16칸 기준이다', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { container, rerender } = render(<PixelIcon name="energy-sm" size={16} />)
+    const svg = container.querySelector('svg')
+    expect(svg.getAttribute('viewBox')).toBe('0 0 16 16')
+    expect(svg.getAttribute('width')).toBe('16')
+    expect(fills(container)).toEqual(['#7A4A0A', '#F5C842'])
+    rerender(<PixelIcon name="energy-sm" size={32} />)
+    expect(container.querySelector('svg').getAttribute('width')).toBe('32')
+    rerender(<PixelIcon name="energy-sm" />)
+    expect(container.querySelector('svg').getAttribute('width')).toBe('16')
+    expect(err).not.toHaveBeenCalled()
+    rerender(<PixelIcon name="energy-sm" size={24} />)
+    expect(err).toHaveBeenCalledWith('PixelIcon: size must be a multiple of 16')
+  })
+
+  it('dpr 1.25에서 16px energy-sm은 물리 16px(16/1.25 CSS px)로 그린다', () => {
+    window.devicePixelRatio = 1.25
+    const { container } = render(<PixelIcon name="energy-sm" size={16} />)
+    expect(container.querySelector('svg').getAttribute('width')).toBe(String(16 / 1.25))
+  })
+
   it('없는 이름은 throw', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => render(<PixelIcon name="nope" />)).toThrow()

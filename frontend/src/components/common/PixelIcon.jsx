@@ -35,18 +35,21 @@ function layersOf(icon, name, cat, tone) {
   }
 }
 
-export default function PixelIcon({ name, size = PIXEL_GRID, cat, tone, title, className }) {
+export default function PixelIcon({ name, size, cat, tone, title, className }) {
   const dpr = useDevicePixelRatio()
   if (!Object.hasOwn(PIXEL_ICONS, name)) throw new Error(`PixelIcon: unknown icon "${name}"`)
   const icon = PIXEL_ICONS[name]
-  if (size % PIXEL_GRID !== 0) console.error(`PixelIcon: size must be a multiple of ${PIXEL_GRID}`)
-  const px = crispPx(size, PIXEL_GRID, dpr)
+  // 칸 수의 정수배가 아니면 칸이 번진다. energy-sm(16칸)처럼 칸 수가 다른 아이콘은 그 칸 수가 기준이다.
+  const grid = icon.grid ?? PIXEL_GRID
+  const nominal = size ?? grid
+  if (nominal % grid !== 0) console.error(`PixelIcon: size must be a multiple of ${grid}`)
+  const px = crispPx(nominal, grid, dpr)
 
   const a11y = title ? { role: 'img' } : { 'aria-hidden': 'true' }
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={`0 0 ${PIXEL_GRID} ${PIXEL_GRID}`}
+      viewBox={`0 0 ${grid} ${grid}`}
       width={px}
       height={px}
       shapeRendering="crispEdges"
