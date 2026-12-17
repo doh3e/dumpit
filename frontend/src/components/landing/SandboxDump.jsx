@@ -14,7 +14,7 @@ export default function SandboxDump({ onRun }) {
       <div className="sbx-dumpbox px-frame bg-card select-none [--px-c:var(--line)]">{DEMO_DUMP_TEXT}</div>
       <div className="sbx-foot">
         <p className="sbx-hint">순서나 형식을 맞추지 않고 적어도 돼요.</p>
-        <button type="button" onClick={onRun} className="sbx-go px-btn">
+        <button type="button" onClick={onRun} className="px-btn px-btn-lg">
           AI로 정리하기
           <PixelIcon name="play" size={24} />
         </button>

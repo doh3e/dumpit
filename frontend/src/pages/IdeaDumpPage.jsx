@@ -710,7 +710,7 @@ export default function IdeaDumpPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedId(parentIdea.ideaId)}
-                      className="px-tbtn !min-h-[32px] text-xs"
+                      className="px-tbtn"
                     >
                       {parentIdea.title}
                     </button>
@@ -740,7 +740,7 @@ export default function IdeaDumpPage() {
                         parentIdeaId: selectedIdea.ideaId,
                         category: selectedIdea.category || 'OTHER',
                       })}
-                      className="px-tbtn !min-h-[36px] text-xs"
+                      className="px-tbtn"
                     >
                       + 하위 아이디어
                     </button>

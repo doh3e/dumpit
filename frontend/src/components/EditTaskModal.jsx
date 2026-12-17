@@ -443,7 +443,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
                     setPriorityDirty(false)
                     setClearOverride(true)
                   }}
-                  className="px-tbtn !min-h-0 !py-0 text-xs"
+                  className="px-tbtn px-tbtn-inline"
                 >
                   AI 점수로 초기화
                 </button>

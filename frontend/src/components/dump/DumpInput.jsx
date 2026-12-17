@@ -58,7 +58,7 @@ export default function DumpInput({ text, onTextChange, onSubmit, canAfford, ser
           type="button"
           onClick={() => { if (!blocked) onSubmit() }}
           disabled={blocked}
-          className="dump-go px-btn"
+          className="px-btn px-btn-lg"
         >
           정리하기
           <PixelIcon name="play" size={24} />

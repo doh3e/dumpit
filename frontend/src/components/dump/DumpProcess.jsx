@@ -46,7 +46,7 @@ export default function DumpProcess({ state, sprite, canAfford, onRetry, onResta
           {planet}
           <SegmentBar filled={0} warn={state.warn} label={state.label} />
           <p role="alert" className="dump-rmsg font-galmuri font-bold">{STOPPED_MESSAGE[phase]}</p>
-          <button type="button" onClick={() => onRestart(text)} disabled={!canAfford} className="dump-btn px-btn">
+          <button type="button" onClick={() => onRestart(text)} disabled={!canAfford} className="px-btn px-btn-lg">
             처음부터 다시 ({DUMP_COST}점)
           </button>
           {!canAfford && <p className="dump-note is-warn">{NO_USAGE_NOTICE}</p>}
@@ -70,7 +70,7 @@ export default function DumpProcess({ state, sprite, canAfford, onRetry, onResta
       >
         {retry && (
           <div className="dump-retry">
-            <button type="button" onClick={onRetry} className="dump-btn px-btn">{retry.label}</button>
+            <button type="button" onClick={onRetry} className="px-btn px-btn-lg">{retry.label}</button>
             {retry.note && <p role="alert" className="dump-note">{retry.note}</p>}
           </div>
         )}

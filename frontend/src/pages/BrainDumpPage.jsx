@@ -119,7 +119,7 @@ function DumpResult({ state, setItems, confirm, clock }) {
               <p className="dump-lbl font-galmuri font-bold">
                 {`항목 ${items.length}개`}<span className="dump-lsub ml-2">만들 항목 선택</span>
               </p>
-              <button type="button" onClick={() => selectAll(!allSelected)} className="dump-tbtn px-hit font-galmuri">
+              <button type="button" onClick={() => selectAll(!allSelected)} className="px-tbtn">
                 {allSelected ? '전체 해제' : '전체 선택'}
               </button>
             </div>
@@ -202,7 +202,7 @@ function AccountBrainDumpPage({ accountKey, sprite }) {
             type="button"
             onClick={() => setAskReset(true)}
             disabled={phase === 'confirming'}
-            className="dump-tbtn px-hit font-galmuri"
+            className="px-tbtn"
           >
             새로 쏟아내기
           </button>

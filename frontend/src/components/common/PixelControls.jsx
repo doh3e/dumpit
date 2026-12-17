@@ -217,7 +217,7 @@ export function PixelDateTimeSplit({
                 type="button"
                 onClick={onClear}
                 disabled={disabled}
-                className="px-tbtn !min-h-0 !py-0 text-xs text-sub"
+                className="px-tbtn px-tbtn-inline text-sub"
               >
                 지우기
               </button>
@@ -262,7 +262,7 @@ export function DraftRestoredStrip({
   return (
     <div className="px-draft-strip" role="status">
       <span className="flex-1 min-w-0">{message}</span>
-      <button type="button" onClick={onDiscard} className="px-tbtn">
+      <button type="button" onClick={onDiscard} className="px-tbtn px-tbtn-inline">
         {discardLabel}
       </button>
     </div>

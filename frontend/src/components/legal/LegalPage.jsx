@@ -81,22 +81,24 @@ export default function LegalPage({ current, title, intro, meta, summary, sectio
     <div className="legal-page bg-accent" id="legal-top">
       <main className="legal-shell">
         <div className="legal-back">
-          <Link to="/" className="px-tbtn min-h-11 text-primary">
+          <Link to="/" className="px-tbtn text-primary">
             ← 홈으로
           </Link>
         </div>
 
-        <nav aria-label="정책 문서" className="legal-tabs px-strip">
-          {DOCS.map((doc) => (
-            <Link
-              key={doc.key}
-              to={doc.to}
-              className="px-tab"
-              aria-current={doc.key === current ? 'page' : undefined}
-            >
-              {doc.label}
-            </Link>
-          ))}
+        <nav aria-label="정책 문서" className="legal-tabs px-scroll-x">
+          <div className="px-strip w-max min-w-full shrink-0">
+            {DOCS.map((doc) => (
+              <Link
+                key={doc.key}
+                to={doc.to}
+                className="px-tab px-hit"
+                aria-current={doc.key === current ? 'page' : undefined}
+              >
+                {doc.label}
+              </Link>
+            ))}
+          </div>
         </nav>
 
         <div className="legal-grid">

@@ -96,7 +96,7 @@ export default function SandboxResult({ tasks, picked, now, onToggle, onAdd }) {
       </div>
       <div className="sbx-foot">
         <p className="sbx-hint">항목에 올리면 원문의 근거 부분이 표시돼요.</p>
-        <button type="button" onClick={onAdd} disabled={pickedCount === 0} className="sbx-go px-btn">
+        <button type="button" onClick={onAdd} disabled={pickedCount === 0} className="px-btn px-btn-lg">
           {`태스크에 추가 (${pickedCount})`}
           <PixelIcon name="play" size={24} />
         </button>

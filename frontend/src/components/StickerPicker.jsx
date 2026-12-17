@@ -163,7 +163,7 @@ export default function StickerPicker({ current, onSelect, align = 'end', varian
             <Link
               to="/shop"
               onClick={(event) => { event.stopPropagation(); setOpen(false) }}
-              className="px-tbtn !min-h-[36px] text-xs text-primary"
+              className="px-tbtn text-primary"
             >
               상점에서 스티커를 살 수 있어요
             </Link>
@@ -179,7 +179,7 @@ export default function StickerPicker({ current, onSelect, align = 'end', varian
                   aria-label={sticker.name}
                   onClick={(event) => handleChoose(event, sticker.code)}
                   aria-pressed={current === sticker.code}
-                  className="px-cell !h-11 !w-11 !min-h-0 !p-0"
+                  className="px-cell w-11"
                 >
                   <img
                     src={sticker.img}
@@ -197,7 +197,7 @@ export default function StickerPicker({ current, onSelect, align = 'end', varian
                 <button
                   type="button"
                   onClick={(event) => handleChoose(event, null)}
-                  className="px-tbtn px-tbtn-danger !min-h-[36px] text-xs"
+                  className="px-tbtn px-tbtn-danger"
                 >
                   떼기
                 </button>
@@ -207,7 +207,7 @@ export default function StickerPicker({ current, onSelect, align = 'end', varian
               <Link
                 to="/shop"
                 onClick={(event) => { event.stopPropagation(); setOpen(false) }}
-                className="px-tbtn !min-h-[36px] text-xs text-sub"
+                className="px-tbtn text-sub"
               >
                 상점에서 더 보기
               </Link>

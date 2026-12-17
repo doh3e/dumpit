@@ -486,7 +486,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={sendTestNotification}
                   disabled={notifyBlocked || notificationBusy}
-                  className="px-tbtn !min-h-[36px] text-xs"
+                  className="px-tbtn"
                 >
                   {testSent ? '테스트 알림을 보냈어요' : '테스트 알림 보내기'}
                 </button>

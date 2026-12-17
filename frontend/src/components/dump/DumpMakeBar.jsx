@@ -12,7 +12,7 @@ export default function DumpMakeBar({ counts, busy, error, onMake }) {
       <div className="dump-mkbar-in">
         {error && <p role="alert" className="dump-note is-warn dump-mkerr">{error}</p>}
         <span className="dump-sum font-dungeon">{`할 일 ${counts.tasks} · 아이디어 ${counts.ideas}`}</span>
-        <button type="button" onClick={onMake} disabled={blocked} className="dump-go px-btn">
+        <button type="button" onClick={onMake} disabled={blocked} className="px-btn px-btn-lg">
           {`만들기 (${counts.selected})`}
           <PixelIcon name="play" size={24} />
         </button>

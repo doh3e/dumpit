@@ -14,10 +14,10 @@ export default function DumpDone({ done, onReset }) {
       </span>
       <p className="dump-big font-galmuri font-bold">{doneMessage(done)}</p>
       <div className="dump-acts">
-        <Link to="/dashboard?tab=all" className="dump-btn dump-act px-btn">할 일 보기</Link>
-        <Link to="/ideas" className="dump-btn dump-act dump-act-sec px-btn">아이디어 보기</Link>
+        <Link to="/dashboard?tab=all" className="px-btn px-btn-lg">할 일 보기</Link>
+        <Link to="/ideas" className="px-btn-sec px-btn-lg">아이디어 보기</Link>
       </div>
-      <button type="button" onClick={onReset} className="dump-tbtn px-hit font-galmuri">새로 쏟아내기</button>
+      <button type="button" onClick={onReset} className="px-tbtn">새로 쏟아내기</button>
     </div>
   )
 }

@@ -224,7 +224,7 @@ export default function AchievementsPage() {
                               aria-busy={isBusy}
                               disabled={Boolean(equippingCode)}
                               aria-pressed={isEquipped}
-                              className={`px-tbtn !min-h-[36px] !px-1 text-xs ${isEquipped ? 'font-bold text-primary' : ''}`}
+                              className={`px-tbtn px-tbtn-inline ${isEquipped ? 'font-bold text-primary' : ''}`}
                             >
                               {isEquipped ? '장착 중' : '장착'}
                             </button>

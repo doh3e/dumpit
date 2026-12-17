@@ -942,7 +942,7 @@ export default function ShopPage() {
             <button
               type="button"
               onClick={() => setPreviews({})}
-              className="px-tbtn !min-h-[36px] flex-none text-xs"
+              className="px-tbtn flex-none"
             >
               원래대로
             </button>

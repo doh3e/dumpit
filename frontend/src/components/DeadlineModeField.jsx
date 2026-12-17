@@ -18,14 +18,14 @@ export default function DeadlineModeField({
   if (variant === 'strip') {
     return (
       <div className="dump-dl">
-        <span role="group" aria-label="마감" className="dump-kt dump-kt-modes font-galmuri">
+        <span role="group" aria-label="마감" className="px-strip dump-kt">
           {shown.map((m) => (
             <button
               key={m.value}
               type="button"
               onClick={() => onModeChange(m.value)}
               aria-pressed={mode === m.value}
-              className="px-hit"
+              className="px-tab px-hit whitespace-nowrap"
             >
               {m.label}
             </button>

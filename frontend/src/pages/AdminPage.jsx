@@ -326,7 +326,7 @@ function UserManageModal({ user, accountKey, working, onClose, onUserUpdated, on
                   type="button"
                   onClick={requestGrantCoins}
                   disabled={busy || !coinAmountInput}
-                  className="px-btn-sec !min-h-[40px] !px-4 text-sm"
+                  className="px-btn-sec"
                 >
                   {busy ? '처리 중...' : '지급'}
                 </button>

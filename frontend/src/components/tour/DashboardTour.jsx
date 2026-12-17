@@ -282,7 +282,7 @@ export default function DashboardTour({ open, onFinish, onSkip }) {
             ref={primaryBtnRef}
             type="button"
             onClick={handleNext}
-            className="px-btn !min-h-[40px] !px-5"
+            className="px-btn"
           >
             {isLast ? '시작하기' : '다음'}
           </button>

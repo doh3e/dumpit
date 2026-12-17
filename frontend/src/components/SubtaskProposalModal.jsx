@@ -124,7 +124,7 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
                         rows={1}
                         placeholder="메모 (선택)"
                         maxLength={1000}
-                        className="px-field px-field-area !min-h-[40px] text-xs"
+                        className="px-field resize-y text-xs"
                         disabled={!s.include}
                       />
                       <div className="flex items-center gap-2">
@@ -136,7 +136,7 @@ export default function SubtaskProposalModal({ task, onClose, onCreated }) {
                           onChange={(e) => updateField(idx, 'estimatedMinutes', e.target.value)}
                           min="1"
                           placeholder="30"
-                          className="px-field px-field-num !min-h-[36px] !py-1 text-xs"
+                          className="px-field px-field-num text-xs"
                           disabled={!s.include}
                         />
                         <span className="text-xs font-bold text-sub">분</span>

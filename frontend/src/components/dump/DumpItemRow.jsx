@@ -17,9 +17,15 @@ const itemCategory = (item) => leadPart(item).category
 
 export function KindToggle({ title, kind, onKind }) {
   return (
-    <span role="group" aria-label={`${title} 종류`} data-field="kind" className="dump-kt font-galmuri">
+    <span role="group" aria-label={`${title} 종류`} data-field="kind" className="px-strip dump-kt">
       {KINDS.map(([value, label]) => (
-        <button key={value} type="button" aria-pressed={kind === value} onClick={() => onKind(value)} className="px-hit">
+        <button
+          key={value}
+          type="button"
+          aria-pressed={kind === value}
+          onClick={() => onKind(value)}
+          className="px-tab px-hit whitespace-nowrap"
+        >
           {label}
         </button>
       ))}

@@ -327,15 +327,16 @@ body {
   .px-scroll-x { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .px-scroll-x::-webkit-scrollbar { display: none; }
   /* .px-tab·.px-btn은 굵기를 직접 찍지 않는다 — 굵은 글자 설정(:root[data-bold-text="1"])이 닿아야 한다.
-     비선택 탭 글자는 본문색 — --sub는 --chip 띠 위에서 4.5:1에 못 미친다 */
+     비선택 탭 글자는 본문색 — --sub는 --chip 띠 위에서 4.5:1에 못 미친다.
+     탭은 36 띠 안에서 보이는 28(줄 20 + 위아래 4)이고, 누르는 44는 쓰는 쪽이 .px-hit로 붙인다 */
   .px-tab {
     position: relative;
     border: 0;
     background: transparent;
-    padding: 5px 12px;
+    padding: 4px 12px;
     font-family: 'Galmuri11', 'Pretendard Variable', Pretendard, sans-serif;
     font-size: .875rem;
-    line-height: 1.3;
+    line-height: 1.25rem;
     color: var(--fg);
     -webkit-font-smoothing: none;
     transition: opacity 80ms, background-color 80ms;
@@ -347,16 +348,9 @@ body {
   .legal-shell { max-width: 1024px; margin: 0 auto; padding: 24px 16px 64px; }
   @media (min-width: 1024px) { .legal-shell { padding-left: 24px; padding-right: 24px; } }
   .legal-back { margin-bottom: 16px; }
-  .legal-tabs.px-strip { height: auto; min-height: 44px; overflow-x: auto; scrollbar-width: none; margin-bottom: 32px; }
-  .legal-tabs.px-strip::-webkit-scrollbar { display: none; }
-  .legal-tabs .px-tab {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    min-height: 44px;
-    white-space: nowrap;
-    text-decoration: none;
-  }
+  /* TabStrip과 같은 짜임: 44 스크롤러(.px-scroll-x)가 .px-hit 영역을 안 자르고, 36 띠는 안쪽 .px-strip이다 */
+  .legal-tabs { display: flex; align-items: center; height: 44px; margin-bottom: 32px; }
+  .legal-tabs .px-tab { flex: none; white-space: nowrap; text-decoration: none; }
   .legal-tabs .px-tab[aria-current="page"] { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 700; }
   .legal-page a:focus-visible,
   .legal-page summary:focus-visible { outline: var(--focus-w) solid var(--accent-text); outline-offset: 2px; }
@@ -587,15 +581,23 @@ body {
     clip-path: polygon(0 0, 8px 0, 8px 4px, 6px 4px, 6px 6px, 2px 6px, 2px 4px, 0 4px);
   }
 
+  /* 버튼 역할(스펙 §6.1): 주·보조·확인창 파괴는 보이는 높이 40·좌우 16·DungGeunMo 15로 같다.
+     바깥 여백(2 2 4)도 셋이 같아야 한다 — 보조 버튼의 아래 4px 그림자 자리를 모두 비워 두어 한 줄에 섞여도 면이 나란하다.
+     화면에서 높이·여백을 덮어쓰지 않는다 — 다른 크기가 필요하면 여기 수식 클래스를 더한다 */
   .px-btn {
-    font-family: 'DungGeunMo', 'Malgun Gothic', monospace;
-    font-size: .875rem;
-    line-height: 1;
-    padding: 8px 14px;
-    margin: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    margin: 2px 2px 4px;
     border: 0;
     background: var(--accent-fill);
     color: var(--on-accent);
+    font-family: 'DungGeunMo', 'Malgun Gothic', monospace;
+    font-size: .9375rem;
+    line-height: 1.25rem;
     -webkit-font-smoothing: none;
     box-shadow: 0 -2px 0 0 var(--accent-fill), 0 2px 0 0 var(--accent-fill), -2px 0 0 0 var(--accent-fill), 2px 0 0 0 var(--accent-fill);
   }
@@ -605,10 +607,10 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
     min-height: 40px;
-    padding: 10px 18px;
-    margin: 2px;
+    padding: 0 16px;
+    margin: 2px 2px 4px;
     border: 0;
     background: var(--card);
     color: var(--fg);
@@ -617,19 +619,21 @@ body {
     line-height: 1.25rem;
     white-space: nowrap;
     -webkit-font-smoothing: none;
-    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line);
+    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line), 0 4px 0 0 var(--px-line);
   }
   .px-btn-sec:hover:not(:disabled) { background: var(--chip); }
   .px-btn-sec:disabled { opacity: .5; cursor: not-allowed; }
+  /* 삭제처럼 확인창으로 이어지는 동작. 테두리까지 위험색인 건 확인창 안의 .px-btn-danger 하나뿐이다 */
+  .px-btn-sec-danger { color: var(--danger-text); }
 
   .px-btn-danger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
     min-height: 40px;
-    padding: 10px 18px;
-    margin: 2px;
+    padding: 0 16px;
+    margin: 2px 2px 4px;
     border: 0;
     background: var(--card);
     color: var(--danger-text);
@@ -642,12 +646,14 @@ body {
   }
   .px-btn-danger:hover:not(:disabled) { background: var(--chip); }
   .px-btn-danger:disabled { opacity: .5; cursor: not-allowed; }
+  /* 화면의 핵심 동작(정리하기·만들기 등). 나란히 선 보조 버튼도 높이를 맞추려면 같이 단다 */
+  .px-btn-lg { min-height: 48px; font-size: 1rem; }
 
   .px-tbtn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 6px;
     border: 0;
     background: transparent;
@@ -666,6 +672,38 @@ body {
   .px-tbtn:disabled { opacity: .5; cursor: not-allowed; }
   .px-tbtn-danger { color: var(--danger-text); text-decoration-color: var(--danger-text); }
   .px-tbtn-danger:hover:not(:disabled) { text-decoration-color: var(--danger-text); }
+  /* 이름표 줄(text-xs 16)·36 띠 안의 글자 링크: 누르는 높이 44는 두고 흐름에서는 16만 차지한다.
+     옆 칸 이름표 줄과 높이가 같아야 두 칸의 입력 칸이 나란히 선다. 위아래 14씩 이웃에 겹친다(뒤 형제가 위에 그려진다) */
+  .px-tbtn-inline { margin-block: -14px; } /* spacing-ok: 터치 보정 음수 margin (44 - 16) / 2 */
+
+  /* 타일(마이페이지 바로가기): 보조 버튼 모양의 세로 배치 */
+  .px-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 96px;
+    padding: 8px;
+    margin: 2px 2px 4px;
+    border: 0;
+    background: var(--card);
+    color: var(--fg);
+    text-align: center;
+    text-decoration: none;
+    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line), 0 4px 0 0 var(--px-line);
+  }
+  .px-tile:hover { background: var(--chip); }
+  .px-tile-name {
+    font-family: 'Galmuri11', 'Pretendard Variable', Pretendard, sans-serif;
+    font-size: .9375rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    -webkit-font-smoothing: none;
+  }
+  .px-tile-value { font-size: .8125rem; line-height: 1.125rem; color: var(--sub); }
+  /* --sub는 --chip 위에서 4.5:1에 못 미친다 */
+  .px-tile:hover .px-tile-value { color: var(--fg); }
 
   /* 0px 도트 꼬리표(고정·태스크 전환됨·보유·장착 중·컨셉 등) */
   .px-tag {
@@ -684,12 +722,12 @@ body {
   .px-tag-soft { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 700; }
   .px-tag-inv { background: var(--fg); color: var(--bg); font-weight: 700; }
 
-  /* 도트 선택 칸 (루틴 요일·날짜·주차 등) */
+  /* 도트 선택 칸 (루틴 요일·날짜·주차, 스티커 등) — 고르는 칸은 44(스펙 §6.1) */
   .px-cell {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 36px;
+    min-height: 44px;
     padding: 4px 6px;
     border: 0;
     background: var(--chip);
@@ -830,16 +868,6 @@ body {
     gap: 12px;
     margin-top: 22px;
   }
-  .px-dlg-foot .px-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 10px 18px;
-    font-size: .9375rem;
-    line-height: 1.25rem;
-  }
 
   /* ㉯ 옅은 바탕 + 밑줄 입력 칸 (parts_v1 C1/C2 확정) */
   .px-field {
@@ -952,7 +980,6 @@ body {
     font-size: .84375rem;
     line-height: 1.25rem;
   }
-  .px-draft-strip .px-tbtn { min-height: 36px; font-size: .84375rem; }
 
   /* 모달 카테고리 아이콘 칩 */
   .px-cats { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-left: -6px; }
@@ -1163,8 +1190,6 @@ body {
   .dump-count { margin-left: auto; color: var(--sub); font-size: .8125rem; white-space: nowrap; }
   .dump-count.is-over { color: var(--warn-text); }
   .dump-cost { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 32px; padding: 0 9px 0 5px; background: var(--chip); font-size: .875rem; }
-  .dump-go { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; padding: 11px 14px 11px 18px; font-size: .9375rem; white-space: nowrap; }
-  .dump-btn { flex: none; padding: 15px 18px; font-size: .9375rem; white-space: nowrap; }
   /* 임시 저장 복원 GET(최대 35초) 동안 처리 블록 자리에 로그 글씨로 한 줄 */
   .dump-loading { margin: 40px 0 0; color: var(--sub); font-size: .875rem; line-height: 1.6; text-align: center; }
   .dump-proc .process-log > ul { line-height: 1.6; }
@@ -1190,20 +1215,6 @@ body {
   }
 
   /* 브레인덤프 결과·완료 — 값 원본: build_dump_v1.py(A3·A3-2·A4·A5). 묶음 모양은 (나) 나무 연결선 */
-  .dump-tbtn {
-    flex: none;
-    padding: 6px 8px;
-    border: 0;
-    background: none;
-    color: var(--fg);
-    font-size: .84375rem;
-    line-height: 1.25rem;
-    white-space: nowrap;
-    text-decoration: underline;
-    text-decoration-color: var(--px-dot);
-    text-underline-offset: 4px;
-  }
-  .dump-tbtn:disabled { opacity: .5; }
   .dump-lsub { font-family: 'Pretendard Variable', Pretendard, sans-serif; font-weight: 400; font-size: .8125rem; color: var(--sub); }
   .dump-restored { margin: 0 0 12px; }
   .dump-result { container-type: inline-size; }
@@ -1281,11 +1292,8 @@ body {
   .dump-blt .dump-ttl { font-size: .90625rem; }
   .dump-blm .dump-meta { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 
-  /* 종류 토글·마감 모드 = 탭 띠(.px-strip·.px-tab)를 작게 */
-  .dump-kt { display: inline-flex; flex: none; align-self: start; gap: 2px; padding: 2px; background: var(--chip); }
-  .dump-kt > button { padding: 2px 8px; border: 0; background: transparent; color: var(--fg); font-size: .78125rem; line-height: 1.25rem; white-space: nowrap; }
-  .dump-kt > button[aria-pressed="true"] { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 700; }
-  .dump-kt-modes > button { padding: 2px 7px; font-size: .75rem; }
+  /* 종류 토글·마감 모드 = 탭 띠(.px-strip 안 .px-tab) 그대로. 여기서는 줄 안 배치만 정하고 치수는 두지 않는다 */
+  .dump-kt { display: inline-flex; flex: none; align-self: start; gap: 2px; }
 
   /* 묶음 머리줄 (나) */
   .dump-it.dump-gh { padding: 7px 6px; }
@@ -1421,12 +1429,6 @@ body {
   }
   .dump-big { margin: 0; font-size: 1.25rem; line-height: 1.75rem; }
   .dump-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-  .dump-act { display: inline-block; text-decoration: none; }
-  .dump-act-sec {
-    background: var(--card);
-    color: var(--fg);
-    box-shadow: 0 -2px 0 0 var(--px-line), 0 2px 0 0 var(--px-line), -2px 0 0 0 var(--px-line), 2px 0 0 0 var(--px-line);
-  }
   .dump-dlg-title { margin: 0 0 10px; font-size: 1.125rem; line-height: 1.625rem; }
   .dump-dlg-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 20px; }
 
@@ -1437,7 +1439,7 @@ body {
   }
   @container (max-width: 480px) {
     .dump-it { padding: 10px 4px; }
-    /* 종류 토글(약 150px)이 제목 옆에 서면 제목 칸이 몇 글자로 줄어 제목 아래로 내린다 */
+    /* 종류 토글(약 210px)이 제목 옆에 서면 제목 칸이 몇 글자로 줄어 제목 아래로 내린다 */
     .dump-ih { grid-template-columns: 20px 24px minmax(0, 1fr); column-gap: 8px; row-gap: 6px; }
     .dump-ih > .dump-kt { grid-column: 3; justify-self: start; }
     .dump-ed { grid-template-columns: 56px minmax(0, 1fr); gap: 6px 8px; margin-left: 0; }
@@ -2190,7 +2192,6 @@ body {
 .sbx-dumpbox { margin: 2px; min-height: 150px; padding: 14px 16px; font-size: 1rem; line-height: 1.7; }
 .sbx-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .sbx-hint { margin: 0; color: var(--sub); font-size: .8125rem; line-height: 1.5; }
-.sbx-go { display: inline-flex; align-items: center; gap: 6px; padding: 11px 18px; font-size: .9375rem; }
 
 .sbx-res { display: grid; gap: 22px; }
 .sbx-orig { margin: 2px; padding: 14px 16px; font-size: .9375rem; line-height: 1.9; }

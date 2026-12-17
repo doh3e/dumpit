@@ -522,7 +522,7 @@ function RoutineFormModal({
                           type="button"
                           onClick={() => setForm((prev) => ({ ...prev, daysOfMonth: toggleNumber(prev.daysOfMonth, day) }))}
                           aria-pressed={form.daysOfMonth.includes(day)}
-                          className="px-cell !min-h-8 font-dungeon text-xs"
+                          className="px-cell font-dungeon"
                         >
                           {day}
                         </button>
@@ -686,7 +686,7 @@ function RoutineFormModal({
                           type="button"
                           onClick={() => setForm((prev) => ({ ...prev, endDate: '' }))}
                           aria-label="종료일 지우기"
-                          className="px-tbtn !min-h-0 !py-0 text-xs text-sub"
+                          className="px-tbtn px-tbtn-inline text-sub"
                         >
                           ×
                         </button>
