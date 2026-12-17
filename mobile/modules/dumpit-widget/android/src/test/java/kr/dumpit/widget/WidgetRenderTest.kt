@@ -5,6 +5,8 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
@@ -184,6 +186,49 @@ class WidgetRenderTest {
             assertDoneNextLine(root, view)
             assertRefresh(root, ORBIT_H)
         }
+    }
+
+    private fun findImages(root: View): List<ImageView> = when (root) {
+        is ImageView -> listOf(root)
+        is ViewGroup -> (0 until root.childCount).flatMap { findImages(root.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun isDescendant(view: View, ancestor: View): Boolean {
+        var v: View? = view
+        while (v != null) {
+            if (v === ancestor) return true
+            v = v.parent as? View
+        }
+        return false
+    }
+
+    // 440dpi = 밀도 2.75 — 완주 그림 기본 정수배(6, 69.8dp)가 85 히어로 내용 높이 65를 넘는 밀도
+    @Test
+    @Config(qualifiers = "440dpi")
+    fun `오늘 완주(다음 줄 없음) 밀도 2·75 — 완주 그림이 히어로 내용 칸 안에 있다`() = runTest {
+        assertEquals(2.75f, context.resources.displayMetrics.density, 0.001f)
+        val view = resolveToday(doneSnapshot, null, now)
+        val root = renderToday(DpSize(250.dp, 170.dp), doneSnapshot)
+        assertNull("다음 줄이 없어야 한다", findText(root, heroNextLine(view, showDoneNext = true)!!))
+        val column = assertFound(root, heroDescription(view, null))
+        // Glance는 글자 열을 FrameLayout으로 감싸 겹친 ImageView를 둔다 — 히어로 줄은 가장 가까운 가로 LinearLayout이다
+        val ancestors = generateSequence(column.parent as? View) { it.parent as? View }
+        val row = ancestors.filterIsInstance<LinearLayout>().first { it.orientation == LinearLayout.HORIZONTAL }
+        val columnBranch = generateSequence(column) { it.parent as? View }.first { it.parent === row }
+        assertInside(root, row, "히어로 줄")
+        val finish = findImages(row).filter { !isDescendant(it, columnBranch) }
+        assertEquals("히어로 줄의 완주 그림 수", 1, finish.size)
+        val image = finish.single()
+        var top = 0
+        var v: View = image
+        while (v !== row) {
+            top += v.top
+            v = v.parent as View
+        }
+        val content = "그림 ${top}..${top + image.height}px, 내용 칸 ${row.paddingTop}..${row.height - row.paddingBottom}px"
+        assertTrue("완주 그림이 히어로 내용 칸을 넘는다 $content", top >= row.paddingTop && top + image.height <= row.height - row.paddingBottom)
+        assertEquals("완주 그림 px", Math.round(finishImageSizeDp(2.75f) * 2.75f), image.height)
     }
 
     @Test

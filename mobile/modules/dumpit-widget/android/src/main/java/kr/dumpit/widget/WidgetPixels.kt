@@ -33,9 +33,9 @@ internal fun dotPhraseHeightDp(
     return gridHeight * fitScale(crispScale(targetDp, WidgetAssets.GALMURI_EM, density), gridWidth, maxWidthDp * density) / density
 }
 
-/** DotImage가 그리는 한 변 */
-internal fun dotImageSizeDp(gridPx: Int, baseDp: Float, density: Float): Float =
-    gridPx * crispScale(baseDp, gridPx, density) / density
+/** DotImage가 그리는 한 변 — maxSizeDp는 DotImage와 같은 값을 넘긴다(넘치면 들 때까지 정수배를 줄인다) */
+internal fun dotImageSizeDp(gridPx: Int, baseDp: Float, density: Float, maxSizeDp: Float = Float.POSITIVE_INFINITY): Float =
+    gridPx * fitScale(crispScale(baseDp, gridPx, density), gridPx, maxSizeDp * density) / density
 
 internal fun pxToDp(px: Int, density: Float): Dp = (px / density).dp
 

@@ -168,11 +168,19 @@ internal fun DotRun(
     ExactBitmap(WidgetBitmaps.dgmRun(context, text, k, color.toArgb()), density, modifier)
 }
 
+/** 정사각 격자 그림 — maxSizeDp를 넘으면 들 때까지 정수배를 줄인다(fitScale) */
 @Composable
-internal fun DotImage(res: String, gridPx: Int, baseDp: Float, tint: Color?, modifier: GlanceModifier = GlanceModifier) {
+internal fun DotImage(
+    res: String,
+    gridPx: Int,
+    baseDp: Float,
+    tint: Color?,
+    modifier: GlanceModifier = GlanceModifier,
+    maxSizeDp: Float = Float.POSITIVE_INFINITY,
+) {
     val context = LocalContext.current
     val density = widgetDensity()
-    val k = crispScale(baseDp, gridPx, density)
+    val k = fitScale(crispScale(baseDp, gridPx, density), gridPx, maxSizeDp * density)
     ExactBitmap(WidgetBitmaps.image(context, res, k, tint?.toArgb()), density, modifier)
 }
 

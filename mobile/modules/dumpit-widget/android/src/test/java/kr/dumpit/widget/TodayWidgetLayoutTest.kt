@@ -56,9 +56,28 @@ class TodayWidgetLayoutTest {
     }
 
     @Test
+    fun `완주 그림은 85 히어로 내용 높이 65 안에 드는 가장 큰 정수배다`() {
+        listOf(2.0f, 2.25f, 2.625f, 2.75f, 3.0f, 3.5f).forEach { d ->
+            val size = finishImageSizeDp(d)
+            assertTrue("d=$d $size", size <= 65f + 0.001f)
+            val px = size * d
+            assertEquals("d=$d 물리 px 정수", Math.round(px).toFloat(), px, 0.001f)
+            val k = Math.round(px) / 32
+            assertEquals("d=$d 32 격자 정수배", 0, Math.round(px) % 32)
+            // 한 배 더 키우면 넘치거나, 이미 기본 정수배다
+            assertTrue("d=$d 가장 큰 배수 k=$k", 32f * (k + 1) / d > 65f || k == crispScale(64f, 32, d))
+        }
+        // 2.25·2.75는 기본 정수배(5·6, 71.1·69.8)에서 한 배 줄고, 나머지는 기본 그대로다
+        assertEquals(32f * 4 / 2.25f, finishImageSizeDp(2.25f), 0.001f)
+        assertEquals(32f * 5 / 2.75f, finishImageSizeDp(2.75f), 0.001f)
+        assertEquals(64f, finishImageSizeDp(3f), 0.001f)
+        assertEquals(32f * 5 / 2.625f, finishImageSizeDp(2.625f), 0.001f)
+    }
+
+    @Test
     fun `완주 다음 줄 히어로는 글자 열과 완주 그림 중 높은 쪽이고 좁으면 줄어든 문구로 잰다`() {
-        // 2.75: 문구 정수배 3(15.27) — 글자 열 69.22보다 완주 그림 32×6/2.75 = 69.82가 높다
-        assertEquals(20f + 32f * 6 / 2.75f, heroDoneNextHeightDp(226f, 2.75f, 17.4f), 0.001f)
+        // 2.75: 문구 정수배 3(15.27) — 완주 그림은 65 안으로 줄어(58.18) 글자 열 69.22가 높이를 정한다
+        assertEquals(20f + 14f * 3 / 2.75f * 3 + 17.4f + 6f, heroDoneNextHeightDp(226f, 2.75f, 17.4f), 0.001f)
         // 폭 200(안쪽 176): 글자 폭 76이라 완주 문구가 정수배 3(14)으로 준다
         assertEquals(20f + 14f * 3 + 17.4f + 6f, heroDoneNextHeightDp(176f, 3f, 17.4f), 0.001f)
         // 글자를 키우면 히어로와 문턱이 함께 커진다

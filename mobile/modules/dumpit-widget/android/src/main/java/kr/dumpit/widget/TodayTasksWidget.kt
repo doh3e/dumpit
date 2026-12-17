@@ -83,6 +83,10 @@ private val BIG_CHECK_DROP_W = 36.dp
 private val BIG_CHECK_DROP_H = 4.dp
 private val BIG_CHECK_LABEL_GAP = 6.dp
 private val BIG_CHECK_LABEL_H = 15.dp
+
+// 85 히어로의 틀·여백 안 높이 — 큰 체크 열(시안 65)과 완주 그림이 이 안에 든다
+private val HERO_CONTENT_H = TODAY_HERO_H - HERO_FRAME * 2 - HERO_PAD_V * 2
+
 private val ROW_PAD_H = 2.dp
 private val ROW_GAP = 8.dp
 private val ROW_CHECK_BOX = 20.dp
@@ -115,12 +119,15 @@ internal fun todayLayoutFor(effective: DpSize): TodayLayout = when {
     )
 }
 
+/** 완주 그림 한 변 — 기본 정수배가 85 히어로 내용 높이를 넘는 밀도(2.25·2.75 등)에서는 들 때까지 정수배를 줄인다 */
+internal fun finishImageSizeDp(density: Float): Float = dotImageSizeDp(FINISH_GRID, FINISH_DP, density, HERO_CONTENT_H.value)
+
 /**
  * 완주 + 다음 줄 히어로 높이(틀 포함) — 글자 열(지금 할 일·완주 두 줄·다음 줄)과 완주 그림 중 높은 쪽이고 TODAY_HERO_H보다 낮지 않다.
  * nextLineDp는 TypedValue로 잰 다음 줄 글자 크기의 줄 높이다. HeroText 완주 분기와 같은 구성이어야 한다(바꾸면 함께 고친다)
  */
 internal fun heroDoneNextHeightDp(innerWidthDp: Float, density: Float, nextLineDp: Float): Float {
-    val finishDp = dotImageSizeDp(FINISH_GRID, FINISH_DP, density)
+    val finishDp = finishImageSizeDp(density)
     val maxWidthDp = heroTextMaxWidthDp(innerWidthDp, finishDp)
     fun phrase(res: String, targetDp: Float) = dotPhraseHeightDp(res, targetDp, density, maxWidthDp)
     val column = phrase("w_p_now", HERO_NOW_DP) + phrase("w_p_alldone_1", HERO_PHRASE_DP) +
@@ -329,7 +336,7 @@ private fun TodayHero(view: TodayView?, showDoneNext: Boolean, innerWidthDp: Flo
     val density = widgetDensity()
     val rightWidthDp = when {
         view == null -> 0f
-        view.state == TodayState.Done -> dotImageSizeDp(FINISH_GRID, FINISH_DP, density)
+        view.state == TodayState.Done -> finishImageSizeDp(density)
         else -> bigCheckWidthDp(density)
     }
     SteppedBox(frame = p.pxLine, fill = p.card, height = height) {
@@ -342,7 +349,7 @@ private fun TodayHero(view: TodayView?, showDoneNext: Boolean, innerWidthDp: Flo
             if (view != null) {
                 Spacer(GlanceModifier.width(HERO_GAP))
                 if (view.state == TodayState.Done) {
-                    DotImage(FINISH_RES, FINISH_GRID, FINISH_DP, null)
+                    DotImage(FINISH_RES, FINISH_GRID, FINISH_DP, null, maxSizeDp = HERO_CONTENT_H.value)
                 } else {
                     BigCheck(view, rightWidthDp, p)
                 }
