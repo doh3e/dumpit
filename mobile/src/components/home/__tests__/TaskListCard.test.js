@@ -305,7 +305,7 @@ describe('할 일 목록', () => {
     expect(coinGlyph.props).toEqual(expect.objectContaining({ name: 'coin', size: 24 }));
     expect(flat(coinGlyph.parent)).toEqual(expect.objectContaining({ marginVertical: -8 }));
     // 코인 그림과 +n 사이 2(시안)
-    expect(flat(coin)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 2 }));
+    expect(flat(coin)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 4 }));
     expect(flat(textNode(coin, '+38'))).toEqual(expect.objectContaining({
       fontFamily: fonts.chrome, fontSize: 14, lineHeight: 21, color: colors.sub,
     }));

@@ -30,7 +30,7 @@ import DumpItemEditor, {
  * checkTop: 체크 상자(16) 위 끝이 첫 줄 위에서 떨어진 거리(24 줄 가운데). childIndent: 묶음 자식 들여쓰기.
  */
 export const ITEM_ROW = {
-  padY: 6, // spacing-ok: 두 줄 행 24 + 18 + 6·2 = 54(한 줄은 본문 minHeight 48이 바닥)
+  padY: 6, // spacing-ok: 두 줄 행 24 + 18 + 6·2 = 54
   padX: 4,
   gap: 8,
   checkCol: 20,
@@ -257,8 +257,9 @@ const styles = StyleSheet.create({
   body: {
     minHeight: MIN_TOUCH,
     marginLeft: LEAD,
-    marginVertical: -ITEM_ROW.padY,
-    paddingVertical: ITEM_ROW.padY,
+    // spacing-ok: 본문 안쪽·바깥 ±(padY + 1) = ±7 — 한 줄 행 상자 6·2 + (48 − 7·2) = 46(+ 구분선 2 = 48), 두 줄 6·2 + 42 = 54(+ 2 = 56)
+    marginVertical: -(ITEM_ROW.padY + 1),
+    paddingVertical: ITEM_ROW.padY + 1,
     marginRight: -ITEM_ROW.padX,
     paddingRight: ITEM_ROW.padX,
     flexDirection: 'row',

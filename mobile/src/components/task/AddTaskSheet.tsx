@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   estimateWrap: { width: 84 },
   estimateInput: { textAlign: 'center' },
   unit: { fontSize: 13 },
-  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 0 },
   catTarget: {
     minWidth: MIN_TOUCH,
     minHeight: MIN_TOUCH,

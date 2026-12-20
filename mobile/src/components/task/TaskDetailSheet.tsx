@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
   estimateInput: { textAlign: 'center' },
   unit: { fontSize: 13 },
   routineCat: { gap: 4 },
-  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 0 },
   catTarget: {
     minWidth: MIN_TOUCH,
     minHeight: MIN_TOUCH,

@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, lineHeight: 17 },
   word: { flexShrink: 1 },
   fixed: { flexShrink: 0 },
-  coin: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 8, flexShrink: 0 },
+  coin: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 8, flexShrink: 0 },
   coinGlyph: { marginVertical: -8 },
   coinText: { fontSize: 14, lineHeight: 21 },
   due: { flexShrink: 0, fontSize: 14, lineHeight: 21 },

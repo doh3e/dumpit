@@ -146,7 +146,10 @@ describe('루틴 화면(routine_v2) 도트 목록 표면', () => {
     const toggle = tree.root.find((node) => node.props.accessibilityRole === 'switch' && node.props.accessibilityLabel?.endsWith('활성 스위치'));
     const track = toggle.findByProps({ testID: 'pixel-switch-track' });
     expect(StyleSheet.flatten(track.props.style).backgroundColor).toBe(mockTheme.colors.fg);
-    expect(pressableStyle(row).paddingVertical).toBe(4);
+    const rowStyle = pressableStyle(row);
+    expect(rowStyle.paddingVertical).toBe(4);
+    const lines = row.findAllByType(Text).map((t) => StyleSheet.flatten(t.props.style).lineHeight);
+    expect(2 * rowStyle.paddingVertical + lines.reduce((a, b) => a + b, 0) + 4 * (lines.length - 1)).toBeGreaterThanOrEqual(48);
     expect(pressableStyle(row, true).backgroundColor).toBe(mockTheme.colors.chip);
     expect(name.props.numberOfLines).toBe(1);
     expect(allTexts(tree).some((t) => t.includes('~2026-12-31'))).toBe(true);
