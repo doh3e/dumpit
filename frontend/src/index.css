@@ -177,7 +177,7 @@ body {
     gap: 4px;
     min-width: 0;
     width: 100%;
-    padding: 8px 16px;
+    padding: 8px 12px; /* spacing-ok: 360px·글자 125% 측정에서 12면 로고·에너지·코인·계정이 들어가고 16이면 여유가 -2.75로 모자란다 */
     border-bottom: 2px solid var(--px-line);
   }
   .px-header-brand {
@@ -333,7 +333,7 @@ body {
     position: relative;
     border: 0;
     background: transparent;
-    padding: 4px 12px; /* spacing-ok: 탭 역할 규격(§6.1) — 36 띠 안 보이는 28 = 줄 20 + 위아래 4, 좌우 12는 확정값 */
+    padding: 4px 8px; /* 36 띠 안 보이는 28 = 줄 20 + 위아래 4 */
     font-family: 'Galmuri11', 'Pretendard Variable', Pretendard, sans-serif;
     font-size: .875rem;
     line-height: 1.25rem;
@@ -654,7 +654,7 @@ body {
     align-items: center;
     gap: 4px;
     min-height: 44px;
-    padding: 0 6px; /* spacing-ok: 글자 링크 역할 클래스(§6.1)로 확정된 좌우 값 */
+    padding: 0 8px;
     border: 0;
     background: transparent;
     color: var(--fg);
@@ -935,6 +935,7 @@ body {
   }
   .px-field-num {
     width: 76px;
+    padding: 8px;
     text-align: right;
     font-family: 'DungGeunMo', 'Malgun Gothic', monospace;
     font-size: .9375rem;
@@ -1170,7 +1171,7 @@ body {
     transform: translate(-50%, -50%);
   }
 
-  .px-seg { display: flex; gap: 3px; } /* spacing-ok: 진행 막대 그림의 칸 간격 — 아래 @container 경계(377·278·238)가 16칸+3 기준이라 같이 바꿔야 한다 */
+  .px-seg { display: flex; gap: 3px; } /* spacing-ok: 진행 막대 그림의 칸 간격 — 아래 @container 첫 경계 377(16칸 + 간격 3)이 이 값에 묶여 있다(278·238은 간격 2 기준) */
   .px-seg > i { display: block; width: 16px; height: 16px; background: var(--line); }
   .px-seg > i[data-warn] { background: var(--warn); }
   .px-seg > i[data-on] { background: var(--accent-fill); }
@@ -1479,7 +1480,7 @@ body {
     .dump-ocol { position: static; max-height: none; overflow: visible; }
   }
   @container (max-width: 480px) {
-    /* 종류 토글(약 210px)이 제목 옆에 서면 제목 칸이 몇 글자로 줄어 제목 아래로 내린다 */
+    /* 종류 토글(약 186px)이 제목 옆에 서면 제목 칸이 몇 글자로 줄어 제목 아래로 내린다 */
     .dump-ih { grid-template-columns: 20px 24px minmax(0, 1fr); row-gap: 8px; }
     .dump-ih > .dump-kt { grid-column: 3; justify-self: start; }
     .dump-ed { grid-template-columns: 56px minmax(0, 1fr); margin-left: 0; }
