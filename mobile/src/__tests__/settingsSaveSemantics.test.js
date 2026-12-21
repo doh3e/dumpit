@@ -51,10 +51,12 @@ const { ThemeProvider, useA11yPrefs, useThemeMode } = require('../theme/ThemePro
 const { useTheme } = require('../theme/useTheme');
 const { palettes } = require('../theme/tokens');
 const { mirrorTheme } = require('../widget/mirror');
-const { visibleInset, visibleRowGap } = require('../test/frameGap');
+const { buttonInset, visibleInset, visibleRowGap } = require('../test/frameGap');
 const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
 const { default: PixelButton } = require('../components/common/PixelButton');
 const { default: PixelFrame } = require('../components/common/PixelFrame');
+const { default: PixelDots } = require('../components/common/PixelDots');
+const { PixelField } = require('../components/common/PixelField');
 const SettingsScreen = require('../../app/settings').default;
 const { ActiveHoursCard } = require('../components/routine/ActiveHoursCard');
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
@@ -667,6 +669,25 @@ describe('설정 화면 저장·취소 의미', () => {
     expect(start.props.dangerText).toBe(true);
     expect(start.props.danger).toBeFalsy();
     expect(start.findByType(PixelFrame).props.drop).toEqual(expect.objectContaining({ height: 4 }));
+    // 위 점선 → 회원 탈퇴 보이는 간격 16 = 계정 칸 gap + 감싼 위 여백 + 버튼 위 여백 + 버튼 안쪽
+    const hostAbove = (node) => {
+      let n = node.parent;
+      while (typeof n.type !== 'string') n = n.parent;
+      return n;
+    };
+    // ancestor 바로 아래 자식 중 node를 품은 것의 앞 형제
+    const prevSibling = (node, ancestor) => {
+      let n = node;
+      while (n.parent !== ancestor) n = n.parent;
+      return ancestor.children[ancestor.children.indexOf(n) - 1];
+    };
+    const startBox = control(tree, '회원 탈퇴');
+    const wrap = hostAbove(startBox);
+    const account = hostAbove(wrap);
+    expect(prevSibling(wrap, account).type).toBe(PixelDots);
+    const top = (s) => s.paddingTop ?? s.paddingVertical ?? 0;
+    expect(StyleSheet.flatten(account.props.style).gap + top(StyleSheet.flatten(wrap.props.style))
+      + (StyleSheet.flatten(startBox.props.style).marginTop ?? 0) + buttonInset(startBox)).toBe(16);
 
     await act(async () => control(tree, '회원 탈퇴').props.onPress());
     await act(async () => dialogButton(tree, '계속').props.onPress());
@@ -682,6 +703,12 @@ describe('설정 화면 저장·취소 의미', () => {
     const drop = control(tree, '영구 탈퇴');
     expect(visibleRowGap(cancel, drop, StyleSheet.flatten(cancel.parent.parent.props.style).gap)).toBe(8);
     expect(visibleInset(drop, 'Right')).toBe(0);
+    // 입력 칸(밑줄이 칸 안) → [취소][영구 탈퇴] 보이는 간격 16 = 단계 gap + 버튼 줄 위 여백 + 버튼 안쪽
+    const actions = hostAbove(cancel);
+    const stage = hostAbove(actions);
+    expect(prevSibling(actions, stage).type).toBe(PixelField);
+    expect(StyleSheet.flatten(stage.props.style).gap + StyleSheet.flatten(actions.props.style).marginTop
+      + buttonInset(cancel)).toBe(16);
     await act(async () => tree.unmount());
   });
 

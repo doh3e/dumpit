@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   textarea: { minHeight: 160, textAlignVertical: 'top' },
   hint: { fontSize: 12, lineHeight: 18 },
   link: { textDecorationLine: 'underline' },
-  divider: { marginTop: 4 },
+  divider: { marginTop: 6 }, // spacing-ok: 문의 보내기 아래 안쪽 2 + 본문 gap 16 + 6 = 보이는 24
   emailRow: {
     flexDirection: 'row',
     alignItems: 'center',

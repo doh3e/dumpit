@@ -18,4 +18,15 @@ function visibleInset(node, edge, border = 2) {
   return side(s, edge, 'Horizontal') - border;
 }
 
-module.exports = { visibleRowGap, visibleInset };
+/**
+ * PixelButton의 누르는 상자 위(아래) 끝에서 보이는 테두리까지. 띠가 상자 가운데 놓이고 테두리 2가 띠 밖에 그려진다.
+ * 보조 모양의 아래 받침은 이 값에 넣지 않는다. button은 누르는 상자(Pressable)다.
+ */
+function buttonInset(button, border = 2) {
+  const PixelFrame = require('../components/common/PixelFrame').default;
+  const box = StyleSheet.flatten(button.props.style) || {};
+  const band = button.findByType(PixelFrame).findAll((n) => typeof n.type === 'string')[1];
+  return (box.minHeight - StyleSheet.flatten(band.props.style).minHeight - border * 2) / 2;
+}
+
+module.exports = { visibleRowGap, visibleInset, buttonInset };

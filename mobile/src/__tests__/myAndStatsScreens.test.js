@@ -122,7 +122,7 @@ const { STICKER_NAMES } = require('../tasks/constants');
 const { PLANET_SPRITES, spriteFor } = require('../shop/spriteRegistry');
 const PixelDots = require('../components/common/PixelDots').default;
 const PixelTile = require('../components/common/PixelTile').default;
-const { visibleInset, visibleRowGap } = require('../test/frameGap');
+const { buttonInset, visibleInset, visibleRowGap } = require('../test/frameGap');
 const { flowHeight } = require('../test/rowPitch');
 const MyScreen = require('../../app/(tabs)/my').default;
 const AchievementsScreen = require('../../app/achievements').default;
@@ -151,6 +151,14 @@ function hasText(tree, needle) {
 
 function findButton(tree, label) {
   return tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
+}
+
+// 오류 안내 줄 → [다시 시도] 보이는 간격 = 안내 아래 여백 + 오류 상자 gap + 버튼 안쪽
+function retryGapBelowNote(tree) {
+  const retry = findButton(tree, '다시 시도');
+  const box = retry.parent.parent;
+  const note = box.findAll((n) => n.type === Text && [].concat(n.props.children).join('') === '연결을 확인한 뒤 다시 시도해 주세요.')[0];
+  return StyleSheet.flatten(note.props.style).marginBottom + StyleSheet.flatten(box.props.style).gap + buttonInset(retry);
 }
 
 const SAMPLE_ACHIEVEMENTS = {
@@ -545,6 +553,7 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     expect(hasText(tree2, '마이페이지를 불러오지 못했어요.')).toBe(true);
     act(() => { findButton(tree2, '다시 시도').props.onPress(); });
     expect(mockProfileQuery.refetch).toHaveBeenCalledTimes(1);
+    expect(retryGapBelowNote(tree2)).toBe(16);
   });
 });
 
@@ -601,6 +610,7 @@ describe('StatsScreen (mypage_v2 F1·F2)', () => {
     expect(hasText(treeErr, '통계를 불러오지 못했어요.')).toBe(true);
     act(() => { findButton(treeErr, '다시 시도').props.onPress(); });
     expect(mockStatsQuery.refetch).toHaveBeenCalledTimes(1);
+    expect(retryGapBelowNote(treeErr)).toBe(16);
   });
 });
 

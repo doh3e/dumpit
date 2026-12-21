@@ -98,7 +98,7 @@ function WithdrawalControls({
           </View>
         </View>
       ) : (
-        <PixelButton dangerText label="회원 탈퇴" onPress={() => { void startWithdraw(); }} />
+        <PixelButton dangerText label="회원 탈퇴" onPress={() => { void startWithdraw(); }} style={styles.withdrawStart} />
       )}
     </View>
   );
@@ -295,8 +295,9 @@ const styles = StyleSheet.create({
   accountText: { flex: 1, minWidth: 0, gap: 4 },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   withdrawWrap: { paddingVertical: 4 },
+  withdrawStart: { marginTop: 2 }, // spacing-ok: 위 점선 → 계정 gap 8 + 감싼 위 여백 4 + 2 + 버튼 안쪽 2 = 보이는 16
   withdrawStage: { gap: 8, paddingVertical: 8 },
-  withdrawActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
+  withdrawActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 6 }, // spacing-ok: 입력 칸 → 단계 gap 8 + 6 + 버튼 안쪽 2 = 보이는 16
   // 계단 테두리 2가 버튼 상자 밖에 그려진다: 보이는 간격 = 2 + gap 8 + 2 − 2·2 = 8, 오른쪽 끝은 본문 16 선
   framedBtn: { marginHorizontal: 2 }, // spacing-ok: 바깥 2px 계단 테두리 자리
   version: { fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 4 },

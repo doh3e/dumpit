@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   errorTitle: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
-  errorSub: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginBottom: 4 },
+  errorSub: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginBottom: 6 }, // spacing-ok: 6 + gap 8 + 다시 시도 안쪽 2 = 보이는 16
   statGrid: { gap: 0 },
   statPairRow: {
     flexDirection: 'row',

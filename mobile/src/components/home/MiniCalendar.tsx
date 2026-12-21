@@ -123,5 +123,5 @@ export function MiniCalendar({ tasks, importStateOf, onImport }: Props) {
 
 const styles = StyleSheet.create({
   hintDots: { marginTop: 16 },
-  hint: { fontSize: 12, lineHeight: 17, marginTop: 8, marginBottom: 4 },
+  hint: { fontSize: 12, lineHeight: 17, marginTop: 8, marginBottom: 6 }, // spacing-ok: 6 + 연결 버튼 안쪽 2 = 보이는 8
 });

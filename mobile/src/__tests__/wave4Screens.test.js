@@ -95,6 +95,7 @@ const { default: PixelDots } = require('../components/common/PixelDots');
 const { PixelLoadingDots } = require('../components/common/PixelLoadingDots');
 const { GoogleGIcon } = require('../components/common/GoogleGIcon');
 const { flowHeight, linesHeight } = require('../test/rowPitch');
+const { buttonInset } = require('../test/frameGap');
 const { clearAllFormDrafts, readFormDraft, writeFormDraft } = require('../draft/formDraft');
 const { clearNoticeCacheForTest, rememberNotice } = require('../notices/noticeHelpers');
 const {
@@ -442,6 +443,14 @@ describe('문의하기 화면(inquiry.tsx)', () => {
     expect(texts.join(' ')).not.toContain('빠르게 확인할 수 있어요');
     expect(texts).toContain('0 / 3,000');
     expect(texts).toContain('이메일로 문의');
+    // 문의 보내기 → 아래 점선 보이는 간격 24 = 버튼 안쪽 + 본문 gap + 점선 위 여백
+    const send = byLabel(tree, '문의 보내기');
+    const body = send.parent.parent;
+    let scroller = body;
+    while (!scroller.props.contentContainerStyle) scroller = scroller.parent;
+    const divider = body.children[body.children.indexOf(send.parent) + 1];
+    expect(divider.type).toBe(PixelDots);
+    expect(buttonInset(send) + StyleSheet.flatten(scroller.props.contentContainerStyle).gap + flat(divider).marginTop).toBe(24);
 
     const [subjectInput, messageInput] = tree.root.findAllByType(TextInput);
     expect(subjectInput.props.value).toBeUndefined();

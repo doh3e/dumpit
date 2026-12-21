@@ -669,6 +669,6 @@ const styles = StyleSheet.create({
     borderRadius: 0,
   },
   clearText: { fontSize: 18, lineHeight: 20 },
-  footer: { gap: 8 },
+  footer: { gap: 12 }, // spacing-ok: 저장 아래 안쪽 2 + 12 + 삭제 위 안쪽 2 = 보이는 16(삭제의 받침은 삭제 아래)
   delete: { alignSelf: 'center' },
 });

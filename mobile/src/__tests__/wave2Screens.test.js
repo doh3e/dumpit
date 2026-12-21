@@ -112,6 +112,7 @@ const IdeaEditScreen = require('../../app/idea-edit').default;
 const SettingsScreen = require('../../app/settings').default;
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
 const { flowHeight, linesHeight } = require('../test/rowPitch');
+const { buttonInset } = require('../test/frameGap');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -211,6 +212,12 @@ describe('루틴 추가·편집(routine_v2) 도트 폼·임시저장·확인창'
     }];
 
     const tree = await render(<RoutineEditScreen />);
+    // 저장 → 삭제 세로 보이는 간격 16 = 저장 아래 안쪽 + footer gap + 삭제 위 안쪽(삭제의 받침은 삭제 아래)
+    const saveBox = button(tree, '저장');
+    const removeBox = button(tree, '삭제');
+    const footer = saveBox.parent.parent;
+    expect(removeBox.parent.parent).toBe(footer);
+    expect(buttonInset(saveBox) + StyleSheet.flatten(footer.props.style).gap + buttonInset(removeBox)).toBe(16);
     await act(async () => button(tree, '업무').props.onPress());
     await act(async () => button(tree, '저장').props.onPress());
     expect(Alert.alert).not.toHaveBeenCalled();

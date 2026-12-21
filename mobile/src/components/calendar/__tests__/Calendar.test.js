@@ -55,6 +55,7 @@ const { composeTheme } = require('../../../theme/compose');
 const { contrastRatio } = require('../../../theme/contrast');
 const { resolveFonts } = require('../../../theme/typography');
 const { touchExtent } = require('../../../test/touch');
+const { buttonInset } = require('../../../test/frameGap');
 const { default: PixelButton } = require('../../common/PixelButton');
 const { default: PixelDots } = require('../../common/PixelDots');
 const { default: PixelMark } = require('../../common/PixelMark');
@@ -611,6 +612,9 @@ describe('MiniCalendar(시트 안) — 조회·가져오기', () => {
     const button = hint.findByType(PixelButton);
     expect(button.props.label).toBe('구글 캘린더 연결하기');
     expect(touchExtent(pressableByLabel(hint, '구글 캘린더 연결하기')).height).toBeGreaterThanOrEqual(48);
+    // 안내 → 버튼 보이는 간격 8 = 안내 아래 여백 + 버튼 안쪽
+    const line = hint.findAllByType(Text).find((n) => textOf(n) === '구글 캘린더를 연결하면 일정이 여기 보여요');
+    expect(flat(line).marginBottom + buttonInset(pressableByLabel(hint, '구글 캘린더 연결하기'))).toBe(8);
   });
 });
 
