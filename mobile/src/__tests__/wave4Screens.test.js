@@ -93,6 +93,8 @@ const { default: PixelFrame } = require('../components/common/PixelFrame');
 const { default: PixelButton } = require('../components/common/PixelButton');
 const { default: PixelDots } = require('../components/common/PixelDots');
 const { PixelLoadingDots } = require('../components/common/PixelLoadingDots');
+const { GoogleGIcon } = require('../components/common/GoogleGIcon');
+const { flowHeight, linesHeight } = require('../test/rowPitch');
 const { clearAllFormDrafts, readFormDraft, writeFormDraft } = require('../draft/formDraft');
 const { clearNoticeCacheForTest, rememberNotice } = require('../notices/noticeHelpers');
 const {
@@ -228,6 +230,17 @@ describe('공지사항 목록·읽기(notices.tsx · notice-view.tsx)', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/notice-view', params: { id: 'n-reg' } });
   });
 
+  it('R1: 공지 행은 상자 + 구분선 2 = 한 줄 48, 제목 두 줄 56', async () => {
+    const tree = await render(<NoticesScreen />);
+    const row = pressables(tree, (n) => n.props.accessibilityLabel?.includes('도트 리디자인 업데이트 안내'))[0];
+    const style = flat({ props: { style: row.props.style({ pressed: false }) } });
+    const title = row.findAllByType(Text).find((n) => n.props.numberOfLines === 2);
+    const line = linesHeight([title]);
+    expect(flowHeight(style, line) + 2).toBe(48);
+    expect(flowHeight(style, line * 2) + 2).toBe(56);
+    expect(style.minHeight).toBeGreaterThanOrEqual(48);
+  });
+
   it('빈·로딩·오류/다시 시도 상태를 모두 렌더링한다', async () => {
     mockNoticeQueryResult = { data: undefined, isLoading: true, isFetching: true, isError: false, refetch: jest.fn() };
     let tree = await render(<NoticesScreen />);
@@ -329,6 +342,14 @@ describe('도움말 목록·읽기(help.tsx · help-view.tsx)', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/help-view', params: { id: 'brain-dump' } });
   });
 
+  it('R1: 도움말 행(제목 + 요약 두 줄)은 상자 + 구분선 2 = 56', async () => {
+    const tree = await render(<HelpScreen />);
+    const row = byLabel(tree, '브레인덤프');
+    const style = flat({ props: { style: row.props.style({ pressed: false }) } });
+    const textCol = row.findAllByType(Text)[0].parent;
+    expect(flowHeight(style, linesHeight(row.findAllByType(Text), flat(textCol).gap)) + 2).toBe(56);
+  });
+
   it('help-view.tsx는 AI 사용량 점선 표(1·1·3·5·5·1점, 일일 총 한도 100점)와 통일된 해요체를 보여준다', async () => {
     mockParams = { id: 'ai' };
     const tree = await render(<HelpViewScreen />);
@@ -367,6 +388,12 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
     const gFrame = tree.root.findByType(PixelFrame);
     expect(gFrame.props.color).toBe('#FFFDF6');
     expect(gFrame.findAll((n) => typeof n.type === 'string' && flat(n).backgroundColor === '#FFFDF6').length).toBeGreaterThan(0);
+    // 로그인 전 모양: G는 글 왼쪽, 아래 5 받침은 btnDrop
+    expect(gFrame.props.drop).toEqual({ color: NIGHT_SKY.btnDrop, height: 5 });
+    const gIcon = gFrame.findByType(GoogleGIcon);
+    const gLabel = gFrame.findAllByType(Text).find((n) => textOf(n) === 'Google로 시작하기');
+    const band = gIcon.parent;
+    expect(band.children.indexOf(gIcon)).toBeLessThan(band.children.indexOf(gLabel));
     const consentNode = tree.root.findAllByType(Text).find((n) => textOf(n).includes('만 14세 이상'));
     expect(flat(consentNode).fontSize).toBeGreaterThanOrEqual(12);
     expect(contrastRatio(NIGHT_SKY.sub, NIGHT_SKY.bg)).toBeGreaterThanOrEqual(4.5);
@@ -381,9 +408,15 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
       tree.root.findByType(PixelButton).props.onPress();
     });
     expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1);
-    expect(tree.root.findByType(PixelButton).props.disabled).toBe(true);
+    const busyBtn = tree.root.findByType(PixelButton);
+    expect(busyBtn.props.busy).toBe(true);
+    expect(busyBtn.props.disabled).toBeFalsy();
     expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
     expect(tree.root.findAllByType(PixelLoadingDots)).toHaveLength(1);
+    // 글 자리에 도트만 보이고 단추 전체를 흐리게 하지 않는다
+    expect(allTexts(tree)).not.toContain('Google로 시작하기');
+    expect(tree.root.findAllByType(GoogleGIcon)).toHaveLength(0);
+    expect(flat(tree.root.findByType(PixelFrame)).opacity).toBe(1);
 
     const err = new GoogleSignInError('10', 'developer error');
     await act(async () => { rejectLogin(err); });

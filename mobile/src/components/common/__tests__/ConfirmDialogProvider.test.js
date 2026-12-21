@@ -13,6 +13,7 @@ const { composeTheme } = require('../../../theme/compose');
 const { resolveFonts } = require('../../../theme/typography');
 const { ConfirmDialogProvider, useConfirm } = require('../ConfirmDialogProvider');
 const { default: PixelFrame } = require('../PixelFrame');
+const { visibleInset, visibleRowGap } = require('../../../test/frameGap');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -105,6 +106,10 @@ describe('ConfirmDialogProvider', () => {
     const pad = (side, axis) => card[`padding${side}`] ?? card[`padding${axis}`] ?? card.padding;
     expect([pad('Left', 'Horizontal'), pad('Right', 'Horizontal'), pad('Top', 'Vertical'), pad('Bottom', 'Vertical')])
       .toEqual([16, 16, 16, 16]);
+    // 웹 .px-dlg-foot처럼 두 버튼의 보이는 간격 8, 오른쪽 버튼의 보이는 끝은 안쪽 16 선
+    const actions = dialog.find((n) => typeof n.type === 'string' && flat(n).flexDirection === 'row' && flat(n).justifyContent === 'flex-end');
+    expect(visibleRowGap(buttons[0], buttons[1], flat(actions).gap)).toBe(8);
+    expect(visibleInset(buttons[1], 'Right')).toBe(0);
 
     let result;
     await act(async () => {

@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   stateSub: { fontSize: 13, lineHeight: 20, textAlign: 'center' },
   article: { gap: 8 },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  pinTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 },
+  pinTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 }, // spacing-ok: 웹 .px-tag padding 2 8과 같은 꼬리표 안쪽 — 꼬리표 줄 16 + 2·2 = 20
   pinTagText: { fontSize: 12, lineHeight: 16 },
   metaText: { fontSize: 12, lineHeight: 16 },
   title: { fontSize: 19, lineHeight: 27 },

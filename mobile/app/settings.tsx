@@ -85,6 +85,7 @@ function WithdrawalControls({
               secondary
               onPress={() => { setWithdrawStage(false); setConfirmText(''); }}
               disabled={withdrawing}
+              style={styles.framedBtn}
             />
             <PixelButton
               label="영구 탈퇴"
@@ -92,6 +93,7 @@ function WithdrawalControls({
               onPress={() => { void doWithdraw(); }}
               busy={withdrawing}
               disabled={confirmText.trim() !== '탈퇴'}
+              style={styles.framedBtn}
             />
           </View>
         </View>
@@ -289,11 +291,13 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, lineHeight: 20 },
   valueText: { fontSize: 12, lineHeight: 18, flexShrink: 1, textAlign: 'right' },
   hint: { fontSize: 12, lineHeight: 18 },
-  feedback: { fontSize: 12, lineHeight: 18, fontWeight: '700', marginTop: 2 },
-  accountText: { flex: 1, minWidth: 0, gap: 2 },
+  feedback: { fontSize: 12, lineHeight: 18, fontWeight: '700' },
+  accountText: { flex: 1, minWidth: 0, gap: 4 },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   withdrawWrap: { paddingVertical: 4 },
   withdrawStage: { gap: 8, paddingVertical: 8 },
   withdrawActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
+  // 계단 테두리 2가 버튼 상자 밖에 그려진다: 보이는 간격 = 2 + gap 8 + 2 − 2·2 = 8, 오른쪽 끝은 본문 16 선
+  framedBtn: { marginHorizontal: 2 }, // spacing-ok: 바깥 2px 계단 테두리 자리
   version: { fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 4 },
 });

@@ -114,19 +114,20 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                 </Text>
                 <View style={styles.actions}>
                   {opts.singleButton ? (
-                    <PixelButton label={confirmLabel} onPress={() => finish(true)} />
+                    <PixelButton label={confirmLabel} onPress={() => finish(true)} style={styles.action} />
                   ) : opts.primaryFirst ? (
                     <>
-                      <PixelButton label={cancelLabel} onPress={() => finish(false)} />
-                      <PixelButton label={confirmLabel} secondary onPress={() => finish(true)} />
+                      <PixelButton label={cancelLabel} onPress={() => finish(false)} style={styles.action} />
+                      <PixelButton label={confirmLabel} secondary onPress={() => finish(true)} style={styles.action} />
                     </>
                   ) : (
                     <>
-                      <PixelButton label={cancelLabel} secondary onPress={() => finish(false)} />
+                      <PixelButton label={cancelLabel} secondary onPress={() => finish(false)} style={styles.action} />
                       <PixelButton
                         label={confirmLabel}
                         danger={opts.danger}
                         onPress={() => finish(true)}
+                        style={styles.action}
                       />
                     </>
                   )}
@@ -178,4 +179,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 8,
   },
+  // 계단 테두리 2가 버튼 상자 밖에 그려진다: 보이는 간격 = 2 + gap 8 + 2 − 2·2 = 8(웹 .px-dlg-foot), 오른쪽 끝은 안쪽 16 선
+  action: { marginHorizontal: 2 }, // spacing-ok: 바깥 2px 계단 테두리 자리
 });

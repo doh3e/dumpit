@@ -103,6 +103,7 @@ const { MIN_TOUCH } = require('../../common/hit');
 const { touchExtent } = require('../../../test/touch');
 const { PANEL, sourceLineY } = require('../DumpOriginalPanel');
 const { ITEM_ROW, STEM_X } = require('../DumpItemRow');
+const { default: PixelButton } = require('../../common/PixelButton');
 const BrainDumpScreen = require('../../../../app/brain-dump').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -748,7 +749,9 @@ describe('만들기와 완료', () => {
     const tree = await renderResult();
     const bar = one(tree.root, 'dump-make-bar');
     expect(texts(bar)).toEqual(['할 일 5 · 아이디어 6', '만들기 (10)']);
-    expect(flat(one(tree.root, 'dump-make-row'))).toEqual(expect.objectContaining({ height: 60, paddingLeft: 16, paddingRight: 16 }));
+    // 웹 px-btn-lg와 같은 큰 주 버튼: 누르는 48 = 보이는 48, 띠 높이 64는 위아래 8씩 남긴다
+    expect(flat(one(tree.root, 'dump-make-row'))).toEqual(expect.objectContaining({ height: 64, paddingLeft: 16, paddingRight: 16 }));
+    expect(one(tree.root, 'dump-make-row').findByType(PixelButton).props.size).toBe('lg');
     expect(flat(textNode(bar, '할 일 5 · 아이디어 6'))).toEqual(expect.objectContaining({ fontFamily: mockTheme.fonts.chrome, fontSize: 12.5 }));
 
     await press(checkbox(tree.root, titleOf('i1')));
@@ -781,6 +784,7 @@ describe('만들기와 완료', () => {
     const done = one(tree.root, 'dump-done');
     expect(texts(done)).toEqual(['할 일 5 · 아이디어 6 만들었어요', '할 일 보기', '아이디어 보기', '새로 쓰기']);
     expect(flat(done)).toEqual(expect.objectContaining({ marginTop: 48, gap: 16 }));
+    expect(done.findAllByType(PixelButton).map((b) => b.props.size)).toEqual(['lg', 'lg']);
     expect(mockAnnounce).toHaveBeenCalledWith('정리했어요. 할 일 5 · 아이디어 6 만들었어요');
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: keys.planning });
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: keys.ideas });

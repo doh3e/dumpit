@@ -437,7 +437,7 @@ function AccountBrainDumpScreen({ accountKey, sprite }: { accountKey: string | n
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   stage: { flex: 1 },
-  header: { height: SHELL.stackHeader, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  header: { height: SHELL.stackHeader, flexDirection: 'row', alignItems: 'center', gap: 4 },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   backText: { fontSize: 22, lineHeight: 26 },
   headerLink: { alignSelf: 'center' },

@@ -51,6 +51,7 @@ const { ThemeProvider, useA11yPrefs, useThemeMode } = require('../theme/ThemePro
 const { useTheme } = require('../theme/useTheme');
 const { palettes } = require('../theme/tokens');
 const { mirrorTheme } = require('../widget/mirror');
+const { visibleInset, visibleRowGap } = require('../test/frameGap');
 const { ConfirmDialogProvider } = require('../components/common/ConfirmDialogProvider');
 const { default: PixelButton } = require('../components/common/PixelButton');
 const { default: PixelFrame } = require('../components/common/PixelFrame');
@@ -676,6 +677,11 @@ describe('설정 화면 저장·취소 의미', () => {
     expect(withdraw.findByType(PixelFrame).props.color).toBe(ink);
     expect(withdraw.findByType(PixelFrame).props.drop).toBeUndefined();
     expect(control(tree, '영구 탈퇴').props.onPress).toBeUndefined();
+    // [취소][영구 탈퇴]의 보이는 간격 8, 오른쪽 끝은 본문 16 선
+    const cancel = control(tree, '취소');
+    const drop = control(tree, '영구 탈퇴');
+    expect(visibleRowGap(cancel, drop, StyleSheet.flatten(cancel.parent.parent.props.style).gap)).toBe(8);
+    expect(visibleInset(drop, 'Right')).toBe(0);
     await act(async () => tree.unmount());
   });
 

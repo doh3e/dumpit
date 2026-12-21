@@ -218,6 +218,7 @@ const styles = StyleSheet.create({
   },
   stateTitle: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
   stateSub: { fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  // R1: 누르는 48을 지키고 위아래 1씩 구분선에 겹친다 — 한 줄 48 − 1·2 = 46(+ 2 = 48), 제목 두 줄 20·2 + 8·2 − 1·2 = 54(+ 2 = 56)
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -225,12 +226,13 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: MIN_TOUCH,
     paddingVertical: 8,
+    marginVertical: -1, // spacing-ok: R1 터치 보정 음수 margin — 위 계산
     paddingHorizontal: 4,
     borderRadius: 0,
   },
   rowTitle: { fontSize: 14, lineHeight: 20, flex: 1, flexShrink: 1 },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  pinTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 },
+  pinTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 }, // spacing-ok: 웹 .px-tag padding 2 8과 같은 꼬리표 안쪽 — 꼬리표 줄 16 + 2·2 = 20
   pinTagText: { fontSize: 12, lineHeight: 16 },
   rowDate: { fontSize: 12, lineHeight: 16 },
   moreWrap: { alignItems: 'center', marginTop: 16 },

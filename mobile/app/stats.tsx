@@ -461,11 +461,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 2,
   },
   hlOffset: { marginLeft: -HIGHLIGHT_PAD },
   statSub: { fontSize: 12, lineHeight: 17 },
-  vDots: { justifyContent: 'space-between', paddingVertical: 2, gap: 2 },
+  vDots: { justifyContent: 'space-between', paddingVertical: 2, gap: 2 }, // spacing-ok: 도트 점선 — 점 2·간격 2(PixelDots 기본 간격), 양 끝도 한 간격 비운다
   vDot: { width: 2, height: 2 },
   section: { gap: 16 },
   sectionHead: {
@@ -500,7 +499,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 16,
-    paddingTop: 2,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendSwatch: { width: 12, height: 12, borderRadius: 0 },
@@ -509,7 +507,7 @@ const styles = StyleSheet.create({
   catBarTrack: {
     flexDirection: 'row',
     height: 16,
-    gap: 2,
+    gap: 2, // spacing-ok: 막대 그림의 칸 사이 — 웹 카테고리 막대 gap-[2px]와 같다
     borderRadius: 0,
   },
   catBarSeg: {
@@ -521,7 +519,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    paddingTop: 2,
   },
   catLegendItem: {
     width: '47%',
@@ -532,5 +529,5 @@ const styles = StyleSheet.create({
   catLegendName: { flex: 1, fontSize: 13, lineHeight: 18 },
   catLegendCount: { fontSize: 13, lineHeight: 18 },
   catLegendPct: { fontSize: 12, lineHeight: 16, width: 34, textAlign: 'right' },
-  catNote: { fontSize: 12, lineHeight: 18, paddingTop: 2 },
+  catNote: { fontSize: 12, lineHeight: 18 },
 });

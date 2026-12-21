@@ -35,8 +35,8 @@ export default function DumpDone({ done, onTasks, onIdeas, onReset }: Props) {
       </View>
       <Text style={[styles.message, { color: colors.fg, fontFamily: fonts.displayBold }]}>{doneMessage(done)}</Text>
       <View style={styles.actions}>
-        <PixelButton label="할 일 보기" onPress={onTasks} block />
-        <PixelButton label="아이디어 보기" onPress={onIdeas} block secondary />
+        <PixelButton label="할 일 보기" onPress={onTasks} block size="lg" />
+        <PixelButton label="아이디어 보기" onPress={onIdeas} block secondary size="lg" />
       </View>
       <TextLink label="새로 쓰기" onPress={onReset} style={styles.again} />
     </View>
@@ -49,6 +49,7 @@ const styles = StyleSheet.create({
   boxWrap: { paddingTop: 2, paddingHorizontal: 2, paddingBottom: 8 },
   box: { width: DONE.box, height: DONE.box, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  actions: { alignSelf: 'stretch', gap: 8 },
+  // 큰 주 버튼은 누르는 48이 보이는 48과 같아 gap이 곧 보이는 간격이다(웹 .dump-acts 16)
+  actions: { alignSelf: 'stretch', gap: 16 },
   again: { alignSelf: 'center' },
 });

@@ -102,7 +102,7 @@ export default function DumpProcess({
           {planet}
           {bar}
           <Text style={[styles.stopped, { color: colors.fg, fontFamily: fonts.displayBold }]}>{STOPPED_MESSAGE[phase]}</Text>
-          <PixelButton label={`처음부터 다시 (${AI_COSTS.BRAIN_DUMP}점)`} onPress={onRestart} disabled={!canAfford} block />
+          <PixelButton label={`처음부터 다시 (${AI_COSTS.BRAIN_DUMP}점)`} onPress={onRestart} disabled={!canAfford} block size="lg" />
           {!canAfford ? (
             <Text style={[styles.note, { color: colors.warnText, fontFamily: fonts.bodyBold }]}>{NO_USAGE_NOTICE}</Text>
           ) : null}
@@ -143,7 +143,7 @@ export default function DumpProcess({
       </View>
       {showRetry ? (
         <View style={styles.retry}>
-          <PixelButton label={retry.label} onPress={onRetry} block />
+          <PixelButton label={retry.label} onPress={onRetry} block size="lg" />
           {retry.note ? (
             <Text style={[styles.note, { color: colors.sub, fontFamily: fonts.body }]}>{retry.note}</Text>
           ) : null}

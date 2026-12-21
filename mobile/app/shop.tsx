@@ -739,7 +739,7 @@ const styles = StyleSheet.create({
   coin: { fontSize: 13, lineHeight: 18 },
   tabWrap: { paddingTop: 8, paddingBottom: 4 },
   body: { paddingHorizontal: 16, paddingTop: 4, gap: 8 },
-  motionNotice: { gap: 2, paddingVertical: 4 },
+  motionNotice: { gap: 4, paddingVertical: 4 },
   motionWarn: { fontSize: 12, lineHeight: 18, fontWeight: '700' },
   motionSub: { fontSize: 12, lineHeight: 18 },
   group: { gap: 0 },
@@ -758,7 +758,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     paddingVertical: 8,
-    paddingHorizontal: 2,
+    paddingHorizontal: 2, // spacing-ok: 테마 썸네일(PixelFrame)의 테두리 2가 상자 밖에 그려진다 — 보이는 왼쪽 끝을 본문 16 선에 둔다(테두리 없는 썸네일도 같은 칸에 놓인다)
     minHeight: 84,
     borderRadius: 0,
   },
@@ -766,9 +766,9 @@ const styles = StyleSheet.create({
   itemTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   itemName: { fontSize: 15, lineHeight: 21, flexShrink: 1 },
   itemDesc: { fontSize: 12, lineHeight: 17 },
-  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 },
+  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 }, // spacing-ok: 웹 .px-tag padding 2 8과 같은 꼬리표 안쪽 — 꼬리표 줄 16 + 2·2 = 20
   tagText: { fontSize: 12, lineHeight: 16 },
-  priceCol: { alignItems: 'flex-end', gap: 2 },
+  priceCol: { alignItems: 'flex-end', gap: 4 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   priceShort: { opacity: 0.6 },
   priceText: { fontSize: 14, lineHeight: 20 },
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
   sheetMeta: { fontSize: 12, lineHeight: 18 },
   sheetDesc: { fontSize: 14, lineHeight: 20 },
   sheetHint: { fontSize: 12, lineHeight: 18 },
-  shortBlock: { gap: 2 },
+  shortBlock: { gap: 4 },
   lackDanger: { fontSize: 13, lineHeight: 19, fontWeight: '700' },
   sheetActions: {
     flexDirection: 'row',

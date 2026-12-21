@@ -2,7 +2,7 @@ const { beforeEach, describe, expect, it, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 const ReactNative = require('react-native');
-const { AccessibilityInfo, Alert, BackHandler, Text, TextInput } = ReactNative;
+const { AccessibilityInfo, Alert, BackHandler, StyleSheet, Text, TextInput } = ReactNative;
 
 let mockTheme;
 let mockParams = {};
@@ -111,6 +111,7 @@ const IdeaViewScreen = require('../../app/idea-view').default;
 const IdeaEditScreen = require('../../app/idea-edit').default;
 const SettingsScreen = require('../../app/settings').default;
 const { NotificationSettingsCard } = require('../components/settings/NotificationSettingsCard');
+const { flowHeight, linesHeight } = require('../test/rowPitch');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -354,6 +355,25 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     await act(async () => button(tree, '학업').props.onPress());
     await act(async () => button(tree, '기획').props.onPress());
     expect(button(tree, '학업').props.accessibilityState.selected).toBe(true);
+    await act(async () => tree.unmount());
+  });
+
+  it('R1: 하위 아이디어 행은 상자 + 구분선 2 = 48, 누르는 높이 48은 그대로', async () => {
+    mockParams = { ideaId: 'i1' };
+    const child = { parentIdeaId: 'i1', convertedTaskId: null, content: null, category: 'WORK', convertedAt: null, createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-14T10:00:00', stickerCode: null };
+    mockIdeasData = [
+      { ideaId: 'i1', parentIdeaId: null, convertedTaskId: null, title: '상위', content: null, category: 'WORK', pinned: false, convertedAt: null, createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-14T10:00:00', stickerCode: null },
+      { ...child, ideaId: 'i2', title: '첫 하위', pinned: true },
+      { ...child, ideaId: 'i3', title: '둘째 하위', pinned: false },
+    ];
+    const tree = await render(<IdeaViewScreen />);
+    for (const label of ['첫 하위 열기', '둘째 하위 열기']) {
+      const row = button(tree, label);
+      const style = StyleSheet.flatten(row.props.style({ pressed: false }));
+      const title = row.findAllByType(Text).find((n) => n.props.numberOfLines === 1);
+      expect(flowHeight(style, linesHeight([title])) + 2).toBe(48);
+      expect(style.minHeight).toBeGreaterThanOrEqual(48);
+    }
     await act(async () => tree.unmount());
   });
 

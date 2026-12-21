@@ -235,10 +235,11 @@ const styles = StyleSheet.create({
   heading: { fontSize: 18, lineHeight: 24 },
   count: { fontSize: 14, lineHeight: 20 },
   listWrap: { gap: 0 },
+  // 연결선 오른쪽 4 + gap 4, 펼침 단추 + gap 4 + 본문 안쪽 4 — 웹 트리 행 gap 8과 같은 보이는 간격
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
   },
   branchConnector: {
     width: 12, height: 16, borderLeftWidth: 2, borderBottomWidth: 2,
@@ -247,13 +248,17 @@ const styles = StyleSheet.create({
   chevronBtn: {
     minWidth: 36,
     minHeight: MIN_TOUCH,
+    marginVertical: -1, // spacing-ok: R1 — 누르는 48을 둔 채 행 높이에는 46만 넣는다(rowMain과 같은 ±1 겹침)
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 0,
   },
+  // R1(행 상자 + 자기 구분선 2 = 한 줄 48, 두 줄 56): 누르는 상자는 48을 지키고 위아래 1씩 구분선에 겹친다.
+  // 한 줄 48 − 1·2 = 46(+ 2 = 48), 두 줄 20 + 4 + 16 + 8·2 = 56 − 1·2 = 54(+ 2 = 56)
   rowMain: {
     flex: 1,
     minHeight: MIN_TOUCH,
+    marginVertical: -1, // spacing-ok: R1 터치 보정 음수 margin — 위 계산
     paddingVertical: 8,
     paddingHorizontal: 4,
     justifyContent: 'center',
@@ -268,7 +273,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   title: { fontSize: 14, lineHeight: 20, flexGrow: 1, flexShrink: 1, flexBasis: 120 },
-  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 },
+  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 }, // spacing-ok: 웹 .px-tag padding 2 8과 같은 꼬리표 안쪽 — 꼬리표 줄 16 + 2·2 = 20
   tagText: { fontSize: 12, lineHeight: 16 },
   meta: { fontSize: 12, lineHeight: 16 },
   stateBox: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 16, gap: 8 },

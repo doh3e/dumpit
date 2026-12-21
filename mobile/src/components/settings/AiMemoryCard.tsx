@@ -102,8 +102,8 @@ export function AiMemoryCard({ onEditFocus }: { onEditFocus?: (offset: number) =
             accessibilityLabel="AI 메모리"
           />
           <View style={styles.actions}>
-            <PixelButton label="취소" secondary disabled={saving} onPress={cancelEdit} />
-            <PixelButton label="저장" busy={saving} onPress={saveMemory} />
+            <PixelButton label="취소" secondary disabled={saving} onPress={cancelEdit} style={styles.framedBtn} />
+            <PixelButton label="저장" busy={saving} onPress={saveMemory} style={styles.framedBtn} />
           </View>
         </View>
       ) : (
@@ -141,5 +141,7 @@ const styles = StyleSheet.create({
   editWrap: { gap: 8 },
   editor: { maxHeight: 108 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  // 계단 테두리 2가 버튼 상자 밖에 그려진다: 보이는 간격 = 2 + gap 8 + 2 − 2·2 = 8, 오른쪽 끝은 본문 16 선
+  framedBtn: { marginHorizontal: 2 }, // spacing-ok: 바깥 2px 계단 테두리 자리
   memory: { fontSize: 14, lineHeight: 21 },
 });

@@ -123,23 +123,26 @@ export default function LoginScreen() {
 
         <PixelButton
           size="lg"
-          palette={{ fill: NIGHT_SKY.btnBg, ink: NIGHT_SKY.btnInk, frame: NIGHT_SKY.btnBg, pressedFrame: NIGHT_SKY.btnPressed }}
+          palette={{
+            fill: NIGHT_SKY.btnBg,
+            ink: NIGHT_SKY.btnInk,
+            frame: NIGHT_SKY.btnBg,
+            pressedFrame: NIGHT_SKY.btnPressed,
+            drop: { color: NIGHT_SKY.btnDrop, height: 5 },
+          }}
           label="Google로 시작하기"
           accessibilityLabel={busy ? '로그인 중' : 'Google로 시작하기'}
-          disabled={busy}
+          busy={busy}
           onPress={() => { void onPress(); }}
-          icon={
-            busy ? (
-              <PixelLoadingDots
-                color={NIGHT_SKY.btnInk}
-                size={6}
-                gap={6}
-                accessibilityLabel="로그인 중"
-                testID="login-loading-dots"
-              />
-            ) : (
-              <GoogleGIcon size={20} />
-            )
+          leadingIcon={<GoogleGIcon size={20} />}
+          busyIndicator={
+            <PixelLoadingDots
+              color={NIGHT_SKY.btnInk}
+              size={6}
+              gap={6}
+              accessibilityLabel="로그인 중"
+              testID="login-loading-dots"
+            />
           }
           style={styles.button}
         />

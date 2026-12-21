@@ -121,6 +121,9 @@ const { STICKER_SPRITES } = require('../tasks/stickers');
 const { STICKER_NAMES } = require('../tasks/constants');
 const { PLANET_SPRITES, spriteFor } = require('../shop/spriteRegistry');
 const PixelDots = require('../components/common/PixelDots').default;
+const PixelTile = require('../components/common/PixelTile').default;
+const { visibleInset, visibleRowGap } = require('../test/frameGap');
+const { flowHeight } = require('../test/rowPitch');
 const MyScreen = require('../../app/(tabs)/my').default;
 const AchievementsScreen = require('../../app/achievements').default;
 const StatsScreen = require('../../app/stats').default;
@@ -357,6 +360,18 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     expect(mockPush).toHaveBeenCalledWith('/stats');
     act(() => { findButton(tree, '상점, 320 코인').props.onPress(); });
     expect(mockPush).toHaveBeenCalledWith('/shop');
+    // 시안 my-band-tap-e1: 말 값은 본문 글꼴, 숫자 값은 DungGeunMo
+    const tiles = tree.root.findAllByType(PixelTile);
+    expect(tiles.map((t) => !!t.props.numeric)).toEqual([false, true, true]);
+    // 시안 .ta: 타일 사이 보이는 간격 8, 양 끝 보이는 가장자리는 본문 16 선
+    const row = tree.root.findByProps({ testID: 'my-tiles' });
+    const cells = row.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.type !== 'string'
+      && !(n.parent && n.parent.props.accessibilityRole === 'button'));
+    const gap = StyleSheet.flatten(row.props.style).gap;
+    expect(visibleRowGap(cells[0], cells[1], gap)).toBe(8);
+    expect(visibleRowGap(cells[1], cells[2], gap)).toBe(8);
+    expect(visibleInset(cells[0], 'Left')).toBe(0);
+    expect(visibleInset(cells[2], 'Right')).toBe(0);
   });
 
   it('공지사항·도움말·문의하기 행이 각 경로로 이동하고 행 높이는 48이다', async () => {
@@ -386,6 +401,12 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     expect(input.props.value).toBeUndefined();
     expect(input.props.maxLength).toBe(500);
     act(() => { input.props.onChangeText('꾸준히 기록해요'); });
+
+    // [취소][저장]의 보이는 간격 8(웹 확인창 줄과 같다), 저장의 보이는 오른쪽 끝은 상자 안쪽 16 선
+    const cancel = findButton(tree, '취소');
+    const save = findButton(tree, '저장');
+    expect(visibleRowGap(cancel, save, StyleSheet.flatten(cancel.parent.parent.props.style).gap)).toBe(8);
+    expect(visibleInset(save, 'Right')).toBe(0);
 
     await act(async () => {
       await findButton(tree, '저장').props.onPress();
@@ -423,6 +444,24 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     });
     expect(mockUnequipSlot).toHaveBeenCalledWith('PLANET');
     expect(mockToast.show).toHaveBeenCalledWith('기본 행성으로 되돌렸어요.');
+  });
+
+  it('R1: 업적 행(두 줄)은 상자 + 구분선 2 = 56 — 장착 단추의 누르는 48이 행을 키우지 않는다', async () => {
+    const tree = await renderWithTheme(<AchievementsScreen />);
+    const flat = (n) => StyleSheet.flatten(typeof n.props.style === 'function' ? n.props.style({ pressed: false }) : n.props.style) || {};
+    for (const code of ['task.done_500', 'task.first', 'streak.30']) {
+      const row = tree.root.findByProps({ testID: `ach-row-${code}` });
+      const texts = row.findAllByType(Text);
+      const title = texts.find((n) => flat(n).fontSize === 14);
+      const main = title.parent;
+      const second = texts.filter((n) => n !== title && flat(n).lineHeight && main.findAll((m) => m === n).length)
+        .map((n) => flat(n).lineHeight);
+      const mainH = flat(title).lineHeight + flat(main).gap + Math.max(...second);
+      const equip = row.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.style === 'function');
+      const content = Math.max(mainH, 32, ...equip.map((b) => flowHeight(flat(b), 16)));
+      expect(flowHeight(flat(row), content) + 2).toBe(56);
+      for (const b of equip) expect(flat(b).minHeight).toBeGreaterThanOrEqual(48);
+    }
   });
 
   it('newlyAchieved가 있으면 업적 달성 토스트를 1회만 띄운다', async () => {
@@ -466,6 +505,10 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     expect(memInput.props.value).toBeUndefined();
     expect(memInput.props.autoFocus).toBe(true);
     act(() => { memInput.props.onChangeText('오전 집중이 잘 돼요'); });
+    const memCancel = findButton(tree, '취소');
+    const memSave = findButton(tree, '저장');
+    expect(visibleRowGap(memCancel, memSave, StyleSheet.flatten(memCancel.parent.parent.props.style).gap)).toBe(8);
+    expect(visibleInset(memSave, 'Right')).toBe(0);
     act(() => { findButton(tree, '저장').props.onPress(); });
     expect(mockSaveSettingsMutate).toHaveBeenCalledWith(
       { aiMemory: '오전 집중이 잘 돼요' },

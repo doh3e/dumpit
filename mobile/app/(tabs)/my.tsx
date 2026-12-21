@@ -340,8 +340,8 @@ export default function MyScreen() {
                       accessibilityLabel="자기소개"
                     />
                     <View style={styles.bioActions}>
-                      <PixelButton label="취소" secondary disabled={savingBio} onPress={cancelBioEdit} />
-                      <PixelButton label="저장" busy={savingBio} onPress={saveBio} />
+                      <PixelButton label="취소" secondary disabled={savingBio} onPress={cancelBioEdit} style={styles.framedBtn} />
+                      <PixelButton label="저장" busy={savingBio} onPress={saveBio} style={styles.framedBtn} />
                     </View>
                   </View>
                 ) : (
@@ -372,6 +372,7 @@ export default function MyScreen() {
                     icon={<PixelGlyph name="sparkle" size={24} />}
                     name="업적"
                     value={achData ? `${achData.achievedCount} / ${achData.totalCount}` : '—'}
+                    numeric
                     onPress={() => router.push('/achievements' as Href)}
                   />
                   <PixelTile
@@ -380,6 +381,7 @@ export default function MyScreen() {
                     icon={<PixelGlyph name="coin" size={24} />}
                     name="상점"
                     value={`${p?.coinBalance ?? me?.coins ?? 0} 코인`}
+                    numeric
                     onPress={() => router.push('/shop' as Href)}
                   />
                 </View>
@@ -554,6 +556,8 @@ const styles = StyleSheet.create({
   bio: { flex: 1, fontSize: 14, lineHeight: 20 },
   bioEditWrap: { gap: 8 },
   bioActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  // 계단 테두리 2가 버튼 상자 밖에 그려진다: 보이는 간격 = 2 + gap 8 + 2 − 2·2 = 8, 오른쪽 끝은 상자 안쪽 16 선
+  framedBtn: { marginHorizontal: 2 }, // spacing-ok: 바깥 2px 계단 테두리 자리
   linkStart: { marginLeft: -TEXT_LINK_PAD },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   tileGroup: { gap: 8 },
@@ -595,10 +599,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 2,
   },
   overdueDue: { fontSize: 12, lineHeight: 16 },
-  overdueCoin: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  overdueCoin: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   overdueCoinText: { fontSize: 12, lineHeight: 16 },
   legalRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
 });

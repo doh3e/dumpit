@@ -4,8 +4,8 @@ import PixelButton from '../common/PixelButton';
 import PixelDots from '../common/PixelDots';
 import PixelGlyph from '../common/PixelGlyph';
 
-/** 시안 dump_v1 B3 .phone .mk: 화면 맨 아래(제스처 영역 위) 띠 */
-export const MAKE_BAR = { height: 60, padLeft: 16, padRight: 16 } as const;
+/** 화면 맨 아래(제스처 영역 위) 띠. 높이 64 = 큰 주 버튼(누르는 48 = 보이는 48) + 위아래 8 */
+export const MAKE_BAR = { height: 64, padLeft: 16, padRight: 16 } as const;
 
 type Props = {
   counts: { tasks: number; ideas: number; selected: number };
@@ -35,6 +35,7 @@ export default function DumpMakeBar({ counts, busy, error, onMake, bottomInset }
           onPress={onMake}
           disabled={counts.selected === 0}
           busy={busy}
+          size="lg"
           icon={<PixelGlyph name="play" size={24} tone="mono" color={colors.onAccent} />}
         />
       </View>

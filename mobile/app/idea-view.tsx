@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   catInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 12, lineHeight: 16 },
-  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 },
+  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 0 }, // spacing-ok: 웹 .px-tag padding 2 8과 같은 꼬리표 안쪽 — 꼬리표 줄 16 + 2·2 = 20
   tagText: { fontSize: 12, lineHeight: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   title: { fontSize: 18, lineHeight: 26, flex: 1, flexShrink: 1 },
@@ -409,7 +409,6 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: MIN_TOUCH,
     alignSelf: 'flex-start',
-    paddingHorizontal: 2,
     borderRadius: 0,
   },
   parentText: { fontSize: 13, lineHeight: 18, flexShrink: 1 },
@@ -423,12 +422,14 @@ const styles = StyleSheet.create({
   },
   linkEnd: { alignSelf: 'center', marginRight: -TEXT_LINK_PAD },
   emptyContent: { fontSize: 13, lineHeight: 20 },
+  // R1: 누르는 48을 지키고 위아래 1씩 구분선에 겹친다 — 48 − 1·2 = 46(+ 구분선 2 = 48)
   childRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingVertical: 8,
     minHeight: MIN_TOUCH,
+    marginVertical: -1, // spacing-ok: R1 터치 보정 음수 margin — 위 계산
     borderRadius: 0,
   },
   childTitle: { fontSize: 14, lineHeight: 20, flex: 1 },
@@ -443,7 +444,6 @@ const styles = StyleSheet.create({
   convertedWrap: {
     minHeight: MIN_TOUCH,
     justifyContent: 'center',
-    paddingHorizontal: 2,
   },
   convertedText: { fontSize: 13, lineHeight: 18 },
   costMark: { flexDirection: 'row', alignItems: 'center', gap: 4 },

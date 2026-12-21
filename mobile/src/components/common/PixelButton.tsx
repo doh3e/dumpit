@@ -16,6 +16,10 @@ type Props = {
   block?: boolean;
   /** 글 뒤에 붙는 도트 아이콘(시안 pxbtn의 ▶) */
   icon?: ReactNode;
+  /** 글 앞에 붙는 아이콘. Google 로그인 브랜딩은 G를 글 왼쪽에 둔다 */
+  leadingIcon?: ReactNode;
+  /** busy 동안 글 자리에 그린다. 없으면 ActivityIndicator */
+  busyIndicator?: ReactNode;
   /** 'lg'는 화면의 핵심 동작용 큰 주 버튼(보이는 48, 글꼴 16) */
   size?: 'md' | 'lg';
   /** 보조 버튼: 카드 바탕 + pxLine 계단 테두리 + 아래 4 그림자 + 본문색 글자 */
@@ -26,7 +30,7 @@ type Props = {
   danger?: boolean;
   pomo?: boolean;
   /** 테마와 무관한 고정색 바탕(밤하늘 로그인 등)에서 채움·글자·테두리·눌림 테두리 색을 덮어쓴다. 크기·터치 영역은 그대로 */
-  palette?: { fill: string; ink: string; frame?: string; pressedFrame?: string };
+  palette?: { fill: string; ink: string; frame?: string; pressedFrame?: string; drop?: { color: string; height: number } };
   style?: StyleProp<ViewStyle>;
 };
 
@@ -39,7 +43,8 @@ const SIZES = {
 const DROP = 4;
 
 export default function PixelButton({
-  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, size = 'md', secondary, dangerText, danger, pomo, palette, style,
+  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, leadingIcon, busyIndicator,
+  size = 'md', secondary, dangerText, danger, pomo, palette, style,
 }: Props) {
   const { colors, fonts, pomo: timer } = useTheme();
   const inactive = disabled || busy;
@@ -49,6 +54,7 @@ export default function PixelButton({
   const ink = palette?.ink ?? (danger || dangerText ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent);
   const frameColor = palette ? (palette.frame ?? fill) : danger ? colors.dangerText : raised ? colors.pxLine : fill;
   const pressedFrame = palette?.pressedFrame ?? colors.fg;
+  const drop = palette?.drop ?? (raised ? { color: colors.pxLine, height: DROP } : undefined);
   return (
     <Pressable
       accessibilityRole="button"
@@ -61,20 +67,21 @@ export default function PixelButton({
       {({ pressed }) => (
         <PixelFrame
           color={pressed && !inactive ? pressedFrame : frameColor}
-          drop={raised ? { color: colors.pxLine, height: DROP } : undefined}
+          drop={drop}
           style={{ opacity: disabled ? 0.5 : 1 }}
         >
           <View
             style={[
               styles.band,
               { minHeight: LINE + padV * 2, paddingVertical: padV, backgroundColor: fill },
-              icon ? styles.withIcon : null,
+              icon || leadingIcon ? styles.withIcon : null,
             ]}
           >
             {busy ? (
-              <ActivityIndicator color={ink} />
+              busyIndicator ?? <ActivityIndicator color={ink} />
             ) : (
               <>
+                {leadingIcon}
                 <Text style={{ fontFamily: fonts.chrome, fontSize: font, lineHeight: LINE, color: ink }}>{label}</Text>
                 {icon}
               </>

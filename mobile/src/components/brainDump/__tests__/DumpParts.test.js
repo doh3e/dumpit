@@ -73,6 +73,7 @@ const { default: PixelMark } = require('../../common/PixelMark');
 const { default: SegmentBar } = require('../../common/SegmentBar');
 const { default: FloatingPlanet, PLANET_STAGE, planetStage, twinkleSchedule } = require('../FloatingPlanet');
 const { default: DumpProcess, PROCESS, retryCopy } = require('../DumpProcess');
+const { default: PixelButton } = require('../../common/PixelButton');
 const { CategorySheet } = require('../CategorySheet');
 const { ParentSheet } = require('../ParentSheet');
 const { default: DeadlineModeRow } = require('../DeadlineModeRow');
@@ -362,6 +363,7 @@ describe('DumpProcess', () => {
     expect(flat(byTestId(tree.root, 'dump-log-line')[0]).color).toBe(mockTheme.colors.warnText);
     const button = byLabel(tree.root, '다시 시도 (1번 남음)');
     expect(flat(button).alignSelf).toBe('stretch');
+    expect(tree.root.findByType(PixelButton).props.size).toBe('lg');
     expect(extent(button).height).toBeGreaterThanOrEqual(MIN_TOUCH);
     expect(texts(tree.root)).toContain('다시 시도해도 점수는 그대로예요.');
     act(() => button.props.onPress());
@@ -401,6 +403,7 @@ describe('DumpProcess', () => {
     expect(flat(kept)).toEqual(expect.objectContaining({ fontSize: 14, lineHeight: 24.5 }));
     const restart = byLabel(tree.root, '처음부터 다시 (5점)');
     expect(flat(restart).alignSelf).toBe('stretch');
+    expect(tree.root.findByType(PixelButton).props.size).toBe('lg');
     act(() => restart.props.onPress());
     expect(onRestart).toHaveBeenCalledTimes(1);
   });

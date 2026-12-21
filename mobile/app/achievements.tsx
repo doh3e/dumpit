@@ -286,12 +286,14 @@ const styles = StyleSheet.create({
   },
   subHeadTitle: { fontSize: 13, lineHeight: 18 },
   subHeadCount: { fontSize: 12, lineHeight: 16 },
+  // R1: 두 줄 20 + 4 + 16 + 8·2 = 56 상자를 위아래 1씩 구분선에 겹쳐 54(+ 구분선 2 = 56)
   achRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingVertical: 8,
     minHeight: 56,
+    marginVertical: -1, // spacing-ok: R1 — 위 계산
   },
   achMain: { flex: 1, minWidth: 0, gap: 4 },
   achTitle: { fontSize: 14, lineHeight: 20 },
@@ -316,8 +318,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // 누르는 48을 행 안쪽 높이 40(두 줄) 안에 넣는다: (40 − 48) / 2 = −4. 위아래 4는 행 여백 8 안에 남는다
   equipBtn: {
     minHeight: MIN_TOUCH,
+    marginVertical: (40 - MIN_TOUCH) / 2,
     justifyContent: 'center',
     paddingHorizontal: 8,
     borderRadius: 0,

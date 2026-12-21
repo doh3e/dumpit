@@ -95,12 +95,14 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   listWrap: { gap: 0 },
+  // R1: 두 줄 20 + 4 + 16 + 8·2 = 56 상자를 위아래 1씩 구분선에 겹쳐 54(+ 구분선 2 = 56)
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
     minHeight: 56,
     paddingVertical: 8,
+    marginVertical: -1, // spacing-ok: R1 — 위 계산
     paddingHorizontal: 4,
     borderRadius: 0,
   },

@@ -55,6 +55,7 @@ const RoutineScreen = require('../../app/(tabs)/routine').default;
 const { Redirect } = require('expo-router');
 const IdeasScreen = require('../../app/(tabs)/ideas').default;
 const IdeaDumpScreen = require('../../app/idea-dump').default;
+const { flowHeight, linesHeight } = require('../test/rowPitch');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -210,6 +211,37 @@ describe('아이디어 탭(idea_v2) 도트 트리 목록과 브레인덤프 입�
     expect(bg('상위 열기')).toBe(mockTheme.colors.card);
     expect(bg('홀로 열기')).toBe(mockTheme.colors.card);
     expect(bg('하위 1단계, 하위 열기')).toBeUndefined();
+    await act(async () => tree.unmount());
+  });
+
+  it('R1: 행 상자 + 자기 구분선 2 = 한 줄 48, 두 줄 56(누르는 48은 ±1 겹침으로 유지)', async () => {
+    const base = { content: null, pinned: false, convertedAt: null, convertedTaskId: null, stickerCode: null, createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-01T00:00:00' };
+    mockIdeasResult = {
+      data: [
+        { ...base, ideaId: 'p1', parentIdeaId: null, title: '두 줄', category: 'WORK' },
+        { ...base, ideaId: 'p2', parentIdeaId: null, title: '한 줄', category: null },
+        { ...base, ideaId: 'c1', parentIdeaId: 'p1', title: '하위', category: null },
+      ],
+      isLoading: false, isError: false, refetch: jest.fn(() => Promise.resolve()),
+    };
+    const tree = await render(<IdeasScreen />);
+    await act(async () => tree.root.find((n) => n.props.accessibilityLabel === '하위 1개 펼치기').props.onPress());
+    const pitch = (label) => {
+      const main = tree.root.find((n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
+      const style = pressableStyle(main);
+      const texts = main.findAllByType(Text);
+      const box = flowHeight(style, linesHeight(texts, style.gap));
+      // 같은 줄의 펼침 단추·연결선도 행보다 높지 않아야 한다
+      for (const sib of main.parent.children.filter((c) => c !== main && typeof c !== 'string')) {
+        const sibStyle = typeof sib.props.style === 'function' ? pressableStyle(sib) : StyleSheet.flatten(sib.props.style);
+        expect(flowHeight(sibStyle, 0)).toBeLessThanOrEqual(box);
+      }
+      expect(style.minHeight).toBeGreaterThanOrEqual(48);
+      return box + 2;
+    };
+    expect(pitch('두 줄 열기')).toBe(56);
+    expect(pitch('한 줄 열기')).toBe(48);
+    expect(pitch('하위 1단계, 하위 열기')).toBe(48);
     await act(async () => tree.unmount());
   });
 

@@ -398,6 +398,45 @@ describe('PixelButton 역할 규격(스펙 §6.1)', () => {
     act(() => { pressed.unmount(); tree.unmount(); });
   });
 
+  it('leadingIcon은 글자 앞(왼쪽)에, icon은 글자 뒤에 8 간격으로 놓인다', () => {
+    const tree = render(
+      <PixelButton
+        label="Google로 시작하기"
+        leadingIcon={<Text testID="lead">G</Text>}
+        icon={<Text testID="trail">▶</Text>}
+        onPress={jest.fn()}
+      />,
+    );
+    const band = bandOf(tree);
+    const order = band.findAll((n) => n.type === Text).map((n) => n.props.testID ?? 'label');
+    expect(order).toEqual(['lead', 'label', 'trail']);
+    expect(flat(band)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 8 }));
+    act(() => tree.unmount());
+  });
+
+  it('palette.drop은 채움 밖 아래 받침을 그 색·높이로 그린다', () => {
+    const palette = { fill: '#FFFDF6', ink: '#33271E', frame: '#FFFDF6', drop: { color: '#8E2A1F', height: 5 } };
+    const tree = render(<PixelButton size="lg" palette={palette} label="시작" onPress={jest.fn()} />);
+    expect(frameOf(tree).props.drop).toEqual({ color: '#8E2A1F', height: 5 });
+    act(() => tree.unmount());
+  });
+
+  it('busyIndicator가 있으면 busy 동안 글자 자리에 그것을 그리고, 단추를 흐리게 하지 않는다', () => {
+    const { ActivityIndicator } = require('react-native');
+    const tree = render(
+      <PixelButton label="시작" busy busyIndicator={<Text testID="dots">...</Text>} onPress={jest.fn()} />,
+    );
+    const band = bandOf(tree);
+    expect(band.findAll((n) => n.props.testID === 'dots')).not.toHaveLength(0);
+    expect(band.findAll((n) => n.type === Text && n.props.children === '시작')).toHaveLength(0);
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+    expect(flat(frameOf(tree)).opacity).toBe(1);
+    const [btn] = byRole(tree, 'button');
+    expect(btn.props.onPress).toBeUndefined();
+    expect(btn.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    act(() => tree.unmount());
+  });
+
   it('secondary는 card 바탕·pxLine 테두리에 아래 4 pxLine 그림자', () => {
     const { colors } = mockTheme;
     const tree = render(<PixelButton secondary label="취소" onPress={jest.fn()} />);
@@ -525,6 +564,29 @@ describe('PixelTile', () => {
     expect(flat(value)).toEqual(expect.objectContaining({ fontSize: 13, color: colors.sub }));
     act(() => tile.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
+  it('값 글꼴: 기본은 본문, numeric이면 DungGeunMo(시안 my-band-tap-e1 .v / .v.dgm)', () => {
+    const { fonts } = mockTheme;
+    const valueFont = (el, text) => flat(render(el).root.findAllByType(Text).find((t) => t.props.children === text)).fontFamily;
+    expect(valueFont(<PixelTile icon={null} name="통계" value="기록 보기" onPress={jest.fn()} />, '기록 보기')).toBe(fonts.body);
+    expect(valueFont(<PixelTile icon={null} name="업적" value="3 / 12" numeric onPress={jest.fn()} />, '3 / 12')).toBe(fonts.chrome);
+  });
+
+  it('웹 .px-tile처럼 바깥 여백 2 2 4 — 테두리 2가 상자 밖이라 이웃 타일과 보이는 간격이 gap 그대로', () => {
+    const { visibleInset, visibleRowGap } = require('../../../test/frameGap');
+    const { View } = require('react-native');
+    const tree = render(
+      <View>
+        <PixelTile icon={null} name="통계" value="기록 보기" onPress={jest.fn()} />
+        <PixelTile icon={null} name="업적" value="3 / 12" numeric onPress={jest.fn()} />
+      </View>,
+    );
+    const [a, b] = byRole(tree, 'button');
+    expect(visibleRowGap(a, b, 8)).toBe(8);
+    expect(visibleInset(a, 'Left')).toBe(0);
+    expect(flat(a)).toEqual(expect.objectContaining({ marginTop: 2, marginBottom: 4 }));
     act(() => tree.unmount());
   });
 });

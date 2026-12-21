@@ -210,7 +210,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     minHeight: MIN_TOUCH,
-    paddingHorizontal: 2,
     borderRadius: 0,
   },
   emailLabel: { fontSize: 13, lineHeight: 18 },
