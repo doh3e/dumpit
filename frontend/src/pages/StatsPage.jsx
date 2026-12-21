@@ -108,7 +108,7 @@ function CompletionHeatmap({ heatmap }) {
 
   return (
     <section aria-label="완료 기록" className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 40, MyPage와 같은 높이 */>
+      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* 제목 띠 40 — MyPage와 같은 높이 */>
         <h2 className="font-galmuri text-lg font-bold text-dark">완료 기록</h2>
         <span className="inline-flex items-baseline whitespace-nowrap text-[0.8125rem] text-sub">
           <span>최근 28주 · </span>
@@ -191,7 +191,7 @@ function CategoryBreakdown({ breakdown }) {
 
   return (
     <section aria-label="카테고리별 완료" className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* spacing-ok: 제목 띠 40, MyPage와 같은 높이 */>
+      <div className="flex items-baseline justify-between gap-2 min-h-[40px] mb-2" /* 제목 띠 40 — MyPage와 같은 높이 */>
         <h2 className="font-galmuri text-lg font-bold text-dark">카테고리별 완료</h2>
         {total > 0 && (
           <span className="inline-flex items-baseline whitespace-nowrap text-[0.8125rem] text-sub">

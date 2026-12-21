@@ -296,6 +296,6 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: 13.5, lineHeight: 19 },
   rowTime: { fontSize: 12, lineHeight: 16 },
-  importButton: { minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginBottom: -7 }, // spacing-ok: 터치 보정 음수 margin — -8로 올리면 줄 높이가 1 달라져 원래 값 -7을 둔다,
+  importButton: { minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginBottom: -7 }, // spacing-ok: 터치 보정 음수 margin — 글자 아래 (48 − 18) / 2 − 7 = 8에 행 안쪽 8을 더해 16. 함정: 척도값 -8로 바꾸면 15가 된다
   importText: { fontSize: 12.5, lineHeight: 18 },
 });

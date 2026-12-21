@@ -42,7 +42,7 @@ const jsxSources = readdirSync(srcDir, { recursive: true })
   .map((file) => [file, readFileSync(join(srcDir, file), 'utf8')])
 
 describe('버튼 역할 규격(스펙 §6.1)', () => {
-  it('주·보조·확인창 파괴 버튼은 모두 보이는 높이 40, 좌우 16, DungGeunMo 15다', () => {
+  it('주·보조·확인창 파괴 버튼은 모두 상자 높이 40(보이는 44), 좌우 16, DungGeunMo 15다', () => {
     for (const selector of ['.px-btn', '.px-btn-sec', '.px-btn-danger']) {
       const d = declarationsFor(selector)
       expect(d['min-height'], selector).toBe('40px')

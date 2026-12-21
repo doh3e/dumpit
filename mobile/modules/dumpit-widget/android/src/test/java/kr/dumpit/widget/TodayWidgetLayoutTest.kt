@@ -48,7 +48,7 @@ class TodayWidgetLayoutTest {
         // xxhdpi 100%: 지금 할 일 14 + 완주 18.67×2 + 다음 줄 12×1.45 = 17.4 + 사이 2×3 = 74.73, 틀·여백 20 → 94.73
         val hero = heroDoneNextHeightDp(226f, 3f, pomoLineDp(12f))
         assertEquals(20f + 14f + 14f * 4 / 3 * 2 + 17.4f + 6f, hero, 0.001f)
-        // 문턱 16 + 94.73 + 66 = 176.73 — 정수 dp로는 옛 상수 177과 같다
+        // 문턱 16 + 94.73 + 66 = 176.73 — 정수 dp 높이에서는 177부터 보인다
         assertFalse(showDoneNextLine(size(250, 170), hero))
         assertFalse(showDoneNextLine(size(250, 176), hero))
         assertTrue(showDoneNextLine(size(250, 177), hero))
