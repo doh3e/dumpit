@@ -20,6 +20,8 @@ type Props = {
   leadingIcon?: ReactNode;
   /** busy 동안 글 자리에 그린다. 없으면 ActivityIndicator */
   busyIndicator?: ReactNode;
+  /** 글자 글꼴. 없으면 버튼 규격 둥근모(fonts.chrome). 로그인은 웹 .land-gbtn처럼 굵은 제목 글꼴을 쓴다 */
+  labelFont?: string;
   /** 'lg'는 화면의 핵심 동작용 큰 주 버튼(보이는 48, 글꼴 16) */
   size?: 'md' | 'lg';
   /** 보조 버튼: 카드 바탕 + pxLine 계단 테두리 + 아래 4 그림자 + 본문색 글자 */
@@ -43,7 +45,7 @@ const SIZES = {
 const DROP = 4;
 
 export default function PixelButton({
-  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, leadingIcon, busyIndicator,
+  label, onPress, disabled, busy, accessibilityLabel, accessibilityHint, block, icon, leadingIcon, busyIndicator, labelFont,
   size = 'md', secondary, dangerText, danger, pomo, palette, style,
 }: Props) {
   const { colors, fonts, pomo: timer } = useTheme();
@@ -82,7 +84,7 @@ export default function PixelButton({
             ) : (
               <>
                 {leadingIcon}
-                <Text style={{ fontFamily: fonts.chrome, fontSize: font, lineHeight: LINE, color: ink }}>{label}</Text>
+                <Text style={{ fontFamily: labelFont ?? fonts.chrome, fontSize: font, lineHeight: LINE, color: ink }}>{label}</Text>
                 {icon}
               </>
             )}

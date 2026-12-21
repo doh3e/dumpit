@@ -414,6 +414,16 @@ describe('PixelButton 역할 규격(스펙 §6.1)', () => {
     act(() => tree.unmount());
   });
 
+  it('labelFont가 있으면 글자 글꼴만 바꾸고, 없으면 둥근모(chrome) 그대로다', () => {
+    const plain = render(<PixelButton size="lg" label="시작" onPress={jest.fn()} />);
+    expect(flat(labelText(plain)).fontFamily).toBe(mockTheme.fonts.chrome);
+    const custom = render(<PixelButton size="lg" label="시작" labelFont={mockTheme.fonts.displayBold} onPress={jest.fn()} />);
+    expect(flat(labelText(custom))).toEqual(expect.objectContaining({
+      fontFamily: mockTheme.fonts.displayBold, fontSize: 16, lineHeight: 20,
+    }));
+    act(() => { plain.unmount(); custom.unmount(); });
+  });
+
   it('palette.drop은 채움 밖 아래 받침을 그 색·높이로 그린다', () => {
     const palette = { fill: '#FFFDF6', ink: '#33271E', frame: '#FFFDF6', drop: { color: '#8E2A1F', height: 5 } };
     const tree = render(<PixelButton size="lg" palette={palette} label="시작" onPress={jest.fn()} />);

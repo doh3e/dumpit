@@ -135,6 +135,7 @@ export default function LoginScreen() {
           busy={busy}
           onPress={() => { void onPress(); }}
           leadingIcon={<GoogleGIcon size={20} />}
+          labelFont={fonts.displayBold}
           busyIndicator={
             <PixelLoadingDots
               color={NIGHT_SKY.btnInk}

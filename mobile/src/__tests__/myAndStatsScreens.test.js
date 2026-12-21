@@ -372,6 +372,10 @@ describe('MyScreen (mypage_v2 D1·D2·E1)', () => {
     expect(visibleRowGap(cells[1], cells[2], gap)).toBe(8);
     expect(visibleInset(cells[0], 'Left')).toBe(0);
     expect(visibleInset(cells[2], 'Right')).toBe(0);
+    // 프로필 상자도 테두리 2를 여백 2 안에 들여 보이는 가장자리를 타일과 같은 16 선에 둔다
+    const profile = tree.root.findByProps({ testID: 'my-profile-card' });
+    expect(visibleInset(profile, 'Left')).toBe(0);
+    expect(visibleInset(profile, 'Right')).toBe(0);
   });
 
   it('공지사항·도움말·문의하기 행이 각 경로로 이동하고 행 높이는 48이다', async () => {

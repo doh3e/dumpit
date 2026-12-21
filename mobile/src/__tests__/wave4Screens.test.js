@@ -394,6 +394,9 @@ describe('앱 밤하늘 로그인(login.tsx)', () => {
     const gLabel = gFrame.findAllByType(Text).find((n) => textOf(n) === 'Google로 시작하기');
     const band = gIcon.parent;
     expect(band.children.indexOf(gIcon)).toBeLessThan(band.children.indexOf(gLabel));
+    // 로그인 전 글꼴: 굵은 제목 글꼴(웹 .land-gbtn Galmuri 700과 같다)
+    expect(gBtn.props.labelFont).toBe(mockTheme.fonts.displayBold);
+    expect(flat(gLabel).fontFamily).toBe(mockTheme.fonts.displayBold);
     const consentNode = tree.root.findAllByType(Text).find((n) => textOf(n).includes('만 14세 이상'));
     expect(flat(consentNode).fontSize).toBeGreaterThanOrEqual(12);
     expect(contrastRatio(NIGHT_SKY.sub, NIGHT_SKY.bg)).toBeGreaterThanOrEqual(4.5);

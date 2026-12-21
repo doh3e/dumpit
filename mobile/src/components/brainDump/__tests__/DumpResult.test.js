@@ -749,9 +749,18 @@ describe('만들기와 완료', () => {
     const tree = await renderResult();
     const bar = one(tree.root, 'dump-make-bar');
     expect(texts(bar)).toEqual(['할 일 5 · 아이디어 6', '만들기 (10)']);
-    // 웹 px-btn-lg와 같은 큰 주 버튼: 누르는 48 = 보이는 48, 띠 높이 64는 위아래 8씩 남긴다
-    expect(flat(one(tree.root, 'dump-make-row'))).toEqual(expect.objectContaining({ height: 64, paddingLeft: 16, paddingRight: 16 }));
-    expect(one(tree.root, 'dump-make-row').findByType(PixelButton).props.size).toBe('lg');
+    // 큰 주 버튼 + 24 재생 그림: 띠 = 그림 24 + 위아래 12 = 48(누르는 상자), 바깥 테두리 2씩 → 보이는 52.
+    // 줄 위아래 안쪽 10 − 테두리 2 = 보이는 8, 1×에서 줄 10 + 48 + 10 = 68. 줄 높이를 고정하지 않아 그림이 커지는 배율에서도 8이 남는다
+    const makeRow = flat(one(tree.root, 'dump-make-row'));
+    expect(makeRow).toEqual(expect.objectContaining({ paddingVertical: 10, paddingLeft: 16, paddingRight: 16, alignItems: 'center' }));
+    expect(makeRow.height).toBeUndefined();
+    const makeBtn = one(tree.root, 'dump-make-row').findByType(PixelButton);
+    expect(makeBtn.props.size).toBe('lg');
+    expect(makeBtn.props.icon.props.size).toBe(24);
+    const band = 24 + 12 * 2;
+    expect(band + 2 * 2).toBe(52);
+    expect(makeRow.paddingVertical - 2).toBe(8);
+    expect(makeRow.paddingVertical * 2 + band).toBe(68);
     expect(flat(textNode(bar, '할 일 5 · 아이디어 6'))).toEqual(expect.objectContaining({ fontFamily: mockTheme.fonts.chrome, fontSize: 12.5 }));
 
     await press(checkbox(tree.root, titleOf('i1')));

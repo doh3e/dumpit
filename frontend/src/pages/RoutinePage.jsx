@@ -528,7 +528,7 @@ function RoutineFormModal({
                         </button>
                       ))}
                     </div>
-                    <div className="inline-flex min-h-[40px] items-center gap-2" /* spacing-ok: 체크박스 줄 높이를 .px-field 최소 높이 40에 맞춘다 */>
+                    <div className="inline-flex min-h-[40px] items-center gap-2" /* 체크박스 줄 높이를 .px-field 최소 높이 40에 맞춘다 */>
                       <PixelCheckbox
                         checked={form.runOnLastDayIfMissing}
                         label="없는 날짜는 말일에 실행"

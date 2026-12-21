@@ -540,6 +540,8 @@ const styles = StyleSheet.create({
   errorTitle: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
   errorSub: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginBottom: 4 },
   profileCard: {
+    // 계단 테두리 2가 상자 밖에 그려진다: 여백 2로 보이는 가장자리를 타일(PixelTile 여백 2)과 같은 본문 16 선에 둔다
+    marginHorizontal: 2, // spacing-ok: 바깥 2px 계단 테두리 자리
     padding: 16,
     gap: 8,
     borderRadius: 0,
