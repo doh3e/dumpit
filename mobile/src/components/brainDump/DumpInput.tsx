@@ -109,7 +109,8 @@ const styles = StyleSheet.create({
   // 계단 테두리가 바깥 2dp로 그려지므로 여백 2로 칸 안에 둔다(시안 .box margin 2)
   box: { height: 420, margin: 2, padding: 16 },
   input: { flex: 1, padding: 0, fontSize: 14, lineHeight: 24.5 },
-  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 },
+  // 시안 dump-foot-h1 .fa1: 안내 → 글자 수 16(웹 .dump-hint와 같다)
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, marginTop: 8 },
   hint: { flex: 1, fontSize: 12.5, lineHeight: 19 },
   count: { fontSize: 13, lineHeight: 20 },
   action: { marginTop: 16, marginHorizontal: 2 },

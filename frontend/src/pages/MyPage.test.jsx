@@ -190,7 +190,13 @@ describe('MyPage (mypage_v2)', () => {
   it("업적 타일 값은 '{achDoneCount} / {achTotal}'이다", async () => {
     renderPage()
     const ach = await screen.findByRole('link', { name: /업적/ })
-    await waitFor(() => expect(within(ach).getByText('2 / 12')).toHaveClass('px-tile-value'))
+    await waitFor(() => expect(within(ach).getByText('2 / 12')).toHaveClass('px-tile-value', 'font-dungeon'))
+  })
+
+  it('숫자 값 타일만 둥근모이고 기록 보기는 본문 글꼴이다', async () => {
+    renderPage()
+    const stats = await screen.findByRole('link', { name: /통계/ })
+    expect(within(stats).getByText('기록 보기')).not.toHaveClass('font-dungeon')
   })
 
   it("업적을 못 불러오면 값은 '—'이고 링크는 동작한다", async () => {

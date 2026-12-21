@@ -263,6 +263,9 @@ describe('아이디어 보기·수정(idea_v2) 결정 1 및 임시저장', () =>
     const convertBtn = tree.root.findAllByType(PixelButton).find((n) => n.props.label === '태스크로 전환');
     expect(convertBtn.props.secondary).toBe(true);
     expect(convertBtn.props.accessibilityLabel).toBe('태스크로 전환, AI 1점 사용');
+    // 번개 → 숫자 4(웹 태스크로 전환·정리하기와 같다)
+    const costNum = convertBtn.findAll((n) => n.type === Text && n.props.children === 1)[0];
+    expect(StyleSheet.flatten(costNum.parent.props.style).gap).toBe(4);
     expect(allTexts(tree)).toContain('하위 아이디어가 있으면 삭제할 수 없어요.');
     // 보이는 사유를 TalkBack도 삭제 버튼에서 읽는다
     expect(button(tree, '삭제').props.accessibilityHint).toBe('하위 아이디어가 있으면 삭제할 수 없어요.');

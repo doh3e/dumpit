@@ -174,7 +174,7 @@ describe('입력', () => {
     expect(button).toHaveTextContent(/^정리하기5점$/)
     const cost = within(button).getByText('5점')
     expect(cost).toHaveAttribute('aria-hidden', 'true')
-    expect(cost).toHaveClass('text-xs')
+    expect(cost).toHaveClass('text-xs', 'gap-1')
     const icons = button.querySelectorAll('svg')
     expect(icons).toHaveLength(1)
     expect(icons[0]).toHaveAttribute('viewBox', '0 0 16 16')

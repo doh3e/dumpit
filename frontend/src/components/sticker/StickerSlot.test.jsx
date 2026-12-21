@@ -101,7 +101,7 @@ describe('StickerTray', () => {
     expect(tray).toHaveAttribute('id', 'sticker-tray')
     expect(tray).toHaveClass('px-sticker-tray')
     expect(within(tray).getByText('스티커')).toHaveClass('px-sticker-tray-title')
-    await within(tray).findByRole('button', { name: '별' })
+    await within(tray).findByRole('button', { name: '스티커 별' })
     expect(mocks.get).toHaveBeenCalledWith('/shop/catalog')
     const shop = within(tray).getByRole('link', { name: '상점에서 더 보기' })
     expect(shop).toHaveAttribute('href', '/shop')
@@ -111,15 +111,15 @@ describe('StickerTray', () => {
   it('떼기는 current가 있을 때만 보이고 onSelect(null)', async () => {
     const onSelect = vi.fn()
     const view = renderTray({ onSelect })
-    await screen.findByRole('button', { name: '별' })
-    expect(screen.queryByRole('button', { name: '떼기' })).not.toBeInTheDocument()
+    await screen.findByRole('button', { name: '스티커 별' })
+    expect(screen.queryByRole('button', { name: '스티커 떼기' })).not.toBeInTheDocument()
 
     view.rerender(
       <MemoryRouter>
         <StickerTray id="sticker-tray" current="sticker.star" onSelect={onSelect} />
       </MemoryRouter>,
     )
-    const detach = screen.getByRole('button', { name: '떼기' })
+    const detach = screen.getByRole('button', { name: '스티커 떼기' })
     expect(detach).toHaveClass('px-tbtn', 'px-tbtn-danger')
     fireEvent.click(detach)
     expect(onSelect).toHaveBeenCalledWith(null)
@@ -135,8 +135,8 @@ describe('StickerTray', () => {
     const onSelect = vi.fn()
     renderTray({ current: 'sticker.star', onSelect })
 
-    const star = await screen.findByRole('button', { name: '별' })
-    const heart = screen.getByRole('button', { name: '하트' })
+    const star = await screen.findByRole('button', { name: '스티커 별' })
+    const heart = screen.getByRole('button', { name: '스티커 하트' })
     expect(star).toHaveClass('px-cell')
     expect(star).toHaveAttribute('aria-pressed', 'true')
     expect(heart).toHaveAttribute('aria-pressed', 'false')
@@ -155,10 +155,10 @@ describe('StickerTray', () => {
     const onSelect = vi.fn()
     renderTray({ current: 'sticker.star', onSelect, disabled: true })
 
-    const star = await screen.findByRole('button', { name: '별' })
+    const star = await screen.findByRole('button', { name: '스티커 별' })
     expect(star).toBeDisabled()
     fireEvent.click(star)
-    fireEvent.click(screen.getByRole('button', { name: '떼기' }))
+    fireEvent.click(screen.getByRole('button', { name: '스티커 떼기' }))
     expect(onSelect).not.toHaveBeenCalled()
   })
 
@@ -171,9 +171,9 @@ describe('StickerTray', () => {
     })
     renderTray()
 
-    expect(await screen.findByRole('button', { name: '별' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '새싹 배지' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '백 개 메달' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '스티커 별' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '스티커 새싹 배지' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '스티커 백 개 메달' })).toBeInTheDocument()
   })
 
   it('가진 스티커가 없으면 빈 안내와 상점 링크 하나만 보인다', async () => {
@@ -189,7 +189,7 @@ describe('StickerTray', () => {
   it('Esc는 기본 동작(모달 닫기)을 막고 onClose를 부른다', async () => {
     const onClose = vi.fn()
     renderTray({ onClose })
-    const star = await screen.findByRole('button', { name: '별' })
+    const star = await screen.findByRole('button', { name: '스티커 별' })
     expect(fireEvent.keyDown(star, { key: 'Escape' })).toBe(false)
     expect(onClose).toHaveBeenCalledTimes(1)
   })

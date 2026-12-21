@@ -365,7 +365,7 @@ export default function MyPage() {
           <Link to="/mypage/achievements" className="px-tile">
             <PixelIcon name="sparkle" size={24} />
             <span className="px-tile-name">업적</span>
-            <span className="px-tile-value">{achievements ? `${achDoneCount} / ${achTotal}` : '—'}</span>
+            <span className="px-tile-value font-dungeon">{achievements ? `${achDoneCount} / ${achTotal}` : '—'}</span>
           </Link>
         </nav>
         {achievementsFailed && (

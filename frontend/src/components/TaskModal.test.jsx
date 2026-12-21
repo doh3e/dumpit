@@ -111,7 +111,7 @@ describe('할 일 모달', () => {
     expect(slot).toHaveAttribute('aria-controls', tray.id)
     expect(slot.compareDocumentPosition(tray) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(tray.compareDocumentPosition(screen.getByRole('textbox', { name: '메모 (선택)' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const star = await within(tray).findByRole('button', { name: '별' })
+    const star = await within(tray).findByRole('button', { name: '스티커 별' })
     // 모달 <dialog> 밖(body)에 그리면 inert라 눌리지 않는다 — 대화상자 안에 있어야 한다
     expect(screen.getByRole('dialog', { name: '태스크 수정' })).toContainElement(star)
     fireEvent.click(star)
@@ -137,12 +137,12 @@ describe('할 일 모달', () => {
 
     const slot = screen.getByRole('button', { name: '스티커 붙이기' })
     fireEvent.click(slot)
-    const star = await screen.findByRole('button', { name: '별' })
+    const star = await screen.findByRole('button', { name: '스티커 별' })
     star.focus()
 
     // preventDefault가 네이티브 <dialog>의 Esc 닫기(cancel)를 막는다
     expect(fireEvent.keyDown(star, { key: 'Escape' })).toBe(false)
-    expect(screen.queryByRole('button', { name: '별' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '스티커 별' })).not.toBeInTheDocument()
     expect(slot).toHaveFocus()
     expect(slot).toHaveAttribute('aria-expanded', 'false')
     expect(onClose).not.toHaveBeenCalled()
@@ -186,8 +186,8 @@ describe('할 일 모달', () => {
     view.rerender(<MemoryRouter><EditTaskModal task={{ ...task, stickerCode: 'sticker.star' }} {...props} /></MemoryRouter>)
     const trigger = screen.getByRole('button', { name: '부착된 스티커: 별' })
     fireEvent.click(trigger)
-    expect(await screen.findByRole('button', { name: '별' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: '떼기' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '스티커 별' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '스티커 떼기' })).toBeInTheDocument()
   })
 
   it('추가 모달이 도트 창틀·입력·선택 상태를 사용하고 기존 payload를 보존한다', async () => {

@@ -85,6 +85,7 @@ export function StickerTray({ id, current, onSelect, disabled = false, onClose }
             type="button"
             onClick={() => onSelect(null)}
             disabled={disabled}
+            aria-label="스티커 떼기"
             className="px-tbtn px-tbtn-danger"
           >
             떼기
@@ -111,8 +112,8 @@ export function StickerTray({ id, current, onSelect, disabled = false, onClose }
               onClick={() => onSelect(sticker.code)}
               disabled={disabled}
               aria-pressed={current === sticker.code}
-              aria-label={sticker.name}
-              title={sticker.name}
+              aria-label={`스티커 ${sticker.name}`}
+              title={`스티커 ${sticker.name}`}
               className="px-cell"
             >
               <StickerImg src={sticker.img} />

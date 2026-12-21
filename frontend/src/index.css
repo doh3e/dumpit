@@ -745,7 +745,8 @@ body {
     background: var(--accent-soft);
     color: var(--on-accent-soft);
     font-weight: 700;
-    box-shadow: inset 0 0 0 2px var(--accent-text);
+    /* 고대비에서는 accent-soft가 accent-text와 같은 채움색이라 accent-text 테두리가 묻힌다 — 짝 글자색을 쓴다(앱 onAccentSoft) */
+    box-shadow: inset 0 0 0 2px var(--on-accent-soft);
   }
   .px-cell:disabled { opacity: .5; cursor: not-allowed; }
 

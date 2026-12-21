@@ -76,7 +76,7 @@ jest.mock('@tanstack/react-query', () => ({
     data: queryKey[1] === 'task-source'
       ? (enabled && queryKey[2] === 'task-1' ? { parentTitle: '정리할 아이디어' } : null)
       : mockQueryData,
-    isLoading: false,
+    isLoading: mockQueryData === undefined,
     isFetching: false,
   }),
   useQueryClient: () => ({ cancelQueries: jest.fn(), getQueryData: jest.fn(), setQueryData: jest.fn(), invalidateQueries: jest.fn() }),
@@ -927,14 +927,23 @@ describe('sheet의 제목·닫기·보조 조작', () => {
       await act(async () => tree.unmount());
     });
 
-    it('가진 스티커가 없으면 머리의 상점 링크 대신 빈 안내가 상점으로 가는 글자 링크다', async () => {
+    it('가진 스티커가 없으면 웹과 같은 빈 안내 한 줄 + 상점으로 가는 글자 링크', async () => {
       mockQueryData = [];
       const tree = await render(<StickerTray current={null} onSelect={jest.fn()} />);
       expect(tree.root.findAll((n) => n.props.accessibilityLabel === '상점에서 더 보기')).toHaveLength(0);
-      const empty = tree.root.find((n) => n.type === TextLink && n.props.label === '상점에서 스티커를 구매할 수 있어요');
+      expect(texts(tree)).toContain('보유한 스티커가 없어요');
+      const empty = tree.root.find((n) => n.type === TextLink && n.props.label === '상점에서 스티커를 살 수 있어요');
       expect(empty).toBeTruthy();
-      await act(async () => control(tree, '상점에서 스티커를 구매할 수 있어요').props.onPress());
+      await act(async () => control(tree, '상점에서 스티커를 살 수 있어요').props.onPress());
       expect(mockRouterPush).toHaveBeenCalledWith('/shop');
+      await act(async () => tree.unmount());
+    });
+
+    it('목록을 불러오는 동안 웹과 같이 "불러오는 중..."을 보인다', async () => {
+      mockQueryData = undefined;
+      const tree = await render(<StickerTray current={null} onSelect={jest.fn()} />);
+      expect(texts(tree)).toContain('불러오는 중...');
+      expect(texts(tree)).not.toContain('보유한 스티커가 없어요');
       await act(async () => tree.unmount());
     });
 

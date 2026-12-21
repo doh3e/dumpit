@@ -67,7 +67,7 @@ export default function DumpInput({ text, onTextChange, onSubmit, canAfford, ser
           className="px-btn px-btn-lg"
         >
           정리하기
-          <span aria-hidden="true" className="inline-flex items-center font-dungeon text-xs">
+          <span aria-hidden="true" className="inline-flex items-center gap-1 font-dungeon text-xs">
             <PixelIcon name="energy-sm" size={16} />
             {DUMP_COST}점
           </span>

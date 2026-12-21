@@ -228,7 +228,7 @@ describe('IdeaDumpPage', () => {
     const cost = within(button).getByText('1')
     expect(cost).toHaveAttribute('aria-hidden', 'true')
     expect(cost).toHaveTextContent(/^1$/)
-    expect(cost).toHaveClass('text-xs')
+    expect(cost).toHaveClass('text-xs', 'gap-1')
     expect(cost.querySelector('svg')).toHaveAttribute('viewBox', '0 0 16 16')
     expect(cost.querySelector('svg')).toHaveAttribute('width', '16')
     fireEvent.click(button)
@@ -312,7 +312,7 @@ describe('IdeaDumpPage', () => {
     expect(slot).toHaveAttribute('aria-controls', tray.id)
     expect(slot.compareDocumentPosition(tray) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-    fireEvent.click(await within(tray).findByRole('button', { name: '별' }))
+    fireEvent.click(await within(tray).findByRole('button', { name: '스티커 별' }))
     expect(mocks.put).toHaveBeenCalledWith('/ideas/1/sticker', { code: 'sticker.star' })
     expect(within(detailSection).queryByRole('group', { name: '스티커' })).not.toBeInTheDocument()
     expect(slot).toHaveFocus()
@@ -336,7 +336,7 @@ describe('IdeaDumpPage', () => {
     const slot = within(detailSection).getByRole('button', { name: '스티커 붙이기' })
     expect(slot).not.toHaveAttribute('aria-disabled')
     fireEvent.click(slot)
-    fireEvent.click(await within(detailSection).findByRole('button', { name: '별' }))
+    fireEvent.click(await within(detailSection).findByRole('button', { name: '스티커 별' }))
     expect(slot).toHaveAttribute('aria-disabled', 'true')
     expect(slot).toHaveFocus()
 

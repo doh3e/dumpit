@@ -279,6 +279,8 @@ describe('입력', () => {
     expect(count.parent.parent).toBe(hint.parent.parent);
     expect(flat(hint.parent.parent).flexDirection).toBe('row');
     expect(flat(hint).flex).toBe(1);
+    // 시안 dump-foot-h1 .fa1 gap 16(웹 .dump-hint와 같다)
+    expect(flat(hint.parent.parent).gap).toBe(16);
   });
 
   it('정리하기는 size lg block이고 이름에 5점이 있다', async () => {
@@ -289,6 +291,8 @@ describe('입력', () => {
     expect(go.props.label).toBe('정리하기');
     const mark = go.findAll((n) => n.type === Text && textOf(n) === '5점')[0];
     expect(flat(mark).fontSize).toBe(12);
+    // 번개 → 숫자 4(웹 정리하기·태스크로 전환과 같다)
+    expect(flat(mark.parent).gap).toBe(4);
   });
 
   it('입력에_maxLength가_없고_1501자면_버튼_막힘과_한도문구', async () => {

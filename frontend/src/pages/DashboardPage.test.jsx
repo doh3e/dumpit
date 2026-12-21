@@ -461,7 +461,7 @@ describe('DashboardPage', () => {
     await screen.findByRole('checkbox', { name: '보고서 최종 마감 완료' })
 
     fireEvent.click(within(dialog).getByRole('button', { name: '스티커 붙이기' }))
-    fireEvent.click(await within(dialog).findByRole('button', { name: '별' }))
+    fireEvent.click(await within(dialog).findByRole('button', { name: '스티커 별' }))
     expect(mocks.put).toHaveBeenCalledWith('/tasks/1/sticker', { code: 'sticker.star' })
 
     // 낙관 반영: 열린 모달 트리거와 목록 행 모두 별, 행 제목은 새 제목 그대로

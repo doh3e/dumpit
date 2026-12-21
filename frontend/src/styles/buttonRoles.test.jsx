@@ -104,6 +104,10 @@ describe('버튼 역할 규격(스펙 §6.1)', () => {
     expect(declarationsFor('.px-cell')['min-height']).toBe('44px')
   })
 
+  it('고른 칸의 안쪽 2px 테두리는 on-accent-soft — 고대비에서 accent-soft 바탕과 같은 accent-text면 묻힌다(앱 onAccentSoft)', () => {
+    expect(declarationsFor('.px-cell[aria-pressed="true"]')['box-shadow']).toBe('inset 0 0 0 2px var(--on-accent-soft)')
+  })
+
   it('타일은 보조 버튼 모양의 세로 배치, 최소 96이다', () => {
     const tile = declarationsFor('.px-tile')
     expect(tile).toMatchObject({
