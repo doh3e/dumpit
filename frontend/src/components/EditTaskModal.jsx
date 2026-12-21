@@ -492,7 +492,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
                 type="button"
                 disabled={reanalyzing || !aiUsage.hasEnough(1)}
                 onClick={handleReanalyze}
-                className="px-tbtn !pl-0"
+                className="px-tbtn px-tbtn-start"
               >
                 {reanalyzing ? 'AI 분석 중...' : 'AI 우선순위 재분석'}
               </button>
@@ -505,7 +505,7 @@ export default function EditTaskModal({ task, onClose, onUpdated, onStickerChang
                   type="button"
                   onClick={() => setShowSplit(true)}
                   disabled={!aiUsage.hasEnough(3)}
-                  className="px-tbtn !pl-0"
+                  className="px-tbtn px-tbtn-start"
                 >
                   AI로 쪼개기
                 </button>

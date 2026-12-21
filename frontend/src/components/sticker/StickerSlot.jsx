@@ -101,7 +101,7 @@ export function StickerTray({ id, current, onSelect, disabled = false, onClose }
       ) : owned.length === 0 ? (
         <div>
           <p className="text-xs font-bold text-dark">보유한 스티커가 없어요</p>
-          <Link to="/shop" className="px-tbtn !pl-0">상점에서 스티커를 살 수 있어요</Link>
+          <Link to="/shop" className="px-tbtn px-tbtn-start">상점에서 스티커를 살 수 있어요</Link>
         </div>
       ) : (
         <div className="px-sticker-grid">

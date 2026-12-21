@@ -272,7 +272,7 @@ export default function DashboardTour({ open, onFinish, onSkip }) {
               ref={skipBtnRef}
               type="button"
               onClick={handleSkip}
-              className="px-tbtn !pl-0"
+              className="px-tbtn px-tbtn-start"
             >
               건너뛰기
             </button>

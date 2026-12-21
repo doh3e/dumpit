@@ -292,6 +292,8 @@ describe('RoutinePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '주차', exact: true }))
     const firstWeek = within(dialog).getByRole('button', { name: '첫째', exact: true })
     expect(firstWeek).toHaveClass('px-cell')
+    // 고르는 칸 글자는 .px-cell의 13 그대로다(스펙 §6.1) — 글자 크기를 덮어쓰지 않는다
+    expect(firstWeek.className).not.toMatch(/\btext-(xs|sm|\[)/)
     expect(firstWeek).toHaveAttribute('aria-pressed', 'true')
   })
 

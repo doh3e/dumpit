@@ -18,7 +18,7 @@ export default function DeadlineModeField({
   if (variant === 'strip') {
     return (
       <div className="dump-dl">
-        <span role="group" aria-label="마감" className="px-strip dump-kt">
+        <span role="group" aria-label="마감" className="px-strip px-strip-fill dump-kt">
           {shown.map((m) => (
             <button
               key={m.value}
@@ -53,7 +53,7 @@ export default function DeadlineModeField({
   return (
     <div className="space-y-2">
       <span className="block text-xs font-bold text-sub">마감</span>
-      <div role="group" aria-label="마감" className="px-strip gap-1">
+      <div role="group" aria-label="마감" className="px-strip px-strip-fill gap-1">
         {shown.map((m) => (
           <button
             key={m.value}

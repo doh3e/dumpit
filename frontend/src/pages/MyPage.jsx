@@ -40,7 +40,7 @@ function MyPageSkeleton() {
         <div className="h-5 w-28 bg-line" />
         <div className="h-4 w-full bg-line" />
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-2">
         <div className="h-24 bg-line" />
         <div className="h-24 bg-line" />
       </div>
@@ -220,10 +220,10 @@ export default function MyPage() {
     <div className="space-y-6">
       <h1 className="sr-only">마이페이지</h1>
 
-      {/* 화면의 유일한 테두리 상자(.px-frame) — 프로필 */}
+      {/* 화면의 유일한 테두리 상자(.px-frame) — 프로필. 테두리가 바깥 2px에 그려지므로 좌우 여백 2로 보이는 가장자리를 타일과 맞춘다 */}
       <section
         aria-label="프로필"
-        className="px-frame bg-card p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[minmax(0,330px)_minmax(0,1fr)] gap-4 md:gap-8 items-center"
+        className="px-frame mx-[2px] bg-card p-4 sm:p-6 grid grid-cols-1 md:grid-cols-[minmax(0,330px)_minmax(0,1fr)] gap-4 md:gap-8 items-center"
       >
         <div className="flex items-center gap-4 min-w-0">
           {profile?.picture ? (
@@ -356,7 +356,8 @@ export default function MyPage() {
       </section>
 
       <div className="space-y-2">
-        <nav aria-label="내 기록" className="grid grid-cols-2 gap-4">
+        {/* 보이는 타일 사이 8 = 간격 8 + 타일 여백 2·2 − 테두리 2·2 */}
+        <nav aria-label="내 기록" className="grid grid-cols-2 gap-2">
           <Link to="/mypage/stats" className="px-tile">
             <PixelIcon name="calendar" size={24} />
             <span className="px-tile-name">통계</span>

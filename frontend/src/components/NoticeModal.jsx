@@ -45,7 +45,7 @@ export default function NoticeModal({ notice, onClose }) {
         <Link
           to="/notices"
           onClick={onClose}
-          className="px-tbtn"
+          className="px-tbtn px-tbtn-start"
         >
           지난 공지
         </Link>

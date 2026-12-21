@@ -731,6 +731,7 @@ export default function ShopPage() {
         value={activeTab}
         onChange={setActiveTab}
         label="상점 분류"
+        fit
       />
 
       {activeTab === 'CELEBRATION' && (
@@ -846,7 +847,7 @@ export default function ShopPage() {
                       <button
                         type="button"
                         onClick={() => handleLivePreviewToggle(selectedItem)}
-                        className="px-tbtn text-sm"
+                        className="px-tbtn px-tbtn-start text-sm"
                       >
                         {selectedTryingOn ? '입혀 보기 끄기' : '화면에 입혀 보기'}
                       </button>
@@ -856,7 +857,7 @@ export default function ShopPage() {
                         type="button"
                         onClick={() => handlePlayCelebration(selectedItem)}
                         disabled={Boolean(previewCode)}
-                        className="px-tbtn text-sm"
+                        className="px-tbtn px-tbtn-start text-sm"
                       >
                         재생
                       </button>

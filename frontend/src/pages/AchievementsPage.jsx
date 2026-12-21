@@ -102,7 +102,7 @@ export default function AchievementsPage() {
   return (
     <div className="space-y-6">
       <nav aria-label="위치" className="flex items-center gap-2">
-        <Link to="/mypage" className="px-tbtn !pl-0 text-sm">마이페이지</Link>
+        <Link to="/mypage" className="px-tbtn px-tbtn-start text-sm">마이페이지</Link>
         <PixelMark name="chevron" size={12} className="-rotate-90 text-sub" />
         <span aria-current="page" className="font-galmuri text-sm font-bold text-dark">업적</span>
       </nav>
@@ -254,7 +254,7 @@ export default function AchievementsPage() {
           </div>
         )}
       </section>
-      <Link to="/shop" className="px-tbtn">상점으로</Link>
+      <Link to="/shop" className="px-tbtn px-tbtn-start">상점으로</Link>
     </div>
   )
 }

@@ -181,6 +181,26 @@ describe('버튼 역할 규격(스펙 §6.1)', () => {
     expect(offenders).toEqual([])
   })
 
+  it('줄을 여는 글자 링크는 px-tbtn-start로 안쪽 8만큼 당겨 글자를 콘텐츠 선에 맞춘다(앱 marginLeft: -TEXT_LINK_PAD)', () => {
+    expect(declarationsFor('.px-tbtn-start')).toEqual({ 'margin-left': '-8px' })
+    const adHoc = jsxSources.flatMap(([file, text]) =>
+      [...text.matchAll(/className="[^"]*\bpx-tbtn\b[^"]*![pm]l-[^"]*"/g)].map((m) => `${file}: ${m[0]}`))
+    expect(adHoc).toEqual([])
+    const starts = Object.fromEntries(jsxSources
+      .map(([file, text]) => [file.replaceAll('\\', '/'), (text.match(/\bpx-tbtn px-tbtn-start\b/g) ?? []).length])
+      .filter(([, count]) => count > 0))
+    expect(starts).toEqual({
+      'components/EditTaskModal.jsx': 2,
+      'components/NoticeModal.jsx': 1,
+      'components/legal/LegalPage.jsx': 1,
+      'components/sticker/StickerSlot.jsx': 1,
+      'components/tour/DashboardTour.jsx': 1,
+      'pages/AchievementsPage.jsx': 2,
+      'pages/ShopPage.jsx': 2,
+      'pages/StatsPage.jsx': 1,
+    })
+  })
+
   it('브레인덤프 종류 토글은 탭 규격(36 띠 안의 탭, 누르는 영역 44)이다', () => {
     render(<KindToggle title="장보기" kind="TASK" onKind={() => {}} />)
     const group = screen.getByRole('group', { name: '장보기 종류' })

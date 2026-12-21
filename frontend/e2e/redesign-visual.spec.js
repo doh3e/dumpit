@@ -205,6 +205,41 @@ for (const mode of MODES) {
   })
 }
 
+// 상점 분류 띠는 앱 상점처럼 콘텐츠 선에서 멈추고, 띠 밖으로 숨거나 잘린 탭이 없다
+async function expectShopStripStops(page) {
+  const m = await page.getByRole('group', { name: '상점 분류' }).evaluate((scroller) => {
+    const main = scroller.closest('main')
+    const mainStyle = getComputedStyle(main)
+    const mainBox = main.getBoundingClientRect()
+    const strip = scroller.querySelector('.px-strip').getBoundingClientRect()
+    return {
+      left: strip.left,
+      right: strip.right,
+      contentLeft: mainBox.left + parseFloat(mainStyle.paddingLeft),
+      contentRight: mainBox.right - parseFloat(mainStyle.paddingRight),
+      hidden: scroller.scrollWidth > scroller.clientWidth,
+    }
+  })
+  expect(m.hidden, '상점 분류 탭이 띠 밖에 숨는다').toBe(false)
+  expect(m.left).toBeCloseTo(m.contentLeft, 0)
+  expect(m.right).toBeCloseTo(m.contentRight, 0)
+}
+
+// 프로필 상자와 타일의 보이는 가장자리(바깥 2px 테두리 포함)가 같은 선이고, 타일 사이 보이는 간격은 8이다
+async function expectMyPageEdges(page) {
+  const m = await page.evaluate(() => {
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      return [r.left - 2, r.right + 2]
+    }
+    const tiles = [...document.querySelectorAll('nav[aria-label="내 기록"] .px-tile')].map(visible)
+    return { profile: visible(document.querySelector('section[aria-label="프로필"]')), tiles }
+  })
+  expect(m.profile[0]).toBeCloseTo(m.tiles[0][0], 0)
+  expect(m.profile[1]).toBeCloseTo(m.tiles.at(-1)[1], 0)
+  expect(m.tiles[1][0] - m.tiles[0][1]).toBeCloseTo(8, 0)
+}
+
 const SCREENS = [
   ['/routines', '아침 스트레칭'],
   ['/ideas', '동아리 홍보 아이디어'],
@@ -300,7 +335,9 @@ for (const mode of MODES) {
             const child = page.getByRole('region', { name: '아이디어 목록' }).getByText('홍보 문구 초안 작성하기')
             expect(await child.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
           }
+          if (url === '/mypage') await expectMyPageEdges(page)
           if (url === '/shop') {
+            await expectShopStripStops(page)
             const tabs = page.getByRole('group', { name: '상점 분류' })
             for (const [tab, reward] of [['행성', '오로라 행성'], ['스티커', '새싹 배지']]) {
               await tabs.getByRole('button', { name: tab }).click()

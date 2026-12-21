@@ -81,7 +81,7 @@ export default function LegalPage({ current, title, intro, meta, summary, sectio
     <div className="legal-page bg-accent" id="legal-top">
       <main className="legal-shell">
         <div className="legal-back">
-          <Link to="/" className="px-tbtn text-primary">
+          <Link to="/" className="px-tbtn px-tbtn-start text-primary">
             ← 홈으로
           </Link>
         </div>

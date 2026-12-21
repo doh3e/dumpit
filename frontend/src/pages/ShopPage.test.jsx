@@ -150,6 +150,8 @@ describe('ShopPage', () => {
       .getAllByRole('button')
       .map((btn) => btn.textContent)
     expect(tabNames).toEqual(['배경', '메뉴', '뽀모도로', '행성', '완료 축하', '스티커'])
+    // 앱 상점 탭 띠처럼 콘텐츠 선 안에서 멈춘다 — 좁은 화면에서 탭이 띠 폭에 맞춰 줄을 바꾼다
+    expect(screen.getByRole('group', { name: '상점 분류' }).querySelector('.px-strip')).toHaveClass('px-strip-fill')
 
     // 목록 행에는 구매 버튼이 없고, 오른쪽 견본 상자(.px-frame)에 집약된다
     const previewBox = screen.getByRole('complementary', { name: '상품 견본' })

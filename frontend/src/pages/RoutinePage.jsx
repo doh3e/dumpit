@@ -550,7 +550,7 @@ function RoutineFormModal({
                             type="button"
                             onClick={() => setForm((prev) => ({ ...prev, monthlyWeekOrdinal: ordinal.value }))}
                             aria-pressed={form.monthlyWeekOrdinal === ordinal.value}
-                            className="px-cell px-hit text-xs"
+                            className="px-cell px-hit"
                           >
                             {ordinal.label}
                           </button>

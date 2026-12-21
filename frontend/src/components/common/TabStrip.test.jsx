@@ -39,6 +39,16 @@ describe('TabStrip', () => {
     expect(screen.getAllByRole('button')[0].className).toContain('shrink-0')
   })
 
+  it('fit이면 띠가 스크롤러 폭에 맞춰 줄고(좁은 화면에서 탭이 줄을 바꾼다) 스크롤러는 띠만큼 자란다', () => {
+    render(<TabStrip tabs={tabs} value="a" onChange={() => {}} label="x" fit />)
+    const scroller = screen.getByRole('group')
+    expect([...scroller.classList]).toEqual(expect.arrayContaining(['px-scroll-x', 'min-h-11']))
+    expect(scroller.classList.contains('h-11')).toBe(false)
+    const strip = scroller.querySelector('.px-strip')
+    expect([...strip.classList]).toEqual(expect.arrayContaining(['px-strip-fill', 'flex-auto']))
+    expect(strip.classList.contains('w-max')).toBe(false)
+  })
+
   it('선택이 바뀌면 선택 탭을 보이는 곳으로 스크롤', () => {
     const spy = vi.fn()
     Element.prototype.scrollIntoView = spy

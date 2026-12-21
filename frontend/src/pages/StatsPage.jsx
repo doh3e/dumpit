@@ -370,7 +370,7 @@ export default function StatsPage() {
 
   const breadcrumb = (
     <nav aria-label="위치" className="flex items-center gap-1 mb-6">
-      <Link to="/mypage" className="px-tbtn !pl-0 text-sm">
+      <Link to="/mypage" className="px-tbtn px-tbtn-start text-sm">
         마이페이지
       </Link>
       <PixelMark name="chevron" size={12} className="-rotate-90 text-sub" />

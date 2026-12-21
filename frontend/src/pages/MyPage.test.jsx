@@ -151,6 +151,10 @@ describe('MyPage (mypage_v2)', () => {
 
     const profileSection = screen.getByRole('region', { name: '프로필' })
     expect(profileSection).toHaveClass('px-frame')
+    // 바깥 2px 테두리를 좌우 여백 2로 안에 들여 보이는 가장자리를 타일(.px-tile margin 2)과 맞춘다
+    expect(profileSection).toHaveClass('mx-[2px]')
+    // 타일 사이: 간격 8 + 여백 2·2 − 테두리 2·2 = 보이는 8(앱 타일 띠와 같다)
+    expect(screen.getByRole('navigation', { name: '내 기록' })).toHaveClass('gap-2')
     expect(within(profileSection).getByText('계피')).toBeInTheDocument()
     expect(within(profileSection).getByText('tester@example.com')).toBeInTheDocument()
     expect(profileSection.querySelector('.rounded-full')).toBeNull()
