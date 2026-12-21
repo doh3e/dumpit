@@ -5,12 +5,13 @@ import PixelDots from '../common/PixelDots';
 import PixelGlyph from '../common/PixelGlyph';
 
 /**
- * 화면 맨 아래(제스처 영역 위) 띠. 만들기는 큰 주 버튼에 24 재생 그림이 붙어 띠 = 그림 24 + 위아래 12 = 48(누르는 상자)이고,
- * 테두리가 위아래 2씩 바깥에 그려져 보이는 높이는 52다. 줄 위아래 안쪽 10 − 테두리 2 = 보이는 8, 1×에서 줄 높이 10 + 48 + 10 = 68.
- * 줄 높이를 고정하지 않는다: 그림은 crispDp로 기기 배율의 정수 픽셀에 맞춰져 2.625·2.75배에서 27.4·26.2dp(보이는 55.4·54.2)로
- * 커지고, 그만큼 줄이 자라 보이는 위아래 8이 남는다. 띠 자리는 목록 ScrollView와 나란한 형제 배치로 잡혀 상수로 예약하지 않는다.
+ * 화면 맨 아래(제스처 영역 위) 띠. 만들기는 큰 주 버튼이라 누르는 상자 52 = 보이는 52(띠 48 + 테두리 2·2)다.
+ * 줄 위아래 안쪽 8이 곧 보이는 간격 8이고, 줄 높이 8 + 52 + 8 = 68.
+ * 24 재생 그림은 crispDp로 기기 배율의 정수 픽셀에 맞춰 커지지만 배율 0.75 이상에서 가장 큰 값이 32dp(0.75·1.5배)라
+ * 8 + 32 + 8 = 48 ≤ 띠 48, 줄이 자라지 않는다.
+ * 줄 높이는 고정하지 않는다(글자 배율이 크면 띠가 자란다). 띠 자리는 목록 ScrollView와 나란한 형제 배치로 잡혀 상수로 예약하지 않는다.
  */
-export const MAKE_BAR = { padV: 10, padLeft: 16, padRight: 16 } as const;
+export const MAKE_BAR = { padV: 8, padLeft: 16, padRight: 16 } as const;
 
 type Props = {
   counts: { tasks: number; ideas: number; selected: number };

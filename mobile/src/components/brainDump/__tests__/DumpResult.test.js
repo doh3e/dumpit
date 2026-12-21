@@ -104,6 +104,8 @@ const { touchExtent } = require('../../../test/touch');
 const { PANEL, sourceLineY } = require('../DumpOriginalPanel');
 const { ITEM_ROW, STEM_X } = require('../DumpItemRow');
 const { default: PixelButton } = require('../../common/PixelButton');
+const { default: PixelFrame } = require('../../common/PixelFrame');
+const { crispDp } = require('../../common/PixelGlyph');
 const BrainDumpScreen = require('../../../../app/brain-dump').default;
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -749,18 +751,22 @@ describe('만들기와 완료', () => {
     const tree = await renderResult();
     const bar = one(tree.root, 'dump-make-bar');
     expect(texts(bar)).toEqual(['할 일 5 · 아이디어 6', '만들기 (10)']);
-    // 큰 주 버튼 + 24 재생 그림: 띠 = 그림 24 + 위아래 12 = 48(누르는 상자), 바깥 테두리 2씩 → 보이는 52.
-    // 줄 위아래 안쪽 10 − 테두리 2 = 보이는 8, 1×에서 줄 10 + 48 + 10 = 68. 줄 높이를 고정하지 않아 그림이 커지는 배율에서도 8이 남는다
+    // 큰 주 버튼은 누르는 상자 52 = 보이는 52(띠 48 + 테두리 2·2)이고, 그림 24가 crispDp로 커져도(최대 32) 8 + 그림 + 8 ≤ 48이라 그대로다.
+    // 줄 위아래 안쪽 8이 곧 보이는 간격 8, 줄 8 + 52 + 8 = 68. 줄 높이는 고정하지 않는다(글자 배율이 크면 띠가 자란다)
     const makeRow = flat(one(tree.root, 'dump-make-row'));
-    expect(makeRow).toEqual(expect.objectContaining({ paddingVertical: 10, paddingLeft: 16, paddingRight: 16, alignItems: 'center' }));
+    expect(makeRow).toEqual(expect.objectContaining({ paddingVertical: 8, paddingLeft: 16, paddingRight: 16, alignItems: 'center' }));
     expect(makeRow.height).toBeUndefined();
     const makeBtn = one(tree.root, 'dump-make-row').findByType(PixelButton);
     expect(makeBtn.props.size).toBe('lg');
     expect(makeBtn.props.icon.props.size).toBe(24);
-    const band = 24 + 12 * 2;
-    expect(band + 2 * 2).toBe(52);
-    expect(makeRow.paddingVertical - 2).toBe(8);
-    expect(makeRow.paddingVertical * 2 + band).toBe(68);
+    const target = flat(makeBtn.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.type === 'string')[0]);
+    const band = flat(makeBtn.findByType(PixelFrame).findAll((n) => typeof n.type === 'string')[1]);
+    for (const r of [0.75, 1, 1.5, 2, 2.625, 2.75, 3, 3.5, 4]) {
+      expect(band.paddingVertical * 2 + crispDp(24, 24, r)).toBeLessThanOrEqual(band.minHeight);
+    }
+    expect(band.minHeight + 2 * 2).toBe(52);
+    expect(target.minHeight).toBe(52);
+    expect(makeRow.paddingVertical * 2 + target.minHeight).toBe(68);
     expect(flat(textNode(bar, '할 일 5 · 아이디어 6'))).toEqual(expect.objectContaining({ fontFamily: mockTheme.fonts.chrome, fontSize: 12.5 }));
 
     await press(checkbox(tree.root, titleOf('i1')));

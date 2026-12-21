@@ -73,7 +73,7 @@ const { default: PixelMark } = require('../../common/PixelMark');
 const { default: SegmentBar } = require('../../common/SegmentBar');
 const { default: FloatingPlanet, PLANET_STAGE, planetStage, twinkleSchedule } = require('../FloatingPlanet');
 const { default: DumpProcess, PROCESS, retryCopy } = require('../DumpProcess');
-const { default: PixelButton } = require('../../common/PixelButton');
+const { default: PixelButton, BUTTON_SIZES } = require('../../common/PixelButton');
 const { CategorySheet } = require('../CategorySheet');
 const { ParentSheet } = require('../ParentSheet');
 const { default: DeadlineModeRow } = require('../DeadlineModeRow');
@@ -427,7 +427,7 @@ describe('DumpProcess', () => {
         + PROCESS.gap + PROCESS.cell
         + PROCESS.gap + PROCESS.logMinHeight;
       expect(logBottom).toBeLessThanOrEqual(fold);
-      const retryBottom = logBottom - PROCESS.retryPull + PROCESS.gap + MIN_TOUCH;
+      const retryBottom = logBottom - PROCESS.retryPull + PROCESS.gap + BUTTON_SIZES.lg.target;
       expect(retryBottom).toBeLessThanOrEqual(fold);
     }
     // 위 계산이 그린 값과 같은 상수를 쓰는지

@@ -22,7 +22,7 @@ type Props = {
   busyIndicator?: ReactNode;
   /** 글자 글꼴. 없으면 버튼 규격 둥근모(fonts.chrome). 로그인은 웹 .land-gbtn처럼 굵은 제목 글꼴을 쓴다 */
   labelFont?: string;
-  /** 'lg'는 화면의 핵심 동작용 큰 주 버튼(보이는 48, 글꼴 16) */
+  /** 'lg'는 화면의 핵심 동작용 큰 주 버튼(보이는 52 = 누르는 52, 글꼴 16). 기본 md는 보이는 44(누르는 48) */
   size?: 'md' | 'lg';
   /** 보조 버튼: 카드 바탕 + pxLine 계단 테두리 + 아래 4 그림자 + 본문색 글자 */
   secondary?: boolean;
@@ -36,11 +36,15 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-// 띠 = 글자 줄 20 + 위아래 여백, 테두리 2×2를 더해 보이는 높이 40(md)·48(lg)
+// 띠 최소 높이 + 바깥 테두리 2×2 = 보이는 44(md)·52(lg). 웹 .px-btn·.px-btn-lg(min-height 40·48 + 테두리)와 같이 바꾼다.
+// 누르는 상자: md는 48 안에 보이는 44가 가운데(위아래 2), lg는 보이는 52와 같은 상자라 테두리가 상자 밖으로 나가지 않는다.
+// 위아래 여백 8 + 아이콘 24 = 40 ≤ 띠 최소 높이라 아이콘이 붙어도 높이가 그대로다.
+// 함정: PixelGlyph 24는 crispDp로 배율 0.75·1.5에서 32dp가 되어 md 띠는 8 + 32 + 8 = 48로 자란다(lg는 그대로).
 const LINE = 20;
-const SIZES = {
-  md: { padV: 8, font: 15 },
-  lg: { padV: 12, font: 16 },
+const PAD_V = 8;
+export const BUTTON_SIZES = {
+  md: { band: 40, target: MIN_TOUCH, font: 15 },
+  lg: { band: 48, target: 52, font: 16 },
 } as const;
 const DROP = 4;
 
@@ -51,7 +55,7 @@ export default function PixelButton({
   const { colors, fonts, pomo: timer } = useTheme();
   const inactive = disabled || busy;
   const raised = secondary || dangerText;
-  const { padV, font } = SIZES[size];
+  const { band, target, font } = BUTTON_SIZES[size];
   const fill = palette?.fill ?? (danger || raised ? colors.card : pomo ? timer.focus : colors.accentFill);
   const ink = palette?.ink ?? (danger || dangerText ? colors.dangerText : secondary ? colors.fg : pomo ? timer.onFocus : colors.onAccent);
   const frameColor = palette ? (palette.frame ?? fill) : danger ? colors.dangerText : raised ? colors.pxLine : fill;
@@ -64,7 +68,7 @@ export default function PixelButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!busy }}
       onPress={inactive ? undefined : onPress}
-      style={[styles.target, block && styles.block, style]}
+      style={[styles.target, { minHeight: target }, block && styles.block, style]}
     >
       {({ pressed }) => (
         <PixelFrame
@@ -75,7 +79,7 @@ export default function PixelButton({
           <View
             style={[
               styles.band,
-              { minHeight: LINE + padV * 2, paddingVertical: padV, backgroundColor: fill },
+              { minHeight: band, paddingVertical: PAD_V, backgroundColor: fill },
               icon || leadingIcon ? styles.withIcon : null,
             ]}
           >
@@ -96,8 +100,8 @@ export default function PixelButton({
 }
 
 const styles = StyleSheet.create({
-  // 터치 영역은 자기 박스가 48dp여야 한다(hitSlop은 부모 밖에서 안 먹는다). 띠는 글자 크기에 따라 자란다.
-  target: { alignSelf: 'flex-start', minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: 'center' },
+  // 터치 영역은 자기 박스가 48dp 이상이어야 한다(hitSlop은 부모 밖에서 안 먹는다). 띠는 글자 크기에 따라 자란다.
+  target: { alignSelf: 'flex-start', minWidth: MIN_TOUCH, justifyContent: 'center' },
   block: { alignSelf: 'stretch' },
   band: { paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   withIcon: { flexDirection: 'row', gap: 8 },

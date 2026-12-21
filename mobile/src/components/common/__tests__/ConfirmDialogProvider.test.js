@@ -42,7 +42,7 @@ function dialogButtons(tree) {
 }
 
 function bandOf(buttonNode) {
-  return buttonNode.find((n) => typeof n.type === 'string' && flat(n).minHeight === 36);
+  return buttonNode.find((n) => typeof n.type === 'string' && flat(n).minHeight === 40);
 }
 
 describe('ConfirmDialogProvider', () => {

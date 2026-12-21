@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   boxWrap: { paddingTop: 2, paddingHorizontal: 2, paddingBottom: 8 },
   box: { width: DONE.box, height: DONE.box, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  // 큰 주 버튼은 누르는 48이 보이는 48과 같아 gap이 곧 보이는 간격이다(웹 .dump-acts 16)
+  // 큰 주 버튼은 누르는 52가 보이는 52와 같아 gap이 곧 보이는 간격이다(웹 .dump-acts 16)
   actions: { alignSelf: 'stretch', gap: 16 },
   again: { alignSelf: 'center' },
 });

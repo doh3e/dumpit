@@ -363,27 +363,49 @@ describe('PixelButton 역할 규격(스펙 §6.1)', () => {
   const labelText = (tree) => tree.root.findByType(Text);
   const frameOf = (tree) => tree.root.findByType(PixelFrame);
 
-  it('기본 띠 높이 36(줄 20 + 위아래 8) + 테두리 2×2 → 보이는 40, 글꼴 15, 좌우 16, 터치 48', () => {
+  const border = (tree) => frameOf(tree).props.thickness ?? 2;
+
+  it('기본 띠 최소 40(웹 .px-btn min-height 40) + 테두리 2×2 → 보이는 44, 누르는 48 가운데(위아래 2), 글꼴 15, 좌우 16', () => {
     const tree = render(<PixelButton label="저장" onPress={jest.fn()} />);
     const band = flat(bandOf(tree));
     const text = flat(labelText(tree));
-    expect(band).toEqual(expect.objectContaining({ minHeight: 36, paddingVertical: 8, paddingHorizontal: 16 }));
+    expect(band).toEqual(expect.objectContaining({ minHeight: 40, paddingVertical: 8, paddingHorizontal: 16 }));
     expect(text).toEqual(expect.objectContaining({ fontFamily: mockTheme.fonts.chrome, fontSize: 15, lineHeight: 20 }));
-    expect(text.lineHeight + band.paddingVertical * 2).toBe(36);
-    expect(band.minHeight + (frameOf(tree).props.thickness ?? 2) * 2).toBe(40);
+    expect(text.lineHeight + band.paddingVertical * 2).toBeLessThanOrEqual(band.minHeight);
+    const visible = band.minHeight + border(tree) * 2;
+    expect(visible).toBe(44);
     const [btn] = byRole(tree, 'button');
-    expect(touchExtent(btn).height).toBeGreaterThanOrEqual(48);
+    expect(touchExtent(btn).height).toBe(48);
+    expect(flat(btn).justifyContent).toBe('center');
+    expect((touchExtent(btn).height - visible) / 2).toBe(2);
     expect(frameOf(tree).props.drop).toBeUndefined();
     act(() => tree.unmount());
   });
 
-  it("size='lg' 띠 44 → 보이는 48, 글꼴 16", () => {
+  it("size='lg' 띠 최소 48(웹 .px-btn-lg) → 보이는 52 = 누르는 상자 52(테두리가 상자 안), 글꼴 16", () => {
     const tree = render(<PixelButton size="lg" label="정리하기" onPress={jest.fn()} block />);
     const band = flat(bandOf(tree));
-    expect(band.minHeight).toBe(44);
-    expect(band.minHeight + (frameOf(tree).props.thickness ?? 2) * 2).toBe(48);
+    expect(band).toEqual(expect.objectContaining({ minHeight: 48, paddingVertical: 8 }));
+    const visible = band.minHeight + border(tree) * 2;
+    expect(visible).toBe(52);
+    const [btn] = byRole(tree, 'button');
+    expect(touchExtent(btn).height).toBe(52);
+    expect(touchExtent(btn).height - visible).toBe(0);
     expect(flat(labelText(tree))).toEqual(expect.objectContaining({ fontSize: 16, lineHeight: 20 }));
-    expect(flat(byRole(tree, 'button')[0]).alignSelf).toBe('stretch');
+    expect(flat(btn).alignSelf).toBe('stretch');
+    act(() => tree.unmount());
+  });
+
+  it.each([['md', 40, 48], ['lg', 48, 52]])('%s: 아이콘 24가 앞·뒤에 있어도 띠 최소 %i·누르는 %i 그대로(8 + 24 + 8 ≤ 최소 높이)', (size, bandMin, target) => {
+    const { View } = require('react-native');
+    const icon = (id) => <View testID={id} style={{ width: 24, height: 24 }} />;
+    const tree = render(
+      <PixelButton size={size} label="만들기" leadingIcon={icon('lead')} icon={icon('trail')} onPress={jest.fn()} />,
+    );
+    const band = flat(bandOf(tree));
+    expect(band.minHeight).toBe(bandMin);
+    expect(band.paddingVertical * 2 + 24).toBeLessThanOrEqual(band.minHeight);
+    expect(touchExtent(byRole(tree, 'button')[0]).height).toBe(target);
     act(() => tree.unmount());
   });
 
@@ -391,7 +413,7 @@ describe('PixelButton 역할 규격(스펙 §6.1)', () => {
     const palette = { fill: '#FFFDF6', ink: '#33271E', frame: '#FFFDF6', pressedFrame: '#F2EBDC' };
     const tree = render(<PixelButton size="lg" palette={palette} label="시작" onPress={jest.fn()} />);
     expect(frameOf(tree).props.color).toBe('#FFFDF6');
-    expect(flat(bandOf(tree))).toEqual(expect.objectContaining({ backgroundColor: '#FFFDF6', minHeight: 44 }));
+    expect(flat(bandOf(tree))).toEqual(expect.objectContaining({ backgroundColor: '#FFFDF6', minHeight: 48 }));
     expect(flat(labelText(tree)).color).toBe('#33271E');
     const pressed = render(byRole(tree, 'button')[0].props.children({ pressed: true }));
     expect(pressed.root.findByType(PixelFrame).props.color).toBe('#F2EBDC');

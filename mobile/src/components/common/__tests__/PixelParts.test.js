@@ -141,7 +141,7 @@ describe('Highlighter', () => {
 
 describe('PixelButton', () => {
   const RN = require('react-native');
-  const bandOf = (tree) => tree.root.find((n) => typeof n.type === 'string' && flat(n).minHeight === 36);
+  const bandOf = (tree) => tree.root.find((n) => typeof n.type === 'string' && flat(n).minHeight === 40);
 
   it('채움색·글자색, 자기 박스가 48dp 이상이고 hitSlop에 기대지 않는다', () => {
     const onPress = jest.fn();
